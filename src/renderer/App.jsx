@@ -345,6 +345,31 @@ function App() {
         });
     }, [activeAgentId]);
 
+    /**
+     * The other way round: a chat brought forward whose agent is settled
+     * selects that agent, so the sidebar (its conversations, hosts, keys, and
+     * where a new chat goes) is the project of the chat in front. Without it,
+     * switching tabs at the top left the sidebar on the previous project.
+     * Keyed on the front tab only, not on the selection, so picking another
+     * agent in the sidebar is not undone while this chat stays in front. An
+     * empty chat is left alone: it follows the selection (above), not the
+     * other way round.
+     */
+    const frontTab = tabs.find(tab => tab.id === activeTabId);
+    const frontAgentId = frontTab?.type === 'conversation'
+        && (frontTab.conversationId || frontTab.keepAgent) ? frontTab.agentId : '';
+    const activeAgentIdRef = useRef(activeAgentId);
+    activeAgentIdRef.current = activeAgentId;
+    // Agents arrive after the first render; a restored chat in front should
+    // still select its agent once they do, but not on every later change to
+    // the list (a new agent is selected on creation and must stay so).
+    const agentsLoaded = agents.length > 0;
+    useEffect(() => {
+        if (!frontAgentId || frontAgentId === activeAgentIdRef.current) return;
+        if (agents.some(agent => agent.id === frontAgentId)) selectAgent(frontAgentId);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeTabId, frontAgentId, agentsLoaded]);
+
     /** Keep a conversation at the top of the lists, or let it go. */
     const pinConversation = useCallback(async (conversationId, pinned) => {
         await window.api.ai.pin(conversationId, pinned);
