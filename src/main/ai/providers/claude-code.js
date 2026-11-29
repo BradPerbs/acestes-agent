@@ -777,6 +777,102 @@ async function title({ settings = {}, instruction, prompt, signal, think = 'defa
 }
 
 /**
+ * The instruction for a `/btw` side question, after Claude Code's own: the
+ * answer comes from what the conversation already holds, in one reply, with
+ * nothing to call.
+ */
+const BTW_INSTRUCTION = [
+    'The user is asking a quick side question ("by the way") while the main conversation goes on.',
+    'Answer it directly and briefly from what this conversation already contains and what you know.',
+    'You have no tools in this reply and cannot run, read or change anything: do not offer to, and do not describe calling a tool.',
+    'This exchange is not added to the conversation, so do not refer to it later or continue the main task here.',
+].join(' ');
+
+/**
+ * A `/btw` side question, the way Claude Code answers one: on a fork of the
+ * conversation's own session, so the model sees everything said so far, with
+ * no tools, one turn, and nothing written back. The session the conversation
+ * runs on is not touched, so this can be asked while a turn is still going.
+ *
+ * With no session yet (nothing sent, or a runtime that was just replaced)
+ * the transcript text given as `context` stands in for it.
+ *
+ * Takes the same folder and account as the conversation's own query: a
+ * Claude Code session is stored per project folder and per config folder,
+ * and resuming it from anywhere else finds nothing.
+ */
+async function btw({ settings = {}, sessionId = '', question = '', context = '', signal } = {}) {
+    const executable = executableFor(settings);
+    if (!executable) throw new Error(missingMessage(settings));
+
+    const sdk = await loadSdk();
+    const abortController = new AbortController();
+    const stop = () => abortController.abort();
+    signal?.addEventListener('abort', stop, { once: true });
+
+    const env = await authEnv(settings);
+    const root = conversationRoot(settings);
+    const prompt = sessionId || !context
+        ? question
+        : `The conversation so far:\n\n${context}\n\n---\n\nSide question: ${question}`;
+
+    const stream = sdk.query({
+        prompt,
+        options: {
+            pathToClaudeCodeExecutable: executable,
+            ...(settings.model ? { model: settings.model } : {}),
+            ...(sessionId ? { resume: sessionId, forkSession: true } : {}),
+            // A resumed session does not carry its system prompt, so this
+            // one is the whole of it for the fork: the history is what
+            // gives the model the context.
+            systemPrompt: BTW_INSTRUCTION,
+            tools: [],
+            allowedTools: [],
+            mcpServers: {},
+            permissionMode: 'default',
+            canUseTool: async () => ({ behavior: 'deny', message: 'No tools in a side question.' }),
+            maxTurns: 1,
+            persistSession: false,
+            thinking: { type: 'disabled' },
+            abortController,
+            env,
+            cwd: root.cwd,
+            additionalDirectories: root.additionalDirectories,
+            settingSources: root.settingSources,
+        },
+    });
+
+    let text = '';
+    let failure = '';
+    try {
+        for await (const message of stream) {
+            if (message?.type === 'assistant') {
+                for (const block of message.message?.content || []) {
+                    if (block?.type === 'text') text += block.text || '';
+                }
+            }
+            if (message?.type === 'result') {
+                if (typeof message.result === 'string' && message.result) text = message.result;
+                if (message.is_error && !text) failure = (message.errors || []).join(' ') || 'The side question failed.';
+                break;
+            }
+        }
+    } catch (error) {
+        if (!abortController.signal.aborted) throw new Error(describeFailure(error));
+    } finally {
+        signal?.removeEventListener('abort', stop);
+        abortController.abort();
+        try {
+            await stream.return?.();
+        } catch {
+            // Already gone.
+        }
+    }
+    if (failure) throw new Error(failure);
+    return text.trim();
+}
+
+/**
  * Where the conversation query runs: the first folder granted for writing,
  * else our own data directory.
  *
@@ -1024,6 +1120,7 @@ async function start({
     const stream = sdk.query({ prompt: input, options });
     const turns = createTurnTracker(onEvent, {
         onUnwanted: () => stream.interrupt().catch(() => {}),
+        onBackground: tasks => onEvent({ type: 'background-tasks', tasks }),
     });
     const contextMeter = createContextMeter(onEvent);
 
@@ -1145,6 +1242,23 @@ function isAgentTask(task) {
     return /agent|workflow|teammate/.test(type) || (!type && Boolean(task?.subagent_type));
 }
 
+/**
+ * The CLI's live background tasks as the panel shows them: `kind` is
+ * 'agent' for a subagent (or workflow, or teammate), 'monitor' for a
+ * watcher, 'shell' for a command left running, and 'task' for anything
+ * else the CLI runs on its own.
+ */
+function backgroundTasks(tasks) {
+    return (Array.isArray(tasks) ? tasks : []).filter(task => task?.task_id).map((task) => {
+        const type = String(task.task_type || '');
+        let kind = 'task';
+        if (isAgentTask(task)) kind = 'agent';
+        else if (/monitor/.test(type)) kind = 'monitor';
+        else if (/bash|command|shell/.test(type)) kind = 'shell';
+        return { id: String(task.task_id), kind, type, description: String(task.description || '') };
+    });
+}
+
 /** Every token one request carried: what went in, cached or not, and what came back. */
 function usageTokens(usage) {
     if (!usage) return 0;
@@ -1258,7 +1372,7 @@ function startsTurn(message) {
  * shown, and `onUnwanted` is called to cut it short; what it would have said
  * is in the session's history for the next turn to read.
  */
-function createTurnTracker(onEvent, { onUnwanted = () => {}, settle = 3000 } = {}) {
+function createTurnTracker(onEvent, { onUnwanted = () => {}, onBackground = () => {}, settle = 3000 } = {}) {
     // Whether a turn is running that the app knows about.
     let open = false;
     // Whether a turn has ever ended. Nothing before the first one is a
@@ -1331,6 +1445,10 @@ function createTurnTracker(onEvent, { onUnwanted = () => {}, settle = 3000 } = {
                     // than patched, so a missed start or end cannot leave a
                     // turn held open for good.
                     case 'background_tasks_changed':
+                        // Every task, shells and monitors too, for the badge
+                        // over the composer ("1 background shell running").
+                        // Only the subagents hold a turn open, below.
+                        onBackground(backgroundTasks(message.tasks));
                         background = new Map((message.tasks || [])
                             .filter(isAgentTask)
                             .map(task => [task.task_id, task.description || '']));
@@ -2141,6 +2259,7 @@ module.exports = {
     start,
     systemPromptOption,
     title,
+    btw,
     listModels,
     detect,
     readLimits,
@@ -2161,6 +2280,7 @@ module.exports = {
     translate,
     userContent,
     createTurnTracker,
+    backgroundTasks,
     createContextMeter,
     contextWindowOf,
     alwaysLoaded,

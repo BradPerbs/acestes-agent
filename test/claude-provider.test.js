@@ -646,6 +646,29 @@ async function run() {
         }
     }
 
+    // Everything the CLI runs in the background reaches the panel, shells
+    // included, while only the subagents hold a turn open.
+    {
+        const events = [];
+        const seen = [];
+        const turns = provider.createTurnTracker(event => events.push(event), { onBackground: tasks => seen.push(tasks) });
+        turns.handle({
+            type: 'system',
+            subtype: 'background_tasks_changed',
+            tasks: [
+                { task_id: 'b1', task_type: 'local_bash', description: 'npm run dev' },
+                { task_id: 't1', task_type: 'local_agent', description: 'Disk check' },
+                { task_id: 'm1', task_type: 'monitor_mcp', description: 'Watch the deploy' },
+            ],
+        });
+        assert.deepStrictEqual(seen[0].map(task => [task.id, task.kind]), [['b1', 'shell'], ['t1', 'agent'], ['m1', 'monitor']]);
+        assert.strictEqual(seen[0][0].description, 'npm run dev');
+        assert.deepStrictEqual(turns.agents(), ['t1']);
+        assert.deepStrictEqual(events, []);
+        turns.handle({ type: 'system', subtype: 'background_tasks_changed', tasks: [] });
+        assert.deepStrictEqual(seen[1], []);
+    }
+
     console.log('claude-provider tests passed');
 }
 

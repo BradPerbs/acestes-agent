@@ -525,6 +525,11 @@ function step(state, event, owned) {
         case 'context':
             return { ...state, context: event };
 
+        // What the runtime has running in the background: the whole set,
+        // replacing the last. See the badge over the composer.
+        case 'background-tasks':
+            return { ...state, background: Array.isArray(event.tasks) ? event.tasks : [] };
+
         case 'result':
             // Thinking left over when the turn ends with no reply to carry
             // it (no assistant-text follows) is kept as a thought of its own
@@ -653,6 +658,8 @@ function step(state, event, owned) {
         case 'closed':
             busy = false;
             settleTasks(items, edit);
+            // The runtime's process is gone, and what it ran with it.
+            if (state.background?.length) state = { ...state, background: [] };
             break;
 
         default:
@@ -723,6 +730,9 @@ export const INITIAL = {
     // `{ used, limit, percent, model, provider }`: the latest reply's tokens
     // against the model's context window, for the composer's ring.
     context: null,
+    // `[{ id, kind, type, description }]`: what the runtime has running in
+    // the background (shells, subagents, monitors), latest set only.
+    background: [],
     // What the runtime named the conversation. Empty until it has, and for
     // one it never named, where the first message stands in.
     title: '',

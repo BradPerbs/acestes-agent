@@ -983,6 +983,12 @@ function emit(conversation, event) {
         const previous = conversation.events.findIndex(entry => entry.type === 'context' && !entry.via);
         if (previous >= 0) conversation.events.splice(previous, 1);
     }
+    // The same for what is running in the background: the CLI sends the whole
+    // set each time, so only the latest is worth keeping.
+    if (stamped.type === 'background-tasks' && !stamped.via) {
+        const previous = conversation.events.findIndex(entry => entry.type === 'background-tasks' && !entry.via);
+        if (previous >= 0) conversation.events.splice(previous, 1);
+    }
 
     conversation.updatedAt = stamped.at;
     // All of it: nothing is dropped off the front of a long conversation.
@@ -2422,6 +2428,12 @@ function handleProviderEvent(conversation, event) {
     // one answering: a reading from before a switch is about another model.
     if (event.type === 'context') {
         emit(conversation, { ...event, provider: conversation.provider || '' });
+        return;
+    }
+    // What the runtime has running in the background, for the badge over the
+    // composer. State, not history: not a run step.
+    if (event.type === 'background-tasks') {
+        emit(conversation, event);
         return;
     }
     // What the model is in the middle of (writing a call, the history being
@@ -4204,6 +4216,54 @@ function summarise(input) {
  * is marked on the message. It runs in the conversation's mode, like one
  * typed at the desk; the chat changes that mode with /mode.
  */
+/**
+ * A `/btw` side question: answered from the conversation as it stands, with
+ * no tools, and kept out of it. Nothing is added to the transcript, the
+ * history or the run, so it can be asked while a turn is going and the turn
+ * carries on as if it had not been. Only runtimes with a `btw` of their own
+ * offer it (Claude Code, which forks its session for the answer).
+ */
+async function btw(conversationId, question) {
+    hydrate();
+    const asked = String(question || '').trim();
+    if (!asked) return { success: false, message: 'Ask a question after /btw.' };
+    if (parseSubagentId(conversationId)) {
+        return { success: false, message: 'This is a subagent\'s work, read only.' };
+    }
+    const conversation = conversations.get(conversationId);
+    if (!conversation) return { success: false, message: 'That conversation is gone' };
+    if (conversation.remote) return { success: false, message: '/btw is not available for a conversation on another computer.' };
+
+    const current = effectiveSettings(conversation);
+    const provider = PROVIDERS[current.provider];
+    if (typeof provider?.btw !== 'function') {
+        return { success: false, message: '/btw works with Claude Code. This conversation runs on another agent.' };
+    }
+
+    // The session is only the conversation's while it is the same runtime
+    // and account that issued it; otherwise the transcript stands in.
+    const sameRuntime = conversation.provider === current.provider
+        && (conversation.accountId || accounts.DEFAULT_ID) === current.accountId;
+    const sessionId = sameRuntime && !String(conversation.providerSessionId || '').startsWith('fleet:')
+        ? String(conversation.providerSessionId || '')
+        : '';
+    const lines = [];
+    for (const event of (conversation.events || []).filter(entry => !entry.parentId)) {
+        if (event.type === 'user-message' || event.type === 'steer') lines.push('## User', '', event.text || '', '');
+        else if (event.type === 'assistant-text') lines.push('## Agent', '', event.text || '', '');
+    }
+    const said = lines.join('\n').trim();
+    const context = secrets.scrub(said.length > MAX_CARRY_OVER ? said.slice(-MAX_CARRY_OVER) : said);
+
+    try {
+        const answer = await provider.btw({ settings: current, sessionId, question: asked, context });
+        if (!answer) return { success: false, message: 'No answer came back.' };
+        return { success: true, answer };
+    } catch (error) {
+        return { success: false, message: error?.message || String(error) };
+    }
+}
+
 async function send(conversationId, text, attachments = [], tagged = [], attachedFiles = [], options = {}) {
     hydrate();
     const channel = CHANNELS.has(options?.channel) ? options.channel : '';
@@ -5357,6 +5417,7 @@ module.exports = {
     conversationIds,
     importConversations,
     send,
+    btw,
     steer,
     // Whether a conversation is in a turn now, for the buddy: what it hears
     // then steers that turn rather than starting another.

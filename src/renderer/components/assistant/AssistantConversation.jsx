@@ -44,6 +44,11 @@ import { pickLine } from '../../lib/aeneid';
 import { agentColor } from '../../lib/agent-colors';
 import { TRANSCRIPT_HOLD } from '../../lib/transcript-find';
 
+/** `/btw <question>`, Claude Code's side question. */
+const BTW_PATTERN = /^\/btw(?:\s+([\s\S]*))?$/i;
+/** The picker row for it, kept clear of any skill's id. */
+const BTW_ID = '__builtin-btw';
+
 /** The runtimes whose context size is picked on the composer's ring: the OpenAI-compatible API and local servers. */
 const WINDOW_PICKERS = new Set(['openai', 'local']);
 
@@ -229,6 +234,99 @@ function StreamingText({ text, onReveal, active = true }) {
     }, [shown, onReveal]);
 
     return <Markdown text={shown} />;
+}
+
+/**
+ * What the runtime has running in the background, as Claude Code shows it
+ * under its prompt: "1 background shell running". A shell left running, a
+ * subagent sent off, a monitor watching something. Opens to list them, by
+ * what the agent called each one.
+ */
+function BackgroundTasks({ tasks }) {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    if (!tasks.length) return null;
+    const count = kind => tasks.filter(task => task.kind === kind).length;
+    const parts = [
+        ['shell', count('shell')],
+        ['agent', count('agent')],
+        ['monitor', count('monitor')],
+        ['task', count('task')],
+    ].filter(([, n]) => n > 0).map(([kind, n]) => t(`assistant.background.${kind}`, { count: n }));
+    return (
+        <div className="px-3 pb-2">
+            <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(value => !value)}
+                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium
+                    bg-gray-100 dark:bg-white/[0.06]
+                    text-gray-600 dark:text-gray-300
+                    hover:bg-gray-200/70 dark:hover:bg-white/10"
+            >
+                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                {t('assistant.background.running', { what: parts.join(', ') })}
+            </button>
+            {open && (
+                <ul className="mt-1.5 space-y-0.5 pl-1" aria-label={t('assistant.background.title')}>
+                    {tasks.map(task => (
+                        <li key={task.id} className="flex items-center gap-1.5 text-[11px] text-gray-600 dark:text-gray-400">
+                            <span className="shrink-0 font-medium text-gray-500 dark:text-gray-500">
+                                {t(`assistant.background.kind.${task.kind}`)}
+                            </span>
+                            <span className="min-w-0 truncate">{task.description || task.id}</span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+/**
+ * `/btw` side questions and their answers, above the composer like Claude
+ * Code shows them: read, then put away. None of it is in the transcript or
+ * the model's history; it lives in the panel until dismissed.
+ */
+function SideAnswers({ entries, onDismiss }) {
+    const t = useT();
+    if (!entries.length) return null;
+    return (
+        <div className="px-3 pb-2 space-y-1.5" role="list" aria-label={t('assistant.btwTitle')}>
+            {entries.map(entry => (
+                <div
+                    key={entry.id}
+                    role="listitem"
+                    className="relative rounded-xl pl-3 pr-8 py-2 max-h-64 overflow-y-auto
+                        border border-amber-200/70 dark:border-amber-300/15
+                        bg-amber-50/70 dark:bg-amber-300/[0.05]"
+                >
+                    <div className="text-[11px] font-medium text-amber-700 dark:text-amber-300/80">
+                        /btw <span className="font-normal text-gray-600 dark:text-gray-400">{entry.question}</span>
+                    </div>
+                    <div className="mt-1 text-[13px] text-gray-800 dark:text-gray-200">
+                        {entry.pending && (
+                            <span className="text-gray-500 dark:text-gray-400 animate-pulse">{t('assistant.btwThinking')}</span>
+                        )}
+                        {entry.error && (
+                            <span className="text-red-600 dark:text-red-400">{entry.error}</span>
+                        )}
+                        {entry.answer && <Markdown text={entry.answer} />}
+                    </div>
+                    <button
+                        type="button"
+                        aria-label={t('assistant.btwDismiss')}
+                        onClick={() => onDismiss(entry.id)}
+                        className="absolute top-1.5 right-1.5 w-6 h-6 flex items-center justify-center rounded-full
+                            text-gray-500 dark:text-gray-400
+                            hover:bg-black/[0.06] dark:hover:bg-white/10 hover:text-gray-900 dark:hover:text-white"
+                    >
+                        <Cancel01Icon size={13} strokeWidth={2} />
+                    </button>
+                </div>
+            ))}
+        </div>
+    );
 }
 
 /**
@@ -452,7 +550,7 @@ export default function AssistantConversation({
     const { skills } = useSkills();
     const [slash, setSlash] = useState(null);
     const [slashRow, setSlashRow] = useState(0);
-    const slashMatches = useMemo(
+    const skillMatches = useMemo(
         () => (slash ? matchSkills(skills, slash.query) : []),
         [slash, skills],
     );
@@ -842,6 +940,57 @@ export default function AssistantConversation({
         || settings?.provider;
     const canAttach = Boolean(tabProvider && imageProviders.includes(tabProvider));
 
+    /**
+     * `/btw`, Claude Code's side question, offered where the conversation
+     * runs on Claude Code: listed first in the `/` picker when it matches.
+     */
+    const canBtw = tabProvider === 'claude-code' && !home;
+    const slashMatches = useMemo(() => {
+        if (!slash) return [];
+        const query = slash.query.toLowerCase();
+        if (!canBtw || !'btw'.startsWith(query)) return skillMatches;
+        return [{
+            id: BTW_ID,
+            name: 'btw',
+            hint: t('assistant.btwHint'),
+            description: t('assistant.btwDescription'),
+            builtin: true,
+        }, ...skillMatches];
+    }, [slash, skillMatches, canBtw, t]);
+
+    /** Side answers per conversation: `{ id, question, answer, error, pending }`. */
+    const [asides, setAsides] = useState({});
+    const asideList = (assistant.conversationId && asides[assistant.conversationId]) || [];
+    const dismissAside = useCallback((id) => {
+        const cid = assistant.conversationId;
+        if (!cid) return;
+        setAsides(current => ({ ...current, [cid]: (current[cid] || []).filter(entry => entry.id !== id) }));
+    }, [assistant.conversationId]);
+    const askAside = useCallback((question) => {
+        const cid = assistant.conversationId;
+        if (!cid) return;
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const patch = (fields) => setAsides(current => ({
+            ...current,
+            [cid]: (current[cid] || []).map(entry => (entry.id === id ? { ...entry, ...fields } : entry)),
+        }));
+        setAsides(current => ({
+            ...current,
+            // The last few only: a side answer is read and put away.
+            [cid]: [...(current[cid] || []), { id, question, pending: true }].slice(-3),
+        }));
+        if (!question) {
+            patch({ pending: false, error: t('assistant.btwEmpty') });
+            return;
+        }
+        window.api.ai.btw(cid, question).then(
+            (result) => patch(result?.success
+                ? { pending: false, answer: result.answer }
+                : { pending: false, error: result?.message || t('assistant.btwFailed') }),
+            (error) => patch({ pending: false, error: error?.message || t('assistant.btwFailed') }),
+        );
+    }, [assistant.conversationId, t]);
+
     const clearComposer = useCallback(() => {
         setText('');
         setImages([]);
@@ -888,6 +1037,16 @@ export default function AssistantConversation({
                 }));
             return;
         }
+        // `/btw`: a side question answered beside the conversation and kept
+        // out of it, busy or not. The attachments stay for the next message.
+        const asked = canBtw ? BTW_PATTERN.exec(body) : null;
+        if (asked && assistant.conversationId) {
+            setText('');
+            setSlash(null);
+            if (inputRef.current) inputRef.current.style.height = 'auto';
+            askAside((asked[1] || '').trim());
+            return;
+        }
         // Into a running turn the message waits its turn rather than
         // joining it: it sits above the composer until the turn ends.
         if (assistant.busy) {
@@ -908,7 +1067,7 @@ export default function AssistantConversation({
             payload.mentions.map(({ kind, id }) => ({ kind, id })),
             payload.files,
         );
-    }, [text, images, files, mentions, assistant, dictating, clearComposer, home, onLaunch, agentId]);
+    }, [text, images, files, mentions, assistant, dictating, clearComposer, home, onLaunch, agentId, canBtw, askAside]);
 
     // The first message from Home, sent once this tab is on the conversation
     // Home made for it. Once per tab for the life of the window, so a tab
@@ -1014,6 +1173,8 @@ export default function AssistantConversation({
         if (before.includes('\n')) return null;
         const found = /^\/([A-Za-z0-9_-]{0,60})/.exec(before);
         if (!found) return null;
+        // `/btw ` is a command with its question after it, not a skill.
+        if (/^\/btw\s/i.test(before)) return null;
         return { query: found[1] };
     }, []);
 
@@ -1075,6 +1236,19 @@ export default function AssistantConversation({
         const token = /^\/[A-Za-z0-9_-]*/.exec(text)?.[0] || `/${slash.query}`;
         const rest = text.slice(token.length);
         const next = rest.startsWith(' ') ? rest.slice(1) : rest;
+
+        if (skill.builtin) {
+            const typed = `/${skill.name} ${next}`;
+            setText(typed);
+            setSlash(null);
+            requestAnimationFrame(() => {
+                const node = inputRef.current;
+                if (!node) return;
+                node.focus({ preventScroll: true });
+                node.setSelectionRange(typed.length, typed.length);
+            });
+            return;
+        }
 
         setText(next);
         setMentions(current => (
@@ -1635,6 +1809,8 @@ export default function AssistantConversation({
                     shows above it: the mode it will run in, whose agent it
                     is, and what that agent does. Follows the mode chip. */}
                 {home && strip}
+                {!home && <BackgroundTasks tasks={assistant.background || []} />}
+                <SideAnswers entries={asideList} onDismiss={dismissAside} />
                 <MessageQueue
                     queue={queue}
                     onSteer={steerQueued}

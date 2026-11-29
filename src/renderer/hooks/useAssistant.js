@@ -549,6 +549,8 @@ export default function useAssistant({
         account: state.account,
         rateLimit: state.rateLimit,
         context: state.context,
+        // What the runtime has running in the background, latest set.
+        background: state.background || [],
         title: state.title,
         conversationId,
         conversations,

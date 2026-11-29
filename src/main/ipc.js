@@ -1766,6 +1766,11 @@ function register(getWindow) {
         if (result?.success) assistant.rememberUsed(payload?.conversationId);
         return result;
     });
+    // A `/btw` side question: answered beside the conversation, never in it.
+    handle('ai-btw', (event, payload) => assistant.btw(
+        String(payload?.conversationId || ''),
+        String(payload?.question || '').slice(0, 20000),
+    ));
     handle('ai-interrupt', (event, conversationId) => assistant.interrupt(conversationId));
 
     // The buddy's windows: one is listening and says what it hears, one reads

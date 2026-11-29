@@ -697,6 +697,9 @@ contextBridge.exposeInMainWorld('api', {
         // as words, which travel in the prompt and work on every agent.
         send: (conversationId, text, images, mentions, files) =>
             ipcRenderer.invoke('ai-send', { conversationId, text, images, mentions, files }),
+        // A `/btw` side question: `{ success, answer }` or `{ success: false,
+        // message }`. Nothing of it goes into the conversation.
+        btw: (conversationId, question) => ipcRenderer.invoke('ai-btw', { conversationId, question }),
         interrupt: (conversationId) => ipcRenderer.invoke('ai-interrupt', conversationId),
 
         // Every message, tool call and result for a conversation.

@@ -54,7 +54,9 @@ const SCHEMA_VERSION = 2;
  * `assistant-text`, and thinking is not rendered at all. They are not history:
  * the finished block is, and that is kept.
  */
-const TRANSIENT = new Set(['text-delta', 'thinking-delta', 'thinking-start']);
+// `background-tasks` too: what the CLI has running dies with its process, so
+// a list read back after a restart would show work that is long gone.
+const TRANSIENT = new Set(['text-delta', 'thinking-delta', 'thinking-start', 'background-tasks']);
 
 /** Writes are coalesced: one turn emits a couple of dozen events. */
 const FLUSH_DELAY = 2000;
