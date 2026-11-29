@@ -818,6 +818,23 @@ function conversationRoot(settings) {
 }
 
 /**
+ * The system prompt as the SDK takes it.
+ *
+ * Given the prompt in two blocks, they go as an array with the SDK's boundary
+ * between them: what comes before it is cached on its own, so the part that
+ * is the same in every conversation is read from the cache by a new one, and
+ * a change to what follows (a note remembered, a sandbox switched) leaves it
+ * there. One string is hashed whole, and a different last line in it is a
+ * different prompt from the first byte. Falls back to the string when there
+ * are no blocks (a prompt handed over whole, as a lent model's is) or the
+ * installed SDK has no boundary to give.
+ */
+function systemPromptOption(systemPrompt, blocks, boundary) {
+    if (!blocks?.fixed || !boundary) return systemPrompt || '';
+    return blocks.dynamic ? [blocks.fixed, boundary, blocks.dynamic] : [blocks.fixed];
+}
+
+/**
  * Start a conversation.
  *
  *   settings         the resolved settings, as they are at this moment. Only
@@ -827,7 +844,10 @@ function conversationRoot(settings) {
  *                    approval policy has to be live: someone who tightens it
  *                    while a run is going has just told us something about the
  *                    next tool call, not about the next conversation
- *   systemPrompt     built fresh by the caller for this turn
+ *   systemPrompt     built by the caller as the query starts, and fixed
+ *                    for as long as it runs
+ *   systemPromptBlocks  the same prompt as `{ fixed, dynamic }`, when the
+ *                    caller has it that way; see `systemPromptOption`
  *   toolContext      a function returning the context tool handlers run with,
  *                    called per invocation so a tool always sees the session
  *                    that is in front of the user now, not when the
@@ -841,6 +861,7 @@ async function start({
     settings,
     getSettings = () => settings,
     systemPrompt,
+    systemPromptBlocks,
     toolContext,
     requestApproval,
     onEvent,
@@ -881,8 +902,10 @@ async function start({
 
     const root = conversationRoot(settings);
 
+    const prompt = systemPromptOption(systemPrompt, systemPromptBlocks, sdk.SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
+
     const options = {
-        ...(systemPrompt ? { systemPrompt } : {}),
+        ...(prompt.length ? { systemPrompt: prompt } : {}),
         // The agent's own MCP servers first and the app's tools last, so a
         // server that happens to share the name cannot shadow them. Bare:
         // own servers only, none of the app's tools.
@@ -2112,6 +2135,7 @@ function detect() {
 
 module.exports = {
     start,
+    systemPromptOption,
     title,
     listModels,
     detect,

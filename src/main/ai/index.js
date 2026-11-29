@@ -2095,6 +2095,10 @@ function startRuntime(conversation, current, lender) {
         getSettings: () => effectiveSettings(conversation),
         // Bare provider CLI: no Acestes prompt at all. Providers also skip the app tools (see bareProvider in settings).
         systemPrompt: current.bareProvider ? '' : prompt.build(context()),
+        // The same prompt in two blocks, for a runtime that caches the part
+        // every conversation shares apart from the part that moves (Claude
+        // Code). The others take the string above and ignore this.
+        systemPromptBlocks: current.bareProvider ? null : prompt.blocks(context()),
         toolContext: () => ({
             scope: conversation.scope,
             boundSessionId: conversation.boundSessionId,

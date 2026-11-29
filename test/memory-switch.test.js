@@ -71,6 +71,37 @@ async function main() {
         assert.ok(text.includes('## Memory'));
     });
 
+    await check('the two-block prompt keeps what moves out of the cached block', () => {
+        const base = { instructions: 'Be brief.', blockedCommands: ['shutdown now'] };
+        const one = prompt.blocks({ ...base, memory: '- (m-1) The user prefers vim', boundSessionId: 's-1', scope: 'session' });
+        const two = prompt.blocks({ ...base, memory: '- (m-2) The user prefers emacs', computerTarget: 'linux-1' });
+        // The same agent, whatever is open, pinned or remembered: one cached block.
+        assert.strictEqual(one.fixed, two.fixed);
+        assert.ok(one.fixed.startsWith(prompt.BASE));
+        assert.ok(one.fixed.includes('Be brief.') && one.fixed.includes('shutdown now'));
+        assert.ok(!one.fixed.includes('## Right now') && !one.fixed.includes('## What you remember'));
+        assert.ok(one.dynamic.includes('The user prefers vim'));
+        assert.ok(two.dynamic.includes('Spaceyard linux-1'));
+        // The open-session list goes with the message, not in the prompt.
+        assert.ok(!one.dynamic.includes('Open sessions') && !one.dynamic.includes('No sessions are open'));
+        assert.ok(one.dynamic.includes('<app-context>'));
+        // The string form still carries all of it, in the same order.
+        const whole = prompt.build({ ...base, memory: '- (m-1) The user prefers vim' });
+        assert.ok(whole.startsWith(one.fixed));
+        assert.ok(whole.indexOf('## Right now') < whole.indexOf('## What you remember'));
+        assert.ok(whole.includes('No sessions are open'));
+    });
+
+    await check('Claude Code takes the blocks with the boundary between them', () => {
+        const { systemPromptOption } = require(path.join(ROOT, 'ai', 'providers', 'claude-code'));
+        assert.deepStrictEqual(systemPromptOption('whole', { fixed: 'a', dynamic: 'b' }, '--'), ['a', '--', 'b']);
+        assert.deepStrictEqual(systemPromptOption('whole', { fixed: 'a', dynamic: '' }, '--'), ['a']);
+        // No blocks (a lent model's prompt), or an SDK with no boundary: the string.
+        assert.strictEqual(systemPromptOption('whole', null, '--'), 'whole');
+        assert.strictEqual(systemPromptOption('whole', { fixed: 'a', dynamic: 'b' }, undefined), 'whole');
+        assert.strictEqual(systemPromptOption('', null, '--'), '');
+    });
+
     await check('the prompt carries neither while off', () => {
         const text = prompt.build({ memory: '- (m-1) The user prefers vim', memoryOff: true });
         assert.ok(!text.includes('## What you remember'));

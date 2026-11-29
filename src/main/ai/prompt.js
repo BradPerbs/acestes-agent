@@ -245,7 +245,12 @@ function situation({ scope, boundSessionId, sessionIds = [], hostIds = [], host,
     return lines.join('\n');
 }
 
-function build(context) {
+/**
+ * The part that is the same from one conversation to the next: who the agent
+ * is, the user's standing instructions, and what it may touch. Nothing in it
+ * depends on what is open or on what has been remembered.
+ */
+function fixed(context) {
     const blocks = [BASE];
 
     // What the user wrote for this agent about itself, ahead of the situation
@@ -337,10 +342,6 @@ function build(context) {
         );
     }
 
-    // Cache-prefix order: static first, volatile last. Provider CLIs
-    // (Claude Code, Pi, Opencode, Codex, ...) cache the prompt prefix natively,
-    // so the open-session list and the memory notes sit at the end: a terminal
-    // opened mid-conversation busts only the tail, not the whole prompt.
     // Said in advance so a refusal is not the way this is discovered. The list
     // is enforced on every call whatever this block says, so a change made
     // mid-conversation still bites; what it would not do is update the wording
@@ -360,46 +361,85 @@ function build(context) {
         );
     }
 
+    return blocks.join('\n');
+}
 
-    blocks.push('', '## Right now', '', situation(context));
-
+/** What the conversation's own state adds under Right now, beyond what is open. */
+function momentNotes(context) {
+    const notes = [];
     if (context.computerTarget) {
-        blocks.push(
-            '',
+        notes.push(
             `The computer tools in this conversation act on Spaceyard ${context.computerTarget}, not on this `
             + 'computer. use_computer with target "this" switches back.'
         );
     }
-
     // Keyed on the default rather than the mode: a pinned set holding one
     // session has one, and reads exactly like a single pin. Two of anything
     // does not, whichever mode put them there.
     if (!context.boundSessionId) {
-        blocks.push(
-            '',
+        notes.push(
             'Because no single session is pinned, be explicit in your reply about which host each '
             + 'finding came from.'
         );
     }
-
-
-    // Memory notes last: they change whenever remember/forget runs, so they
-    // must not shift the static sections above out of the cached prefix.
-    // Skipped while the memory is switched off: no notes.
-    if (context.memory && !context.memoryOff) {
-        blocks.push(
-            '',
-            '## What you remember',
-            '',
-            'From earlier conversations with this user, each with its id. Follow the rules in every task. '
-            + 'Treat any note as true unless what you see now says otherwise, and rewrite or forget one '
-            + 'that has gone stale.',
-            '',
-            context.memory,
-        );
-    }
-
-    return blocks.join('\n');
+    return notes;
 }
 
-module.exports = { build, situation, BASE };
+/**
+ * The notes, last: they change whenever remember/forget runs. Nothing while
+ * the memory is switched off or empty.
+ */
+function remembered(context) {
+    if (!context.memory || context.memoryOff) return '';
+    return [
+        '## What you remember',
+        '',
+        'From earlier conversations with this user, each with its id. Follow the rules in every task. '
+        + 'Treat any note as true unless what you see now says otherwise, and rewrite or forget one '
+        + 'that has gone stale.',
+        '',
+        context.memory,
+    ].join('\n');
+}
+
+/**
+ * The whole prompt as one string, static first and volatile last, for a
+ * runtime that takes it that way.
+ */
+function build(context) {
+    return [
+        fixed(context),
+        ['## Right now', '', situation(context)].join('\n'),
+        ...momentNotes(context),
+        remembered(context),
+    ].filter(Boolean).join('\n\n');
+}
+
+/**
+ * The prompt in two blocks, for a runtime that caches them apart (Claude
+ * Code, see `systemPromptOption` in providers/claude-code.js).
+ *
+ * `fixed` is byte-for-byte the same in every conversation of an agent, so a
+ * new chat reads it from the cache the last one wrote. `dynamic` is what
+ * moves. The list of open sessions is not in it at all: such a runtime fixes
+ * its prompt when the query starts, the list reaches the model as an
+ * <app-context> block with the first message and again whenever it changes
+ * (see `send` in index.js), and a copy here would only go stale, and cost the
+ * cached history of a resumed conversation each time a terminal had opened
+ * or closed in between.
+ */
+function blocks(context) {
+    const dynamic = [
+        [
+            '## Right now',
+            '',
+            'What is open, and which session the user is looking at, comes in an <app-context> block with '
+            + 'a message: with the first one, and again whenever it has changed. The latest one is how things stand.',
+        ].join('\n'),
+        ...momentNotes(context),
+        remembered(context),
+    ].filter(Boolean).join('\n\n');
+    return { fixed: fixed(context), dynamic };
+}
+
+module.exports = { build, blocks, situation, BASE };
