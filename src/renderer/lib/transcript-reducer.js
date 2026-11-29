@@ -74,6 +74,10 @@ function turnRate(event, startAt) {
     // and carry no second figure.
     const wallMs = Number(event.wallMs);
     if (wallMs > ms) rate.wall = Math.round((wallMs / 1000) * 10) / 10;
+    // The wait for first tokens, kept out of the rate, when it could be
+    // told apart from the writing. See turn-rate.js.
+    const firstTokenMs = Number(event.firstTokenMs);
+    if (firstTokenMs > 0) rate.firstToken = Math.round((firstTokenMs / 1000) * 10) / 10;
     return rate;
 }
 

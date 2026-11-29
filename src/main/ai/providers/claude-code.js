@@ -1179,6 +1179,7 @@ function contextWindowOf(modelUsage, model = '') {
 function createContextMeter(onEvent) {
     let used = 0;
     let cached = 0;
+    let prompt = 0;
     let model = '';
     const windows = new Map();
     let last = '';
@@ -1193,7 +1194,9 @@ function createContextMeter(onEvent) {
             type: 'context', used, limit, percent: Math.round((used / limit) * 100), model,
             // Cache-read tokens behind this reading, when reported: the
             // composer's tooltip shows the hit rate from it.
-            ...(cached > 0 ? { cached } : {}),
+            // `prompt` is what went in, cached or not, which is what the
+            // hit rate divides by: the reply's own tokens are no hit or miss.
+            ...(cached > 0 ? { cached, prompt } : {}),
         });
     };
 
@@ -1204,6 +1207,7 @@ function createContextMeter(onEvent) {
                 if (tokens > 0) {
                     used = tokens;
                     cached = Number(message.message.usage.cache_read_input_tokens) || 0;
+                    prompt = Math.max(0, tokens - (Number(message.message.usage.output_tokens) || 0));
                     model = message.message.model || model;
                     report();
                 }

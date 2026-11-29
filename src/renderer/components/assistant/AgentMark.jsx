@@ -147,6 +147,12 @@ const LOOK = { yaw: 60, pitch: 12, level: 8, reachX: 420, reachY: 320 };
 const SWAY = { yaw: 2.5, pitch: 1.2 };
 /** How long it takes to catch up with where it is looking, in seconds. */
 const LAG = 0.25;
+/**
+ * Frames a second: enough to follow the pointer smoothly, and fewer for the
+ * slow drift alone. Without it a mark redraws at the display's own rate, 120
+ * or 144 times a second on some, for as long as it is on screen.
+ */
+const FPS = { looking: 60, drifting: 30 };
 /** Every angle a live mark can reach, sampled, which its frame is sized to hold. */
 const RANGE = (() => {
     const angles = [[REST.yaw, REST.pitch]];
@@ -176,6 +182,7 @@ function LiveMark({ size, helmet, crest, paper, ratio, tint, wrapperProps, child
         let colour = getComputedStyle(wrapper.current).color;
         let yaw = REST.yaw, pitch = REST.pitch;
         let last = performance.now();
+        let moving = false;
         let frame = 0;
         let onScreen = true;
         // A frame can still come once the mark is gone: React lets go of the
@@ -186,6 +193,10 @@ function LiveMark({ size, helmet, crest, paper, ratio, tint, wrapperProps, child
         const tick = (now) => {
             frame = 0;
             if (!alive || !onScreen || !wrapper.current) return;
+            frame = requestAnimationFrame(tick);
+            // Still turning to (or back from) the pointer counts as looking.
+            const fps = pointer.inside || moving ? FPS.looking : FPS.drifting;
+            if (now - last < 1000 / fps - 2) return;
             const dt = Math.min(0.1, (now - last) / 1000);
             last = now;
             let targetYaw = REST.yaw, targetPitch = REST.pitch;
@@ -200,8 +211,8 @@ function LiveMark({ size, helmet, crest, paper, ratio, tint, wrapperProps, child
             const k = 1 - Math.exp(-dt / LAG);
             yaw += (targetYaw - yaw) * k;
             pitch += (targetPitch - pitch) * k;
+            moving = Math.abs(targetYaw - yaw) > 1 || Math.abs(targetPitch - pitch) > 1;
             drawHelmet(node, { helmet, crest, size, canvasSize, yaw, pitch, range: RANGE, line: colour, paper });
-            frame = requestAnimationFrame(tick);
         };
 
         // Only while it can be seen: a mark in a tab that is not showing

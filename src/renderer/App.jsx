@@ -19,6 +19,8 @@ import useConversationTabs, { readStoredConversationTabs } from './hooks/useConv
 import useConversationSplit, { MAX_CONVERSATION_PANES, SPLIT_SESSION_HEADER } from './hooks/useConversationSplit';
 import { useAgents } from './hooks/useAgents';
 import { useConversationList } from './hooks/useConversationList';
+import { useSidebarConversations } from './hooks/useSidebarConversations';
+import ProjectPanel from './components/project/ProjectPanel';
 import AgentDialog from './components/AgentDialog';
 import { INVENTORY_PAGES } from './components/InventoryTabs';
 import { agentLook, nextAgentLook } from './lib/agent-look';
@@ -73,6 +75,7 @@ const TAB_GROUPS_KEY = 'session.tabGroups';
 // Whether the sidebar has been put away beside pages. Kept across launches,
 // since hiding it is a way of working rather than a moment's tidying.
 const SIDEBAR_HIDDEN_KEY = 'sidebar.hidden';
+const PROJECT_PANEL_KEY = 'projectPanel.open';
 
 // A terminal takes the width, so the sidebar shuts beside one by itself.
 const takesTheWidth = (tab) => tab?.type === 'terminal' || tab?.type === 'launcher';
@@ -230,6 +233,14 @@ function App() {
         localStorage.setItem(SIDEBAR_HIDDEN_KEY, String(sidebarHidden));
     }, [sidebarHidden]);
 
+    /** The project panel on the right (to-do list and Git changes), open or not. Kept. */
+    const [projectPanelOpen, setProjectPanelOpen] = useState(() => localStorage.getItem(PROJECT_PANEL_KEY) === 'true');
+    useEffect(() => {
+        localStorage.setItem(PROJECT_PANEL_KEY, String(projectPanelOpen));
+    }, [projectPanelOpen]);
+    const toggleProjectPanel = useCallback(() => setProjectPanelOpen(open => !open), []);
+    const closeProjectPanel = useCallback(() => setProjectPanelOpen(false), []);
+
     useEffect(() => {
         setSidebarPeekTabId(null);
     }, [activeTabId]);
@@ -318,7 +329,18 @@ function App() {
         save: saveAgent,
         remove: removeAgent,
     } = useAgents();
-    const { conversations, refresh: refreshConversations } = useConversationList(activeAgentId);
+    // The whole history, for the Conversations page, read only while it is
+    // open; the sidebar has its own recent list, with older ones on demand.
+    const { conversations, refresh: refreshConversationPage } = useConversationList(activeAgentId, {
+        enabled: activeNav === 'conversations',
+    });
+    const sidebarConversations = useSidebarConversations(activeAgentId);
+    const { reload: reloadSidebarConversations } = sidebarConversations;
+    /** After a pin, a delete or a restore: both lists, the sidebar's older part from the top. */
+    const refreshConversations = useCallback(() => {
+        refreshConversationPage();
+        reloadSidebarConversations();
+    }, [refreshConversationPage, reloadSidebarConversations]);
 
     /**
      * A conversation nobody has said anything in yet is a new chat to whoever
@@ -369,6 +391,20 @@ function App() {
         if (agents.some(agent => agent.id === frontAgentId)) selectAgent(frontAgentId);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTabId, frontAgentId, agentsLoaded]);
+
+    /**
+     * An empty chat moved to another agent from its header. Kept as that
+     * agent's (it was asked for), which also has the effect above select it,
+     * so the sidebar shows the project the chat now belongs to. Refused once
+     * the chat has a conversation: that already lives under its agent in main.
+     */
+    const changeTabAgent = useCallback((tabId, agentId) => {
+        setTabs(previous => previous.map(tab => (
+            tab.id === tabId && tab.type === 'conversation' && !tab.conversationId
+                ? { ...tab, agentId, keepAgent: true }
+                : tab
+        )));
+    }, []);
 
     /** Keep a conversation at the top of the lists, or let it go. */
     const pinConversation = useCallback(async (conversationId, pinned) => {
@@ -2281,6 +2317,8 @@ function App() {
                     onNewSession={handleNewTab}
                     sidebarOpen={!sidebarCollapsed}
                     onToggleSidebar={toggleSidebar}
+                    projectPanelOpen={projectPanelOpen}
+                    onToggleProjectPanel={toggleProjectPanel}
                 />
             )}
 
@@ -2299,7 +2337,7 @@ function App() {
                         ? 'conversations'
                         : (INVENTORY_PAGES.includes(activeNav) ? 'inventory' : activeNav)}
                     onNavChange={handleNavChange}
-                    conversations={conversations}
+                    conversationList={sidebarConversations}
                     activeConversationId={activeTab?.type === 'conversation' ? activeTab.conversationId : ''}
                     finishedConversationIds={finishedConversationIds}
                     onOpenConversation={handleOpenConversation}
@@ -2448,6 +2486,8 @@ function App() {
                                                 activeSessionId={activeSessionId}
                                                 agentId={tab.agentId || activeAgentId}
                                                 agentLook={lookFor(tab.agentId)}
+                                                agents={agents}
+                                                onChangeAgent={(id) => changeTabAgent(tab.id, id)}
                                                 scopeProps={scopePropsFor(tab)}
                                                 onConversationChange={(id) => setConversation(tab.id, id)}
                                                 onStatus={reportConversationStatus}
@@ -2476,6 +2516,8 @@ function App() {
                                             activeSessionId={activeSessionId}
                                             activeAgentId={activeAgentId}
                                             lookFor={lookFor}
+                                            agents={agents}
+                                            onChangeTabAgent={changeTabAgent}
                                             scopePropsFor={scopePropsFor}
                                             setConversation={setConversation}
                                             reportConversationStatus={reportConversationStatus}
@@ -2522,6 +2564,8 @@ function App() {
                                     activeSessionId={activeSessionId}
                                     agentId={tab.agentId || activeAgentId}
                                     agentLook={lookFor(tab.agentId)}
+                                    agents={agents}
+                                    onChangeAgent={(id) => changeTabAgent(tab.id, id)}
                                     scopeProps={scopePropsFor(tab)}
                                     onConversationChange={(id) => setConversation(tab.id, id)}
                                     onStatus={reportConversationStatus}
@@ -2654,6 +2698,16 @@ function App() {
                     })}
                 </main>
 
+                {/* The project's to-do list and Git changes, on the right.
+                    The selected project's, so it follows the chat in front. */}
+                {projectPanelOpen && activeAgentId && (
+                    <ProjectPanel
+                        agentId={activeAgentId}
+                        projectName={activeAgent?.name || ''}
+                        onClose={closeProjectPanel}
+                        onOpenSettings={() => handleOpenAssistantSettings('sandbox', activeAgentId)}
+                    />
+                )}
             </div>
 
             {/* The plan limits of the agents in use and what the app itself

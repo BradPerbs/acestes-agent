@@ -456,7 +456,9 @@ function contextReading({ usage, messages, overheadChars = 0, window = 0, listed
         percent: window ? Math.round((used / window) * 100) : null,
         model,
         modelLimit: listed || 0,
-        ...(cached > 0 ? { cached } : {}),
+        // What went in, for the cache hit rate: cached over the prompt, not
+        // over the prompt plus the reply.
+        ...(cached > 0 ? { cached, prompt } : {}),
         ...(reported ? {} : { estimated: true }),
     };
 }
@@ -753,6 +755,10 @@ async function start({
             turnUsage.prompt_tokens += Number(usage.prompt_tokens) || 0;
             turnUsage.completion_tokens += Number(usage.completion_tokens) || 0;
             turnUsage.total_tokens += Number(usage.total_tokens) || 0;
+            // Reasoning the server counted but may not have streamed: the
+            // answer rate must not time from the first visible token then.
+            const reasoning = Number(usage.completion_tokens_details?.reasoning_tokens) || 0;
+            if (reasoning > 0) turnUsage.reasoning_tokens = (turnUsage.reasoning_tokens || 0) + reasoning;
         };
 
         for (let step = 0; step < limit; step += 1) {

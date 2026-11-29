@@ -430,7 +430,6 @@ export default function ModelMenu({ settings, catalogs, providers, loading, onRe
     const stops = useMemo(() => effortStops(model), [model]);
     const shown = nearestEffort(stops, settings.effort);
     const effort = stops.find(option => option.value === shown);
-    const marked = (providers?.length || 0) > 1;
 
     useEffect(() => {
         if (!open) return undefined;
@@ -490,11 +489,11 @@ export default function ModelMenu({ settings, catalogs, providers, loading, onRe
                         : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/[0.06] '
                             + 'hover:text-gray-700 dark:hover:text-gray-200'}`}
             >
-                {/* Which agent as well as which model, once there is more than
-                    one it could be: two of them can offer a model called
-                    `sonnet`, and the name alone would not say whose plan the
-                    next question spends. */}
-                {marked && (
+                {/* Which agent as well as which model, always: with several on,
+                    two of them can offer a model called `sonnet`; with one,
+                    the mark still says at a glance whose plan the next
+                    question spends. Nothing is drawn for an agent with no mark. */}
+                {(model?.provider || settings.provider) && (
                     <span className="shrink-0 flex items-center">
                         <ProviderMark provider={model?.provider || settings.provider} size={13} />
                     </span>

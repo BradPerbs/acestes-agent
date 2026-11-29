@@ -4853,6 +4853,59 @@ function list({ agentId = '' } = {}) {
         .sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.updatedAt - a.updatedAt));
 }
 
+/** One agent's conversations that have been spoken into, undescribed. */
+function spokenOf(agentId) {
+    hydrate();
+    return [...conversations.values()]
+        .filter(conversation => !agentId || conversation.agentId === agentId)
+        .filter(archive.hasContent);
+}
+
+/** Newest first, ties broken by id so a cursor is never ambiguous. */
+function newestFirst(a, b) {
+    return (b.updatedAt - a.updatedAt) || String(b.id).localeCompare(String(a.id));
+}
+
+/**
+ * The sidebar's list: the pinned ones, whatever their age, then everything
+ * touched since `since`, newest first, plus how many older ones there are.
+ * The older ones are not described or sent: the sidebar asks for them in
+ * chunks with `listOlder`, and only when its "Older" section is opened.
+ */
+function listRecent({ agentId = '', since = 0 } = {}) {
+    const all = spokenOf(agentId);
+    const pinned = all.filter(conversation => conversation.pinned).sort(newestFirst);
+    const recent = all.filter(conversation => !conversation.pinned && conversation.updatedAt >= since).sort(newestFirst);
+    const older = all.reduce((count, conversation) => (
+        !conversation.pinned && conversation.updatedAt < since ? count + 1 : count
+    ), 0);
+    return { items: [...pinned, ...recent].map(describe), older };
+}
+
+/**
+ * One chunk of the conversations older than `since`, pinned ones aside (they
+ * are always in `listRecent`), newest first. `cursor` is the last row of the
+ * chunk before, as `{ updatedAt, conversationId }`; `next` is the cursor for
+ * the chunk after this, or null at the end. A cursor rather than an offset,
+ * so a chat moving into the recent list does not shift the next chunk by one.
+ */
+function listOlder({ agentId = '', since = 0, cursor = null, limit = 30 } = {}) {
+    const size = Math.max(1, Math.min(200, Number(limit) || 30));
+    const after = cursor && Number.isFinite(Number(cursor.updatedAt))
+        ? { updatedAt: Number(cursor.updatedAt), id: String(cursor.conversationId || '') }
+        : null;
+    const older = spokenOf(agentId)
+        .filter(conversation => !conversation.pinned && conversation.updatedAt < since)
+        .filter(conversation => !after || newestFirst(after, conversation) < 0)
+        .sort(newestFirst);
+    const items = older.slice(0, size).map(describe);
+    const last = items[items.length - 1];
+    return {
+        items,
+        next: older.length > size && last ? { updatedAt: last.updatedAt, conversationId: last.conversationId } : null,
+    };
+}
+
 /** One row of `list`, for one conversation. */
 function describe(conversation) {
     const summary = archive.summaryOf(conversation);
@@ -5319,6 +5372,8 @@ module.exports = {
     revertTurn,
     branch,
     list,
+    listRecent,
+    listOlder,
     search,
     pin,
     reassign,

@@ -29,9 +29,9 @@ const STEP = `w-5 h-5 shrink-0 flex items-center justify-center rounded-md trans
  * The agent a prompt goes to, as a chip with a list under it.
  *
  * Portalled to the body and placed from the chip's rectangle, so Home's
- * scroller cannot clip it.
+ * scroller cannot clip it. Also the project chip on an empty chat's header.
  */
-function AgentPicker({ agents, target, onPick }) {
+export function AgentPicker({ agents, target, onPick }) {
     const t = useT();
     const [open, setOpen] = useState(false);
     const [position, setPosition] = useState(null);

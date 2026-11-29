@@ -4,6 +4,7 @@ import AgentMark from './AgentMark';
 import ConversationPaneSwitcher from './ConversationPaneSwitcher';
 import ConversationFind from './ConversationFind';
 import ScopeMenu from './ScopeMenu';
+import { AgentPicker } from '../home/OctopusBar';
 import LocalTerminalPanel from './LocalTerminalPanel';
 import useLocalTerminals from '../../hooks/useLocalTerminals';
 import AssistantConversation, { HAIRLINE, HeaderButton } from './AssistantConversation';
@@ -275,6 +276,13 @@ function ConversationView({
     /** Whose conversation this is, for the one it starts, and its colour. */
     agentId = '',
     agentLook = null,
+    /**
+     * Every agent, and how to move this chat to another one. Offered only
+     * while the chat is empty: the conversation is made under the tab's
+     * agent on the first message, and after that it is that agent's.
+     */
+    agents = null,
+    onChangeAgent,
     /** The scope selector's props, minus the scope itself. See useConversationTabs. */
     scopeProps,
     onConversationChange,
@@ -303,6 +311,10 @@ function ConversationView({
 }) {
     const t = useT();
     const title = tab.customTitle || status?.title || t('assistant.newConversation');
+    // Nothing sent and nothing on its way (a launch is a first message being
+    // sent for it), so the chat can still belong to anyone.
+    const canChangeAgent = Boolean(onChangeAgent) && (agents?.length || 0) > 1
+        && !tab.conversationId && !tab.launch && !status?.busy;
 
     // A mirror of a conversation running on another of the user's computers:
     // the header says which, in place of the scope, which is that one's.
@@ -399,6 +411,16 @@ function ConversationView({
                         <span className="text-xs font-semibold text-gray-900 dark:text-white truncate">
                             {title}
                         </span>
+                    </div>
+                )}
+
+                {canChangeAgent && (
+                    <div className="shrink-0 flex items-center">
+                        <AgentPicker
+                            agents={agents}
+                            target={agents.find(agent => agent.id === agentId) || agentLook}
+                            onPick={(id) => { if (id !== agentId) onChangeAgent(id); }}
+                        />
                     </div>
                 )}
 

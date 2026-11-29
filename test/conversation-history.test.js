@@ -448,6 +448,32 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
         assert.strictEqual(assistant.list({ agentId: owner }).length, 40);
     });
 
+    await checkAsync('the sidebar\'s list: pinned and the last days, and a count of the rest', async () => {
+        // Touched 0..39 days ago; #39 pinned. Since the start of 7 days ago:
+        // #0..#7 are recent (#7 is inside the cut-off by part of a day).
+        const since = Date.now() - 7.5 * DAY;
+        const answer = assistant.listRecent({ agentId: owner, since });
+        const ids = answer.items.map(row => row.conversationId);
+        assert.strictEqual(ids[0], 'conv-a-39', 'the pinned one first, whatever its age');
+        assert.deepStrictEqual(ids.slice(1), Array.from({ length: 8 }, (_, index) => `conv-a-${index}`));
+        assert.strictEqual(answer.older, 31, 'the older ones are counted, not sent');
+    });
+
+    await checkAsync('older ones come in chunks, by cursor, with no overlap and no pinned', async () => {
+        const since = Date.now() - 7.5 * DAY;
+        const seen = [];
+        let cursor = null;
+        let chunks = 0;
+        do {
+            const page = assistant.listOlder({ agentId: owner, since, cursor, limit: 10 });
+            seen.push(...page.items.map(row => row.conversationId));
+            cursor = page.next;
+            chunks += 1;
+        } while (cursor && chunks < 10);
+        assert.strictEqual(chunks, 4, '31 rows at 10 a chunk');
+        assert.deepStrictEqual(seen, Array.from({ length: 31 }, (_, index) => `conv-a-${index + 8}`));
+    });
+
     await checkAsync('forever is the default, and keeps everything', async () => {
         assert.strictEqual(assistant.settings.get().historyDays, 0);
         assert.strictEqual(assistant.sweepHistory(), 0);

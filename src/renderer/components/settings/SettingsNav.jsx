@@ -74,6 +74,7 @@ const FOCUS_CATEGORY = {
     accounts: 'assistant',
     devices: 'devices',
     voice: 'voice',
+    sandbox: 'permissions',
 };
 
 export const categoryForFocus = (focus) => FOCUS_CATEGORY[focus] || 'assistant';

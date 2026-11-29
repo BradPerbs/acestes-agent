@@ -47,6 +47,20 @@ function toneOf(percent) {
     return 'text-gray-500 dark:text-gray-400';
 }
 
+/**
+ * The cache hit rate behind a reading, as a whole percent, or null.
+ *
+ * Cache reads over what went in (`prompt`, when the runtime says it): the
+ * reply's own tokens are neither a hit nor a miss. A reading from before
+ * `prompt` was carried divides by the whole reading, as it always did.
+ */
+export function cacheHitRate(context) {
+    const cached = Number(context?.cached) || 0;
+    const base = Number(context?.prompt) || Number(context?.used) || 0;
+    if (!(cached > 0) || !(base > 0)) return null;
+    return Math.max(0, Math.min(100, Math.round((cached / base) * 100)));
+}
+
 function Row({ name, value }) {
     return (
         <span className="flex items-center justify-between gap-4 tabular-nums">
@@ -56,7 +70,7 @@ function Row({ name, value }) {
     );
 }
 
-export default function ContextRing({ context: reading, provider, windowPick = 0, onPickWindow }) {
+export default function ContextRing({ context: reading, provider, windowPick = 0, onPickWindow, showPercent = false }) {
     const t = useT();
     // A reading from another runtime than the one now answering describes a
     // model that is no longer in the conversation. With nothing to pick it is
@@ -87,7 +101,7 @@ export default function ContextRing({ context: reading, provider, windowPick = 0
     // Cache-read tokens behind the reading, when the runtime reports them:
     // hits over what went in, as tokens and as a share of the reading.
     const cached = !empty && Number(context.cached) > 0 ? Number(context.cached) : 0;
-    const hitRate = cached > 0 && context.used > 0 ? Math.max(0, Math.min(100, Math.round((cached / context.used) * 100))) : null;
+    const hitRate = cached > 0 ? cacheHitRate(context) : null;
     const spoken = empty
         ? t('assistant.context.empty')
         : percent === null
@@ -142,15 +156,26 @@ export default function ContextRing({ context: reading, provider, windowPick = 0
         </svg>
     );
 
+    // On the stats line the ring says its figure beside it, as text.
+    const face = showPercent ? (
+        <>
+            {ring}
+            <span className="tabular-nums">{percent === null ? '—' : `${percent}%`}</span>
+        </>
+    ) : ring;
+    const box = showPercent
+        ? 'h-6 px-1.5 gap-1.5 text-[11px] font-medium'
+        : 'w-7 h-7 justify-center';
+
     if (!onPickWindow) {
         return (
             <Tooltip label={label} placement="top">
                 <span
                     role="img"
                     aria-label={spoken}
-                    className={`w-7 h-7 shrink-0 flex items-center justify-center ${toneOf(percent ?? 0)}`}
+                    className={`${box} shrink-0 flex items-center ${toneOf(percent ?? 0)}`}
                 >
-                    {ring}
+                    {face}
                 </span>
             </Tooltip>
         );
@@ -191,13 +216,13 @@ export default function ContextRing({ context: reading, provider, windowPick = 0
                         aria-expanded={open}
                         aria-label={`${spoken}. ${t('assistant.context.size')}: ${sizeName}`}
                         onClick={toggle}
-                        className={`w-7 h-7 shrink-0 flex items-center justify-center rounded-xl transition-colors
+                        className={`${box} shrink-0 flex items-center rounded-xl transition-colors
                             outline-none focus-visible:ring-2
                             focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
                             ${open ? 'bg-gray-100 dark:bg-white/[0.08]' : 'hover:bg-gray-100 dark:hover:bg-white/[0.06]'}
                             ${toneOf(percent ?? 0)}`}
                     >
-                        {ring}
+                        {face}
                     </button>
                 </Tooltip>
             )}

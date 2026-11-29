@@ -636,6 +636,11 @@ contextBridge.exposeInMainWorld('api', {
             ipcRenderer.invoke('ai-conversation-start', { scope, sessionId, sessionIds, hostIds, agentId }),
         // `{ agentId }` narrows the list to one agent's conversations.
         list: (filter) => ipcRenderer.invoke('ai-conversation-list', filter || {}),
+        // The sidebar's: pinned and recent ones, `{ agentId, since }`, with a
+        // count of older ones; then older ones in chunks,
+        // `{ agentId, since, cursor, limit }`. See listRecent/listOlder.
+        listRecent: (filter) => ipcRenderer.invoke('ai-conversation-recent', filter || {}),
+        listOlder: (filter) => ipcRenderer.invoke('ai-conversation-older', filter || {}),
         // By what was said: `{ agentId, query, limit, openIds }`. See ai/search.js.
         search: (filter) => ipcRenderer.invoke('ai-conversation-search', filter || {}),
         history: (conversationId) => ipcRenderer.invoke('ai-conversation-history', conversationId),
@@ -970,6 +975,22 @@ contextBridge.exposeInMainWorld('api', {
      * The agents: whose the conversations, the inventory and the settings
      * are. Every mutation answers with the whole list and the selection.
      */
+    // A project's to-do list. Each call answers with the whole list.
+    todos: {
+        list: (agentId) => ipcRenderer.invoke('todos-list', agentId),
+        add: (agentId, text) => ipcRenderer.invoke('todos-add', { agentId, text }),
+        update: (agentId, id, patch) => ipcRenderer.invoke('todos-update', { agentId, id, patch }),
+        remove: (agentId, id) => ipcRenderer.invoke('todos-remove', { agentId, id }),
+        clearDone: (agentId) => ipcRenderer.invoke('todos-clear-done', agentId),
+    },
+    // Git in a project's folders: see main/git.js.
+    git: {
+        repos: (agentId) => ipcRenderer.invoke('git-repos', agentId),
+        status: (agentId, repo) => ipcRenderer.invoke('git-status', { agentId, repo }),
+        diff: (agentId, repo, path, untracked) => ipcRenderer.invoke('git-diff', { agentId, repo, path, untracked }),
+        commit: (agentId, repo, message, paths) => ipcRenderer.invoke('git-commit', { agentId, repo, message, paths }),
+        push: (agentId, repo) => ipcRenderer.invoke('git-push', { agentId, repo }),
+    },
     agents: {
         list: () => ipcRenderer.invoke('agents-list'),
         select: (id) => ipcRenderer.invoke('agents-select', id),

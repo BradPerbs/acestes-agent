@@ -750,7 +750,9 @@ function usageTokens(usage) {
     const fields = input + output;
     const withCache = fields + cached + written;
     const inputHoldsCache = total > 0 && cached + written > 0 && fields >= total;
-    return { used: inputHoldsCache ? Math.max(fields, total) : Math.max(withCache, total), cached };
+    const used = inputHoldsCache ? Math.max(fields, total) : Math.max(withCache, total);
+    // What went in, cached or not: the cache hit rate's denominator.
+    return { used, cached, prompt: Math.max(0, used - output) };
 }
 
 /**
@@ -790,7 +792,7 @@ function createTranslator(onEvent, { model = '', contextLimit = () => 0 } = {}) 
      * guessed window would be worse than none.
      */
     const reportContext = (reading) => {
-        const { used, cached } = usageTokens(reading);
+        const { used, cached, prompt } = usageTokens(reading);
         if (used <= 0) return;
         const limit = Number(contextLimit(model)) || 0;
         if (limit <= 0) return;
@@ -804,9 +806,9 @@ function createTranslator(onEvent, { model = '', contextLimit = () => 0 } = {}) 
             limit,
             percent: Math.round((used / limit) * 100),
             model,
-            // Cache-read tokens behind this reading, when reported: the
-            // composer's tooltip shows the hit rate from it.
-            ...(cached > 0 ? { cached } : {}),
+            // Cache-read tokens behind this reading, when reported, and what
+            // went in: the hit rate is the one over the other.
+            ...(cached > 0 ? { cached, prompt } : {}),
         });
     };
 

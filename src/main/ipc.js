@@ -35,6 +35,8 @@ const startup = require('./startup');
 const failover = require('./failover');
 const resources = require('./resources');
 const agents = require('./agents');
+const todos = require('./todos');
+const git = require('./git');
 const workspaceFiles = require('./ai/workspace-files');
 const memory = require('./ai/memory');
 const assistantSettings = require('./ai/settings');
@@ -1696,6 +1698,8 @@ function register(getWindow) {
     // Every window: a detached chat's menu shows the star too.
     assistant.startModel.onChange(held => broadcast('ai-start-model', held));
     handle('ai-conversation-list', (event, filter) => assistant.list(filter || {}));
+    handle('ai-conversation-recent', (event, filter) => assistant.listRecent(filter || {}));
+    handle('ai-conversation-older', (event, filter) => assistant.listOlder(filter || {}));
     handle('ai-conversation-history', (event, conversationId) => assistant.history(conversationId));
     handle('ai-conversation-park', (event, conversationId) => assistant.park(conversationId));
     handle('ai-conversation-warm', (event, conversationId) => assistant.warm(String(conversationId || '')));
@@ -2096,9 +2100,35 @@ function register(getWindow) {
             // Its container and workspace go with it. Best effort: Docker may
             // not be running, and an orphan container is a `docker rm` away.
             container.remove(gone).catch(() => {});
+            // Its to-do list too: no project left to show it.
+            todos.forget(gone);
         }
         return result;
     });
+
+    // The project panel: each project's to-do list, and git in its folders.
+    // Every git call names the project, and git.js refuses a repository
+    // that is not one of that project's folders.
+    handle('todos-list', (event, agentId) => todos.list(agentId));
+    handle('todos-add', (event, { agentId, text } = {}) => todos.add(agentId, text));
+    handle('todos-update', (event, { agentId, id, patch } = {}) => todos.update(agentId, id, patch || {}));
+    handle('todos-remove', (event, { agentId, id } = {}) => todos.remove(agentId, id));
+    handle('todos-clear-done', (event, agentId) => todos.clearDone(agentId));
+
+    const gitAgent = (agentId) => {
+        const agent = agents.get(String(agentId || ''));
+        if (!agent) throw new Error('No such project.');
+        return agent;
+    };
+    handle('git-repos', (event, agentId) => git.repos(gitAgent(agentId)));
+    handle('git-status', (event, { agentId, repo } = {}) => git.status(gitAgent(agentId), repo));
+    handle('git-diff', (event, { agentId, repo, path: file, untracked } = {}) => (
+        git.diff(gitAgent(agentId), repo, file, { untracked: Boolean(untracked) })
+    ));
+    handle('git-commit', (event, { agentId, repo, message, paths } = {}) => (
+        git.commit(gitAgent(agentId), repo, { message, paths })
+    ));
+    handle('git-push', (event, { agentId, repo } = {}) => git.push(gitAgent(agentId), repo));
 
     /* ---------------- Sandbox ---------------- */
 

@@ -427,12 +427,12 @@ async function run() {
 
     assert.deepStrictEqual(
         provider.usageTokens({ input_tokens: 100, output_tokens: 10 }),
-        { used: 110, cached: 0 },
+        { used: 110, cached: 0, prompt: 100 },
         'the fields as stated'
     );
     assert.deepStrictEqual(
         provider.usageTokens({ input_tokens: 11256, output_tokens: 111, total_tokens: 28647 }),
-        { used: 28647, cached: 0 },
+        { used: 28647, cached: 0, prompt: 28536 },
         'the total wins when it counts more'
     );
     assert.deepStrictEqual(
@@ -442,7 +442,7 @@ async function run() {
             cache_read_input_tokens: 45000,
             cache_creation_input_tokens: 1000,
         }),
-        { used: 90009, cached: 45000 },
+        { used: 90009, cached: 45000, prompt: 86000 },
         'one call is its uncached input, both cache buckets, and its output'
     );
     assert.deepStrictEqual(
@@ -452,7 +452,7 @@ async function run() {
             totalTokens: 1315873,
             cachedReadTokens: 1246976,
         }),
-        { used: 1315873, cached: 1246976 },
+        { used: 1315873, cached: 1246976, prompt: 1304292 },
         'a reading whose input already holds the cache is not charged for it twice'
     );
 
@@ -505,7 +505,7 @@ async function run() {
     );
     assert.deepStrictEqual(
         provider.usageTokens({ type: 'usage', costUsd: 0.02 }),
-        { used: 0, cached: 0 },
+        { used: 0, cached: 0, prompt: 0 },
         'a cost-only line reads as nothing'
     );
 

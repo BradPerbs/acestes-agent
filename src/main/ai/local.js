@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { spawn, spawnSync } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const sandboxModule = require('./sandbox');
 const container = require('./container');
 
@@ -286,7 +286,9 @@ const SKIP_DIRS = new Set(['.git', 'node_modules', '.hg', '.svn', '__pycache__',
  * search(), so fixing it here fixes all of them.
  *
  * Order: rg (ripgrep, parallel, gitignore-aware) -> grep -> Node walk.
- * rg/grep run via spawnSync so one tool call is one subprocess, not N reads.
+ * rg/grep run as one subprocess per root, so one tool call is not N reads.
+ * Never synchronously: this is the main process, and a search of a big
+ * folder would hold every window still until it came back.
  * Context lines (-C) are parsed so one search returns definition + callers +
  * surrounding code, avoiding N follow-up reads (the LLM round-trip killer).
  */
@@ -294,25 +296,44 @@ const SKIP_DIRS = new Set(['.git', 'node_modules', '.hg', '.svn', '__pycache__',
 let rgAvailable = null;
 let grepAvailable = null;
 
-const hasRg = () => {
+/**
+ * Run a binary without holding the main process: `{ stdout, status, error }`.
+ * `error` is set only when it could not be run to the end (not found, timed
+ * out, too much output); a non-zero exit is a `status`, as with spawnSync.
+ */
+function runNative(bin, args, { timeout, maxBuffer } = {}) {
+    return new Promise((resolve) => {
+        let child;
+        try {
+            child = execFile(bin, args, { timeout, maxBuffer, encoding: 'utf8', windowsHide: true }, (error, stdout) => {
+                const exited = error && typeof error.code === 'number';
+                resolve({
+                    stdout: stdout || '',
+                    status: error ? (exited ? error.code : null) : 0,
+                    error: error && !exited ? error : undefined,
+                });
+            });
+        } catch (error) {
+            resolve({ stdout: '', status: null, error });
+            return;
+        }
+        // Nothing is coming: a tool that reads its input must not wait for it.
+        child.stdin?.on('error', () => {});
+        child.stdin?.end();
+    });
+}
+
+const hasRg = async () => {
     if (rgAvailable !== null) return rgAvailable;
-    try {
-        const result = spawnSync('rg', ['--version'], { timeout: 3000, stdio: 'ignore' });
-        rgAvailable = result.status === 0;
-    } catch {
-        rgAvailable = false;
-    }
+    const result = await runNative('rg', ['--version'], { timeout: 3000 });
+    rgAvailable = result.status === 0;
     return rgAvailable;
 };
-const hasGrep = () => {
+const hasGrep = async () => {
     if (grepAvailable !== null) return grepAvailable;
-    try {
-        const result = spawnSync('grep', ['--version'], { timeout: 3000, stdio: 'ignore' });
-        // BSD grep exits 0 too; busybox may not have --version but still works.
-        grepAvailable = result.status === 0 || result.error === undefined;
-    } catch {
-        grepAvailable = false;
-    }
+    const result = await runNative('grep', ['--version'], { timeout: 3000 });
+    // BSD grep exits 0 too; busybox may not have --version but still works.
+    grepAvailable = result.status === 0 || result.error === undefined;
     return grepAvailable;
 };
 
@@ -366,11 +387,11 @@ function parseNativeWithContext(stdout, cap) {
 /**
  * One subprocess per root with rg (preferred) or grep. Returns null when
  * neither binary is usable so the caller falls through to the Node walk.
- * Synchronous via spawnSync: 15-30ms on a ~800-file tree vs seconds in Node.
+ * 15-30ms on a ~800-file tree vs seconds in Node, and off the main thread.
  */
-function tryNativeSearch({ roots, needle, regex, loose, glob, cap, contextLines }) {
-    const useRg = hasRg();
-    const useGrep = !useRg && hasGrep();
+async function tryNativeSearch({ roots, needle, regex, loose, glob, cap, contextLines }) {
+    const useRg = await hasRg();
+    const useGrep = !useRg && await hasGrep();
     if (!useRg && !useGrep) return null;
 
     const allMatches = [];
@@ -382,9 +403,8 @@ function tryNativeSearch({ roots, needle, regex, loose, glob, cap, contextLines 
             truncated = true;
             break;
         }
-        let stat;
         try {
-            stat = fs.statSync(root.path);
+            await fs.promises.stat(root.path);
         } catch {
             continue;
         }
@@ -419,7 +439,7 @@ function tryNativeSearch({ roots, needle, regex, loose, glob, cap, contextLines 
                 if (contextLines > 0) args.push('-C', String(contextLines));
                 args.push('-e', needle, '--', searchPath);
             }
-            const result = spawnSync(bin, args, { timeout: 15000, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' });
+            const result = await runNative(bin, args, { timeout: 15000, maxBuffer: 16 * 1024 * 1024 });
             // rg/grep exit 1 = no matches (an answer). Anything else non-zero
             // with no stdout is a real failure -> fall through per-root.
             const out = (result.stdout || '').toString();
@@ -557,7 +577,7 @@ async function search(ctx, {
     // Fast road: rg, then grep, one subprocess per root. Provider-agnostic:
     // all providers share this search(), so all get native speed.
     // Falls through to the Node walk only when neither binary exists.
-    const nativeResult = tryNativeSearch({ roots, needle, regex, loose, glob, cap, contextLines });
+    const nativeResult = await tryNativeSearch({ roots, needle, regex, loose, glob, cap, contextLines });
     if (nativeResult) return withHint(nativeResult);
 
     const fileFilter = glob ? globToRegExp(glob) : null;

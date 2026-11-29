@@ -13,6 +13,7 @@ import {
     PencilEdit02Icon,
     Refresh01Icon,
     SidebarLeftIcon,
+    SidebarRightIcon,
     Tag01Icon,
     Unlink01Icon,
 } from 'hugeicons-react';
@@ -689,6 +690,9 @@ function TitleBar({
     /** Whether the sidebar is on screen, and the way to change that. */
     sidebarOpen = true,
     onToggleSidebar,
+    /** The project panel on the right (to-do list and Git changes), and its toggle. */
+    projectPanelOpen = false,
+    onToggleProjectPanel,
 }) {
     useRippleEffect();
 
@@ -1212,6 +1216,25 @@ function TitleBar({
                             {broadcast === 'window' && (
                                 <span className="opacity-70 font-medium">· all tabs</span>
                             )}
+                        </button>
+                    </Tooltip>
+                )}
+
+                {/* The project panel: the mirror of the sidebar toggle, on the
+                    side the panel opens on. */}
+                {onToggleProjectPanel && (
+                    <Tooltip label={projectPanelOpen ? t('titleBar.hideProjectPanel') : t('titleBar.showProjectPanel')}>
+                        <button
+                            type="button"
+                            aria-label={projectPanelOpen ? t('titleBar.hideProjectPanel') : t('titleBar.showProjectPanel')}
+                            aria-pressed={projectPanelOpen}
+                            aria-controls="project-panel"
+                            onClick={onToggleProjectPanel}
+                            className={`w-8 h-8 flex items-center justify-center rounded-xl transition-colors
+                                hover:bg-gray-200 dark:hover:bg-neutral-800 hover:text-gray-900 dark:hover:text-white
+                                ${projectPanelOpen ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}
+                        >
+                            <SidebarRightIcon size={16} strokeWidth={1.75} />
                         </button>
                     </Tooltip>
                 )}

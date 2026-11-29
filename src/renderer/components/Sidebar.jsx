@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import {
+    ArrowDown01Icon,
     ArrowRight01Icon,
     BubbleChatAddIcon,
     Cancel01Icon,
@@ -52,8 +53,8 @@ const IDLE = `text-gray-600 dark:text-gray-400 ${HOVER} hover:text-gray-900 dark
 
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25';
 
-/** How many chats the column lists before it is a page's job. */
-const LIST_LIMIT = 40;
+/** Nothing loaded yet: the column's list before its first read. */
+const NO_LIST = { recent: [], older: [], olderCount: 0, olderOpen: false, hasMore: false, loadingOlder: false };
 
 /**
  * How tall the fade at the foot of the list is, in pixels, while there is more
@@ -547,8 +548,12 @@ function ConversationRow({ conversation, active, finished, onOpen, onDelete, onP
                     type="button"
                     aria-label={deleteLabel}
                     onClick={onDelete}
-                    className="w-6 h-6 rounded-md flex items-center justify-center transition-colors
-                        opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100
+                    // Out of the layout, not only transparent, until the row is
+                    // hovered or focused: an invisible bin still took its 24px,
+                    // which pushed a pinned row's pin left onto the end of the
+                    // title, past the room the title keeps for it.
+                    className="w-6 h-6 rounded-md hidden group-hover/row:flex group-focus-within/row:flex
+                        items-center justify-center transition-colors
                         text-gray-400 dark:text-neutral-500
                         hover:text-red-500 dark:hover:text-red-400
                         focus-visible:text-red-500 dark:focus-visible:text-red-400"
@@ -570,7 +575,8 @@ function Sidebar({
     activeNav,
     onNavChange,
     collapsed,
-    conversations = [],
+    /** The agent's chats as useSidebarConversations keeps them: recent, and older on demand. */
+    conversationList = NO_LIST,
     activeConversationId = '',
     // Chats whose turn ended out of sight and have not been looked at since,
     // by conversation id. The tab strip keeps the list; see App.
@@ -710,11 +716,36 @@ function Sidebar({
         if (!searchOpen) setQuery('');
     }, [searchOpen]);
 
+    /**
+     * Pinned first, then the last seven days, then (only once opened, and a
+     * chunk at a time) the older ones. The quick search narrows what is
+     * loaded; Enter takes it to the page, which searches everything.
+     */
     const needle = query.trim().toLowerCase();
-    const listed = (needle
-        ? conversations.filter(conversation => (conversation.title || '').toLowerCase().includes(needle))
-        : conversations
-    ).slice(0, LIST_LIMIT);
+    const matches = useCallback(
+        conversation => !needle || (conversation.title || '').toLowerCase().includes(needle),
+        [needle],
+    );
+    const pinnedRows = conversationList.recent.filter(entry => entry.pinned && matches(entry));
+    const recentRows = conversationList.recent.filter(entry => !entry.pinned && matches(entry));
+    const olderRows = conversationList.olderOpen ? conversationList.older.filter(matches) : [];
+    const showOlder = conversationList.olderCount > 0;
+    const nothing = pinnedRows.length + recentRows.length + olderRows.length === 0 && !showOlder;
+
+    const row = conversation => (
+        <ConversationRow
+            key={conversation.conversationId}
+            conversation={conversation}
+            active={conversation.conversationId === activeConversationId}
+            finished={finishedConversationIds.has(conversation.conversationId)}
+            onOpen={() => onOpenConversation?.(conversation.conversationId)}
+            onDelete={() => onDeleteConversation?.(conversation.conversationId, conversation.title)}
+            onPin={() => onPinConversation?.(conversation.conversationId, !conversation.pinned)}
+            deleteLabel={t('common.deleteNamed', {
+                name: conversation.title || t('assistant.newConversation'),
+            })}
+        />
+    );
 
     const searchEverything = () => {
         if (!needle) return;
@@ -827,24 +858,71 @@ function Sidebar({
                         onScroll={updateFade}
                         className="sidebar-list-fade flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 pb-4"
                     >
-                        {listed.length === 0 ? (
+                        {nothing ? (
                             <p className="px-3 py-1.5 text-xs text-gray-500 dark:text-neutral-500">
                                 {t('conversations.empty')}
                             </p>
-                        ) : listed.map(conversation => (
-                            <ConversationRow
-                                key={conversation.conversationId}
-                                conversation={conversation}
-                                active={conversation.conversationId === activeConversationId}
-                                finished={finishedConversationIds.has(conversation.conversationId)}
-                                onOpen={() => onOpenConversation?.(conversation.conversationId)}
-                                onDelete={() => onDeleteConversation?.(conversation.conversationId, conversation.title)}
-                                onPin={() => onPinConversation?.(conversation.conversationId, !conversation.pinned)}
-                                deleteLabel={t('common.deleteNamed', {
-                                    name: conversation.title || t('assistant.newConversation'),
-                                })}
-                            />
-                        ))}
+                        ) : (
+                            <>
+                                {pinnedRows.map(row)}
+
+                                {/* A rule under the pinned ones, so where
+                                    they end is plain: they stay on top
+                                    whatever their age, and the rows below
+                                    are by date. */}
+                                {pinnedRows.length > 0 && (recentRows.length > 0 || showOlder) && (
+                                    <div
+                                        role="separator"
+                                        aria-label={t('conversations.pinnedEnd')}
+                                        className="mx-3 my-1.5 border-t border-gray-900/[0.08] dark:border-white/[0.08]"
+                                    />
+                                )}
+
+                                {recentRows.map(row)}
+
+                                {/* The older ones: nothing is read until this
+                                    is opened, and then a chunk at a time. */}
+                                {showOlder && (
+                                    <button
+                                        type="button"
+                                        aria-expanded={conversationList.olderOpen}
+                                        onClick={conversationList.olderOpen
+                                            ? conversationList.closeOlder
+                                            : conversationList.openOlder}
+                                        className={`mt-1 w-full flex items-center gap-1.5 px-3 py-1.5 rounded-lg
+                                            text-left text-[11px] font-medium select-none transition-colors ${FOCUS}
+                                            text-gray-500 dark:text-neutral-500 ${HOVER}
+                                            hover:text-gray-900 dark:hover:text-gray-200`}
+                                    >
+                                        <ArrowDown01Icon
+                                            size={12}
+                                            strokeWidth={2}
+                                            className={`shrink-0 transition-transform
+                                                ${conversationList.olderOpen ? '' : '-rotate-90'}`}
+                                        />
+                                        <span className="flex-1 truncate">{t('conversations.older')}</span>
+                                        <span className="tabular-nums opacity-70">{conversationList.olderCount}</span>
+                                    </button>
+                                )}
+
+                                {conversationList.olderOpen && olderRows.map(row)}
+
+                                {conversationList.olderOpen && (conversationList.hasMore || conversationList.loadingOlder) && (
+                                    <button
+                                        type="button"
+                                        onClick={conversationList.loadMore}
+                                        disabled={conversationList.loadingOlder}
+                                        className={`w-full px-3 py-1.5 rounded-lg text-left text-[11px] select-none
+                                            transition-colors ${FOCUS}
+                                            text-gray-500 dark:text-neutral-500 ${HOVER}
+                                            hover:text-gray-900 dark:hover:text-gray-200
+                                            disabled:opacity-60 disabled:cursor-default`}
+                                    >
+                                        {conversationList.loadingOlder ? t('conversations.loading') : t('conversations.showMore')}
+                                    </button>
+                                )}
+                            </>
+                        )}
                     </div>
                 </div>
             </nav>
