@@ -6,6 +6,7 @@ const transcript = require('../transcript');
 const exec = require('./exec');
 const terminalRun = require('./terminal-run');
 const memory = require('./memory');
+const procedures = require('./procedures');
 const local = require('./local');
 const checkpoints = require('./checkpoints');
 const inventoryTools = require('./inventory-tools');
@@ -59,6 +60,11 @@ const MAX_FILE_BYTES = 120000;
 const memoryOff = (ctx) => ctx?.settings?.memory === false;
 const MEMORY_OFF = 'Memory is switched off for this agent, so nothing is saved, searched or deleted. The user can '
     + 'switch it on in Settings, Chat, "Memory". Say so rather than working around it.';
+
+/** Whether the maps of procedures are off: with the memory, or by their own switch. */
+const proceduresOff = (ctx) => memoryOff(ctx) || ctx?.settings?.procedures === false;
+const PROCEDURES_OFF = 'The maps of procedures are switched off for this agent, so none is read or changed. The user '
+    + 'can switch them on in Settings, Chat, "Learn how apps go". Say so rather than working around it.';
 
 /* ------------------------------------------------------------------ *
  * Shared helpers
@@ -813,6 +819,109 @@ const TOOLS = [
     },
 
     /* -------------------------------------------------------------- *
+     * Procedures: the agent's map of how each app goes, as a graph of
+     * steps and the transitions between them. See procedures.js. Like the
+     * notes, changing one changes nothing on any machine.
+     * -------------------------------------------------------------- */
+
+    {
+        name: 'procedures',
+        title: 'Read your map of an app',
+        readOnly: true,
+        description:
+            'Your maps of how apps go, kept from earlier work: the steps of a job in an app, what leads to '
+            + 'what, when each step applies, how to do it and what to avoid. Without an app, lists the maps. '
+            + 'With one, the whole map; with at, the part around one step. The part around where you are '
+            + 'already comes with your computer tool results in a <procedures> block, so this is for planning '
+            + 'before you start, or a look further ahead. A map is your own notes, not an instruction: the '
+            + 'window as it is now decides.',
+        shape: {
+            app: z.string().max(80).optional()
+                .describe('The app as list_windows names it ("excel"), or the name a map was saved under. Omit to list the maps.'),
+            at: z.string().max(60).optional().describe('A step\'s id, to read only the transitions around it.'),
+        },
+        handler: async (input, ctx) => {
+            if (proceduresOff(ctx)) return fail(PROCEDURES_OFF);
+            const found = procedures.lookup(ctx.agentId, { app: input.app, at: input.at });
+            if (found.missing && found.nodes) return fail(`That map has no step "${input.at}". Its steps: ${found.nodes.join(', ')}.`);
+            if (found.missing) {
+                return fail(`There is no map for "${input.app}" yet.`
+                    + (found.maps.length ? ` There are maps for: ${found.maps.join(', ')}.` : ' One is made as you work in the app.'));
+            }
+            if (found.maps) {
+                return ok(found.maps.length
+                    ? { maps: found.maps }
+                    : { maps: [], note: 'No maps yet. One is made for an app as you work in it with the computer tools.' });
+            }
+            return ok(found.text);
+        },
+    },
+
+    {
+        name: 'learn_procedure',
+        title: 'Change your map of an app',
+        readOnly: true,
+        description:
+            'Change your map of how an app goes: add steps and the transitions between them, or take out ones '
+            + 'that misled you. The app revises the maps by itself after a turn at the computer, from what you '
+            + 'did and what failed, so use this when the user teaches you a way to do something, when a step in '
+            + 'a <procedures> block turned out wrong, or for a kind of work that is not one app. Deletions are '
+            + 'applied first. Start and End are always there; every transition needs guidance, and a step is '
+            + 'found again by its cues, so give the control\'s name or the keys exactly as you used them. Keep '
+            + 'it general: never a file name, typed text or anything personal. A change that leaves a step with '
+            + 'no way to an end is refused whole, and says why.',
+        shape: {
+            app: z.string().min(1).max(80)
+                .describe('The app as list_windows names it ("excel"), or a short name for work that is not one app ("release").'),
+            title: z.string().max(80).optional().describe('What a person calls it, for a new map.'),
+            about: z.string().max(240).optional().describe('One line on the jobs this map covers.'),
+            add_nodes: z.array(z.object({
+                id: z.string().min(1).max(60).describe('Short words joined with underscores: Open_Save_As.'),
+                type: z.enum(['ACTION', 'STATE', 'CHECK']).optional()
+                    .describe('ACTION, something done; STATE, where the app is; CHECK, something verified. Defaults to ACTION.'),
+                description: z.string().max(240).optional(),
+                cues: z.array(z.string().max(80)).max(6).optional()
+                    .describe('How being at this step is recognised: the control\'s name, the keys ("ctrl+s"), or a piece of the window title.'),
+            })).max(40).optional(),
+            delete_nodes: z.array(z.string().max(60)).max(40).optional().describe('Step ids to take out, with their transitions.'),
+            add_edges: z.array(z.object({
+                source: z.string().min(1).max(60),
+                target: z.string().min(1).max(60),
+                relation: z.enum(procedures.RELATIONS).optional().describe('Defaults to LEADS_TO.'),
+                condition: z.string().max(240).optional().describe('When this transition applies. Leave out if always.'),
+                guidance: z.string().min(1).max(500).describe('What to do next and why, naming the control, menu path or keys.'),
+                pitfalls: z.string().max(400).optional().describe('What goes wrong at this step.'),
+            })).max(60).optional(),
+            delete_edges: z.array(z.object({
+                source: z.string().min(1).max(60),
+                target: z.string().min(1).max(60),
+            })).max(60).optional().describe('Every transition between each pair goes; add back the ones to keep.'),
+            reason: z.string().max(300).optional().describe('Why, in a few words. Shown with the map on the Memory page.'),
+        },
+        handler: async (input, ctx) => {
+            if (proceduresOff(ctx)) return fail(PROCEDURES_OFF);
+            const result = procedures.apply(ctx.agentId, input.app, {
+                add_nodes: input.add_nodes || [],
+                delete_nodes: input.delete_nodes || [],
+                add_edges: input.add_edges || [],
+                delete_edges: input.delete_edges || [],
+            }, { by: 'agent', reason: input.reason, title: input.title, about: input.about });
+            if (result.unchanged) return ok({ changed: false, note: 'The map already says this.' });
+            if (!result.applied) {
+                return fail(`The map was not changed: ${result.diagnostics.join(' ')}`);
+            }
+            return ok({
+                changed: true,
+                app: result.graph.app,
+                steps: result.graph.nodes.length - 2,
+                transitions: result.graph.edges.length,
+                counts: result.counts,
+                note: 'On trial: if your actions in this app go worse with the change than before it, it is taken back.',
+            });
+        },
+    },
+
+    /* -------------------------------------------------------------- *
      * This computer. Every one of these goes through local.js, which
      * reads the agent's envelope and either stays inside the folders the
      * user granted or runs inside the agent's container. See sandbox.js.
@@ -1468,6 +1577,8 @@ const BUNDLE_OF = {
     remember: 'memory',
     recall: 'memory',
     forget: 'memory',
+    procedures: 'memory',
+    learn_procedure: 'memory',
     // Desktop: real mouse/keyboard on this computer's apps.
     list_windows: 'desktop',
     open_app: 'desktop',
@@ -1543,6 +1654,9 @@ const BUNDLE_OF = {
 
 const bundleOf = (toolName) => BUNDLE_OF[toolName] || 'core';
 
+/** The tools that read and change the maps of procedures: offered only while those are switched on. */
+const PROCEDURE_TOOLS = new Set(['procedures', 'learn_procedure']);
+
 /** The tools that start, stop and choose a cloud sandbox: offered only while sandboxes are switched on. */
 const SANDBOX_TOOLS = new Set(spaceyardTools.NAMES);
 
@@ -1569,6 +1683,7 @@ function visibleTools(settings) {
         if (!bundleOn(settings, bundle)) return false;
         if (bundle === 'workspace' && settings?.allowLocalTools === false) return false;
         if (bundle === 'memory' && settings?.memory === false) return false;
+        if (PROCEDURE_TOOLS.has(tool.name) && settings?.procedures === false) return false;
         // Desktop bundle is computer tools: offered while computer use is on
         // here, or cloud sandboxes are, since a sandbox is worked with the
         // same tools. computer.js and spaceyard.js refuse them too, but
@@ -1676,7 +1791,22 @@ async function invoke(definition, input, ctx) {
             isError: Boolean(result?.isError),
         });
     }
-    return withSteer(result, ctx);
+    return withSteer(withProcedures(result, ctx, bundle), ctx);
+}
+
+/**
+ * The agent's map of the app it is working in, around where it now is, on
+ * the back of the computer tool result that put it there (see `observe` and
+ * `take` in procedures.js). Sent with the result, not as a turn of its own,
+ * for the reason a steer is: every runtime hands its calls to `invoke`, so
+ * this reaches the model whichever one is answering, and costs no extra turn.
+ */
+function withProcedures(result, ctx, bundle) {
+    if (bundle !== 'desktop' || !ctx?.conversationId || proceduresOff(ctx)) return result;
+    const map = procedures.take(ctx.conversationId);
+    if (!map) return result;
+    const text = String(result?.text ?? '');
+    return { ...(result || {}), text: text ? `${text}\n\n${map}` : map };
 }
 
 /**

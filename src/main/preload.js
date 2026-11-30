@@ -931,6 +931,15 @@ contextBridge.exposeInMainWorld('api', {
         onChange: (callback) => subscribe('inventory-changed', callback),
     },
 
+    /** The maps an agent keeps of how apps go. See ai/procedures.js. */
+    procedures: {
+        list: (agentId) => ipcRenderer.invoke('procedures-list', agentId),
+        edit: (agentId, app, edits) => ipcRenderer.invoke('procedures-edit', { agentId, app, edits }),
+        undo: (agentId, app) => ipcRenderer.invoke('procedures-undo', { agentId, app }),
+        remove: (agentId, app) => ipcRenderer.invoke('procedures-remove', { agentId, app }),
+        onChange: (callback) => subscribe('procedures-changed', callback),
+    },
+
     /** What an agent remembers between conversations. See ai/memory.js. */
     memory: {
         list: (agentId) => ipcRenderer.invoke('memory-list', agentId),

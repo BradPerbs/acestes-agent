@@ -189,6 +189,20 @@ export default function ChatSection() {
 
                 <SettingRow
                     className={DIVIDED}
+                    title={t('settings.assistant.procedures')}
+                    description={t('settings.assistant.proceduresDesc')}
+                    control={
+                        <Toggle
+                            ariaLabel={t('settings.assistant.procedures')}
+                            checked={memoryOn && settings.procedures !== false}
+                            disabled={!memoryOn}
+                            onChange={(value) => update({ procedures: value })}
+                        />
+                    }
+                />
+
+                <SettingRow
+                    className={DIVIDED}
                     align="center"
                     title={t('settings.assistant.groupToolCalls')}
                     description={t('settings.assistant.groupToolCallsDesc')}

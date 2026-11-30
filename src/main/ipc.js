@@ -39,6 +39,7 @@ const todos = require('./todos');
 const git = require('./git');
 const workspaceFiles = require('./ai/workspace-files');
 const memory = require('./ai/memory');
+const procedures = require('./ai/procedures');
 const assistantSettings = require('./ai/settings');
 const aiSkills = require('./ai/skills');
 const accountActions = require('./ai/account-actions');
@@ -474,6 +475,7 @@ function register(getWindow) {
     accountActions.setNotifier(broadcast);
     mcpProbe.setNotifier(broadcast);
     memory.setNotifier(notify);
+    procedures.setNotifier(notify);
     aiWindows.setMainNotifier(notify);
     tunnels.setNotifier(notify);
     activity.setNotifier(notify);
@@ -1038,6 +1040,7 @@ function register(getWindow) {
                 assistant: assistantSettings.exportAll(),
                 secrets: aiSecrets.exportAll(),
                 memory: memory.exportAll(),
+                procedures: procedures.exportAll(),
                 jobs: jobs.exportAll(),
                 sessionLog: sessionLog.exportAll(),
             };
@@ -1157,6 +1160,8 @@ function register(getWindow) {
             const secretResult = aiSecrets.importAll(payload.secrets, { overwrite });
             const assistantResult = assistantSettings.importAll(payload.assistant, { overwrite });
             const memoryResult = memory.importAll(payload.memory, { overwrite });
+            // A backup from before the maps of procedures has none, which reads as nothing to add.
+            const procedureResult = procedures.importAll(payload.procedures, { overwrite });
             const jobResult = jobs.importAll(payload.jobs, { overwrite });
             const sessionLogResult = sessionLog.importAll(payload.sessionLog, { overwrite });
             const conversationResult = assistant.importConversations(payload.conversations, { overwrite });
@@ -1186,6 +1191,7 @@ function register(getWindow) {
                 secrets: secretResult,
                 assistant: assistantResult,
                 memory: memoryResult,
+                procedures: procedureResult,
                 jobs: jobResult,
                 sessionLog: sessionLogResult,
                 conversations: conversationResult,
@@ -2096,6 +2102,7 @@ function register(getWindow) {
         if (!result.error) {
             assistant.reassign(gone, result.activeId);
             memory.moveAll(gone, result.activeId);
+            procedures.moveAll(gone, result.activeId);
             // Its terminals go with it: they belonged to the project, and no
             // chat left shows them. Anything running in one (a dev server) is
             // ended along with the shell.
@@ -2249,6 +2256,23 @@ function register(getWindow) {
         });
         return { success: true, ...result };
     });
+
+    /* ---------------- Procedures ---------------- */
+
+    // The maps an agent keeps of how apps go, for the page that shows them.
+    // The agent and its refiner write them (see ai/procedures.js); from here
+    // a person takes a step, a transition or a whole map out, and undoes the
+    // last change. What they change is theirs, and is not put on trial.
+    handle('procedures-list', (event, agentId) => procedures.list(String(agentId || agents.activeId())));
+    handle('procedures-edit', (event, { agentId, app, edits } = {}) =>
+        procedures.apply(String(agentId || agents.activeId()), String(app || ''), edits || {}, {
+            by: 'user',
+            reason: 'Changed on the Memory page',
+        }));
+    handle('procedures-undo', (event, { agentId, app } = {}) =>
+        procedures.undo(String(agentId || agents.activeId()), String(app || '')));
+    handle('procedures-remove', (event, { agentId, app } = {}) =>
+        procedures.remove(String(agentId || agents.activeId()), String(app || '')));
 
     /* ---------------- Teach mode ---------------- */
 

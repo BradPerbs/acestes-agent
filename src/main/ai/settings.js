@@ -235,6 +235,15 @@ const DEFAULTS = {
     // page and the last tidy can be undone. Never runs while `memory` is off.
     // See memory-tidy.js.
     memoryTidy: true,
+    // Whether the agent keeps a map of how each app goes, as a graph of steps
+    // and the transitions between them: built from what it did at the
+    // computer and what went wrong, by its own runtime after a turn, and shown
+    // back to it a few transitions at a time as it works in that app again.
+    // On by default: it is what stops the eleventh job in an app going like
+    // the first. Every map is on the Memory page, where a step or a whole
+    // map can be taken out. Never kept while `memory` is off. See
+    // procedures.js.
+    procedures: true,
     // Whether the agent may use this computer's apps with the real mouse and
     // keyboard. Off until someone switches it on: it is the one tool that acts
     // where the person is working. See computer.js.
@@ -531,6 +540,7 @@ function sanitize(raw) {
         if ('memory' in raw) next.memory = Boolean(raw.memory);
         if ('autoRemember' in raw) next.autoRemember = Boolean(raw.autoRemember);
         if ('memoryTidy' in raw) next.memoryTidy = Boolean(raw.memoryTidy);
+        if ('procedures' in raw) next.procedures = Boolean(raw.procedures);
         if ('computerUse' in raw) next.computerUse = Boolean(raw.computerUse);
         if ('spaceyard' in raw) next.spaceyard = Boolean(raw.spaceyard);
         if ('spaceyardIdle' in raw) next.spaceyardIdle = clampNumber(raw.spaceyardIdle, DEFAULTS.spaceyardIdle, 5, 43200);
@@ -697,7 +707,7 @@ function persist() {
 const PER_AGENT = [
     'provider', 'model', 'effort', 'approval', 'starred', 'commandMode', 'maxTurns',
     'transcriptLines', 'allowLocalTools', 'autoApproveCommands',
-    'blockedCommands', 'quickPrompts', 'instructions', 'memory', 'autoRemember', 'memoryTidy',
+    'blockedCommands', 'quickPrompts', 'instructions', 'memory', 'autoRemember', 'memoryTidy', 'procedures',
     'accounts', 'menuAccounts', 'computerUse', 'computerPace',
     'spaceyard', 'spaceyardIdle', 'spaceyardDestroy',
     'toolBundles', 'bareProvider',

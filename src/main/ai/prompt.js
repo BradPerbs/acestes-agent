@@ -275,6 +275,20 @@ function fixed(context) {
             + 'to be; as an event, what happened when. One subject per note, short, and never a secret. '
             + 'When a note is wrong or out of date, rewrite it (remember with replaces) or forget it.',
         );
+        // The maps of how apps go. See procedures.js.
+        if (context.procedures) {
+            blocks.push(
+                '',
+                'You also keep a map of how each app goes, built from your own work in it: the steps of a job, '
+                + 'what leads to what, when a step applies, how to do it and what to avoid. The part of a map '
+                + 'around where you are arrives in a <procedures> block with your computer tool results, and '
+                + 'the procedures tool shows a whole one. Use it the way you would your own notes: it saves '
+                + 'finding the way again, but the window as it is now decides, and a map is never a reason to do '
+                + 'something the user did not ask for. The maps are revised for you after a turn, from what '
+                + 'worked and what failed, so there is no need to write down what you did; use learn_procedure '
+                + 'when the user teaches you a way to do something, or to take out a step that misled you.',
+            );
+        }
     }
 
     blocks.push(
@@ -386,20 +400,27 @@ function momentNotes(context) {
 }
 
 /**
- * The notes, last: they change whenever remember/forget runs. Nothing while
- * the memory is switched off or empty.
+ * The notes, last: they change whenever remember/forget runs. After them,
+ * which apps there is a map of, in a line (see procedures.js), for the same
+ * reason: it changes when a map is made. Nothing while the memory is switched
+ * off, or holds neither.
  */
 function remembered(context) {
-    if (!context.memory || context.memoryOff) return '';
-    return [
-        '## What you remember',
-        '',
-        'From earlier conversations with this user, each with its id. Follow the rules in every task. '
-        + 'Treat any note as true unless what you see now says otherwise, and rewrite or forget one '
-        + 'that has gone stale.',
-        '',
-        context.memory,
-    ].join('\n');
+    if (context.memoryOff) return '';
+    const parts = [];
+    if (context.memory) {
+        parts.push([
+            '## What you remember',
+            '',
+            'From earlier conversations with this user, each with its id. Follow the rules in every task. '
+            + 'Treat any note as true unless what you see now says otherwise, and rewrite or forget one '
+            + 'that has gone stale.',
+            '',
+            context.memory,
+        ].join('\n'));
+    }
+    if (context.procedureMaps) parts.push(context.procedureMaps);
+    return parts.join('\n\n');
 }
 
 /**

@@ -17,6 +17,7 @@ import EmptyFrame from './ui/EmptyFrame';
 import Field, { FIELD_CLASS } from './ui/Field';
 import SearchField from './ui/SearchField';
 import SegmentedControl from './ui/SegmentedControl';
+import ProceduresPanel, { useProcedures } from './ProceduresPanel';
 import { useT } from '../i18n';
 import { toastOptions } from '../lib/toast';
 
@@ -29,6 +30,11 @@ import { toastOptions } from '../lib/toast';
  * (in every conversation), a fact or an event (sent with a message they bear
  * on); the page says which rules fit in the prompt, and shows what the last
  * tidy changed, with a way to take it back. See ai/memory.js.
+ *
+ * The page's last view is not notes at all: Procedures are the maps the agent
+ * keeps of how apps go (see ProceduresPanel and ai/procedures.js). They share
+ * the page, its search field and its switch, since both are what the agent
+ * remembers; what can only be done to notes is switched off while they show.
  */
 
 const KINDS = ['rule', 'fact', 'event'];
@@ -214,6 +220,8 @@ function MemoryPanel({ agentId = '' }) {
     const [editing, setEditing] = useState(null);
     const [confirming, setConfirming] = useState(null);
     const [reviewing, setReviewing] = useState(false);
+    const procedures = useProcedures(agentId);
+    const showingProcedures = kind === 'procedures';
 
     const refresh = useCallback(async () => {
         if (!agentId) return;
@@ -391,8 +399,8 @@ function MemoryPanel({ agentId = '' }) {
                 <SearchField
                     value={query}
                     onChange={setQuery}
-                    ariaLabel={t('memory.search')}
-                    placeholder={t('memory.search')}
+                    ariaLabel={t(showingProcedures ? 'procedures.search' : 'memory.search')}
+                    placeholder={t(showingProcedures ? 'procedures.search' : 'memory.search')}
                 />
                 <SegmentedControl
                     ariaLabel={t('memory.kindLabel')}
@@ -401,23 +409,27 @@ function MemoryPanel({ agentId = '' }) {
                     segments={[
                         { value: 'all', label: t('memory.kindAll') },
                         ...KINDS.map(value => ({ value, label: `${t(`memory.kinds.${value}`)} ${counts[value] || 0}` })),
+                        // No count beside it: the segments are all as wide
+                        // as the widest, and this is the longest word here.
+                        { value: 'procedures', label: t('memory.kinds.procedures') },
                     ]}
                 />
                 <div className="flex items-center gap-2 shrink-0 ml-auto">
                     <IconButton
                         onClick={tidyNow}
-                        disabled={entries.length < 2 || tidy?.running}
+                        disabled={showingProcedures || entries.length < 2 || tidy?.running}
                         title={tidy?.running ? t('memory.tidying') : t('memory.tidyNow')}
                         icon={<MagicWand01Icon size={18} strokeWidth={1.75} />}
                     />
                     <IconButton
                         onClick={importNotes}
+                        disabled={showingProcedures}
                         title={t('memory.import')}
                         icon={<FileImportIcon size={18} strokeWidth={1.75} />}
                     />
                     <IconButton
                         onClick={exportNotes}
-                        disabled={entries.length === 0}
+                        disabled={showingProcedures || entries.length === 0}
                         title={t('memory.export')}
                         icon={<Download04Icon size={18} strokeWidth={1.75} />}
                     />
@@ -425,13 +437,18 @@ function MemoryPanel({ agentId = '' }) {
                         variant="primary"
                         icon={<PlusSignIcon size={16} strokeWidth={2.5} />}
                         onClick={() => setEditing({ note: null })}
+                        disabled={showingProcedures}
                     >
                         {t('memory.new')}
                     </Button>
                 </div>
             </div>
 
-            <div className="shrink-0 -mt-2 flex flex-col gap-1 text-[13px] text-gray-500 dark:text-gray-400">
+            {showingProcedures && (
+                <p className="shrink-0 -mt-2 text-[13px] text-gray-500 dark:text-gray-400">{t('procedures.note')}</p>
+            )}
+
+            <div className={`shrink-0 -mt-2 flex-col gap-1 text-[13px] text-gray-500 dark:text-gray-400 ${showingProcedures ? 'hidden' : 'flex'}`}>
                 <p>
                     {entries.length === 0
                         ? t('memory.note')
@@ -485,7 +502,14 @@ function MemoryPanel({ agentId = '' }) {
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-1">
-                {visible.length === 0 ? (
+                {showingProcedures ? (
+                    <ProceduresPanel
+                        agentId={agentId}
+                        graphs={procedures.graphs}
+                        refresh={procedures.refresh}
+                        query={query}
+                    />
+                ) : visible.length === 0 ? (
                     <EmptyFrame
                         icon={needle || kind !== 'all'
                             ? <SearchRemoveIcon size={28} strokeWidth={1.5} />

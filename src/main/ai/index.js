@@ -7,6 +7,8 @@ const limits = require('./limits');
 const memory = require('./memory');
 const teach = require('./teach');
 const memoryTidy = require('./memory-tidy');
+const procedures = require('./procedures');
+const procedureRefine = require('./procedure-refine');
 const prompt = require('./prompt');
 const catalog = require('./tools');
 const secrets = require('./secrets');
@@ -2060,6 +2062,10 @@ function startRuntime(conversation, current, lender) {
                 : '',
             memory: core?.text || '',
             memoryOff: current.memory === false,
+            // The maps of how apps go (procedures.js): whether this agent
+            // keeps them, and which it has, in a line.
+            procedures: proceduresOn(current),
+            procedureMaps: proceduresOn(current) ? procedures.summary(conversation.agentId) : '',
         };
     };
 
@@ -2397,6 +2403,11 @@ function handleProviderEvent(conversation, event) {
     if (event.type === 'result' || event.type === 'error' || event.type === 'closed') {
         computer.release(conversation.id);
         spaceyard.release(conversation.id);
+        // What the turn did in each app goes to whoever revises that app's
+        // map of procedures, once things are quiet. See learnProcedures.
+        learnProcedures(conversation, event.type === 'result' && !event.isError
+            ? 'the agent finished and replied'
+            : 'early, on an error or a stop');
         // A steer the agent never got to read, because no tool call came
         // after it: a finished turn sends it on as the next message, after
         // this event is in the log; a failed one says it was not delivered.
@@ -2712,6 +2723,122 @@ async function tidyMemory(agentId, { manual = false } = {}) {
     } finally {
         tidying.delete(id);
         notify('memory-tidy', { agentId: id, running: false });
+    }
+}
+
+/* ------------------------------------------------------------------ *
+ * Procedures: revising an app's map after a turn in it. See procedures.js
+ * for the map and the gate a change has to pass, and procedure-refine.js
+ * for the question.
+ * ------------------------------------------------------------------ */
+
+/** Whether an agent keeps maps of how apps go: with its memory, and by their own switch. */
+function proceduresOn(current) {
+    return current?.memory !== false && current?.procedures !== false;
+}
+
+/**
+ * How long after a turn its app's map is revised. Long enough that a
+ * follow-up sent straight away is answered first, and that turns close
+ * together are one question to the runtime, not several.
+ */
+const REFINE_QUIET = 20 * 1000;
+// `${agentId}\n${app}` -> { agentId, app, steps, asked, ending, timer }
+const refineQueue = new Map();
+const refining = new Set();
+
+/** What the user asked in the turn just ended, for whoever revises a map from it. */
+function lastUserMessage(conversation) {
+    const events = conversation.events || [];
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+        const event = events[index];
+        if (event.type === 'user-message' && event.text) return String(event.text);
+    }
+    return '';
+}
+
+/**
+ * A turn is over: what it did on the desktop, app by app, is queued for the
+ * refiner. Only a turn that did some work in an app, and only when it showed
+ * something the map does not already hold: a turn that walked the map from
+ * step to step with nothing going wrong has nothing to add, and asking would
+ * be a model call spent to be told so.
+ */
+function learnProcedures(conversation, ending) {
+    let turn;
+    try {
+        turn = procedures.endTurn(conversation.id);
+    } catch (error) {
+        console.error('Could not close a turn\'s procedures:', error.message);
+        return;
+    }
+    if (!turn.segments.length) return;
+    let current;
+    try {
+        current = resolved(conversation.agentId);
+    } catch {
+        return;
+    }
+    if (!proceduresOn(current)) return;
+    const asked = secrets.scrub(lastUserMessage(conversation)).slice(0, 400);
+    for (const segment of turn.segments) {
+        if (segment.acted < procedures.MIN_STEPS) continue;
+        if (segment.failed === 0 && segment.located === segment.acted) continue;
+        const key = `${conversation.agentId}\n${segment.app}`;
+        const held = refineQueue.get(key);
+        clearTimeout(held?.timer);
+        const entry = {
+            agentId: conversation.agentId,
+            app: segment.app,
+            steps: [...(held?.steps || []), ...segment.steps],
+            asked,
+            ending,
+        };
+        entry.timer = setTimeout(() => {
+            refineQueue.delete(key);
+            refineProcedures(entry).catch(() => {});
+        }, REFINE_QUIET);
+        entry.timer.unref?.();
+        refineQueue.set(key, entry);
+    }
+}
+
+/**
+ * Revise one app's map from what a turn did in it: the runtime the agent runs
+ * on is asked for an edit set, and procedures.js applies it if the structure
+ * holds, on trial. One at a time per app; a turn that ends while one is being
+ * asked waits its own quiet and is asked after.
+ */
+async function refineProcedures({ agentId, app, steps, asked = '', ending = '' }) {
+    const key = `${agentId}\n${app}`;
+    if (refining.has(key)) return { success: false, message: 'This map is being revised already.' };
+    let current;
+    try {
+        current = resolved(agentId);
+    } catch (error) {
+        return { success: false, message: error.message };
+    }
+    if (!proceduresOn(current)) return { success: false, message: 'This agent keeps no maps of procedures.' };
+    const provider = PROVIDERS[current.provider];
+    if (typeof provider?.title !== 'function') {
+        return { success: false, message: 'This agent\'s runtime cannot be asked to revise its procedures.' };
+    }
+    refining.add(key);
+    try {
+        const input = procedures.refineInput(agentId, app, steps);
+        const plan = await procedureRefine.ask(provider, { settings: current, input, asked, ending });
+        if (!plan.ok) return { success: false, message: plan.error };
+        if (plan.empty) return { success: true, applied: false };
+        const result = procedures.apply(agentId, app, plan.edits, {
+            by: 'refiner',
+            reason: `Learned from a turn in ${input.title}`,
+            about: input.about ? '' : plan.about,
+        });
+        return { success: true, ...result };
+    } catch (error) {
+        return { success: false, message: error.message };
+    } finally {
+        refining.delete(key);
     }
 }
 
@@ -3093,6 +3220,21 @@ computer.configure({
     },
     // In teach mode, a recorder event line, written to the trace. See teach.js.
     recorded: line => teach.ingest(line),
+    // What an agent did in an app and whether it went through, for the map
+    // it keeps of how that app goes: counted, placed in the map, and the map
+    // around the new place set aside to go out with the tool's result. What
+    // a window or a control is called is scrubbed of any stored secret on
+    // the way, as the transcript is. See procedures.js.
+    acted: (conversationId, observation) => {
+        const conversation = conversations.get(conversationId);
+        if (!conversation || !proceduresOn(effectiveSettings(conversation))) return;
+        procedures.observe(conversationId, conversation.agentId, {
+            ...observation,
+            title: secrets.scrub(observation.title || ''),
+            label: secrets.scrub(observation.label || ''),
+            error: secrets.scrub(observation.error || ''),
+        });
+    },
 });
 
 /* ------------------------------------------------------------------ *
@@ -4831,6 +4973,7 @@ async function close(conversationId) {
     spaceyard.forget(conversationId);
     // Which notes it was shown, which no later message will ask about.
     memory.forgetConversation(conversationId);
+    procedures.forgetConversation(conversationId);
     // Its live charts have nowhere to be drawn, and their commands no reader.
     liveMetrics.stopAll({ conversationId, reason: 'The conversation was closed.' });
     // Thrown away for good, so its file goes too. Suspended during a

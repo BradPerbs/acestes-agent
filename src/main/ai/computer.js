@@ -76,11 +76,13 @@ const WARNINGS = [
         processes: ['1password.exe', 'keepass.exe', 'keepassxc.exe', 'bitwarden.exe', 'dashlane.exe', 'enpass.exe',
             'lastpass.exe', 'proton pass.exe'],
         warning: 'This holds your passwords.',
+        unmapped: true,
     },
     {
         processes: ['chrome.exe', 'msedge.exe', 'firefox.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe', 'arc.exe',
             'librewolf.exe', 'waterfox.exe'],
         warning: 'A browser reaches every site you are signed in to. For web work the Playwright browser is safer.',
+        unmapped: true,
     },
     // The same on a Mac, where an app goes by its own name.
     {
@@ -106,11 +108,13 @@ const WARNINGS = [
         processes: ['keychain access', 'passwords', '1password', '1password 7', 'bitwarden', 'keepassxc', 'dashlane',
             'enpass', 'proton pass'],
         warning: 'This holds your passwords.',
+        unmapped: true,
     },
     {
         processes: ['safari', 'google chrome', 'firefox', 'microsoft edge', 'brave browser', 'arc', 'opera', 'vivaldi',
             'chromium', 'orion', 'librewolf'],
         warning: 'A browser reaches every site you are signed in to. For web work the Playwright browser is safer.',
+        unmapped: true,
     },
 ];
 
@@ -118,6 +122,21 @@ function warningFor(processName) {
     const name = String(processName || '').toLowerCase();
     return WARNINGS.find(entry => entry.processes.includes(name))?.warning || '';
 }
+
+/**
+ * Whether what the agent does in an app may be written into the map of
+ * procedures it keeps of that app (see procedures.js). Not a password
+ * manager, whose controls are named after the accounts in it, and not a
+ * browser, where the controls are whatever the page says they are and every
+ * site would be filed under the one process.
+ */
+function mapped(processName) {
+    const name = String(processName || '').toLowerCase();
+    return !WARNINGS.some(entry => entry.unmapped && entry.processes.includes(name));
+}
+
+/** A step refused by the rules in front of the helper, which says nothing about the app. */
+const NOT_THE_APP = /^The user (?:took control|pressed Esc|stopped this turn|did not allow|has not answered)/;
 
 /* ------------------------------------------------------------------ *
  * The helper process
@@ -464,6 +483,9 @@ let hooks = {
     voice: () => {},
     // A recorder event line, in teach mode. See teach.js.
     recorded: () => {},
+    // Told what an agent did in an app and whether it went through, for the
+    // map of procedures it keeps of that app. See procedures.js.
+    acted: () => {},
     // The push-to-talk chord pressed, let go, or spoilt by another key:
     // `{ state: 'down' | 'up' | 'cancel', seq, driving }`. See buddy.js.
     ptt: () => {},
@@ -840,7 +862,39 @@ function apiFor(state) {
         const refused = await consent(target.window);
         if (refused) return { error: refused };
         if (target.label) hooks.aimed(state.id, target.label);
+        aimedAt = { label: target.label || '', window: target.window };
         return { target };
+    };
+
+    /**
+     * What this agent just did and where, said to whoever keeps its map of
+     * how the app goes (procedures.js): the action, the app and window it
+     * was in, the control it was aimed at by name, and whether it went
+     * through. Never what was typed, only how much. A step the rules stopped
+     * (the user's hand, an app not allowed) says nothing about the app and
+     * is not told.
+     */
+    let aimedAt = null;
+    const tell = (does, input = {}, result = {}, window = null) => {
+        const where = window || aimedAt?.window || homes.get(state.id) || null;
+        const label = aimedAt?.label || '';
+        aimedAt = null;
+        if (!where?.process || !mapped(where.process)) return;
+        if (result.error && NOT_THE_APP.test(result.error)) return;
+        try {
+            hooks.acted(state.id, {
+                does,
+                app: where.process,
+                title: where.title || '',
+                label: does === 'wait_for' ? String(input.text || '') : label,
+                keys: does === 'keys' || does === 'hold_key' ? String(input.keys || '') : '',
+                typed: does === 'type' ? String(input.text || '').length : 0,
+                ok: !result.error,
+                error: result.error || '',
+            });
+        } catch (error) {
+            console.error('Could not note what was done:', error.message);
+        }
     };
 
     /**
@@ -1773,15 +1827,19 @@ function apiFor(state) {
      * back. Held for the action alone, so another agent's action can come
      * next while this one's model thinks about the result.
      */
-    const act = step => async (input = {}) => {
+    const act = (step, does) => async (input = {}) => {
         const refused = await begin();
         if (refused) return { error: refused };
         const done = await withMouse(async () => {
             // Stopped while it waited for another agent's action to finish.
             if (halted.has(state.id)) return { result: { error: STOPPED } };
             const result = await step(input);
-            if (result.error) return { result };
+            if (result.error) {
+                tell(does, input, result);
+                return { result };
+            }
             await remember();
+            tell(does, input, result);
             if (input.read === false) return { result };
             if (!pictured()) return { result, later: true };
             await settle();
@@ -1805,8 +1863,12 @@ function apiFor(state) {
         return withMouse(async () => {
             if (halted.has(state.id)) return { error: STOPPED };
             const result = await doHover(input);
-            if (result.error) return result;
+            if (result.error) {
+                tell('hover', input, result);
+                return result;
+            }
             await remember();
+            tell('hover', input, result);
             if (input.read === false) return result;
             await settle();
             return { ...result, ...(await look()) };
@@ -1866,6 +1928,7 @@ function apiFor(state) {
             // up holding the user's own work, and the question names that
             // window by its title so they can see what they are saying yes to.
             const denied = await consent(answer.window);
+            if (!denied) tell('open', {}, {}, answer.window);
             return {
                 window: brief(answer.window),
                 ...(answer.note ? { note: answer.note } : {}),
@@ -1887,6 +1950,7 @@ function apiFor(state) {
                 const denied = await consent(picked.window);
                 if (denied) return { error: denied };
                 payload = { hwnd: picked.window.hwnd };
+                tell('read', {}, {}, picked.window);
             }
             const limit = maxElements || 300;
             const answer = await callFor('tree', { ...payload, maxNodes: limit, offscreen: Boolean(offscreen) }, 45000);
@@ -1911,6 +1975,7 @@ function apiFor(state) {
             if (denied) return { error: denied };
             const focused = await callFor('focus', { hwnd: picked.window.hwnd });
             if (!focused.ok) return { error: explain(focused) };
+            tell('read', {}, {}, focused.window || picked.window);
             return snap(focused.window || picked.window, { screen: Boolean(screen), marks: marks !== false, full: true });
         }),
 
@@ -2005,14 +2070,14 @@ function apiFor(state) {
             };
         },
 
-        click: act(doClick),
-        type: act(doType),
-        keys: act(doKeys),
-        scroll: act(doScroll),
-        drag: act(doDrag),
+        click: act(doClick, 'click'),
+        type: act(doType, 'type'),
+        keys: act(doKeys, 'keys'),
+        scroll: act(doScroll, 'scroll'),
+        drag: act(doDrag, 'drag'),
         hover: hoverTool,
-        mouse: act(doMouse),
-        hold: act(doHold),
+        mouse: act(doMouse, 'mouse'),
+        hold: act(doHold, 'hold_key'),
 
         /**
          * What is on the clipboard: its text a page at a time, the files
@@ -2046,6 +2111,7 @@ function apiFor(state) {
             const refused = allowed();
             if (refused) return { error: refused };
             const result = await doWait(input);
+            tell('wait_for', input, result, result.window);
             if (result.error) return result;
             return { ...(input.gone ? { gone: result.gone } : { found: result.found }), ...(await look(result.window)) };
         },
@@ -2082,6 +2148,7 @@ function apiFor(state) {
                     return outcome;
                 });
                 if (result.halted) return stopped();
+                if (step.do !== 'pause') tell(step.do, step, result, result.window);
                 if (result.error) {
                     // The whole window, not what changed: a failed batch is
                     // planned again from what is there.
@@ -2297,6 +2364,7 @@ module.exports = {
     shutdown,
     formatTree,
     warningFor,
+    mapped,
     recordStart,
     recordPause,
     recordStop,
