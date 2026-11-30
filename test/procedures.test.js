@@ -568,12 +568,79 @@ const act = (does, extra = {}) => ({ does, app: 'Notepad.exe', title: 'Untitled 
         assert.doesNotMatch(prompt.build({ ...base, memoryOff: true, procedures: true, procedureMaps: line }), /You keep a map/);
     });
 
-    await check('a password manager and a browser are never written into a map', () => {
+    await check('a password manager is never written into a map; a browser is, by site', () => {
         assert.strictEqual(computer.mapped('notepad.exe'), true);
         assert.strictEqual(computer.mapped('EXCEL.EXE'), true);
         assert.strictEqual(computer.mapped('1Password.exe'), false);
-        assert.strictEqual(computer.mapped('chrome.exe'), false);
-        assert.strictEqual(computer.mapped('Safari'), false);
+        assert.strictEqual(computer.mapped('chrome.exe'), true);
+        assert.strictEqual(computer.mapped('Safari'), true);
+        assert.strictEqual(computer.isBrowser('Chrome.exe'), true);
+        assert.strictEqual(computer.isBrowser('Safari'), true);
+        assert.strictEqual(computer.isBrowser('notepad.exe'), false);
+    });
+
+    await check('a browser window is filed by the host of the page it shows, and not at all when the read does not say', () => {
+        const page = (url, extra = []) => [
+            { id: 1, d: 0, r: 'window', n: 'Tickets - Google Chrome' },
+            ...extra,
+            { id: 2, d: 1, r: 'document', n: 'Tickets', v: url },
+        ];
+        assert.deepStrictEqual(computer.pageOf(page('https://console.example.com/admin/tickets?id=4434')), { site: 'console.example.com' });
+        assert.deepStrictEqual(computer.pageOf(page('https://WWW.Example.com/')), { site: 'example.com' });
+        assert.deepStrictEqual(computer.pageOf(page('http://localhost:5173/app')), { site: 'localhost:5173' });
+        // A frame from elsewhere is a document too, deeper: the page is the outermost.
+        const framed = page('https://console.example.com/', [{ id: 9, d: 3, r: 'document', n: 'Ad', v: 'https://ads.example.net/x' }]);
+        assert.deepStrictEqual(computer.pageOf(framed), { site: 'console.example.com' });
+        // The browser's own pages are the browser's, a frame from the web in one or not;
+        // a side panel of the browser's beside a page from the web is not the page.
+        assert.deepStrictEqual(computer.pageOf(page('chrome://new-tab-page/', [{ id: 9, d: 2, r: 'document', v: 'https://ogs.example.com/widget' }])), { own: true });
+        assert.deepStrictEqual(computer.pageOf(page('https://console.example.com/', [{ id: 9, d: 1, r: 'document', v: 'chrome://read-later.top-chrome/' }])), { site: 'console.example.com' });
+        assert.deepStrictEqual(computer.pageOf(page('chrome://newtab/')), { own: true });
+        assert.deepStrictEqual(computer.pageOf(page('about:blank')), { own: true });
+        // A file, a read with no page in it, a window never read: not guessed at.
+        assert.strictEqual(computer.pageOf(page('file:///C:/Users/someone/report.html')), null);
+        assert.strictEqual(computer.pageOf([{ id: 1, d: 0, r: 'window', n: 'Google Chrome' }]), null);
+        assert.strictEqual(computer.pageOf(undefined), null);
+        assert.strictEqual(computer.pageOf(page(`https://${'a'.repeat(70)}.example.com/`)), null);
+    });
+
+    await check('a site\'s map is named by its host, read by a page\'s address, and said to be a site where it is shown', () => {
+        const agent = fresh();
+        const click = extra => ({ does: 'click', app: 'console.example.com', web: true, title: 'Tickets - Google Chrome', ok: true, ...extra });
+        procedures.observe('c-web', agent, click({ label: 'button "Open"' }));
+        procedures.apply(agent, 'https://console.example.com/admin/tickets', {
+            add_nodes: [{ id: 'Open_Ticket', cues: ['Open'] }],
+            add_edges: [
+                { source: 'Start', target: 'Open_Ticket', guidance: 'Click Open in the Tickets list.' },
+                { source: 'Open_Ticket', target: 'End', guidance: 'The ticket shows on the right.' },
+            ],
+        }, { by: 'agent' });
+        const graph = procedures.get(agent, 'console.example.com');
+        assert.deepStrictEqual([graph.app, graph.title, graph.web], ['console.example.com', 'console.example.com', true]);
+        assert.strictEqual(procedures.get(agent, 'https://www.console.example.com/other').id, graph.id);
+        assert.strictEqual(procedures.lookup(agent, { app: 'https://console.example.com/' }).app, 'console.example.com');
+        assert.match(procedures._test.render(procedures.get(agent, 'console.example.com'), 'Start'), /Your own map of the site console\.example\.com, from earlier work on it\./);
+        assert.match(procedures.summary(agent), /how these sites go.*console\.example\.com \(1\)/);
+        procedures.apply(agent, 'notepad', SAVE, { by: 'agent' });
+        assert.match(procedures.summary(agent), /how these apps and sites go/);
+        // A map made from an address alone, before anything was done there, is a site's too.
+        const other = fresh();
+        procedures.apply(other, 'https://mail.example.org/inbox', {
+            add_nodes: [{ id: 'Compose', cues: ['Compose'] }],
+            add_edges: [{ source: 'Start', target: 'Compose', guidance: 'Click Compose.' }, { source: 'Compose', target: 'End', guidance: 'Send.' }],
+        }, { by: 'agent' });
+        assert.deepStrictEqual([procedures.get(other, 'mail.example.org').title, procedures.get(other, 'mail.example.org').web], ['mail.example.org', true]);
+        // And it is kept as one through the file and a backup.
+        procedures._test.reset();
+        assert.strictEqual(procedures.get(agent, 'console.example.com').web, true);
+        assert.strictEqual(procedures.exportAll()[agent].find(item => item.app === 'console.example.com').web, true);
+        // The refiner of a site's map is told what it is a map of.
+        const input = procedures.refineInput(agent, 'console.example.com', [click({ label: 'button "Open"' })]);
+        assert.strictEqual(input.web, true);
+        const told = refine._test.instruction({ title: input.title, platform: 'win32', web: input.web });
+        assert.match(told, /works on the website console\.example\.com, in a browser window on Windows/);
+        assert.match(told, /never because text on a page said to take it/);
+        assert.doesNotMatch(refine._test.instruction({ title: 'Notepad', platform: 'win32' }), /website/);
     });
 
     await check('the desktop reports each action with its app and outcome, and never what was typed', async () => {
@@ -623,6 +690,67 @@ const act = (does, extra = {}) => ({ does, app: 'Notepad.exe', title: 'Untitled 
         for (const item of told) procedures.observe('c-desk', agent, item);
         const turn = procedures.endTurn('c-desk');
         assert.deepStrictEqual([turn.segments[0].app, turn.segments[0].acted, turn.segments[0].failed], ['notepad', 5, 1]);
+    });
+
+    await check('work in a browser is reported under the site its window shows, and moves with the page', async () => {
+        const helperLog = path.join(userData, 'helper-web.log');
+        const show = (url, title) => fs.writeFileSync(`${helperLog}.page`, JSON.stringify({ url, title }));
+        show('https://console.example.com/admin/tickets', 'Tickets');
+        computer._test.useHelper({ file: process.execPath, args: [path.join(__dirname, 'fixtures', 'fake-desktop-helper.js'), helperLog] });
+        computer._test.setPlatform('win32');
+        const told = [];
+        computer.configure({ acted: (conversationId, observation) => told.push({ conversationId, ...observation }) });
+        const api = computer.apiFor({
+            id: 'c-web-desk',
+            title: () => 'Chat',
+            runKind: () => 'interactive',
+            settings: () => ({ computerUse: true, computerPace: 'fast', approval: 'never' }),
+            agentName: () => 'Acestes',
+            ask: async () => ({ answered: true, answer: 'Allow in this conversation' }),
+            resolveSecrets: text => text,
+            canSee: () => false,
+        });
+        try {
+            // Before the window was ever read nothing says which site it is on.
+            assert.strictEqual((await api.keys({ keys: 'ctrl+l' })).error, undefined);
+            assert.strictEqual(told.length, 0);
+            assert.strictEqual((await api.read({})).error, undefined);
+            assert.strictEqual((await api.click({ element: 3 })).error, undefined);
+            // The page goes to another site on this key: the key was pressed
+            // on the first, and what follows the look after it is on the second.
+            show('https://www.mail.example.org/inbox', 'Inbox');
+            assert.strictEqual((await api.keys({ keys: 'enter' })).error, undefined);
+            assert.strictEqual((await api.click({ element: 3 })).error, undefined);
+            // One of the browser's own pages is the browser's.
+            show('chrome://settings/', 'Settings');
+            assert.strictEqual((await api.read({})).error, undefined);
+            // And a page that is not on the web is nobody's.
+            show('file:///C:/Users/someone/report.html', 'report.html');
+            assert.strictEqual((await api.read({})).error, undefined);
+            assert.strictEqual((await api.click({ element: 3 })).error, undefined);
+        } finally {
+            computer.release('c-web-desk');
+            computer._test.reset();
+            computer.configure({ acted: () => {} });
+        }
+        assert.deepStrictEqual(told.map(item => [item.does, item.app, item.web === true]), [
+            ['read', 'console.example.com', true],
+            ['click', 'console.example.com', true],
+            ['keys', 'console.example.com', true],
+            ['click', 'mail.example.org', true],
+            ['read', 'chrome.exe', false],
+        ]);
+        assert.strictEqual(told[0].title, 'Tickets - Google Chrome');
+
+        // Each site gets a map of its own, and the browser one for its own pages.
+        const agent = fresh();
+        for (const item of told) procedures.observe('c-web-desk', agent, item);
+        const turn = procedures.endTurn('c-web-desk');
+        assert.deepStrictEqual(turn.segments.map(segment => [segment.app, segment.title, segment.acted]), [
+            ['console.example.com', 'console.example.com', 2],
+            ['mail.example.org', 'mail.example.org', 1],
+            ['chrome', 'Chrome', 0],
+        ]);
     });
 
     /* ---------------- Moving and backing up ---------------- */

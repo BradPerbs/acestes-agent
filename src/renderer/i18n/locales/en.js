@@ -440,10 +440,10 @@ export default {
     'procedures.search': 'Search procedures',
     'procedures.note': 'How each app goes, as the agent has learned it: the steps of a job, what leads to what, and '
         + 'what to avoid. Written after a turn at the computer from what worked and what failed, and shown to the '
-        + 'agent a few steps at a time as it works in that app again.',
+        + 'agent a few steps at a time as it works in that app again. A site worked in a browser has a map of its own.',
     'procedures.empty': 'No procedures learned yet',
-    'procedures.emptyNote': 'Once the agent has worked in an app with computer use, its map of that app shows here. '
-        + 'You can take a step out, undo the last change, or delete a whole map.',
+    'procedures.emptyNote': 'Once the agent has worked in an app, or on a site in a browser, with computer use, its '
+        + 'map of it shows here. You can take a step out, undo the last change, or delete a whole map.',
     'procedures.steps_one': '{count} step',
     'procedures.steps_other': '{count} steps',
     'procedures.transitions_one': '{count} transition',

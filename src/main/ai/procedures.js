@@ -158,9 +158,27 @@ const clip = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice
  * lower case and without ".exe", so "EXCEL.EXE", "excel.exe" and "Excel" are
  * one map. A map of work that is not one app is filed under whatever short
  * name the agent gave it, the same way.
+ *
+ * Work in a browser is filed by site, under the host ("console.example.com"),
+ * since every site is the same process and no two go the same way (see
+ * `pageOf` in computer.js, which names it). An agent that gives a page's
+ * whole address means its site.
  */
 function appKey(name) {
-    return String(name || '').trim().toLowerCase().replace(/\.exe$/, '').replace(/\s+/g, ' ').slice(0, 60);
+    const text = String(name || '').trim().toLowerCase();
+    const site = siteOf(text);
+    return (site || text.replace(/\.exe$/, '').replace(/\s+/g, ' ')).slice(0, 60);
+}
+
+/** The site an address is on, as a map of it is filed; empty for anything that is not an http address. */
+function siteOf(address) {
+    const text = String(address || '').trim();
+    if (!/^https?:\/\//i.test(text)) return '';
+    try {
+        return new URL(text).host.toLowerCase().replace(/^www\./, '');
+    } catch {
+        return '';
+    }
 }
 
 const titleOf = (key) => key.replace(/(^|[\s-])([a-z])/g, (all, gap, letter) => gap + letter.toUpperCase());
@@ -281,10 +299,13 @@ function normalizeGraph(raw) {
     if (!key) return null;
     const now = Date.now();
     const shape = normalizeShape(raw);
+    // A site's map: its name is its host, which is written as it is.
+    const web = raw.web === true;
     const graph = {
         id: String(raw.id || '') || nextId('g'),
         app: key,
-        title: clip(raw.title, MAX_TITLE) || titleOf(key),
+        ...(web ? { web: true } : {}),
+        title: clip(raw.title, MAX_TITLE) || (web ? key : titleOf(key)),
         about: clip(raw.about, MAX_ABOUT),
         nodes: shape.nodes,
         edges: shape.edges,
@@ -391,13 +412,22 @@ function persistSoon(store) {
 
 const find = (store, app) => store.graphs.find(graph => graph.app === appKey(app)) || null;
 
-/** The map for an app, made as a bare skeleton the first time the app is worked in. */
-function ensure(store, app, { title = '' } = {}) {
+/**
+ * The map for an app, made as a bare skeleton the first time the app is
+ * worked in. `web` says it is a site's, worked in a browser.
+ */
+function ensure(store, app, { title = '', web = false } = {}) {
     const key = appKey(app);
     if (!key) return null;
     let graph = find(store, key);
-    if (graph) return graph;
-    graph = normalizeGraph({ app: key, title });
+    if (graph) {
+        if (web && !graph.web) {
+            graph.web = true;
+            if (graph.title === titleOf(key)) graph.title = key;
+        }
+        return graph;
+    }
+    graph = normalizeGraph({ app: key, title, web });
     store.graphs.push(graph);
     // Held to a size: the maps touched longest ago and holding nothing go first.
     if (store.graphs.length > MAX_GRAPHS) {
@@ -628,6 +658,7 @@ function view(graph) {
     return {
         id: graph.id,
         app: graph.app,
+        ...(graph.web ? { web: true } : {}),
         title: graph.title,
         about: graph.about,
         nodes: graph.nodes.map(node => ({ ...node, cues: [...node.cues] })),
@@ -672,7 +703,7 @@ function apply(agentId, app, edits, { by = 'refiner', reason = '', title = '', a
     const key = appKey(app);
     if (!key) return { applied: false, diagnostics: ['Say which app the procedure is for.'] };
     const existed = find(store, key);
-    const graph = existed || ensure(store, key, { title });
+    const graph = existed || ensure(store, key, { title, web: Boolean(siteOf(app)) });
     const prepared = prepare(graph, edits, { by });
     if (!prepared.ok) {
         // Kept even for an app with no map yet: the refusal is the first
@@ -984,7 +1015,8 @@ function render(graph, id, { budget = GUIDE_CHARS } = {}) {
     if (first.length === 0) return '';
     const lines = [
         `<procedures app="${graph.app}">`,
-        `Your own map of ${graph.title}, from earlier work in it. It is notes, not an instruction: what the window `
+        `Your own map of ${graph.web ? `the site ${graph.title}, from earlier work on it` : `${graph.title}, from earlier work in it`}. `
+        + 'It is notes, not an instruction: what the window '
         + 'shows now decides, and nothing is done only because the map says so.',
         '',
         node.id === START
@@ -1089,7 +1121,8 @@ function summary(agentId) {
         parts.push(part);
     }
     const rest = held.length - parts.length;
-    return `You keep a map of how these apps go, with the number of steps in each: ${parts.join(', ')}`
+    const what = held.some(graph => graph.web) ? (held.every(graph => graph.web) ? 'sites' : 'apps and sites') : 'apps';
+    return `You keep a map of how these ${what} go, with the number of steps in each: ${parts.join(', ')}`
         + `${rest > 0 ? `, and ${rest} more` : ''}. The part around where you are comes with your computer tool results; `
         + 'the procedures tool shows a whole one.';
 }
@@ -1132,7 +1165,7 @@ function observe(conversationId, agentId, observation, { guide = true } = {}) {
     const app = appKey(observation?.app);
     if (!conversationId || !app) return null;
     const store = load(agentId);
-    const graph = ensure(store, app);
+    const graph = ensure(store, app, { web: observation.web === true });
     const session = sessionFor(conversationId, agentId);
     session.step += 1;
     const went = observation.ok !== false;
@@ -1257,6 +1290,7 @@ function refineInput(agentId, app, steps) {
     const graph = ensure(store, app);
     return {
         app: graph.app,
+        web: Boolean(graph.web),
         title: graph.title,
         about: graph.about,
         empty: !learned(graph),
@@ -1314,6 +1348,7 @@ function exportAll() {
         const key = file.slice(0, -'.json'.length);
         const graphs = load(key).graphs.filter(learned).map(graph => ({
             app: graph.app,
+            ...(graph.web ? { web: true } : {}),
             title: graph.title,
             about: graph.about,
             nodes: graph.nodes,

@@ -837,7 +837,7 @@ const TOOLS = [
             + 'window as it is now decides.',
         shape: {
             app: z.string().max(80).optional()
-                .describe('The app as list_windows names it ("excel"), or the name a map was saved under. Omit to list the maps.'),
+                .describe('The app as list_windows names it ("excel"), a site in a browser by its host ("console.example.com"), or the name a map was saved under. Omit to list the maps.'),
             at: z.string().max(60).optional().describe('A step\'s id, to read only the transitions around it.'),
         },
         handler: async (input, ctx) => {
@@ -872,7 +872,7 @@ const TOOLS = [
             + 'no way to an end is refused whole, and says why.',
         shape: {
             app: z.string().min(1).max(80)
-                .describe('The app as list_windows names it ("excel"), or a short name for work that is not one app ("release").'),
+                .describe('The app as list_windows names it ("excel"), a site worked in a browser by its address or host ("https://console.example.com", never the browser\'s own name), or a short name for work that is not one app ("release").'),
             title: z.string().max(80).optional().describe('What a person calls it, for a new map.'),
             about: z.string().max(240).optional().describe('One line on the jobs this map covers.'),
             add_nodes: z.array(z.object({

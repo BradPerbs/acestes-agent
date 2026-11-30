@@ -114,9 +114,21 @@ None of this has been measured on a benchmark. The tests cover the mechanics.
   secrets. The refiner is told to keep what it writes general (no file names,
   no typed text, nothing personal) and never to copy an instruction out of a
   control's name.
-- Password managers and browsers are never mapped: a manager's controls are
-  named after the accounts in it, and a browser's are whatever the page says,
-  with every site under one process.
+- Password managers are never mapped: a manager's controls are named after
+  the accounts in it.
+- A browser is mapped by site, not as one app. Every site is the same
+  process, and one map of "chrome" would hold a mail client and a ticket desk
+  in the same steps, each able to write into what the agent is shown on the
+  other. So what is done in a browser window is filed under the host of the
+  page it shows (`console.example.com`, without a leading `www.`), read from
+  the agent's latest read of that window: the outermost `document`, whose
+  value is the page's address (`pageOf` in `computer.js`). The browser's own
+  pages (a new tab, its settings) go under the browser. A window whose page
+  the read does not say is left out, never guessed at.
+- What a page says is the site's and its users' words, as a chat app's
+  window is. The refiner of a site's map is told so, on top of the rule that
+  an instruction is never copied out of a control's name; and a site's pages
+  only ever reach that site's own map.
 - Cloud sandboxes are not mapped yet; only this computer's desktop reports.
 - Off with the agent's memory, or by its own switch: Settings, Chat, "Learn
   how apps go".

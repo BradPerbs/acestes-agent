@@ -82,7 +82,7 @@ const WARNINGS = [
         processes: ['chrome.exe', 'msedge.exe', 'firefox.exe', 'brave.exe', 'opera.exe', 'vivaldi.exe', 'arc.exe',
             'librewolf.exe', 'waterfox.exe'],
         warning: 'A browser reaches every site you are signed in to. For web work the Playwright browser is safer.',
-        unmapped: true,
+        browser: true,
     },
     // The same on a Mac, where an app goes by its own name.
     {
@@ -114,7 +114,7 @@ const WARNINGS = [
         processes: ['safari', 'google chrome', 'firefox', 'microsoft edge', 'brave browser', 'arc', 'opera', 'vivaldi',
             'chromium', 'orion', 'librewolf'],
         warning: 'A browser reaches every site you are signed in to. For web work the Playwright browser is safer.',
-        unmapped: true,
+        browser: true,
     },
 ];
 
@@ -126,13 +126,61 @@ function warningFor(processName) {
 /**
  * Whether what the agent does in an app may be written into the map of
  * procedures it keeps of that app (see procedures.js). Not a password
- * manager, whose controls are named after the accounts in it, and not a
- * browser, where the controls are whatever the page says they are and every
- * site would be filed under the one process.
+ * manager, whose controls are named after the accounts in it. A browser is
+ * mapped, but by the site its window shows and not as one app: see `pageOf`.
  */
 function mapped(processName) {
     const name = String(processName || '').toLowerCase();
     return !WARNINGS.some(entry => entry.unmapped && entry.processes.includes(name));
+}
+
+/** Whether an app is a browser, whose work is filed by site. */
+function isBrowser(processName) {
+    const name = String(processName || '').toLowerCase();
+    return WARNINGS.some(entry => entry.browser && entry.processes.includes(name));
+}
+
+/** A map is filed under a name this long at most (procedures.js), and a site's is its host whole. */
+const MAX_SITE = 60;
+/** A browser's own pages: the new tab, its settings, its history. */
+const BROWSER_PAGE = /^(chrome|edge|brave|opera|vivaldi|about):/i;
+
+/**
+ * Which page a browser window shows, from a read of it: `{ site }`, the host
+ * of an http page ("console.example.com", without a leading "www."), `{ own:
+ * true }` for one of the browser's own pages, or null when the read does not
+ * say. Both helpers give a page as a `document` whose value is its address;
+ * a frame inside it is one too, deeper, so the outermost one is the page
+ * (Chrome's new tab is `chrome://new-tab-page` with a frame from the web in
+ * it). Of two as far out as each other, a page from the web is taken over
+ * one of the browser's own, which is how a side panel sits beside a page.
+ *
+ * This is what keeps a browser's maps apart: every site is the same process,
+ * and one map of "chrome" would hold a mail client, a bank and a ticket desk
+ * in the same steps, each able to write into what the agent is shown on the
+ * others. Filed by host, what a site's pages say stays in that site's map. A
+ * window whose page cannot be told is left out, never guessed at.
+ */
+function pageOf(nodes) {
+    const onWeb = node => /^https?:\/\//i.test(String(node.v).trim());
+    let page = null;
+    for (const node of Array.isArray(nodes) ? nodes : []) {
+        if (node?.r !== 'document' || !node.v) continue;
+        const depth = node.d || 0;
+        const held = page ? page.d || 0 : Infinity;
+        if (depth < held || (depth === held && onWeb(node) && !onWeb(page))) page = node;
+    }
+    if (!page) return null;
+    const address = String(page.v).trim();
+    if (BROWSER_PAGE.test(address)) return { own: true };
+    if (!onWeb(page)) return null;
+    let host = '';
+    try {
+        host = new URL(address).host.toLowerCase().replace(/^www\./, '');
+    } catch {
+        return null;
+    }
+    return host && host.length <= MAX_SITE ? { site: host } : null;
 }
 
 /** A step refused by the rules in front of the helper, which says nothing about the app. */
@@ -873,6 +921,11 @@ function apiFor(state) {
      * through. Never what was typed, only how much. A step the rules stopped
      * (the user's hand, an app not allowed) says nothing about the app and
      * is not told.
+     *
+     * In a browser the app is the site, by its host, as this agent's latest
+     * read of that window had it (`pageOf`): the page the action was aimed
+     * at, since the look after an action comes after this. The browser's own
+     * pages go under the browser, and a window never read is not told.
      */
     let aimedAt = null;
     const tell = (does, input = {}, result = {}, window = null) => {
@@ -881,10 +934,17 @@ function apiFor(state) {
         aimedAt = null;
         if (!where?.process || !mapped(where.process)) return;
         if (result.error && NOT_THE_APP.test(result.error)) return;
+        let site = '';
+        if (isBrowser(where.process)) {
+            const page = pageOf(seen.get(state.id)?.get(where.hwnd)?.nodes);
+            if (!page) return;
+            site = page.site || '';
+        }
         try {
             hooks.acted(state.id, {
                 does,
-                app: where.process,
+                app: site || where.process,
+                ...(site ? { web: true } : {}),
                 title: where.title || '',
                 label: does === 'wait_for' ? String(input.text || '') : label,
                 keys: does === 'keys' || does === 'hold_key' ? String(input.keys || '') : '',
@@ -1928,13 +1988,16 @@ function apiFor(state) {
             // up holding the user's own work, and the question names that
             // window by its title so they can see what they are saying yes to.
             const denied = await consent(answer.window);
+            // Looked at before it is told: a browser is filed by the page it
+            // opened on, which only the read says.
+            const after = denied ? {} : await look(answer.window);
             if (!denied) tell('open', {}, {}, answer.window);
             return {
                 window: brief(answer.window),
                 ...(answer.note ? { note: answer.note } : {}),
                 ...(denied ? { notAllowed: denied } : {}),
                 check: 'Read what is in the window before typing into it: an app may reopen the user\'s own documents.',
-                ...(denied ? {} : await look(answer.window)),
+                ...after,
             };
         }),
 
@@ -1942,6 +2005,7 @@ function apiFor(state) {
             const refused = allowed();
             if (refused) return { error: refused };
             let payload;
+            let read = null;
             if (under) {
                 payload = { under };
             } else {
@@ -1950,18 +2014,24 @@ function apiFor(state) {
                 const denied = await consent(picked.window);
                 if (denied) return { error: denied };
                 payload = { hwnd: picked.window.hwnd };
-                tell('read', {}, {}, picked.window);
+                read = picked.window;
             }
             const limit = maxElements || 300;
             const answer = await callFor('tree', { ...payload, maxNodes: limit, offscreen: Boolean(offscreen) }, 45000);
-            if (!answer.ok) return { error: explain(answer) };
+            if (!answer.ok) {
+                if (read) tell('read', {}, {}, read);
+                return { error: explain(answer) };
+            }
             // Reading the tree again is a sign of going back to it: the
             // actions after this hand back reads, not pictures.
             const frame = frames.get(state.id);
             if (frame) frame.mode = 'tree';
             // Always whole; and what the next action's changes are set against,
             // unless it was a read of only part of the window.
-            return describe(answer, { full: true, partial: Boolean(under || offscreen), limit });
+            const described = describe(answer, { full: true, partial: Boolean(under || offscreen), limit });
+            // Told once it is read: which site a browser is on is in the read.
+            if (read) tell('read', {}, {}, read);
+            return described;
         },
 
         /** A picture of a window, brought to the front first, or of the monitor it is on. */
@@ -1975,8 +2045,9 @@ function apiFor(state) {
             if (denied) return { error: denied };
             const focused = await callFor('focus', { hwnd: picked.window.hwnd });
             if (!focused.ok) return { error: explain(focused) };
+            const picture = await snap(focused.window || picked.window, { screen: Boolean(screen), marks: marks !== false, full: true });
             tell('read', {}, {}, focused.window || picked.window);
-            return snap(focused.window || picked.window, { screen: Boolean(screen), marks: marks !== false, full: true });
+            return picture;
         }),
 
         /**
@@ -2365,6 +2436,8 @@ module.exports = {
     formatTree,
     warningFor,
     mapped,
+    isBrowser,
+    pageOf,
     recordStart,
     recordPause,
     recordStop,

@@ -15,7 +15,9 @@
  * The window changes when told to, for the reads after an action: aiming at
  * element 8 opens a small dialog in Notepad, "f5" swaps the whole window for
  * another, and "f6" puts it back as it was. A file named like the log with
- * ".private" beside it makes the clipboard hold a password manager's copy.
+ * ".private" beside it makes the clipboard hold a password manager's copy,
+ * and one with ".page" ({ url, title }) makes the window in front Chrome
+ * showing that page, with a frame from another site inside it.
  */
 const fs = require('fs');
 const readline = require('readline');
@@ -181,7 +183,21 @@ const ELSEWHERE = [
     { id: 60, d: 0, r: 'window', n: 'Elsewhere' },
     ...Array.from({ length: 15 }, (unused, index) => ({ id: 61 + index, d: 1, r: 'button', n: `Other ${index + 1}` })),
 ];
-const nodesNow = () => (swapped ? ELSEWHERE : [...NODES, ...(opened ? DIALOG : [])]);
+// A browser, scripted by the test through a file beside the log.
+const PAGE = `${log}.page`;
+const page = () => (fs.existsSync(PAGE) ? JSON.parse(fs.readFileSync(PAGE, 'utf8')) : null);
+const pageNodes = shown => [
+    { id: 1, d: 0, r: 'window', n: `${shown.title} - Google Chrome` },
+    { id: 4, d: 1, r: 'button', n: 'Reload' },
+    { id: 2, d: 1, r: 'document', n: shown.title, v: shown.url },
+    { id: 3, d: 2, r: 'button', n: 'Save' },
+    { id: 5, d: 2, r: 'document', n: 'Advertisement', v: 'https://ads.example.net/frame' },
+];
+const nodesNow = () => {
+    const shown = page();
+    if (shown) return pageNodes(shown);
+    return swapped ? ELSEWHERE : [...NODES, ...(opened ? DIALOG : [])];
+};
 
 // Scrolling to the end: how many rounds so far (the list moves for three,
 // then ends), and whether the last thing done was one.
@@ -193,6 +209,11 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     fs.appendFileSync(log, `${line}\n`);
     const reply = body => send({ id: request.id, ok: true, ...body });
     const refuse = (code, error) => send({ id: request.id, ok: false, code, error });
+    // With a page scripted, the window in front is Chrome showing it.
+    const shown = page();
+    Object.assign(WINDOWS[0], shown
+        ? { title: `${shown.title} - Google Chrome`, process: 'chrome.exe' }
+        : { title: 'notes.txt - Notepad', process: 'Notepad.exe' });
 
     switch (request.cmd) {
         case 'windows': return reply({ windows: WINDOWS });
