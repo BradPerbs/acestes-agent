@@ -2497,6 +2497,7 @@ function App() {
                                                 onClose={() => handleCloseTab(tab.id)}
                                                 onNewTab={handleNewConversation}
                                                 onOpenConversation={handleOpenConversation}
+                                                onLaunchConversation={handleLaunchConversation}
                                             />
                                         </div>
                                     ))}
@@ -2527,6 +2528,7 @@ function App() {
                                             onCloseTab={handleCloseTab}
                                             onNewConversation={handleNewConversation}
                                             onOpenConversation={handleOpenConversation}
+                                            onLaunchConversation={handleLaunchConversation}
                                             onPickTab={handleConversationPickTab}
                                             onNewIntoPane={handleConversationNewIntoPane}
                                             onFocusPane={handleConversationFocusPane}
@@ -2575,6 +2577,7 @@ function App() {
                                     onClose={() => handleCloseTab(tab.id)}
                                     onNewTab={handleNewConversation}
                                     onOpenConversation={handleOpenConversation}
+                                    onLaunchConversation={handleLaunchConversation}
                                     canSplit
                                     paneCount={1}
                                     onSplit={() => handleConversationSplitStart(tab.id)}

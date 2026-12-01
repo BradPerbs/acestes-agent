@@ -97,7 +97,7 @@ export default function CipherField({ cardRef, active = true, className = '' }) 
             const side = Math.max(0, Math.min(width / 2 - 8 - cardHalf, cardHalf * 0.75));
             const half = cardHalf + side;
             const top = card.top - ABOVE;
-            const bottom = card.bottom + BELOW;
+            const bottom = Math.min(height, card.bottom + BELOW);
             const span = bottom - top;
             if (half <= 0 || span <= 0) return;
 

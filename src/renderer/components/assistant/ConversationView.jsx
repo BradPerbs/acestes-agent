@@ -4,7 +4,8 @@ import AgentMark from './AgentMark';
 import ConversationPaneSwitcher from './ConversationPaneSwitcher';
 import ConversationFind from './ConversationFind';
 import ScopeMenu from './ScopeMenu';
-import { AgentPicker } from '../home/OctopusBar';
+import OctopusBar, { AgentPicker } from '../home/OctopusBar';
+import useOctopusMode from '../../hooks/useOctopusMode';
 import LocalTerminalPanel from './LocalTerminalPanel';
 import useLocalTerminals from '../../hooks/useLocalTerminals';
 import AssistantConversation, { HAIRLINE, HeaderButton } from './AssistantConversation';
@@ -294,6 +295,8 @@ function ConversationView({
     onNewTab,
     /** Bring a conversation to the front by id: where a branch opens. */
     onOpenConversation,
+    /** Launch a new conversation tab from octopus mode while this tab is empty. */
+    onLaunchConversation,
     /** Split-view controls. Absent outside a split; see ConversationSplitView. */
     inSplit = false,
     splitFocused = false,
@@ -312,9 +315,32 @@ function ConversationView({
     const t = useT();
     const title = tab.customTitle || status?.title || t('assistant.newConversation');
     // Nothing sent and nothing on its way (a launch is a first message being
-    // sent for it), so the chat can still belong to anyone.
+    // sent for it), so the chat can still belong to anyone or run octopus mode.
+    const isEmptyTab = !tab.conversationId && !tab.launch && !status?.busy;
+    const octopus = useOctopusMode({
+        active: active && isEmptyTab,
+        persist: false,
+        agentId,
+        agentLook,
+        agents: agents || [],
+        onLaunch: isEmptyTab ? onLaunchConversation : null,
+        onTargetChange: isEmptyTab ? onChangeAgent : undefined,
+        baseKey: tab.id,
+    });
+    const octopusActive = isEmptyTab && octopus.on;
     const canChangeAgent = Boolean(onChangeAgent) && (agents?.length || 0) > 1
-        && !tab.conversationId && !tab.launch && !status?.busy;
+        && isEmptyTab && !octopusActive;
+    const octopusAside = isEmptyTab && Boolean(onLaunchConversation) && (agents?.length || 0) > 0 ? (
+        <OctopusBar
+            on={octopus.on}
+            agents={agents}
+            target={octopus.target}
+            sentTo={octopus.sentTo}
+            onToggle={octopus.toggle}
+            onPick={octopus.retarget}
+            onStep={octopus.step}
+        />
+    ) : null;
 
     // A mirror of a conversation running on another of the user's computers:
     // the header says which, in place of the scope, which is that one's.
@@ -396,7 +422,7 @@ function ConversationView({
                     <ConversationPaneSwitcher
                         tab={tab}
                         title={title}
-                        agentLook={agentLook}
+                        agentLook={octopusActive ? octopus.agentLook : agentLook}
                         busy={status?.busy}
                         tabs={switchTabs}
                         sessionTabs={switchSessions}
@@ -407,7 +433,7 @@ function ConversationView({
                     <div className="min-w-0 flex-1 flex items-center gap-2">
                         {/* Working, said by the mark: a conversation answering
                             while you read it should be visibly doing so. */}
-                        <AgentMark size={18} look={agentLook} className={status?.busy ? 'animate-pulse' : ''} />
+                        <AgentMark size={18} look={octopusActive ? octopus.agentLook : agentLook} className={status?.busy ? 'animate-pulse' : ''} />
                         <span className="text-xs font-semibold text-gray-900 dark:text-white truncate">
                             {title}
                         </span>
@@ -498,25 +524,30 @@ function ConversationView({
                     }}
                 >
                     <ConversationFind ref={findRef} rootRef={chatRef} active={active} />
-                    <div className="flex-1 min-h-0 flex flex-col w-full max-w-3xl mx-auto">
-                        <AssistantConversation
-                            tabId={tab.id}
-                            conversationId={tab.conversationId}
-                            active={active}
-                            scope={tab.scope}
-                            sessions={sessions}
-                            hosts={hosts}
-                            activeSessionId={activeSessionId}
-                            agentId={agentId}
-                            agentLook={agentLook}
-                            onConversationChange={onConversationChange}
-                            onStatus={onStatus}
-                            onOpenSettings={onOpenSettings}
-                            onOpenSnippets={onOpenSnippets}
-                            onOpenConversation={onOpenConversation}
-                            launch={tab.launch || null}
-                        />
-                    </div>
+                    <AssistantConversation
+                        key={octopus.composerKey}
+                        home={octopusActive}
+                        tabId={tab.id}
+                        conversationId={octopusActive ? '' : tab.conversationId}
+                        active={active}
+                        scope={tab.scope}
+                        sessions={sessions}
+                        hosts={hosts}
+                        activeSessionId={activeSessionId}
+                        agentId={octopusActive ? octopus.agentId : agentId}
+                        agentLook={octopusActive ? octopus.agentLook : agentLook}
+                        onConversationChange={octopusActive ? undefined : onConversationChange}
+                        onStatus={octopusActive ? undefined : onStatus}
+                        onOpenSettings={onOpenSettings}
+                        onOpenSnippets={onOpenSnippets}
+                        onOpenConversation={onOpenConversation}
+                        onLaunch={octopusActive ? octopus.launch : undefined}
+                        homeAside={octopusAside}
+                        homePlaceholder={octopusActive ? octopus.placeholder : ''}
+                        initialDraft={octopus.initialDraft}
+                        draftRef={octopus.draftRef}
+                        launch={octopusActive ? null : (tab.launch || null)}
+                    />
                 </div>
 
                 {dock.mounted && (

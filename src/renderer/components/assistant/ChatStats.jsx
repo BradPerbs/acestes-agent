@@ -5,11 +5,12 @@ import { cacheHitRate } from './ContextRing';
 import { localeTag, useT } from '../../i18n';
 
 /**
- * The chat's stats, one line under the composer: how fast the latest reply
- * was written and how much of the latest request the cache served. One per
- * chat rather than a number under every turn; it moves as each turn
- * finishes (the rate) and each model call reports (the cache). How full the
- * context is lives beside the model chip, as the ring (ContextRing).
+ * The chat's stats, on the right of the composer's top bar opposite the mode
+ * badge: how fast the latest reply was written and how much of the latest
+ * request the cache served. One per chat rather than a number under every
+ * turn; it moves as each turn finishes (the rate) and each model call reports
+ * (the cache). How full the context is lives beside the model chip, as the
+ * ring (ContextRing).
  *
  * The rate is the one turn-rate.js stamps on the result: output tokens
  * over generation time, with tool runs, approvals and the wait for first
@@ -45,7 +46,7 @@ function Row({ name, value }) {
     );
 }
 
-const ITEM = 'h-6 px-1.5 flex items-center gap-1.5 text-[11px] font-medium tabular-nums select-none '
+const ITEM = 'h-5 px-1 flex items-center gap-1 text-[11px] font-medium tabular-nums select-none '
     + 'text-gray-500 dark:text-gray-400';
 
 function ChatStats({ turnRates, context, provider }) {
@@ -84,11 +85,11 @@ function ChatStats({ turnRates, context, provider }) {
     if (!speed && hitRate === null) return null;
 
     return (
-        <div className="mt-1.5 flex items-center justify-center gap-3">
+        <div className="ml-auto flex items-center gap-2 min-w-0">
             {speed && (
                 <Tooltip label={speedLabel} placement="top">
                     <span className={ITEM}>
-                        <DashboardSpeed01Icon size={13} strokeWidth={1.75} className="shrink-0" />
+                        <DashboardSpeed01Icon size={12} strokeWidth={1.75} className="shrink-0" />
                         {t('assistant.stats.speed', { rate: speed })}
                     </span>
                 </Tooltip>
@@ -96,7 +97,7 @@ function ChatStats({ turnRates, context, provider }) {
             {hitRate !== null && (
                 <Tooltip label={cacheLabel} placement="top">
                     <span className={ITEM}>
-                        <Database01Icon size={13} strokeWidth={1.75} className="shrink-0" />
+                        <Database01Icon size={12} strokeWidth={1.75} className="shrink-0" />
                         {t('assistant.stats.cacheHit', { rate: hitRate })}
                     </span>
                 </Tooltip>

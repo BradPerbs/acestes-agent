@@ -154,6 +154,29 @@ const ALL_ON = {
         assert.strictEqual(settings.get(workerId).bareProvider, false);
     });
 
+    await check('legacy quickPrompts on the shared base never leak to other agents', async () => {
+        const freshId = agents.save({ name: 'Fresh' }).saved;
+        // Restoring a base config that carried quickPrompts clears them from the base.
+        settings.importAll({ config: { quickPrompts: ['legacy prompt'] } }, { overwrite: true });
+        assert.deepStrictEqual(settings.get(freshId).quickPrompts, [], 'new agent does not inherit from base');
+        // Saving an unrelated setting on Fresh must not bake any base prompts into it.
+        settings.set({ approval: 'always' }, freshId);
+        assert.deepStrictEqual(settings.get(freshId).quickPrompts, []);
+        const rawFile = JSON.parse(fs.readFileSync(path.join(userData, 'assistant.json'), 'utf8'));
+        assert.deepStrictEqual(rawFile.config.quickPrompts, [], 'shared base stays empty');
+
+        // An older assistant.json on disk with quickPrompts on the shared base
+        // is stripped on reload so a new agent never inherits them.
+        const secondFreshId = agents.save({ name: 'SecondFresh' }).saved;
+        rawFile.config.quickPrompts = ['old base prompt'];
+        fs.writeFileSync(path.join(userData, 'assistant.json'), JSON.stringify(rawFile), 'utf8');
+        delete require.cache[require.resolve(path.join(ROOT, 'ai', 'settings'))];
+        const reloaded = require(path.join(ROOT, 'ai', 'settings'));
+        assert.deepStrictEqual(reloaded.get(secondFreshId).quickPrompts, [], 'reloaded base does not leak');
+        const cleaned = JSON.parse(fs.readFileSync(path.join(userData, 'assistant.json'), 'utf8'));
+        assert.deepStrictEqual(cleaned.config.quickPrompts, [], 'base cleaned on disk');
+    });
+
     console.log(`\n${passed} passed, ${failed} failed`);
     process.exit(failed ? 1 : 0);
 })();

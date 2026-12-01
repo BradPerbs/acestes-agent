@@ -789,6 +789,10 @@ video {
   right: 0.5rem;
 }
 
+.right-2\.5 {
+  right: 0.625rem;
+}
+
 .right-3 {
   right: 0.75rem;
 }
@@ -837,6 +841,10 @@ video {
   top: 100%;
 }
 
+.isolate {
+  isolation: isolate;
+}
+
 .z-10 {
   z-index: 10;
 }
@@ -859,6 +867,10 @@ video {
 
 .z-\[10000\] {
   z-index: 10000;
+}
+
+.z-\[1\] {
+  z-index: 1;
 }
 
 .z-\[200\] {
@@ -942,6 +954,11 @@ video {
 .mx-1\.5 {
   margin-left: 0.375rem;
   margin-right: 0.375rem;
+}
+
+.mx-2 {
+  margin-left: 0.5rem;
+  margin-right: 0.5rem;
 }
 
 .mx-2\.5 {
@@ -1045,10 +1062,6 @@ video {
   margin-bottom: 1.5rem;
 }
 
-.mb-8 {
-  margin-bottom: 2rem;
-}
-
 .ml-0\.5 {
   margin-left: 0.125rem;
 }
@@ -1125,10 +1138,6 @@ video {
   margin-top: 2.5rem;
 }
 
-.mt-16 {
-  margin-top: 4rem;
-}
-
 .mt-2 {
   margin-top: 0.5rem;
 }
@@ -1153,6 +1162,10 @@ video {
   margin-top: 1.5rem;
 }
 
+.mt-7 {
+  margin-top: 1.75rem;
+}
+
 .mt-8 {
   margin-top: 2rem;
 }
@@ -1167,6 +1180,10 @@ video {
 
 .mt-\[2px\] {
   margin-top: 2px;
+}
+
+.mt-\[3px\] {
+  margin-top: 3px;
 }
 
 .mt-\[7px\] {
@@ -1374,6 +1391,10 @@ video {
   max-height: 5rem;
 }
 
+.max-h-24 {
+  max-height: 6rem;
+}
+
 .max-h-32 {
   max-height: 8rem;
 }
@@ -1492,10 +1513,6 @@ video {
 
 .min-h-\[3rem\] {
   min-height: 3rem;
-}
-
-.min-h-\[4\.5rem\] {
-  min-height: 4.5rem;
 }
 
 .min-h-full {
@@ -1626,6 +1643,10 @@ video {
   width: 2rem;
 }
 
+.w-80 {
+  width: 20rem;
+}
+
 .w-9 {
   width: 2.25rem;
 }
@@ -1709,6 +1730,18 @@ video {
 
 .min-w-\[11rem\] {
   min-width: 11rem;
+}
+
+.min-w-\[12rem\] {
+  min-width: 12rem;
+}
+
+.min-w-\[13rem\] {
+  min-width: 13rem;
+}
+
+.min-w-\[14rem\] {
+  min-width: 14rem;
 }
 
 .min-w-\[15px\] {
@@ -1829,10 +1862,6 @@ video {
 
 .max-w-\[45\%\] {
   max-width: 45%;
-}
-
-.max-w-\[46rem\] {
-  max-width: 46rem;
 }
 
 .max-w-\[50\%\] {
@@ -2234,6 +2263,11 @@ video {
        column-gap: 0.25rem;
 }
 
+.gap-x-1\.5 {
+  -moz-column-gap: 0.375rem;
+       column-gap: 0.375rem;
+}
+
 .gap-x-2 {
   -moz-column-gap: 0.5rem;
        column-gap: 0.5rem;
@@ -2574,6 +2608,10 @@ video {
   border-color: rgb(253 230 138 / var(--tw-border-opacity, 1));
 }
 
+.border-amber-200\/70 {
+  border-color: rgb(253 230 138 / 0.7);
+}
+
 .border-amber-300\/60 {
   border-color: rgb(252 211 77 / 0.6);
 }
@@ -2666,6 +2704,10 @@ video {
   border-color: rgb(17 24 39 / 0.4);
 }
 
+.border-gray-900\/\[0\.08\] {
+  border-color: rgb(17 24 39 / 0.08);
+}
+
 .border-gray-900\/\[0\.14\] {
   border-color: rgb(17 24 39 / 0.14);
 }
@@ -2697,6 +2739,11 @@ video {
   border-color: transparent;
 }
 
+.border-white {
+  --tw-border-opacity: 1;
+  border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
+}
+
 .bg-\[color\:var\(--chart-grid\)\] {
   background-color: var(--chart-grid);
 }
@@ -2722,6 +2769,10 @@ video {
 .bg-amber-50 {
   --tw-bg-opacity: 1;
   background-color: rgb(255 251 235 / var(--tw-bg-opacity, 1));
+}
+
+.bg-amber-50\/70 {
+  background-color: rgb(255 251 235 / 0.7);
 }
 
 .bg-amber-500 {
@@ -3043,6 +3094,10 @@ video {
   background-color: rgb(255 255 255 / 0.15);
 }
 
+.bg-white\/40 {
+  background-color: rgb(255 255 255 / 0.4);
+}
+
 .bg-white\/60 {
   background-color: rgb(255 255 255 / 0.6);
 }
@@ -3313,10 +3368,6 @@ video {
   padding-bottom: 2rem;
 }
 
-.pb-\[14vh\] {
-  padding-bottom: 14vh;
-}
-
 .pl-0\.5 {
   padding-left: 0.125rem;
 }
@@ -3347,10 +3398,6 @@ video {
 
 .pl-3 {
   padding-left: 0.75rem;
-}
-
-.pl-3\.5 {
-  padding-left: 0.875rem;
 }
 
 .pl-4 {
@@ -3443,10 +3490,6 @@ video {
 
 .pt-1\.5 {
   padding-top: 0.375rem;
-}
-
-.pt-10 {
-  padding-top: 2.5rem;
 }
 
 .pt-2 {
@@ -5109,6 +5152,22 @@ input[type="color"]::-webkit-color-swatch {
   pointer-events: none;
 }
 
+/* The specks behind a large mark (AgentAura.jsx), under the helmet: the mark
+   that carries one isolates itself, so -1 is behind the helmet and not behind
+   the page. In the agent's colour as an outline would draw it, per theme. */
+
+.agent-aura {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  z-index: -1;
+  color: var(--agent-aura);
+}
+
+.dark .agent-aura {
+  color: var(--agent-aura-dark, var(--agent-aura));
+}
+
 /* The ink. AgentMark.jsx hands over the colour for each theme and this picks,
    since a helmet drawn in the colour itself disappears into a dark window. */
 
@@ -5669,19 +5728,38 @@ input[type="color"]::-webkit-color-swatch {
         box-shadow 300ms ease;
 }
 
+/* What is in it is laid out at the width the notch opens to (set on the body,
+   BuddyOverlay.jsx), not at the width it has on the way there: otherwise its
+   lines rewrap every frame, the height measured from them runs tall and then
+   short, and each new height restarts the ease. The notch uncovers it from
+   the middle, or from the side it is docked to. */
+
 .buddy-notch-clip {
   height: 100%;
   overflow: hidden;
   border-radius: inherit;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.buddy-notch-left .buddy-notch-clip {
+  justify-content: flex-start;
+}
+
+.buddy-notch-right .buddy-notch-clip {
+  justify-content: flex-end;
 }
 
 .buddy-notch-body {
+  flex: none;
   padding: 8px 14px 10px;
   animation: buddy-open 320ms 90ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .buddy-notch-rest .buddy-notch-body {
   /* 18px across, or 96px down when it stands on end at a side. */
+  width: 100%;
   height: 100%;
   padding: 0;
   display: flex;
@@ -7415,6 +7493,10 @@ body.tab-dragging .session-tab {
   background-color: rgb(229 231 235 / var(--tw-bg-opacity, 1));
 }
 
+.hover\:bg-gray-200\/70:hover {
+  background-color: rgb(229 231 235 / 0.7);
+}
+
 .hover\:bg-gray-200\/80:hover {
   background-color: rgb(229 231 235 / 0.8);
 }
@@ -7439,6 +7521,10 @@ body.tab-dragging .session-tab {
 
 .hover\:bg-gray-900\/\[0\.04\]:hover {
   background-color: rgb(17 24 39 / 0.04);
+}
+
+.hover\:bg-gray-900\/\[0\.05\]:hover {
+  background-color: rgb(17 24 39 / 0.05);
 }
 
 .hover\:bg-gray-900\/\[0\.06\]:hover {
@@ -7749,6 +7835,10 @@ body.tab-dragging .session-tab {
   pointer-events: auto;
 }
 
+.group\/row:focus-within .group-focus-within\/row\:flex {
+  display: flex;
+}
+
 .group\/row:focus-within .group-focus-within\/row\:hidden {
   display: none;
 }
@@ -7775,6 +7865,10 @@ body.tab-dragging .session-tab {
 
 .group\/row:hover .group-hover\/row\:block {
   display: block;
+}
+
+.group\/row:hover .group-hover\/row\:flex {
+  display: flex;
 }
 
 .group\/row:hover .group-hover\/row\:hidden {
@@ -7857,6 +7951,10 @@ body.tab-dragging .session-tab {
   color: rgb(255 255 255 / var(--tw-text-opacity, 1));
 }
 
+.group\/edge:hover .group-hover\/edge\:opacity-100 {
+  opacity: 1;
+}
+
 .group\/row:hover .group-hover\/row\:opacity-100 {
   opacity: 1;
 }
@@ -7865,11 +7963,19 @@ body.tab-dragging .session-tab {
   opacity: 0.9;
 }
 
+.group\/step:hover .group-hover\/step\:opacity-100 {
+  opacity: 1;
+}
+
 .group\/tab:hover .group-hover\/tab\:opacity-100 {
   opacity: 1;
 }
 
 .group\/title:hover .group-hover\/title\:opacity-100 {
+  opacity: 1;
+}
+
+.group\/todo:hover .group-hover\/todo\:opacity-100 {
   opacity: 1;
 }
 
@@ -7961,6 +8067,19 @@ body.tab-dragging .session-tab {
   opacity: 0.5;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ping {
+    75%, 100% {
+      transform: scale(2);
+      opacity: 0;
+    }
+  }
+
+  .motion-safe\:animate-ping {
+    animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .motion-reduce\:transition-none {
     transition-property: none;
@@ -7983,6 +8102,10 @@ body.tab-dragging .session-tab {
 .dark\:divide-surface-control:is(.dark *) > :not([hidden]) ~ :not([hidden]) {
   --tw-divide-opacity: 1;
   border-color: rgb(var(--app-control) / var(--tw-divide-opacity, 1));
+}
+
+.dark\:border-amber-300\/15:is(.dark *) {
+  border-color: rgb(252 211 77 / 0.15);
 }
 
 .dark\:border-amber-500\/25:is(.dark *) {
@@ -8074,6 +8197,11 @@ body.tab-dragging .session-tab {
   border-color: rgb(var(--app-hover) / var(--tw-border-opacity, 1));
 }
 
+.dark\:border-surface-raised:is(.dark *) {
+  --tw-border-opacity: 1;
+  border-color: rgb(var(--app-raised) / var(--tw-border-opacity, 1));
+}
+
 .dark\:border-white:is(.dark *) {
   --tw-border-opacity: 1;
   border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
@@ -8121,6 +8249,10 @@ body.tab-dragging .session-tab {
 
 .dark\:border-white\/\[0\.1\]:is(.dark *) {
   border-color: rgb(255 255 255 / 0.1);
+}
+
+.dark\:bg-amber-300\/\[0\.05\]:is(.dark *) {
+  background-color: rgb(252 211 77 / 0.05);
 }
 
 .dark\:bg-amber-400\/10:is(.dark *) {
@@ -8381,6 +8513,10 @@ body.tab-dragging .session-tab {
   background-color: rgb(255 255 255 / 0.75);
 }
 
+.dark\:bg-white\/\[0\.015\]:is(.dark *) {
+  background-color: rgb(255 255 255 / 0.015);
+}
+
 .dark\:bg-white\/\[0\.025\]:is(.dark *) {
   background-color: rgb(255 255 255 / 0.025);
 }
@@ -8436,6 +8572,10 @@ body.tab-dragging .session-tab {
 .dark\:text-amber-300:is(.dark *) {
   --tw-text-opacity: 1;
   color: rgb(252 211 77 / var(--tw-text-opacity, 1));
+}
+
+.dark\:text-amber-300\/80:is(.dark *) {
+  color: rgb(252 211 77 / 0.8);
 }
 
 .dark\:text-amber-300\/90:is(.dark *) {
@@ -8849,10 +8989,6 @@ body.tab-dragging .session-tab {
   border-color: rgb(var(--app-control) / var(--tw-border-opacity, 1));
 }
 
-.dark\:hover\:border-white\/25:hover:is(.dark *) {
-  border-color: rgb(255 255 255 / 0.25);
-}
-
 .dark\:hover\:border-white\/30:hover:is(.dark *) {
   border-color: rgb(255 255 255 / 0.3);
 }
@@ -9111,6 +9247,10 @@ body.tab-dragging .session-tab {
 .dark\:enabled\:hover\:text-white:hover:enabled:is(.dark *) {
   --tw-text-opacity: 1;
   color: rgb(255 255 255 / var(--tw-text-opacity, 1));
+}
+
+.dark\:disabled\:hover\:bg-transparent:hover:disabled:is(.dark *) {
+  background-color: transparent;
 }
 
 .group:hover .dark\:group-hover\:border-neutral-500:is(.dark *) {

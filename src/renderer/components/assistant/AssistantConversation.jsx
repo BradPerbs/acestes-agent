@@ -1,12 +1,6 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-    ServerStack01Icon,
-    SecurityCheckIcon,
-    ComputerIcon,
-    CodeIcon,
-    Clock01Icon,
     Cancel01Icon,
-    PlusSignIcon,
     ArrowUp01Icon,
     StopCircleIcon,
     ImageAdd01Icon,
@@ -41,7 +35,6 @@ import { waitingOnUser } from '../../lib/transcript-reducer';
 import { IMAGE_TYPES, imageFiles, readImage } from '../../lib/images';
 import { isAttachableFile, readTextFile } from '../../lib/files';
 import { describe, toWire } from '../../lib/assistant-scope';
-import { pickLine } from '../../lib/aeneid';
 import { agentColor } from '../../lib/agent-colors';
 import { TRANSCRIPT_HOLD } from '../../lib/transcript-find';
 
@@ -59,19 +52,6 @@ export const HAIRLINE = 'border-black/[0.06] dark:border-white/[0.06]';
 /** Tabs that have sent the first message Home handed them. See `launch`. */
 const launchedTabs = new Set();
 
-/**
- * The starters under Home's composer, until the user has quick prompts of
- * their own. Each puts a prompt in the box to read over and send, never
- * sends it: the lead is security and IT work, then the desktop and code.
- */
-const STARTERS = [
-    { id: 'health', icon: ServerStack01Icon },
-    { id: 'security', icon: SecurityCheckIcon },
-    { id: 'desktop', icon: ComputerIcon },
-    { id: 'code', icon: CodeIcon },
-    { id: 'schedule', icon: Clock01Icon },
-];
-
 /** The mode's name, for the tag on Home's card. Matches ApprovalMenu. */
 const MODE_LABELS = {
     always: 'assistant.approvalAlways',
@@ -85,39 +65,6 @@ function greetingKey(hour = new Date().getHours()) {
     if (hour >= 5 && hour < 12) return 'home.greeting.morning';
     if (hour >= 12 && hour < 18) return 'home.greeting.afternoon';
     return 'home.greeting.evening';
-}
-
-/**
- * Home's frame: the greeting over the composer and the starters under it,
- * as one block in the middle of the page, lifted a little above centre the
- * way the eye expects a start page. Grown to the page's height rather than
- * centred inside the scroller, so a short window scrolls to the top of it.
- * Defined out here so the composer inside keeps its identity, and its
- * focus, from one render to the next.
- *
- * Behind it all, the band of cipher text around the card (see CipherField),
- * across the page's full width rather than the column's.
- */
-function HomeShell({ hero, chips, children, active }) {
-    const cardRef = useRef(null);
-    return (
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
-            <div className="relative min-h-full flex flex-col">
-                <CipherField
-                    cardRef={cardRef}
-                    active={active}
-                    className="absolute inset-0 w-full h-full pointer-events-none
-                        text-gray-400 dark:text-neutral-500"
-                />
-                <div className="relative flex-1 w-full max-w-[46rem] mx-auto px-6 pt-10 pb-[14vh]
-                    flex flex-col justify-center">
-                    {hero}
-                    <div ref={cardRef}>{children}</div>
-                    {chips}
-                </div>
-            </div>
-        </div>
-    );
 }
 
 /**
@@ -615,13 +562,11 @@ export default function AssistantConversation({
     }, []);
     const fileRef = useRef(null);
     const docRef = useRef(null);
+    const cardRef = useRef(null);
     // Drags enter and leave every child on the way in, so the overlay follows
     // a depth rather than a single event: the last leave ends the hover.
     const dragDepth = useRef(0);
     const stickToBottom = useRef(true);
-
-    /** What the empty page says, chosen once for the life of the tab. */
-    const line = useMemo(() => pickLine(), []);
 
     // `follow` is resolved against the pane in front here, so what goes over
     // IPC is always a concrete answer. A pinned set stays put while the user
@@ -706,8 +651,10 @@ export default function AssistantConversation({
     // composer, so the panel holds the settings rather than one field of them.
     // The settings page is still where they are explained.
     useEffect(() => {
+        let live = true;
         window.api.ai.status(agentId)
             .then((status) => {
+                if (!live) return;
                 setSettings(status?.settings || null);
                 setAgentSettings(status?.agentSettings || null);
                 setCatalogs(status?.catalogs || {});
@@ -715,6 +662,7 @@ export default function AssistantConversation({
                 setAgentProviders(status?.agentProviders || {});
             })
             .catch(() => {});
+        return () => { live = false; };
     }, [agentId]);
 
     /**
@@ -775,18 +723,26 @@ export default function AssistantConversation({
     // The provider map rides separately from the settings object, so it is
     // re-read with it: switching an agent's runtime on the settings page
     // moves its tabs' attach gate at once rather than on the next reload.
-    useEffect(() => window.api.ai.onSettings((next) => {
-        setSettings(next);
-        // Re-read for this tab's agent too: ticking an account for the menu
-        // may have been a change to it.
-        window.api.ai.status(agentId)
-            .then((status) => {
-                setAgentSettings(status?.agentSettings || null);
-                setImageProviders(status?.imageProviders || []);
-                setAgentProviders(status?.agentProviders || {});
-            })
-            .catch(() => {});
-    }), [agentId]);
+    useEffect(() => {
+        let live = true;
+        const stop = window.api.ai.onSettings((next) => {
+            setSettings(next);
+            // Re-read for this tab's agent too: ticking an account for the menu
+            // or editing quick prompts may have been a change to it.
+            window.api.ai.status(agentId)
+                .then((status) => {
+                    if (!live) return;
+                    setAgentSettings(status?.agentSettings || null);
+                    setImageProviders(status?.imageProviders || []);
+                    setAgentProviders(status?.agentProviders || {});
+                })
+                .catch(() => {});
+        });
+        return () => {
+            live = false;
+            stop?.();
+        };
+    }, [agentId]);
 
     // The model belongs to the conversation. A new one starts on the model
     // the chip was last left on, or the agent's default before it ever was;
@@ -903,6 +859,12 @@ export default function AssistantConversation({
         if (['PageUp', 'ArrowUp', 'Home'].includes(event.key)) stickToBottom.current = false;
     }, []);
 
+    const empty = assistant.items.length === 0 && !assistant.starting && !assistant.failure;
+    // Unified start screen shared by Home and any empty new conversation tab.
+    // A tab launched from Home with a first message skips it so nothing flashes
+    // before that message is sent.
+    const startView = home || (empty && !launch && !assistant.subagent);
+
     // Find going to a match says the same, before it moves the view; see
     // ConversationFind. Coming back down to the bottom takes hold again, as
     // it does after a wheel.
@@ -912,7 +874,7 @@ export default function AssistantConversation({
         const hold = () => { stickToBottom.current = false; };
         node.addEventListener(TRANSCRIPT_HOLD, hold);
         return () => node.removeEventListener(TRANSCRIPT_HOLD, hold);
-    }, []);
+    }, [startView]);
 
     const keepAtBottom = useCallback(() => {
         const node = scrollRef.current;
@@ -1464,10 +1426,11 @@ export default function AssistantConversation({
         [scope, sessions, ownHosts, activeSessionId],
     );
 
-    const empty = assistant.items.length === 0 && !assistant.starting && !assistant.failure;
-    // This tab's agent's own prompts, not the selected agent's: Home steps
-    // through the agents, and a tab can belong to one that is not selected.
-    const quickPrompts = (ownSettings || settings)?.quickPrompts || [];
+    // This tab's agent's own prompts, never the selected agent's: while
+    // `ownSettings` is still loading for `agentId`, show nothing rather than
+    // falling back to another agent's quick prompts.
+    const ownReady = !agentId || Boolean(ownSettings);
+    const quickPrompts = (agentId ? ownSettings : settings)?.quickPrompts || [];
 
     /**
      * The questions waiting on an answer, folded so that one command sent to
@@ -1503,10 +1466,10 @@ export default function AssistantConversation({
         });
     }, [warm]);
 
-    // Home's greeting: the agent's mark, large, the hour's greeting and what
-    // the agent does, over the composer.
-    const hero = home ? (
-        <div className="flex flex-col items-center text-center mb-8 select-none">
+    // Start screen greeting: the agent's mark, large, the hour's greeting and
+    // what the agent does, centred in the space above the composer.
+    const hero = startView ? (
+        <div className="flex flex-col items-center text-center select-none">
             <AgentMark size={72} animated aura look={agentLook} className="mb-6" />
             <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.03em]
                 text-gray-900 dark:text-white">
@@ -1518,41 +1481,32 @@ export default function AssistantConversation({
         </div>
     ) : null;
 
-    // Under the composer: the user's own quick prompts once there are any,
-    // the starters until then. Held back until the settings are in, or the
-    // starters flash past someone who has prompts of their own.
+    // Under the greeting: only this agent's own quick prompts, once its
+    // settings have arrived. No canned starter buttons when none are set.
     const chipClass = `h-8 max-w-[18rem] px-2.5 rounded-lg flex items-center gap-1.5 select-none
         text-[12px] font-medium transition-colors
         border border-gray-200 dark:border-white/[0.08]
         text-gray-600 dark:text-neutral-300
         hover:bg-gray-50 dark:hover:bg-white/[0.04]
         hover:text-gray-900 dark:hover:text-white`;
-    const chips = home ? (
-        <div className={`mt-16 flex flex-wrap justify-center gap-1.5 ${settings ? '' : 'invisible'}`}>
-            {quickPrompts.length > 0 ? quickPrompts.map(prompt => (
+    const chips = startView && ownReady && settings && quickPrompts.length > 0 ? (
+        <div className="mt-7 flex flex-wrap justify-center gap-1.5">
+            {quickPrompts.map(prompt => (
                 <button key={prompt} type="button" title={prompt} className={chipClass} onClick={() => applyPrompt(prompt)}>
                     <span className="truncate">{prompt}</span>
-                </button>
-            )) : STARTERS.map(({ id, icon: Icon }) => (
-                <button
-                    key={id}
-                    type="button"
-                    className={chipClass}
-                    onClick={() => applyPrompt(t(`home.starter.${id}.prompt`))}
-                >
-                    <Icon size={14} strokeWidth={1.75} className="shrink-0 text-gray-400 dark:text-neutral-500" />
-                    <span className="truncate">{t(`home.starter.${id}`)}</span>
                 </button>
             ))}
         </div>
     ) : null;
 
-    // The top edge of Home's outer card: the mode as a tag, amber when nothing
-    // stops, as on the chip.
+    // The top edge of the composer's outer card: the mode as a tag, amber
+    // when nothing stops, as on the chip. Octopus controls sit on the right
+    // on the start screen; live speed and cache stats sit there once a chat
+    // is underway.
     const mode = shownSettings?.approval || 'writes';
     const loudMode = mode === 'never' || mode === 'full';
-    const strip = home ? (
-        <div className="flex items-center px-2.5 pt-1 pb-1.5 leading-5 select-none">
+    const strip = (
+        <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5 select-none">
             <span className={`shrink-0 px-1.5 rounded-md text-[11px] font-medium
                 ${loudMode
                     ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
@@ -1561,20 +1515,46 @@ export default function AssistantConversation({
                 {t(MODE_LABELS[mode] || MODE_LABELS.writes)}
             </span>
             {homeAside}
+            {!startView && (
+                <ChatStats
+                    turnRates={assistant.turnRates}
+                    context={assistant.context}
+                    provider={shownSettings?.provider}
+                />
+            )}
         </div>
-    ) : null;
-
-    const Shell = home ? HomeShell : Fragment;
+    );
 
     return (
-        <Shell {...(home ? { hero, chips, active } : {})}>
+        <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+            {/* Behind the start screen: the band of cipher text around the
+                composer card, across the pane's full width. */}
+            {startView && (
+                <CipherField
+                    cardRef={cardRef}
+                    active={active}
+                    className="absolute inset-0 w-full h-full pointer-events-none
+                        text-gray-400 dark:text-neutral-500"
+                />
+            )}
+
             {/* No header of its own: the tab strip above is the one row of
                 chrome, and which servers this tab is about is a chip on the
                 composer, beside the other things that shape the next
                 message. History and closing live in the strip's menu.
 
-                Home has no transcript: nothing is said there. */}
-            {!home && (<>
+                Home and an empty new conversation tab share the same start
+                screen: the centred agent mark, greeting and starters above
+                the composer pinned to the bottom. */}
+            {startView ? (
+                <div className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+                    <div className="min-h-full w-full max-w-3xl mx-auto px-6 py-8
+                        flex flex-col items-center justify-center">
+                        {hero}
+                        {chips}
+                    </div>
+                </div>
+            ) : (<>
 
             {/* Transcript. One spacing step, owned here, not by the items.
 
@@ -1597,122 +1577,47 @@ export default function AssistantConversation({
                 onScroll={onScroll}
                 onWheel={onWheel}
                 onKeyDown={onScrollKey}
-                className={`assistant-prose flex-1 min-h-0 overflow-y-auto px-3 flex flex-col gap-3
-                    ${empty ? '' : 'py-3'}`}
+                className="assistant-prose flex-1 min-h-0 overflow-y-auto"
             >
-                {assistant.failure && <Notice item={{ tone: 'error', text: assistant.failure }} />}
+                <div className="w-full max-w-3xl mx-auto px-3 py-3 flex flex-col gap-3">
+                    {assistant.failure && <Notice item={{ tone: 'error', text: assistant.failure }} />}
 
-                {/* Centred on the panel, but by growing a full-height block
-                    rather than by centring inside the scroller. The latter
-                    puts the top of anything taller than the panel out of
-                    reach: overflow spills both ways and only one of them
-                    can be scrolled back to.
+                    <Transcript
+                        key={assistant.conversationId || 'new'}
+                        items={assistant.items}
+                        busy={assistant.busy}
+                        conversationId={assistant.conversationId}
+                        onRespond={assistant.respond}
+                        onAnswer={assistant.answer}
+                        onRevert={assistant.revertTurn}
+                        onBranch={onOpenConversation && !assistant.subagent ? branchFrom : null}
+                        onOpenConversation={onOpenConversation}
+                        onLayout={keepAtBottom}
+                        groupTools={settings ? settings.groupToolCalls !== false : true}
+                    />
 
-                    Capped and centred horizontally. The composer is a field
-                    and should take whatever width it is given, but this is
-                    prose and a row of buttons: dragged out to 720px the
-                    sentence turns into one long line and the prompts become
-                    strips of mostly empty background. The measure stays put
-                    and the extra width goes to the margins. */}
-                {empty && (
-                    <div className="min-h-full w-full max-w-sm mx-auto py-6 px-1
-                        flex flex-col justify-center">
-                        <div className="flex flex-col items-center text-center">
-                            {/* No tile behind it. The mark brings its own
-                                colour, and a grey square around a logo is
-                                a frame around a frame. */}
-                            <AgentMark size={80} animated aura look={agentLook} className="mb-3" />
-                            <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
-                                {line.text}
-                            </h2>
-                            <p className="mt-1 text-[11px] italic text-gray-400 dark:text-gray-600">
-                                {line.latin} · Aeneid {line.book}
-                            </p>
-                            <p className="mt-3 text-xs leading-relaxed text-gray-500 dark:text-gray-500">
-                                {t('assistant.welcomeNote')}
-                            </p>
-                        </div>
+                    {/* The turn in progress. Replaced by a finished block the
+                        moment the model closes it, so both are never shown. The
+                        thinking stays above the words as they stream, where the
+                        finished block draws it, rather than vanishing when they
+                        start and coming back when they end. */}
+                    {assistant.busy && assistant.draft.thinking.trim() && (
+                        <Thought item={{ text: '', thinking: assistant.draft.thinking }} live />
+                    )}
+                    {assistant.draft.text && (
+                        <StreamingText text={assistant.draft.text} onReveal={keepAtBottom} active={active} />
+                    )}
 
-                        {/* Nothing canned. Until someone has written their
-                            own, this is an offer to write one rather than
-                            four guesses about what they might want to ask.
-
-                            Held back until the settings have actually
-                            loaded, or someone who has prompts saved sees
-                            the invitation to create them flash past
-                            first. */}
-                        <div className={`mt-6 space-y-1.5 ${settings ? '' : 'invisible'}`}>
-                            {quickPrompts.length > 0 ? quickPrompts.map(prompt => (
-                                <button
-                                    key={prompt}
-                                    type="button"
-                                    className="w-full min-h-9 px-3 py-2 rounded-lg text-xs text-left
-                                        select-none transition-colors
-                                        text-gray-600 dark:text-gray-400
-                                        bg-gray-50 dark:bg-white/[0.035]
-                                        hover:bg-gray-100 dark:hover:bg-white/[0.06]
-                                        hover:text-gray-900 dark:hover:text-gray-200"
-                                    onClick={() => { setText(prompt); inputRef.current?.focus(); }}
-                                >
-                                    {prompt}
-                                </button>
-                            )) : (
-                                <button
-                                    type="button"
-                                    onClick={() => onOpenSettings?.('quickPrompts', agentId)}
-                                    className="w-full h-12 px-3 rounded-xl flex items-center
-                                        justify-center gap-1.5 text-xs font-medium
-                                        select-none transition-colors
-                                        border border-dashed
-                                        border-gray-300 dark:border-white/[0.14]
-                                        text-gray-500 dark:text-gray-500
-                                        hover:border-gray-400 dark:hover:border-white/25
-                                        hover:bg-gray-50 dark:hover:bg-white/[0.03]
-                                        hover:text-gray-700 dark:hover:text-gray-300"
-                                >
-                                    <PlusSignIcon size={13} strokeWidth={2} />
-                                    {t('assistant.createQuickPrompts')}
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                )}
-
-                <Transcript
-                    key={assistant.conversationId || 'new'}
-                    items={assistant.items}
-                    busy={assistant.busy}
-                    conversationId={assistant.conversationId}
-                    onRespond={assistant.respond}
-                    onAnswer={assistant.answer}
-                    onRevert={assistant.revertTurn}
-                    onBranch={onOpenConversation && !assistant.subagent ? branchFrom : null}
-                    onOpenConversation={onOpenConversation}
-                    onLayout={keepAtBottom}
-                    groupTools={settings ? settings.groupToolCalls !== false : true}
-                />
-
-                {/* The turn in progress. Replaced by a finished block the
-                    moment the model closes it, so both are never shown. The
-                    thinking stays above the words as they stream, where the
-                    finished block draws it, rather than vanishing when they
-                    start and coming back when they end. */}
-                {assistant.busy && assistant.draft.thinking.trim() && (
-                    <Thought item={{ text: '', thinking: assistant.draft.thinking }} live />
-                )}
-                {assistant.draft.text && (
-                    <StreamingText text={assistant.draft.text} onReveal={keepAtBottom} active={active} />
-                )}
-
-                {/* Not while a question is standing: the turn is still open, so
-                    `busy` is true, but nothing is happening and the thing to
-                    look at is the card below. Not while words are arriving
-                    either, since they say it well enough, but back as soon as
-                    they stop and the turn has not. */}
-                {assistant.busy && (!assistant.draft.text || draftQuiet)
-                    && asking.length === 0 && questions.length === 0 && (
-                    <WorkingIndicator items={assistant.items} draft={assistant.draft} />
-                )}
+                    {/* Not while a question is standing: the turn is still open, so
+                        `busy` is true, but nothing is happening and the thing to
+                        look at is the card below. Not while words are arriving
+                        either, since they say it well enough, but back as soon as
+                        they stop and the turn has not. */}
+                    {assistant.busy && (!assistant.draft.text || draftQuiet)
+                        && asking.length === 0 && questions.length === 0 && (
+                        <WorkingIndicator items={assistant.items} draft={assistant.draft} />
+                    )}
+                </div>
             </div>
 
             {/* The questions, pinned.
@@ -1733,19 +1638,20 @@ export default function AssistantConversation({
                 the panel is not allowed to lose its reply and its composer to a
                 stack of them. */}
             {(asking.length > 0 || questions.length > 0) && (
-                <div className={`shrink-0 max-h-[55%] overflow-y-auto px-3 pt-3 pb-1 space-y-2
-                    border-t ${HAIRLINE}`}>
-                    {asking.map(group => (
-                        <ApprovalRequest
-                            key={group.key}
-                            group={group}
-                            sessions={sessions}
-                            onRespond={assistant.respond}
-                        />
-                    ))}
-                    {questions.map(item => (
-                        <QuestionRequest key={item.id} item={item} onAnswer={assistant.answer} />
-                    ))}
+                <div className={`shrink-0 max-h-[55%] overflow-y-auto border-t ${HAIRLINE}`}>
+                    <div className="w-full max-w-3xl mx-auto px-3 pt-3 pb-1 space-y-2">
+                        {asking.map(group => (
+                            <ApprovalRequest
+                                key={group.key}
+                                group={group}
+                                sessions={sessions}
+                                onRespond={assistant.respond}
+                            />
+                        ))}
+                        {questions.map(item => (
+                            <QuestionRequest key={item.id} item={item} onAnswer={assistant.answer} />
+                        ))}
+                    </div>
                 </div>
             )}
             </>)}
@@ -1773,7 +1679,7 @@ export default function AssistantConversation({
                 conversation that talks to it. The bar says so in the
                 composer's place and goes back to the parent. */}
             {assistant.subagent ? (
-                <div className="shrink-0 p-3">
+                <div className="shrink-0 w-full max-w-3xl mx-auto p-3">
                     <div className="min-h-[3rem] rounded-2xl px-4 py-2 flex items-center gap-3
                         bg-gray-50 dark:bg-white/[0.035]">
                         <span className="min-w-0 flex-1 text-[12px] leading-relaxed text-gray-500 dark:text-gray-400">
@@ -1801,15 +1707,7 @@ export default function AssistantConversation({
                     </div>
                 </div>
             ) : (
-            <div className={home
-                ? `w-full p-1 rounded-[20px] border
-                    border-gray-200 dark:border-white/[0.07]
-                    bg-gray-50 dark:bg-white/[0.025]`
-                : 'shrink-0 p-3'}>
-                {/* On Home the box sits in a card of its own whose top edge
-                    shows above it: the mode it will run in, whose agent it
-                    is, and what that agent does. Follows the mode chip. */}
-                {home && strip}
+            <div className="relative z-10 shrink-0 w-full max-w-3xl mx-auto px-3 pb-3 pt-1.5">
                 {!home && <BackgroundTasks tasks={assistant.background || []} />}
                 <SideAnswers entries={asideList} onDismiss={dismissAside} />
                 <MessageQueue
@@ -1819,10 +1717,20 @@ export default function AssistantConversation({
                     onRemove={removeQueued}
                 />
                 <div
-                    className={`relative rounded-2xl transition-colors
+                    ref={cardRef}
+                    className="w-full p-1 rounded-[20px] border
+                        border-gray-200 dark:border-white/[0.07]
+                        bg-gray-50 dark:bg-white/[0.025]"
+                >
+                {/* The box always sits in the same outer card whose top edge
+                    shows the mode it will run in, plus octopus controls while
+                    the tab is empty. Follows the mode chip. */}
+                {strip}
+                <div
+                    className="relative rounded-2xl transition-colors
                         border border-gray-300 dark:border-surface-control
                         focus-within:border-gray-400 dark:focus-within:border-neutral-600
-                        ${home ? 'bg-white dark:bg-white/[0.035]' : ''}`}
+                        bg-white dark:bg-white/[0.035]"
                     onDrop={onDrop}
                     onDragOver={onDragOver}
                     onDragEnter={onDragEnter}
@@ -1986,21 +1894,20 @@ export default function AssistantConversation({
                             setSlash(null);
                         }}
                         onPaste={onPaste}
-                        placeholder={home
+                        placeholder={startView
                             ? (homePlaceholder || t('home.placeholder'))
                             : (assistant.busy ? t('assistant.queuePlaceholder') : t('assistant.askAbout', { about: described.sentence }))}
-                        className={`block w-full max-h-40 pb-1 bg-transparent
-                            ${home ? 'min-h-[4.5rem] px-4 pt-3.5' : 'px-3 pt-2.5'}
+                        className="block w-full min-h-[2.75rem] max-h-40 px-3.5 pt-2.5 pb-1 bg-transparent
                             resize-none outline-none
                             text-[13px] leading-relaxed text-gray-900 dark:text-white
-                            placeholder:text-gray-400 dark:placeholder:text-gray-600`}
+                            placeholder:text-gray-400 dark:placeholder:text-gray-600"
                         onInput={(event) => {
                             event.target.style.height = 'auto';
                             event.target.style.height = `${Math.min(event.target.scrollHeight, 160)}px`;
                         }}
                     />
 
-                    <div className="flex items-center gap-1 pl-2 pr-2 pb-2">
+                    <div className="flex items-center gap-1 pl-2 pr-2 pb-1.5">
                         {/* The standing state of the panel: what it will do
                             before asking, and where it is changed. */}
                         {shownSettings && (
@@ -2103,9 +2010,9 @@ export default function AssistantConversation({
 
                         <div className="ml-auto flex items-center gap-1">
                             {/* How full the context is, beside the model it
-                                describes. Not on Home, which has no
-                                conversation to measure. */}
-                            {!home && (
+                                describes. Not on the start screen, which has
+                                no conversation to measure. */}
+                            {!startView && (
                                 <ContextRing
                                     context={assistant.context}
                                     provider={shownSettings?.provider}
@@ -2204,20 +2111,9 @@ export default function AssistantConversation({
                         </div>
                     </div>
                 </div>
-
-                {/* The chat's stats: the latest reply's pace and the cache.
-                    One line for the chat rather than a number under every
-                    turn. The context ring sits beside the model instead.
-                    Not on Home, which has no conversation to describe. */}
-                {!home && (
-                    <ChatStats
-                        turnRates={assistant.turnRates}
-                        context={assistant.context}
-                        provider={shownSettings?.provider}
-                    />
-                )}
+                </div>
             </div>
             )}
-        </Shell>
+        </div>
     );
 }

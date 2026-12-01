@@ -717,10 +717,33 @@ const pick = (source, keys) => Object.fromEntries(
     keys.filter(key => source && key in source).map(key => [key, source[key]]),
 );
 
+/**
+ * Quick prompts belong to one agent and never inherit from the shared base.
+ * Older builds (before quickPrompts joined GLOBAL_EXCEPT) could leave them on
+ * the shared base config, where any agent without its own override would pick
+ * them up. Move any leftover base prompts once onto the default Acestes agent
+ * (if it has none of its own yet) and clear them from the shared base.
+ */
+function stripBaseQuickPrompts(base) {
+    if (!Array.isArray(base.quickPrompts) || base.quickPrompts.length === 0) return base;
+    const list = agents.snapshot().agents || [];
+    const host = list.find(agent => isGlobalSource(agent.id)) || list[0];
+    if (host) {
+        const own = agents.overrides(host.id);
+        if (!('quickPrompts' in own)) {
+            agents.setOverrides(host.id, { ...own, quickPrompts: [...base.quickPrompts] });
+        }
+    }
+    base.quickPrompts = [];
+    persist();
+    return base;
+}
+
 /** The settings as one agent sees them: the base with its own patch over it. */
 function effective(agentId) {
     const id = agents.get(agentId)?.id || agents.activeId();
-    return { id, settings: sanitize({ ...load(), ...pick(agents.overrides(id), PER_AGENT) }) };
+    const base = stripBaseQuickPrompts(load());
+    return { id, settings: sanitize({ ...base, quickPrompts: [], ...pick(agents.overrides(id), PER_AGENT) }) };
 }
 
 /**
@@ -797,7 +820,7 @@ function setApiKey(provider, value) {
 }
 
 function set(patch, agentId) {
-    const oldBase = load();
+    const oldBase = stripBaseQuickPrompts(load());
     const { id, settings: before } = effective(agentId);
     const source = patch && typeof patch === 'object' ? patch : {};
     const own = pick(source, PER_AGENT);
@@ -813,12 +836,12 @@ function set(patch, agentId) {
     delete shared.apiKey;
     delete shared.apiKeyFor;
 
-    config = sanitize({ ...load(), ...shared });
+    config = sanitize({ ...load(), ...shared, quickPrompts: [] });
     persist();
 
     // Validated against the base it sits on, so an override can never name a
     // runtime that is switched off.
-    const merged = sanitize({ ...config, ...pick(agents.overrides(id), PER_AGENT), ...own });
+    const merged = sanitize({ ...config, quickPrompts: [], ...pick(agents.overrides(id), PER_AGENT), ...own });
 
     // A model name belongs to the agent that offers it. Claude Code's
     // `opus[1m]` means nothing to Codex, and handing it over would either be
@@ -1006,7 +1029,7 @@ function importAll(payload, { overwrite = false } = {}) {
 
     if (payload.config && typeof payload.config === 'object') {
         if (overwrite) {
-            config = sanitize(payload.config);
+            config = sanitize({ ...payload.config, quickPrompts: [] });
             result.replaced++;
         } else {
             result.skipped++;

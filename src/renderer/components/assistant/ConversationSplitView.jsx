@@ -253,6 +253,7 @@ function ConversationSplitView({
     onCloseTab,
     onNewConversation,
     onOpenConversation,
+    onLaunchConversation,
     onPickTab,
     onNewIntoPane,
     onFocusPane,
@@ -511,6 +512,7 @@ function ConversationSplitView({
                             onClose={() => onCloseTab(tab.id)}
                             onNewTab={onNewConversation}
                             onOpenConversation={onOpenConversation}
+                            onLaunchConversation={onLaunchConversation}
                             inSplit
                             splitFocused={focused}
                             canSplit={canSplit && count < MAX_CONVERSATION_PANES}
