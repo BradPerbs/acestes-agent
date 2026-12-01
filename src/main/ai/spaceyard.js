@@ -156,6 +156,7 @@ function client(key) {
         destroy: uuid => call('DELETE', at(uuid), null, { retry: false }),
         exec: (uuid, command) => call('POST', `${at(uuid)}/exec`, { command }, { retry: false }),
         computer: (uuid, action, { retry = false } = {}) => call('POST', `${at(uuid)}/computer`, action, { retry }),
+        stream: (uuid, body = {}) => call('POST', `${at(uuid)}/stream`, body, { retry: true }),
     };
 }
 
@@ -222,6 +223,19 @@ function explain(error, target = null) {
 function envNameFor(name) {
     const clean = String(name || '').replace(/[^A-Za-z0-9_]/g, '_').toUpperCase();
     return (/^[0-9]/.test(clean) ? `_${clean}` : clean).slice(0, 128);
+}
+
+/** The part of a sandbox record the live screen drawer needs. */
+function screenInfo(sandbox, status = 'running') {
+    if (!sandbox || !sandbox.uuid) return null;
+    return {
+        uuid: String(sandbox.uuid),
+        name: String(sandbox.name || ''),
+        os: sandbox.os === 'windows' ? 'windows' : 'linux',
+        image: String(sandbox.image || ''),
+        status: String(status || sandbox.status || 'running'),
+        watchUrl: watchUrl(String(sandbox.uuid)),
+    };
 }
 
 /** What a conversation keeps of the sandbox it works in, persisted with it. */
@@ -466,8 +480,12 @@ function computerFor(state) {
                 ...payload,
                 ...(picture ? { screenshot: true, format: 'jpeg' } : {}),
             }, { retry });
+            state.onSandbox?.({ event: 'used', uuid: current.uuid, sandbox: screenInfo(current, 'running') });
             return answer && typeof answer === 'object' ? answer : {};
         } catch (error) {
+            if (error instanceof SpaceyardError && (error.status === 404 || error.status === 409)) {
+                state.onSandbox?.({ event: 'stopped', uuid: current.uuid });
+            }
             return { error: explain(error, current) };
         }
     };
@@ -1144,6 +1162,7 @@ function managerFor(state) {
         if (size) sizes.set(target.uuid, size);
         forgetSandbox(state.id);
         state.setTarget(target);
+        state.onSandbox?.({ event: 'active', uuid: target.uuid, sandbox: screenInfo(sandbox, 'running'), primary: true });
         return {
             using: describeTarget(target),
             sandbox: summary(sandbox, target),
@@ -1225,17 +1244,42 @@ function managerFor(state) {
                         ...(Object.keys(env).length ? { env } : {}),
                     });
                 }
+                if (current?.uuid && current.desktop !== false) {
+                    const phase = current.status === 'running' ? 'running' : 'starting';
+                    state.onSandbox?.({
+                        event: phase,
+                        uuid: String(current.uuid),
+                        sandbox: screenInfo(current, current.status || 'starting'),
+                        primary: true,
+                    });
+                }
                 const running = await waitRunning(yard, current, { resume: Boolean(sandbox), stopped });
-                if (running.error) return running;
+                if (running.error) {
+                    if (current?.uuid && /could not start|destroyed/i.test(running.error)) {
+                        state.onSandbox?.({ event: 'stopped', uuid: String(current.uuid) });
+                    }
+                    return running;
+                }
                 if (running.desktop === false) {
+                    state.onSandbox?.({ event: 'stopped', uuid: String(running.uuid) });
                     return {
                         error: `${describeTarget(targetOf(running))} has no desktop, so the computer tools cannot use it. `
                             + 'sandbox_command runs commands on it.',
                         sandbox: summary(running),
                     };
                 }
+                // Running already: the stream viewer can connect while the desktop finishes coming up.
+                state.onSandbox?.({
+                    event: 'running',
+                    uuid: String(running.uuid),
+                    sandbox: screenInfo(running, 'running'),
+                    primary: true,
+                });
                 return await point(running, given);
             } catch (error) {
+                if (current?.uuid && error instanceof SpaceyardError && (error.status === 404 || error.status === 409)) {
+                    state.onSandbox?.({ event: 'stopped', uuid: String(current.uuid) });
+                }
                 const made = current?.uuid ? ` Sandbox ${current.uuid} was made and may still be billed: stop_sandbox with destroy removes it.` : '';
                 return { error: `${explain(error, current?.uuid ? targetOf(current) : null)}${sandbox ? '' : made}` };
             }
@@ -1255,6 +1299,7 @@ function managerFor(state) {
                     forgetSandbox(state.id);
                 }
                 if (destroy || done?.status === 'deleting') sizes.delete(uuid);
+                state.onSandbox?.({ event: 'stopped', uuid });
                 const which = describeTarget(was ? current : targetOf({ ...done, uuid }));
                 return {
                     [destroy || done?.status === 'deleting' ? 'destroyed' : 'stopped']: which,
@@ -1265,6 +1310,9 @@ function managerFor(state) {
                     ...(was ? { computer: `The computer tools act on ${local()} again.` } : {}),
                 };
             } catch (error) {
+                if (error instanceof SpaceyardError && (error.status === 404 || error.status === 409)) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
                 return { error: explain(error, current?.uuid === uuid ? current : null) };
             }
         },
@@ -1277,6 +1325,11 @@ function managerFor(state) {
             if (!uuid) return { error: 'No sandbox to run it on: start_sandbox starts one, or name one from list_sandboxes.' };
             try {
                 const ran = await api().exec(uuid, String(command || ''));
+                state.onSandbox?.({
+                    event: 'used',
+                    uuid,
+                    sandbox: current?.uuid === uuid ? screenInfo(current, 'running') : null,
+                });
                 // A secret the sandbox was given is one of its variables, and
                 // a command can print it: masked here, as in the transcript.
                 const clean = text => state.scrub(String(text ?? ''));
@@ -1293,6 +1346,9 @@ function managerFor(state) {
                     ...(Number.isFinite(Number(ran?.seconds)) ? { seconds: Number(ran.seconds) } : {}),
                 };
             } catch (error) {
+                if (error instanceof SpaceyardError && (error.status === 404 || error.status === 409)) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
                 return { error: explain(error, current?.uuid === uuid ? current : null) };
             }
         },
@@ -1303,6 +1359,7 @@ function managerFor(state) {
                 const previous = state.target();
                 state.setTarget(null);
                 forgetSandbox(state.id);
+                state.onSandbox?.({ event: 'detached', uuid: previous?.uuid || '' });
                 return {
                     computer: `The computer tools act on ${local()}.`,
                     ...(previous ? {
@@ -1351,6 +1408,45 @@ async function check(key) {
     }
 }
 
+/**
+ * A live embed viewer URL for a running sandbox (POST /sandboxes/{uuid}/stream).
+ * Only the embed URL and metadata cross to the renderer: never the VNC ticket
+ * password or the sandbox's OS login password.
+ */
+async function stream(key, uuid, { viewOnly = false, ttl = 3600 } = {}) {
+    if (!key) return { ok: false, error: 'No Spaceyard API key.', status: 0 };
+    const id = String(uuid || '').trim();
+    if (!id) return { ok: false, error: 'No sandbox specified.', status: 0 };
+    try {
+        const data = await client(key).stream(id, {
+            view_only: Boolean(viewOnly),
+            ttl: Math.round(clamp(ttl, 60, 43200, 3600)),
+        });
+        const rawUrl = String(data?.embed_url || '');
+        let valid = false;
+        try {
+            valid = Boolean(rawUrl) && new URL(rawUrl).origin === CONSOLE;
+        } catch {
+            valid = false;
+        }
+        if (!valid) return { ok: false, error: 'Spaceyard did not return a valid embed viewer URL.', status: 0 };
+        return {
+            ok: true,
+            uuid: id,
+            embedUrl: rawUrl,
+            expiresAt: data?.embed_expires_at ? String(data.embed_expires_at) : '',
+            viewOnly: Boolean(data?.view_only),
+            watchUrl: watchUrl(id),
+        };
+    } catch (error) {
+        return {
+            ok: false,
+            error: explain(error),
+            status: error instanceof SpaceyardError ? error.status : 0,
+        };
+    }
+}
+
 module.exports = {
     KEY_NAME,
     IDLE_DEFAULT,
@@ -1360,6 +1456,9 @@ module.exports = {
     computerFor,
     managerFor,
     check,
+    stream,
+    watchUrl,
+    screenInfo,
     readTarget,
     describeTarget,
     envNameFor,

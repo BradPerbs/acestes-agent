@@ -1988,6 +1988,15 @@ function register(getWindow) {
         return stored?.error ? { ...status, keyError: stored.error } : status;
     });
     handle('spaceyard-check', (event, agentId) => spaceyard.check(aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId))));
+    handle('spaceyard-sandboxes', (event, conversationId) => assistant.sandboxes(String(conversationId || '')));
+    handle('spaceyard-stream', async (event, { uuid, viewOnly = false, ttl = 3600, agentId } = {}) => {
+        const key = aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId));
+        const result = await spaceyard.stream(key, uuid, { viewOnly: Boolean(viewOnly), ttl });
+        if (!result.ok && (result.status === 404 || result.status === 409)) {
+            assistant.sandboxGone(uuid);
+        }
+        return result;
+    });
 
     /* ---------------- Files ---------------- */
 

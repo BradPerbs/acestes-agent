@@ -172,6 +172,22 @@ function fakeYard({ os: system = 'linux', screen = { width: 1280, height: 800 },
                 if (sandbox.status !== 'running') return reply(409, { error: { code: 'CONFLICT', message: 'The sandbox is not running.' } });
                 return reply(200, { data: computerAnswer(body) });
             }
+            if (action === 'stream') {
+                if (sandbox.status !== 'running') return reply(409, { error: { code: 'CONFLICT', message: 'The sandbox is not running.' } });
+                return reply(200, {
+                    data: {
+                        protocol: 'vnc',
+                        url: `wss://console.spaceyard.dev/sandbox-console/${uuid}-ticket`,
+                        password: 'PVEVNC:secret-ticket',
+                        expires_in: 30,
+                        embed_url: `https://console.spaceyard.dev/embed/sandboxes/${uuid}?token=tok123`,
+                        embed_expires_at: '2026-12-01T20:00:00+00:00',
+                        view_only: Boolean(body?.view_only),
+                        username: 'root',
+                        login_password: 'os-login-secret',
+                    },
+                });
+            }
         }
         return reply(404, { error: { code: 'NOT_FOUND', message: `No route ${route}` } });
     };
@@ -194,7 +210,7 @@ function fakeYard({ os: system = 'linux', screen = { width: 1280, height: 800 },
 }
 
 /** A conversation as spaceyard.js sees one. */
-function conversation(id, { settings, keys, target = null, canSee = true } = {}) {
+function conversation(id, { settings, keys, target = null, canSee = true, onSandbox = null } = {}) {
     let current = target;
     const secrets = keys || { spaceyard: 'sy-test-key', wifi: 'hunter2' };
     const state = {
@@ -206,6 +222,7 @@ function conversation(id, { settings, keys, target = null, canSee = true } = {})
         scrub: text => String(text).split('hunter2').join('••••'),
         target: () => current,
         setTarget: (next) => { current = next; },
+        ...(onSandbox ? { onSandbox } : {}),
     };
     return {
         state,
@@ -654,7 +671,132 @@ const linuxTarget = (fields = {}) => ({ kind: 'spaceyard', uuid: 'sb-1', name: '
         assert.ok(/act on Spaceyard sandbox "test" \(Linux, sb-1\), not on this computer/.test(on));
     });
 
+    console.log('\nlive screen stream');
+
+    await check('stream returns only the embed viewer URL and metadata, never passwords', async () => {
+        const yard = fakeYard();
+        use(yard);
+        yard.running({ uuid: 'sb-stream' });
+        const result = await spaceyard.stream('sy-test-key', 'sb-stream', { viewOnly: true, ttl: 1800 });
+        assert.strictEqual(result.ok, true);
+        assert.strictEqual(result.embedUrl, 'https://console.spaceyard.dev/embed/sandboxes/sb-stream?token=tok123');
+        assert.strictEqual(result.expiresAt, '2026-12-01T20:00:00+00:00');
+        assert.strictEqual(result.viewOnly, true);
+        assert.strictEqual(result.watchUrl, 'https://console.spaceyard.dev/sandboxes/sb-stream?tab=desktop');
+        assert.strictEqual('password' in result, false);
+        assert.strictEqual('login_password' in result, false);
+        const call = yard.calls.find(entry => entry.path === '/sandboxes/sb-stream/stream');
+        assert.deepStrictEqual(call.body, { view_only: true, ttl: 1800 });
+    });
+
+    await check('stream rejects an embed URL from another origin', async () => {
+        const yard = fakeYard();
+        use(yard);
+        yard.running({ uuid: 'sb-bad' });
+        yard.overrides.push((call) => {
+            if (call.path === '/sandboxes/sb-bad/stream') {
+                return yard.reply(200, { data: { embed_url: 'https://evil.example/embed/sb-bad' } });
+            }
+            return null;
+        });
+        const result = await spaceyard.stream('sy-test-key', 'sb-bad');
+        assert.strictEqual(result.ok, false);
+        assert.ok(/valid embed viewer URL/i.test(result.error));
+    });
+
+    await check('stream reports 409 when a sandbox is not running', async () => {
+        const yard = fakeYard();
+        use(yard);
+        yard.running({ uuid: 'sb-stopped', status: 'stopped' });
+        const result = await spaceyard.stream('sy-test-key', 'sb-stopped');
+        assert.strictEqual(result.ok, false);
+        assert.strictEqual(result.status, 409);
+    });
+
+    await check('starting, acting on, detaching and stopping a sandbox emit lifecycle events', async () => {
+        const yard = fakeYard();
+        use(yard);
+        const seen = [];
+        const chat = conversation('c-events', { onSandbox: (entry) => seen.push(entry) });
+        const started = await chat.manager.start({ name: 'Worker 1' });
+        assert.ok(!started.error);
+        assert.deepStrictEqual(seen.map(entry => entry.event), ['starting', 'running', 'active']);
+        assert.strictEqual(seen[0].sandbox.name, 'Worker 1');
+
+        await chat.computer().read({});
+        assert.strictEqual(seen[seen.length - 1].event, 'used');
+
+        await chat.manager.use({ target: 'this' });
+        assert.strictEqual(seen[seen.length - 1].event, 'detached');
+
+        await chat.manager.stop({ sandbox: 'sb-1' });
+        assert.strictEqual(seen[seen.length - 1].event, 'stopped');
+        assert.strictEqual(seen[seen.length - 1].uuid, 'sb-1');
+    });
+
+    await check('a 409 during a computer action notifies that the sandbox stopped', async () => {
+        const yard = fakeYard();
+        use(yard);
+        const sb = yard.running({ uuid: 'sb-gone' });
+        const seen = [];
+        const chat = conversation('c-gone', {
+            target: linuxTarget({ uuid: 'sb-gone' }),
+            onSandbox: (entry) => seen.push(entry),
+        });
+        sb.status = 'stopped';
+        const result = await chat.computer().read({});
+        assert.ok(/not running/i.test(result.error));
+        assert.deepStrictEqual(seen, [{ event: 'stopped', uuid: 'sb-gone' }]);
+    });
+
+    await check('assistant aggregates multiple sandboxes across a conversation and its subagents', async () => {
+        const assistant = require(path.join(ROOT, 'ai'));
+        const notifications = [];
+        assistant.setNotifier((channel, payload) => {
+            if (channel === 'ai-sandboxes') notifications.push(payload);
+        });
+
+        const parent = assistant.create({ scope: 'global' });
+        const child = assistant.create({ scope: 'global' });
+        const childConv = assistant._test.conversation(child.conversationId);
+        childConv.parentId = parent.conversationId;
+        childConv.title = 'Research worker';
+
+        assistant._test.noteSandbox(parent.conversationId, {
+            event: 'running',
+            uuid: 'sb-a',
+            primary: true,
+            sandbox: { uuid: 'sb-a', name: 'Acestes: Main', os: 'linux', image: 'Ubuntu 24.04 desktop', status: 'running' },
+        });
+        assistant._test.noteSandbox(child.conversationId, {
+            event: 'running',
+            uuid: 'sb-b',
+            primary: true,
+            sandbox: { uuid: 'sb-b', name: 'Acestes: Worker', os: 'windows', image: 'Windows Server desktop', status: 'running' },
+        });
+
+        const view = assistant.sandboxes(parent.conversationId);
+        assert.deepStrictEqual(view.sandboxes.map(item => item.uuid), ['sb-a', 'sb-b']);
+        assert.strictEqual(view.sandboxes[0].fromSubagent, false);
+        assert.strictEqual(view.sandboxes[1].fromSubagent, true);
+        assert.strictEqual(view.sandboxes[1].sourceTitle, 'Research worker');
+        assert.strictEqual(view.activeUuid, 'sb-a');
+        assert.ok(notifications.some(n => n.conversationId === parent.conversationId && n.sandboxes.length === 2));
+
+        // Stopping a sandbox removes it from every conversation watching it without clearing computerTarget.
+        assistant._test.conversation(parent.conversationId).computerTarget = linuxTarget({ uuid: 'sb-a' });
+        assistant.sandboxGone('sb-a');
+        const after = assistant.sandboxes(parent.conversationId);
+        assert.deepStrictEqual(after.sandboxes.map(item => item.uuid), ['sb-b']);
+        assert.strictEqual(assistant._test.conversation(parent.conversationId).computerTarget.uuid, 'sb-a');
+        await assistant.shutdown();
+    });
+
     console.log(`\n${passed} passed, ${failed} failed`);
-    fs.rmSync(userData, { recursive: true, force: true });
+    try {
+        fs.rmSync(userData, { recursive: true, force: true });
+    } catch {
+        // Windows may hold a brief handle on the temp archive directory.
+    }
     process.exit(failed ? 1 : 0);
 })();

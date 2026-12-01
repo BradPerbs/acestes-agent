@@ -7,7 +7,9 @@ import ScopeMenu from './ScopeMenu';
 import OctopusBar, { AgentPicker } from '../home/OctopusBar';
 import useOctopusMode from '../../hooks/useOctopusMode';
 import LocalTerminalPanel from './LocalTerminalPanel';
+import SandboxScreenPanel from './SandboxScreenPanel';
 import useLocalTerminals from '../../hooks/useLocalTerminals';
+import useSandboxScreens from '../../hooks/useSandboxScreens';
 import AssistantConversation, { HAIRLINE, HeaderButton } from './AssistantConversation';
 import { PANE_HEADER_HEIGHT } from '../../lib/layout';
 import { MODIFIER_KEY } from '../../lib/platform';
@@ -89,6 +91,7 @@ const MIN_SHARE = 0.2;
 const MAX_SHARE = 0.8;
 
 const SHARE_KEY = 'assistant.localTerminal.share.v1';
+const SANDBOX_SHARE_KEY = 'assistant.sandboxScreen.share.v1';
 
 /** The panel's slide: long enough to follow, short enough not to wait on. */
 const DOCK_MS = 380;
@@ -96,16 +99,16 @@ const DOCK_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const clampShare = (value) => Math.min(MAX_SHARE, Math.max(MIN_SHARE, value));
 
-/** The terminal's share of the view, per orientation, as last dragged. */
-function readShares() {
+/** A right-side panel's share of the view, per orientation, as last dragged. */
+function readShares(key = SHARE_KEY, defaults = { row: 0.45, column: 0.4 }) {
     try {
-        const stored = JSON.parse(localStorage.getItem(SHARE_KEY) || '{}');
+        const stored = JSON.parse(localStorage.getItem(key) || '{}');
         return {
-            row: Number.isFinite(stored.row) ? clampShare(stored.row) : 0.45,
-            column: Number.isFinite(stored.column) ? clampShare(stored.column) : 0.4,
+            row: Number.isFinite(stored.row) ? clampShare(stored.row) : defaults.row,
+            column: Number.isFinite(stored.column) ? clampShare(stored.column) : defaults.column,
         };
     } catch {
-        return { row: 0.45, column: 0.4 };
+        return { ...defaults };
     }
 }
 
@@ -198,7 +201,7 @@ function useDockMotion(open) {
  * The handle between the chat and the terminal: the split view's own
  * divider, so it looks and drags the way the others do.
  */
-function TerminalDivider({ direction, containerRef, share, onShare }) {
+function TerminalDivider({ direction, containerRef, share, onShare, onDraggingChange }) {
     const horizontal = direction === 'row';
     const [dragging, setDragging] = useState(false);
     const dragRef = useRef(null);
@@ -209,6 +212,7 @@ function TerminalDivider({ direction, containerRef, share, onShare }) {
         if (!rect) return;
         dragRef.current = { rect };
         setDragging(true);
+        onDraggingChange?.(true);
         event.currentTarget.setPointerCapture(event.pointerId);
         event.preventDefault();
         document.body.classList.add(horizontal ? 'pane-resizing-x' : 'pane-resizing-y');
@@ -227,6 +231,7 @@ function TerminalDivider({ direction, containerRef, share, onShare }) {
         if (!dragRef.current) return;
         dragRef.current = null;
         setDragging(false);
+        onDraggingChange?.(false);
         document.body.classList.remove('pane-resizing-x', 'pane-resizing-y');
         try {
             event.currentTarget.releasePointerCapture(event.pointerId);
@@ -357,18 +362,32 @@ function ConversationView({
         return () => { alive = false; };
     }, [tab.conversationId]);
 
-    // The terminal panel: the project's tabs, whether it is showing, which way
-    // it sits, how much of the view it has, and where its slide is. Scoped to
-    // the project rather than this chat, so every chat of it shares the same
-    // terminals.
+    // Right-side sliding dock: local terminals OR live Spaceyard sandbox
+    // screens. Both share the same smooth slide motion and resizable divider;
+    // when the agent starts a sandbox, the sandbox screen slides in from the
+    // right automatically.
     const terminals = useLocalTerminals(agentId, tab.id);
-    const dock = useDockMotion(terminals.open);
-    const [shares, setShares] = useState(readShares);
+    const terminalsHideRef = useRef(terminals.hide);
+    terminalsHideRef.current = terminals.hide;
+    const sandboxes = useSandboxScreens(tab.conversationId, {
+        onAutoOpen: () => terminalsHideRef.current?.(),
+    });
+    const activeDock = sandboxes.open ? 'sandbox' : (terminals.open ? 'terminal' : null);
+    const [lastDock, setLastDock] = useState(activeDock || 'terminal');
+    useEffect(() => {
+        if (activeDock) setLastDock(activeDock);
+    }, [activeDock]);
+    const shownDock = activeDock || lastDock;
+    const dock = useDockMotion(Boolean(activeDock));
+    const [dockResizing, setDockResizing] = useState(false);
+
+    const [terminalShares, setTerminalShares] = useState(() => readShares(SHARE_KEY, { row: 0.45, column: 0.4 }));
+    const [sandboxShares, setSandboxShares] = useState(() => readShares(SANDBOX_SHARE_KEY, { row: 0.5, column: 0.48 }));
     const [sideBySide, setSideBySide] = useState(true);
     const bodyRef = useRef(null);
 
     // Find in the conversation. The bar hangs in the chat's column rather
-    // than the whole view, so it is never drawn over the terminal beside it.
+    // than the whole view, so it is never drawn over the panel beside it.
     const chatRef = useRef(null);
     const findRef = useRef(null);
 
@@ -383,18 +402,35 @@ function ConversationView({
     }, []);
 
     const direction = sideBySide ? 'row' : 'column';
-    const share = shares[direction];
+    const isSandboxDock = shownDock === 'sandbox';
+    const share = (isSandboxDock ? sandboxShares : terminalShares)[direction];
     const setShare = useCallback((next) => {
-        setShares((previous) => {
+        const key = isSandboxDock ? SANDBOX_SHARE_KEY : SHARE_KEY;
+        const update = isSandboxDock ? setSandboxShares : setTerminalShares;
+        update((previous) => {
             const updated = { ...previous, [direction]: next };
             try {
-                localStorage.setItem(SHARE_KEY, JSON.stringify(updated));
+                localStorage.setItem(key, JSON.stringify(updated));
             } catch {
                 // Storage full or blocked; the size still holds this run.
             }
             return updated;
         });
-    }, [direction]);
+    }, [direction, isSandboxDock]);
+
+    const toggleTerminals = useCallback(() => {
+        if (sandboxes.open) sandboxes.hide();
+        terminals.toggle();
+    }, [sandboxes, terminals]);
+
+    const toggleSandboxes = useCallback(() => {
+        if (sandboxes.open) {
+            sandboxes.hide();
+        } else {
+            if (terminals.open) terminals.hide();
+            sandboxes.show();
+        }
+    }, [sandboxes, terminals]);
 
     // Ctrl+T opens a conversation and Ctrl+W closes this one, but only while
     // the focus is inside it: a terminal keeps both chords for its own shell.
@@ -475,11 +511,43 @@ function ConversationView({
 
                 {tab.conversationId && <CopyConversationButton conversationId={tab.conversationId} />}
 
+                {sandboxes.items.length > 0 && (
+                    <HeaderButton
+                        title={sandboxes.open
+                            ? t('assistant.sandboxHide')
+                            : t('assistant.sandboxShow', { count: sandboxes.items.length })}
+                        hint={sandboxes.open ? undefined : t('assistant.sandboxShowHint')}
+                        icon={(
+                            <span className="relative inline-flex items-center justify-center">
+                                <ComputerIcon
+                                    size={16}
+                                    strokeWidth={1.75}
+                                    className={sandboxes.open ? 'text-gray-900 dark:text-white' : ''}
+                                />
+                                {sandboxes.items.length > 1 ? (
+                                    <span className="absolute -top-1.5 -right-2 min-w-[0.9rem] h-3.5 px-0.5 rounded-full
+                                        text-[9px] leading-[14px] font-semibold text-center
+                                        bg-emerald-500 text-white"
+                                    >
+                                        {sandboxes.items.length}
+                                    </span>
+                                ) : (
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-500"
+                                    />
+                                )}
+                            </span>
+                        )}
+                        onClick={toggleSandboxes}
+                    />
+                )}
+
                 <HeaderButton
-                    title={terminals.open ? t('assistant.localTerminalHide') : t('assistant.localTerminalShow')}
-                    hint={terminals.open ? undefined : t('assistant.localTerminalHint')}
-                    icon={<CommandLineIcon size={16} strokeWidth={1.75} className={terminals.open ? 'text-gray-900 dark:text-white' : ''} />}
-                    onClick={terminals.toggle}
+                    title={activeDock === 'terminal' ? t('assistant.localTerminalHide') : t('assistant.localTerminalShow')}
+                    hint={activeDock === 'terminal' ? undefined : t('assistant.localTerminalHint')}
+                    icon={<CommandLineIcon size={16} strokeWidth={1.75} className={activeDock === 'terminal' ? 'text-gray-900 dark:text-white' : ''} />}
+                    onClick={toggleTerminals}
                 />
 
                 {canSplit && onSplit && (
@@ -565,16 +633,33 @@ function ConversationView({
                             data-direction={direction}
                             style={dockContentBox(dock.animating, direction, bodyRef.current, share)}
                         >
-                            <LocalTerminalPanel
-                                terminals={terminals}
-                                agentId={agentId}
-                                visible={active && dock.expanded}
-                                settled={dock.expanded && !dock.animating}
-                                direction={direction}
-                            />
+                            {isSandboxDock ? (
+                                <SandboxScreenPanel
+                                    sandboxes={sandboxes}
+                                    agentId={agentId}
+                                    visible={active && dock.mounted}
+                                    settled={dock.expanded && !dock.animating}
+                                    direction={direction}
+                                    resizing={dockResizing}
+                                />
+                            ) : (
+                                <LocalTerminalPanel
+                                    terminals={terminals}
+                                    agentId={agentId}
+                                    visible={active && dock.expanded}
+                                    settled={dock.expanded && !dock.animating}
+                                    direction={direction}
+                                />
+                            )}
                         </div>
                         {dock.expanded && !dock.animating && (
-                            <TerminalDivider direction={direction} containerRef={bodyRef} share={share} onShare={setShare} />
+                            <TerminalDivider
+                                direction={direction}
+                                containerRef={bodyRef}
+                                share={share}
+                                onShare={setShare}
+                                onDraggingChange={setDockResizing}
+                            />
                         )}
                     </div>
                 )}

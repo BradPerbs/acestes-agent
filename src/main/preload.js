@@ -859,6 +859,9 @@ contextBridge.exposeInMainWorld('api', {
         status: (agentId) => ipcRenderer.invoke('spaceyard-status', agentId),
         setKey: (value, agentId) => ipcRenderer.invoke('spaceyard-key', value, agentId),
         check: (agentId) => ipcRenderer.invoke('spaceyard-check', agentId),
+        sandboxes: (conversationId) => ipcRenderer.invoke('spaceyard-sandboxes', conversationId),
+        stream: (uuid, options = {}) => ipcRenderer.invoke('spaceyard-stream', { uuid, ...options }),
+        onSandboxes: (callback) => subscribe('ai-sandboxes', callback),
     },
 
     /**

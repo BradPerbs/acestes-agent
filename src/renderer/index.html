@@ -6,9 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Fonts are bundled locally (see main.jsx), so nothing external is allowed.
        The one WebSocket permitted is the Vite dev server's, for hot reloads;
-       a packaged build never opens it. -->
+       a packaged build never opens it. Spaceyard's embed viewer is the only
+       origin allowed in an iframe, for live cloud sandbox screens. -->
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' ws://localhost:5173">
+    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' ws://localhost:5173; frame-src https://console.spaceyard.dev">
   <title>Acestes Agent</title>
   <script src="./boot.js"></script>
   <link rel="stylesheet" href="./xterm.css">

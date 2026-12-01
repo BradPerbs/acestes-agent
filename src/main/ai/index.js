@@ -1487,16 +1487,20 @@ function reconfigure(before, after, agentId = '') {
         // of it, and is told so with its next message. Its computer tools
         // would refuse anyway, and with the sandbox tools gone it would have
         // no way to say "this computer" again.
-        if (before.spaceyard && !after.spaceyard && conversation.computerTarget) {
-            const left = spaceyard.describeTarget(conversation.computerTarget);
+        if (before.spaceyard && !after.spaceyard && (conversation.computerTarget || conversationSandboxes.has(conversation.id))) {
+            const left = conversation.computerTarget ? spaceyard.describeTarget(conversation.computerTarget) : '';
             conversation.computerTarget = null;
+            conversationSandboxes.delete(conversation.id);
             spaceyard.forget(conversation.id);
-            conversation.pendingNote = [
-                conversation.pendingNote,
-                `The user switched cloud sandboxes off, so this conversation no longer works in ${left}. The computer `
-                    + 'tools act on this computer again, if computer use is on. The sandbox itself was not stopped.',
-            ].filter(Boolean).join('\n\n');
-            archive.save(conversation.id);
+            notifySandboxes(sandboxAncestors(conversation));
+            if (left) {
+                conversation.pendingNote = [
+                    conversation.pendingNote,
+                    `The user switched cloud sandboxes off, so this conversation no longer works in ${left}. The computer `
+                        + 'tools act on this computer again, if computer use is on. The sandbox itself was not stopped.',
+                ].filter(Boolean).join('\n\n');
+                archive.save(conversation.id);
+            }
         }
     }
 }
@@ -3091,6 +3095,202 @@ function computerApiFor(conversation) {
     });
 }
 
+// conversationId -> Map(uuid -> sandbox screen entry)
+const conversationSandboxes = new Map();
+// Sandboxes confirmed stopped or destroyed, so a persisted computerTarget does
+// not reopen a dead screen after a restart (cleared if the sandbox starts again).
+const stoppedSandboxes = new Set();
+
+/** This conversation and every ancestor that spawned or delegated to it. */
+function sandboxAncestors(conversation) {
+    const ids = [];
+    const seen = new Set();
+    let current = conversation;
+    while (current && !seen.has(current.id) && ids.length < 16) {
+        seen.add(current.id);
+        ids.push(current.id);
+        const up = current.parentId || current.spawnedFrom;
+        current = up ? conversations.get(up) : null;
+    }
+    return ids;
+}
+
+/** This conversation and every child/descendant it spawned or delegated to. */
+function sandboxTree(root) {
+    const list = [];
+    const seen = new Set();
+    const queue = [root];
+    while (queue.length > 0 && list.length < 64) {
+        const current = queue.shift();
+        if (!current || seen.has(current.id)) continue;
+        seen.add(current.id);
+        list.push(current);
+        for (const child of childrenOf(current)) {
+            if (!seen.has(child.id)) queue.push(child);
+        }
+    }
+    return list;
+}
+
+/** Active cloud sandboxes for a conversation and any subagents it spawned. */
+function sandboxes(conversationId) {
+    hydrate();
+    const root = conversations.get(conversationId);
+    if (!root) return { sandboxes: [], activeUuid: '' };
+
+    const byUuid = new Map();
+    const consider = (entry, owner, isRoot) => {
+        if (!entry || !entry.uuid || stoppedSandboxes.has(entry.uuid)) return;
+        const existing = byUuid.get(entry.uuid);
+        const merged = {
+            uuid: entry.uuid,
+            name: entry.name || existing?.name || '',
+            os: entry.os === 'windows' ? 'windows' : (existing?.os || 'linux'),
+            image: entry.image || existing?.image || '',
+            status: entry.status || existing?.status || 'running',
+            watchUrl: entry.watchUrl || existing?.watchUrl || spaceyard.watchUrl(entry.uuid),
+            primary: isRoot ? Boolean(entry.primary) : Boolean(existing?.primary),
+            fromSubagent: existing ? (existing.fromSubagent && !isRoot) : !isRoot,
+            sourceTitle: isRoot ? '' : (existing?.sourceTitle || owner.title || ''),
+            addedAt: existing ? Math.min(existing.addedAt, entry.addedAt || Date.now()) : (entry.addedAt || Date.now()),
+            lastUsedAt: Math.max(existing?.lastUsedAt || 0, entry.lastUsedAt || 0),
+        };
+        byUuid.set(entry.uuid, merged);
+    };
+
+    for (const member of sandboxTree(root)) {
+        const isRoot = member.id === root.id;
+        const tracked = conversationSandboxes.get(member.id);
+        if (tracked) {
+            for (const entry of tracked.values()) consider(entry, member, isRoot);
+        }
+        // Restored from disk with a sandbox still targeted (and Spaceyard still on).
+        if (member.computerTarget?.uuid && effectiveSettings(member).spaceyard) {
+            const target = member.computerTarget;
+            if (!tracked?.has(target.uuid)) {
+                consider({
+                    ...spaceyard.screenInfo(target, 'running'),
+                    primary: isRoot,
+                    addedAt: member.updatedAt || Date.now(),
+                    lastUsedAt: member.updatedAt || Date.now(),
+                }, member, isRoot);
+            }
+        }
+    }
+
+    const list = [...byUuid.values()].sort((a, b) => (a.addedAt - b.addedAt) || a.uuid.localeCompare(b.uuid));
+    const primary = list.find(item => item.primary);
+    const latest = list.reduce((best, item) => (!best || item.lastUsedAt > best.lastUsedAt ? item : best), null);
+    return {
+        sandboxes: list.map(({ addedAt, ...rest }) => rest),
+        activeUuid: primary?.uuid || latest?.uuid || '',
+    };
+}
+
+/** Tell every window watching these conversations what sandboxes are up now. */
+function notifySandboxes(conversationIds) {
+    for (const id of new Set(conversationIds)) {
+        const payload = sandboxes(id);
+        notify('ai-sandboxes', { conversationId: id, ...payload });
+    }
+}
+
+/** Drop a sandbox confirmed stopped or destroyed from every conversation's screen drawer. */
+function sandboxGone(uuid) {
+    const id = String(uuid || '').trim();
+    if (!id) return;
+    stoppedSandboxes.add(id);
+    const affected = [];
+    for (const [conversationId, tracked] of conversationSandboxes.entries()) {
+        if (tracked.delete(id)) {
+            if (tracked.size === 0) conversationSandboxes.delete(conversationId);
+            const conv = conversations.get(conversationId);
+            if (conv) affected.push(...sandboxAncestors(conv));
+        }
+    }
+    for (const conv of conversations.values()) {
+        if (conv.computerTarget?.uuid === id) affected.push(...sandboxAncestors(conv));
+    }
+    if (affected.length > 0) notifySandboxes(affected);
+}
+
+/** Record a sandbox lifecycle event from spaceyard.js and update watchers. */
+function noteSandbox(conversation, payload = {}) {
+    if (!conversation || !payload) return;
+    const { event } = payload;
+    const uuid = String(payload.uuid || payload.sandbox?.uuid || '').trim();
+
+    if (event === 'stopped') {
+        if (uuid) sandboxGone(uuid);
+        return;
+    }
+
+    if (event === 'detached') {
+        const tracked = conversationSandboxes.get(conversation.id);
+        if (tracked) {
+            for (const entry of tracked.values()) entry.primary = false;
+        }
+        notifySandboxes(sandboxAncestors(conversation));
+        return;
+    }
+
+    if (!uuid) return;
+    stoppedSandboxes.delete(uuid);
+
+    let tracked = conversationSandboxes.get(conversation.id);
+    if (!tracked) {
+        tracked = new Map();
+        conversationSandboxes.set(conversation.id, tracked);
+    }
+
+    if (payload.primary) {
+        for (const entry of tracked.values()) entry.primary = false;
+    }
+
+    const now = Date.now();
+    const existing = tracked.get(uuid);
+    const info = payload.sandbox || {};
+    const status = event === 'starting'
+        ? (info.status || 'starting')
+        : 'running';
+
+    const next = {
+        uuid,
+        name: info.name || existing?.name || '',
+        os: info.os ? (info.os === 'windows' ? 'windows' : 'linux') : (existing?.os || 'linux'),
+        image: info.image || existing?.image || '',
+        status,
+        watchUrl: info.watchUrl || existing?.watchUrl || spaceyard.watchUrl(uuid),
+        primary: payload.primary ? true : Boolean(existing?.primary),
+        addedAt: existing?.addedAt || now,
+        lastUsedAt: now,
+    };
+    tracked.set(uuid, next);
+    notifySandboxes(sandboxAncestors(conversation));
+
+    // sandbox_command on a sandbox this conversation did not start: look up its
+    // name, OS and whether it has a desktop once so its tab is labelled cleanly.
+    if (!info.name && !existing?.name) {
+        const key = secrets.forAgent(conversation.agentId).resolve(`{{secret:${spaceyard.KEY_NAME}}}`);
+        if (key && !key.startsWith('{{')) {
+            spaceyard.client(key).get(uuid).then((found) => {
+                if (!found) return;
+                if (found.desktop === false || (found.status && !['creating', 'starting', 'running'].includes(found.status))) {
+                    sandboxGone(uuid);
+                    return;
+                }
+                const live = conversationSandboxes.get(conversation.id)?.get(uuid);
+                if (!live) return;
+                live.name = String(found.name || live.name || '');
+                live.os = found.os === 'windows' ? 'windows' : 'linux';
+                live.image = String(found.image || live.image || '');
+                live.status = String(found.status || live.status || 'running');
+                notifySandboxes(sandboxAncestors(conversation));
+            }).catch(() => {});
+        }
+    }
+}
+
 /**
  * A cloud sandbox's side of one conversation, for spaceyard.js: what only the
  * conversation knows, read fresh on every call, and where it keeps which
@@ -3110,6 +3310,7 @@ function spaceyardStateFor(conversation) {
             conversation.computerTarget = next || null;
             archive.save(conversation.id);
         },
+        onSandbox: (payload) => noteSandbox(conversation, payload),
     };
 }
 
@@ -4967,10 +5168,14 @@ async function close(conversationId) {
 
     const conversation = conversations.get(conversationId);
     if (!conversation) return { success: true };
+    const ancestors = sandboxAncestors(conversation).filter(id => id !== conversationId);
     conversations.delete(conversationId);
     checkpoints.forget(conversationId);
     computer.forget(conversationId);
     spaceyard.forget(conversationId);
+    if (conversationSandboxes.delete(conversationId) || conversation.computerTarget) {
+        if (ancestors.length > 0) notifySandboxes(ancestors);
+    }
     // Which notes it was shown, which no later message will ask about.
     memory.forgetConversation(conversationId);
     procedures.forgetConversation(conversationId);
@@ -5572,6 +5777,8 @@ module.exports = {
     close,
     setScope,
     history,
+    sandboxes,
+    sandboxGone,
     turnChanges,
     revertTurn,
     branch,
@@ -5609,6 +5816,7 @@ module.exports = {
         turnEnd,
         saidBefore: (conversationId) => saidBefore(conversations.get(conversationId)),
         reportToParent: (conversationId, status) => reportToParent(conversations.get(conversationId), status),
+        noteSandbox: (conversationId, payload) => noteSandbox(conversations.get(conversationId), payload),
         setCheckWait: (ms) => { CHECK_WAIT = ms; },
     },
 };
