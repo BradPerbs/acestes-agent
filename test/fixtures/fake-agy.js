@@ -10,7 +10,54 @@ const flag = (name) => { const index = args.indexOf(name); return index >= 0 ? a
 const repeated = (name) => args.flatMap((arg, index) => (arg === name ? [args[index + 1] || ''] : []));
 const out = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 
+const isolated = Boolean(process.env.SSH_CONNECTION);
+const isolatedHome = process.env.USERPROFILE || process.env.HOME || '';
+const tokenFile = isolated && isolatedHome ? path.join(isolatedHome, '.gemini', 'fake-token.json') : '';
+const readToken = () => {
+    if (!tokenFile) return null;
+    try { return JSON.parse(fs.readFileSync(tokenFile, 'utf8')); } catch { return null; }
+};
+const promptAuthAndWait = () => {
+    process.stderr.write(
+        'Authentication required. Please visit the URL to log in:\n'
+        + '  https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&state=fake\n\n'
+        + 'Waiting for authentication (timeout 60s)...\n'
+        + 'Or, paste the authorization code here and press Enter:\n',
+    );
+    setTimeout(() => process.exit(1), 30000);
+};
+
+if (args[0] === 'acp' && args[1] === '--login') {
+    process.stdout.write(
+        'Open this link in a browser to log in with Google:\n\n'
+        + '  https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&state=fake\n\n'
+        + 'Then paste the authorization code, or the full URL of the page you land on, and press Enter:\n',
+    );
+    let pasted = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+        pasted += chunk;
+        if (!pasted.includes('\n')) return;
+        const code = pasted.trim();
+        if (!code || code === 'bad-code') {
+            process.stderr.write('Invalid authorization code\n');
+            process.exit(1);
+        }
+        if (tokenFile) {
+            fs.mkdirSync(path.dirname(tokenFile), { recursive: true });
+            fs.writeFileSync(tokenFile, JSON.stringify({ email: 'second@example.com', plan: 'ultra', code }));
+        }
+        process.stdout.write('Successfully logged in.\n');
+        process.exit(0);
+    });
+    return;
+}
+
 if (args[0] === 'models') {
+    if (isolated && !readToken()) {
+        promptAuthAndWait();
+        return;
+    }
     // The real subcommand takes no `--output-format` flag and prints TSV.
     if (args.includes('--output-format')) {
         process.stderr.write('Error: flags provided but not defined: -output-format\n');
@@ -20,10 +67,27 @@ if (args[0] === 'models') {
     process.stdout.write('gemini-3.8-flash-medium\tGemini 3.8 Flash (Medium)\n');
     process.stdout.write('gemini-3.8-flash-high\tGemini 3.8 Flash (High)\n');
     process.stdout.write('claude-opus-4.6\tClaude Opus 4.6 (thinking)\n');
+    if (isolated) process.stdout.write('gemini-4-neon-high\tGemini 4 Neon (High)\n');
     process.exit(0);
 }
 if (args[0] === '-p' && args[1] === '/usage') {
+    if (isolated) {
+        const token = readToken();
+        if (!token) {
+            promptAuthAndWait();
+            return;
+        }
+        out({ status: 'SUCCESS', response: JSON.stringify({ email: token.email, plan_tier: token.plan, quota: { 'gemini-5h': { remaining_fraction: 0.9, reset_in_seconds: 3600 }, 'gemini-weekly': { remaining_fraction: 0.8, reset_time: '2026-10-01T00:00:00Z' } } }) });
+        process.exit(0);
+    }
     out({ status: 'SUCCESS', response: JSON.stringify({ email: 'me@example.com', plan_tier: 'pro', quota: { 'gemini-5h': { remaining_fraction: 0.75, reset_in_seconds: 3600 }, 'gemini-weekly': { remaining_fraction: 0.4, reset_time: '2026-10-01T00:00:00Z' } } }) });
+    process.exit(0);
+}
+if (args[0] === '-p' && args[1] === '/logout') {
+    if (tokenFile) {
+        try { fs.unlinkSync(tokenFile); } catch { /* already gone */ }
+    }
+    out({ status: 'SUCCESS' });
     process.exit(0);
 }
 
@@ -31,6 +95,10 @@ let input = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk) => { input += chunk; });
 process.stdin.on('end', () => {
+    if (isolated && !readToken()) {
+        promptAuthAndWait();
+        return;
+    }
     const message = JSON.parse(input.trim().split('\n')[0]);
     const text = message.message.content;
     const conversation = flag('--conversation') || 'conv-1';

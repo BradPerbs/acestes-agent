@@ -119,8 +119,16 @@ function extraLabel(window, t) {
     return windowLabel(window, t);
 }
 
-function AccountRow({ account, entry, ticked, last, login, now, onToggle, onSignIn, onCancelSignIn }) {
+function AccountRow({ account, entry, ticked, last, login, now, onToggle, onSignIn, onSubmitSignIn, onCancelSignIn }) {
     const t = useT();
+    const [pasteCode, setPasteCode] = useState('');
+    const [submittingCode, setSubmittingCode] = useState(false);
+    useEffect(() => {
+        if (!login) {
+            setPasteCode('');
+            setSubmittingCode(false);
+        }
+    }, [login]);
     const identity = entry?.identity;
     const email = identity?.email || '';
     const primary = email || (account.builtIn ? t('settings.accounts.machineLogin') : account.label);
@@ -210,6 +218,40 @@ function AccountRow({ account, entry, ticked, last, login, now, onToggle, onSign
                 )}
             </div>
 
+            {login?.asking && (
+                <form
+                    onSubmit={async (event) => {
+                        event.preventDefault();
+                        if (!pasteCode.trim() || submittingCode) return;
+                        setSubmittingCode(true);
+                        const result = await onSubmitSignIn(pasteCode.trim());
+                        if (!result?.submitted) setSubmittingCode(false);
+                    }}
+                    className="mt-2 pl-6 flex items-center gap-1.5"
+                >
+                    <input
+                        autoFocus
+                        aria-label={t('settings.accounts.pasteCode')}
+                        placeholder={t('settings.accounts.pasteCodePlaceholder')}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="flex-1 min-w-0 px-2 py-1 rounded-md text-[11px] font-jetbrains bg-white dark:bg-neutral-800
+                            border border-gray-300 dark:border-neutral-700 text-gray-900 dark:text-gray-100 outline-none
+                            focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25"
+                        value={pasteCode}
+                        onChange={(event) => setPasteCode(event.target.value)}
+                    />
+                    <button
+                        type="submit"
+                        disabled={!pasteCode.trim() || submittingCode}
+                        className="px-2 h-6 rounded-md text-[11px] font-semibold shrink-0 bg-gray-900 dark:bg-white text-white dark:text-black
+                            hover:opacity-90 disabled:opacity-40"
+                    >
+                        {submittingCode ? t('settings.accounts.submittingCode') : t('settings.accounts.submitCode')}
+                    </button>
+                </form>
+            )}
+
             {!state && groupExtraWindows(extra, window => extraLabel(window, t)).map(row => (
                 <div key={row.key} className={`${COLUMNS} items-center mt-2`}>
                     <span className={`pl-5 text-[11px] truncate ${MUTED}`}>{row.label}</span>
@@ -266,6 +308,7 @@ function AgentBlock({ row, overview, settings, now, first }) {
                         now={now}
                         onToggle={() => toggle(account.id)}
                         onSignIn={() => window.api.ai.accounts.login(provider, account.id).catch(() => {})}
+                        onSubmitSignIn={(code) => window.api.ai.accounts.submitLogin(provider, account.id, code).catch(() => ({ submitted: false }))}
                         onCancelSignIn={() => window.api.ai.accounts.cancelLogin(provider, account.id).catch(() => {})}
                     />
                 ))}

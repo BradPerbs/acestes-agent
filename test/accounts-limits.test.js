@@ -61,6 +61,21 @@ assert.ok(fs.statSync(work.home).isDirectory());
 assert.deepStrictEqual(accounts.envFor('claude-code', work.id), { CLAUDE_CONFIG_DIR: work.home });
 assert.deepStrictEqual(accounts.envFor('codex', work.id), {}, 'an account belongs to one runtime');
 
+// Antigravity accounts isolate into their own home with SSH_CONNECTION set.
+const agyWork = accounts.add({ provider: 'antigravity', label: 'Google Work' }).account;
+assert.ok(agyWork.managed);
+const agyEnv = accounts.envFor('antigravity', agyWork.id);
+assert.strictEqual(agyEnv.HOME, agyWork.home);
+assert.ok(agyEnv.SSH_CONNECTION);
+if (process.platform === 'win32') {
+    assert.strictEqual(agyEnv.USERPROFILE, agyWork.home);
+    assert.strictEqual(agyEnv.APPDATA, path.join(agyWork.home, 'appdata'));
+} else if (process.platform === 'linux') {
+    assert.strictEqual(agyEnv.DBUS_SESSION_BUS_ADDRESS, '');
+}
+accounts.remove(agyWork.id);
+assert.ok(!fs.existsSync(agyWork.home));
+
 // An existing folder is taken as it is, once.
 const existing = path.join(fakeHome, '.claude-client');
 fs.mkdirSync(existing);

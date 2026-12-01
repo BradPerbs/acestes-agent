@@ -42,15 +42,24 @@ const FIELD_CLASS = `w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-neutra
     focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25`;
 
 function AccountRow({
-    provider, account, entry, login, ticked, last, checking, now, canSignIn, onToggle, onCheck, onLogin, onCancelLogin, onRename, onRemove,
+    provider, account, entry, login, ticked, last, checking, now, canSignIn, onToggle, onCheck, onLogin, onSubmitLogin, onCancelLogin, onRename, onRemove,
 }) {
     const t = useT();
     const [editing, setEditing] = useState(false);
     const [label, setLabel] = useState(account.label);
+    const [pasteCode, setPasteCode] = useState('');
+    const [submittingCode, setSubmittingCode] = useState(false);
     const signedIn = entry?.identity?.signedIn;
     const windows = sortWindows(entry?.windows || []);
     const name = account.builtIn ? t('settings.accounts.machineLogin') : account.label;
     const checkedAt = lastRead(entry);
+
+    useEffect(() => {
+        if (!login) {
+            setPasteCode('');
+            setSubmittingCode(false);
+        }
+    }, [login]);
 
     const saveLabel = () => {
         setEditing(false);
@@ -149,27 +158,55 @@ function AccountRow({
             </div>
 
             {login && (
-                <div className="mt-3 ml-7 flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                    <Loading03Icon size={13} className="animate-spin shrink-0" />
-                    <span>{t('settings.accounts.waiting', { name: PROVIDER_NAMES[provider] })}</span>
-                    {login.code && (
-                        <span className="px-2 py-0.5 rounded-md font-jetbrains text-xs tracking-wider bg-gray-100 dark:bg-white/[0.07] text-gray-900 dark:text-white select-all">
-                            {login.code}
-                        </span>
-                    )}
-                    {login.url && (
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            icon={<LinkSquare02Icon size={13} strokeWidth={2} />}
-                            onClick={() => window.api.links.open(login.url)}
-                        >
-                            {t('settings.accounts.openPage')}
+                <div className="mt-3 ml-7 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                        <Loading03Icon size={13} className="animate-spin shrink-0" />
+                        <span>{t('settings.accounts.waiting', { name: PROVIDER_NAMES[provider] })}</span>
+                        {login.code && (
+                            <span className="px-2 py-0.5 rounded-md font-jetbrains text-xs tracking-wider bg-gray-100 dark:bg-white/[0.07] text-gray-900 dark:text-white select-all">
+                                {login.code}
+                            </span>
+                        )}
+                        {login.url && (
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={<LinkSquare02Icon size={13} strokeWidth={2} />}
+                                onClick={() => window.api.links.open(login.url)}
+                            >
+                                {t('settings.accounts.openPage')}
+                            </Button>
+                        )}
+                        <Button size="sm" variant="ghost" icon={<Cancel01Icon size={13} strokeWidth={2} />} onClick={() => onCancelLogin(account.id)}>
+                            {t('common.cancel')}
                         </Button>
+                    </div>
+                    {login.asking && (
+                        <form
+                            onSubmit={async (event) => {
+                                event.preventDefault();
+                                if (!pasteCode.trim() || submittingCode) return;
+                                setSubmittingCode(true);
+                                const ok = await onSubmitLogin(account.id, pasteCode.trim());
+                                if (!ok) setSubmittingCode(false);
+                            }}
+                            className="flex flex-wrap items-center gap-2"
+                        >
+                            <input
+                                autoFocus
+                                aria-label={t('settings.accounts.pasteCode')}
+                                placeholder={t('settings.accounts.pasteCodePlaceholder')}
+                                autoComplete="off"
+                                spellCheck={false}
+                                className={`${FIELD_CLASS} flex-1 min-w-[14rem] py-1.5 text-xs font-jetbrains`}
+                                value={pasteCode}
+                                onChange={(event) => setPasteCode(event.target.value)}
+                            />
+                            <Button size="sm" variant="primary" type="submit" disabled={!pasteCode.trim() || submittingCode}>
+                                {submittingCode ? t('settings.accounts.submittingCode') : t('settings.accounts.submitCode')}
+                            </Button>
+                        </form>
                     )}
-                    <Button size="sm" variant="ghost" icon={<Cancel01Icon size={13} strokeWidth={2} />} onClick={() => onCancelLogin(account.id)}>
-                        {t('common.cancel')}
-                    </Button>
                 </div>
             )}
 
@@ -277,7 +314,7 @@ function AddAccount({ provider, canSignIn, onAdded, onClose }) {
                         <input
                             aria-label={t('settings.accounts.folder')}
                             spellCheck={false}
-                            placeholder={provider === 'codex' ? '~/.codex-work' : '~/.claude-work'}
+                            placeholder={provider === 'codex' ? '~/.codex-work' : provider === 'antigravity' ? '~/.antigravity-work' : '~/.claude-work'}
                             className={`${FIELD_CLASS} flex-1 font-jetbrains text-xs`}
                             value={home}
                             onChange={(event) => { setHome(event.target.value); setError(''); }}
@@ -321,7 +358,7 @@ function AddAccount({ provider, canSignIn, onAdded, onClose }) {
 }
 
 function ProviderSection({
-    provider, overview, tickedIds = [], checking, now, first, onToggle, onCheck, onLogin, onCancelLogin, onRename, onRemove, onAdded,
+    provider, overview, tickedIds = [], checking, now, first, onToggle, onCheck, onLogin, onSubmitLogin, onCancelLogin, onRename, onRemove, onAdded,
 }) {
     const t = useT();
     const [adding, setAdding] = useState(false);
@@ -362,6 +399,7 @@ function ProviderSection({
                             onToggle={(id) => onToggle(provider, id)}
                             onCheck={(id) => onCheck(provider, id)}
                             onLogin={(id) => onLogin(provider, id)}
+                            onSubmitLogin={(id, code) => onSubmitLogin(provider, id, code)}
                             onCancelLogin={(id) => onCancelLogin(provider, id)}
                             onRename={onRename}
                             onRemove={onRemove}
@@ -459,6 +497,16 @@ export default function AccountsCard({ providers = [], settings, onSettings }) {
         if (result?.error) setNotice(result.error);
     };
 
+    const submitLogin = async (provider, accountId, code) => {
+        setNotice('');
+        const result = await window.api.ai.accounts.submitLogin(provider, accountId, code).catch(error => ({ error: error.message }));
+        if (result?.error) {
+            setNotice(result.error);
+            return false;
+        }
+        return Boolean(result?.submitted);
+    };
+
     const cancelLogin = (provider, accountId) => window.api.ai.accounts.cancelLogin(provider, accountId);
 
     const rename = async (id, label) => {
@@ -524,6 +572,7 @@ export default function AccountsCard({ providers = [], settings, onSettings }) {
                         onToggle={toggle}
                         onCheck={check}
                         onLogin={login}
+                        onSubmitLogin={submitLogin}
                         onCancelLogin={cancelLogin}
                         onRename={rename}
                         onRemove={setConfirming}

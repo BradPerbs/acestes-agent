@@ -1574,6 +1574,7 @@ function register(getWindow) {
         ? accountActions.check(provider, accountId)
         : accountActions.checkAll()));
     handle('ai-accounts-login', (event, { provider, accountId } = {}) => accountActions.startLogin(provider, accountId));
+    handle('ai-accounts-login-submit', (event, { provider, accountId, code } = {}) => accountActions.submitLogin(provider, accountId, code));
     handle('ai-accounts-login-cancel', (event, { provider, accountId } = {}) => accountActions.cancelLogin(provider, accountId));
     // The fleet's shared Claude Code sign-in: whether there is one, making
     // one (the claude.com page shows a code to paste back), and dropping it.

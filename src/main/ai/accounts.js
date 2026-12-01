@@ -71,12 +71,35 @@ const RUNTIMES = {
         }),
     },
     /**
-     * One login per machine: Antigravity's lives in the OS keyring and
-     * Vibe's API key in one keyring entry whatever its home says. Grok
-     * Build's is the one login in `~/.grok`. Listed so their sign-in and
-     * limits have a row, with nothing to add beside it.
+     * Antigravity's default login lives in the OS keyring, one slot per
+     * machine. Pointing an added account at its own home and setting
+     * SSH_CONNECTION (plus clearing D-Bus on Linux) switches the CLI to its
+     * file-based token storage inside that folder, leaving the machine's own
+     * keyring login untouched.
      */
-    antigravity: { single: true },
+    antigravity: {
+        folder: null,
+        markers: [],
+        vars: (home) => ({
+            HOME: home,
+            SSH_CONNECTION: '127.0.0.1 12345 127.0.0.1 22',
+            ...(process.platform === 'win32'
+                ? { USERPROFILE: home, APPDATA: path.join(home, 'appdata') }
+                : process.platform === 'linux'
+                    ? {
+                        XDG_CONFIG_HOME: path.join(home, '.config'),
+                        XDG_DATA_HOME: path.join(home, '.local', 'share'),
+                        DBUS_SESSION_BUS_ADDRESS: '',
+                    }
+                    : {}),
+        }),
+    },
+    /**
+     * One login per machine: Vibe's API key lives in one keyring entry
+     * whatever its home says, and Grok Build's is the one login in `~/.grok`.
+     * Listed so their sign-in and limits have a row, with nothing to add
+     * beside it.
+     */
     vibe: { single: true },
     grok: { single: true },
     // The Claude desktop app's Claude Code, signed in once in the standard

@@ -29,7 +29,7 @@ const RUNNERS = {
 
 let notify = () => {};
 
-/** Sign-ins under way, by account key: `{ provider, accountId, url, lines, cancel }`. */
+/** Sign-ins under way, by account key: `{ provider, accountId, url, code, asking, lines, submit, cancel }`. */
 const logins = new Map();
 /** Checks under way, by account key, so two clicks share one CLI. */
 const checks = new Map();
@@ -67,7 +67,14 @@ function overview() {
         accounts: accounts.snapshot(),
         limits: limits.snapshot(),
         capabilities: capabilities(),
-        logins: [...logins.values()].map(({ provider, accountId, url, code, lines }) => ({ provider, accountId, url, code, lines: lines.slice(-4) })),
+        logins: [...logins.values()].map(({ provider, accountId, url, code, asking, lines }) => ({
+            provider,
+            accountId,
+            url,
+            code,
+            asking: Boolean(asking),
+            lines: lines.slice(-4),
+        })),
     };
 }
 
@@ -173,24 +180,37 @@ function startLogin(provider, accountId = accounts.DEFAULT_ID) {
     const key = limits.key(provider, accountId);
     if (logins.has(key)) return { started: false, already: true };
 
-    const entry = { provider, accountId, url: '', code: '', lines: [], cancel: () => {} };
+    const entry = { provider, accountId, url: '', code: '', asking: false, lines: [], submit: null, cancel: () => {} };
     logins.set(key, entry);
 
     const handle = runner.login({
         settings: settingsFor(provider, accountId),
-        onProgress: ({ line, url, code }) => {
+        onProgress: ({ line, url, code, asking, openUrl }) => {
             if (line) entry.lines = [...entry.lines, line].slice(-20);
             // A device-code sign-in (Muse) shows a code to type on the page.
             if (code && !entry.code) entry.code = code;
+            // A manual-code sign-in (Antigravity isolated account) asks the
+            // user to paste the authorization code or callback URL back.
+            if (asking) entry.asking = true;
             if (url && !entry.url) {
                 entry.url = url;
-                // Codex hands the address back for the caller to open; Claude
-                // Code opens the browser itself and only prints it.
-                if (['codex', 'muse'].includes(provider) && /^https:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+                // Codex, Muse, and explicit openUrl sign-ins hand the address
+                // back for the caller to open; Claude Code opens the browser
+                // itself and only prints it.
+                if ((['codex', 'muse'].includes(provider) || openUrl) && /^https:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
             }
-            notify('ai-account-login', { provider, accountId, phase: 'waiting', url: entry.url, code: entry.code, line: line || '' });
+            notify('ai-account-login', {
+                provider,
+                accountId,
+                phase: 'waiting',
+                url: entry.url,
+                code: entry.code,
+                asking: entry.asking,
+                line: line || '',
+            });
         },
     });
+    entry.submit = typeof handle.submit === 'function' ? handle.submit : null;
     entry.cancel = handle.cancel;
 
     handle.done.then(async (verdict) => {
@@ -204,8 +224,17 @@ function startLogin(provider, accountId = accounts.DEFAULT_ID) {
         await check(provider, accountId);
     });
 
-    notify('ai-account-login', { provider, accountId, phase: 'started', url: '', line: '' });
+    notify('ai-account-login', { provider, accountId, phase: 'started', url: '', asking: false, line: '' });
     return { started: true };
+}
+
+/** Paste an authorization code (or redirect URL) into a waiting account sign-in. */
+function submitLogin(provider, accountId = accounts.DEFAULT_ID, code = '') {
+    const entry = logins.get(limits.key(provider, accountId));
+    if (!entry || !entry.submit) return { submitted: false, error: 'Nothing is waiting for a code. Start sign-in again.' };
+    const clean = String(code || '').trim();
+    if (!clean) return { submitted: false, error: 'Paste the code from the browser page first.' };
+    return { submitted: Boolean(entry.submit(clean)) };
 }
 
 function cancelLogin(provider, accountId = accounts.DEFAULT_ID) {
@@ -316,6 +345,7 @@ module.exports = {
     rename,
     remove,
     startLogin,
+    submitLogin,
     cancelLogin,
     fleetTokenState,
     startFleetToken,

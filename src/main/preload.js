@@ -609,6 +609,7 @@ contextBridge.exposeInMainWorld('api', {
             // Without `provider`, every account of every runtime.
             check: ({ provider, accountId } = {}) => ipcRenderer.invoke('ai-accounts-check', { provider, accountId }),
             login: (provider, accountId) => ipcRenderer.invoke('ai-accounts-login', { provider, accountId }),
+            submitLogin: (provider, accountId, code) => ipcRenderer.invoke('ai-accounts-login-submit', { provider, accountId, code }),
             cancelLogin: (provider, accountId) => ipcRenderer.invoke('ai-accounts-login-cancel', { provider, accountId }),
             onChanged: (callback) => subscribe('ai-accounts-changed', callback),
             onLimits: (callback) => subscribe('ai-limits', callback),

@@ -42,9 +42,11 @@ const { stageImages } = require('./codex');
  * pre-approved, and what it would have done is reported in the conversation
  * rather than lost. Our own tools are gated by mcp-host either way.
  *
- * Its login lives in the OS keyring, one per machine, so there are no
- * separate accounts. The plan's windows are read with `/usage`, which spends
- * no quota.
+ * Its default login lives in the OS keyring, one per machine. Additional
+ * accounts run with an isolated home and SSH_CONNECTION set (plus D-Bus
+ * cleared on Linux), which switches `agy` to file-based token storage inside
+ * that folder and signs in through `agy acp --login`. The plan's windows are
+ * read with `/usage`, which spends no quota.
  */
 
 const SERVER_NAME = 'remote';
@@ -53,6 +55,8 @@ const IDLE_TIMEOUT = 30 * 60 * 1000;
 const CLI_MANIFEST_BASE = 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests';
 const MANIFEST_TIMEOUT = 30 * 1000;
 const DOWNLOAD_TIMEOUT = 5 * 60 * 1000;
+const AUTH_PROMPT_PATTERN = /Authentication required\.\s*Please visit the URL to log in|Waiting for authentication \(timeout/i;
+const AUTH_PASTE_PATTERN = /paste\s+the\s+authorization\s+code|paste\s+.*code.*press\s+enter/i;
 
 /**
  * The effort suffix `agy models` bakes into each slug (`claude-opus-5-5-medium`),
@@ -588,6 +592,12 @@ function runArguments({ model, effort, conversationId, skipPermissions, director
     ];
 }
 
+/** Whether an error output indicates an unsigned-in Antigravity account. */
+function isAuthFailure(text = '', stderr = '') {
+    const combined = `${text || ''}\n${stderr || ''}`;
+    return /auth|log ?in|sign ?in|credential|unauthenticated|401/i.test(combined);
+}
+
 /** What went wrong, from the result, the stderr error line, or the exit. */
 function describeFailure(text, stderr = '') {
     const structured = /AGY_ERROR:\s*(\{.*\})/.exec(stderr)?.[1];
@@ -595,9 +605,8 @@ function describeFailure(text, stderr = '') {
     if (structured) {
         try { message = JSON.parse(structured).message || message; } catch { /* as it was */ }
     }
-    const combined = `${message}\n${stderr}`;
-    if (/auth|log ?in|sign ?in|credential|unauthenticated|401/i.test(combined)) {
-        return 'Antigravity is not signed in on this machine. Sign in to the Antigravity app or run "agy" in a terminal, then try again.';
+    if (isAuthFailure(message, stderr)) {
+        return 'Antigravity is not signed in. Sign in from Settings > Accounts (or run "agy" in a terminal), then try again.';
     }
     if (/ENOENT|not found|spawn/i.test(message)) {
         return `Antigravity could not be started. Check that "agy" runs in a terminal. (${message})`;
@@ -945,6 +954,7 @@ async function start({
             idPrefix: turnCount > 1 ? `step-t${turnCount}` : 'step',
         });
         let stderr = '';
+        let authPrompted = false;
         let lastActivity = Date.now();
         cancelled = false;
 
@@ -975,7 +985,16 @@ async function start({
                 }
             });
             child.stderr.setEncoding('utf8');
-            child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000); });
+            child.stderr.on('data', (chunk) => {
+                stderr = (stderr + chunk).slice(-4000);
+                // Print mode waits up to 60s for an interactive OAuth code when
+                // the account has no token yet. Stop immediately so the chat
+                // reports signInNeeded instead of hanging.
+                if (!authPrompted && AUTH_PROMPT_PATTERN.test(stderr)) {
+                    authPrompted = true;
+                    acp.stopProcess(child);
+                }
+            });
             child.on('error', error => resolve({ code: -1, error }));
             child.on('close', code => resolve({ code }));
 
@@ -1023,9 +1042,15 @@ async function start({
             onEvent({ type: 'result', subtype: 'cancelled', isError: false, costUsd: 0, usage: turnUsage });
             return;
         }
-        const failed = exit.error || !result || (result.status && !['SUCCESS', 'WAITING'].includes(result.status));
+        const failed = authPrompted || exit.error || !result || (result.status && !['SUCCESS', 'WAITING'].includes(result.status));
         if (failed) {
-            onEvent({ type: 'error', message: describeFailure(exit.error?.message || result?.error?.message || result?.error || '', stderr) });
+            const rawError = exit.error?.message || result?.error?.message || result?.error || '';
+            const needsAuth = authPrompted || isAuthFailure(rawError, stderr);
+            onEvent({
+                type: 'error',
+                ...(needsAuth ? { code: 'signInNeeded', provider: 'antigravity' } : {}),
+                message: describeFailure(rawError, stderr),
+            });
         }
         onEvent({
             type: 'result',
@@ -1072,7 +1097,15 @@ function runJson(args, settings = {}, timeout = 30000) {
     if (!command) return Promise.resolve(null);
     return new Promise((resolve) => {
         let stdout = '';
+        let stderr = '';
+        let settled = false;
         let child;
+        const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(value);
+        };
         try {
             child = spawn(command.command, command.args, {
                 cwd: workspace(),
@@ -1084,20 +1117,28 @@ function runJson(args, settings = {}, timeout = 30000) {
             resolve(null);
             return;
         }
-        const timer = setTimeout(() => { acp.stopProcess(child); resolve(null); }, timeout);
+        const timer = setTimeout(() => { acp.stopProcess(child); finish(null); }, timeout);
         child.stdout.setEncoding('utf8');
         child.stdout.on('data', (chunk) => { stdout += chunk; });
-        child.stderr.resume();
-        child.on('error', () => { clearTimeout(timer); resolve(null); });
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (chunk) => {
+            stderr = (stderr + chunk).slice(-4000);
+            // Unsigned-in print runs wait up to 60s for an OAuth code on stderr.
+            // Stop immediately so readLimits reports signedIn: false right away.
+            if (AUTH_PROMPT_PATTERN.test(stderr)) {
+                acp.stopProcess(child);
+                finish({ status: 'ERROR', error: 'Authentication required' });
+            }
+        });
+        child.on('error', () => finish(null));
         child.on('close', () => {
-            clearTimeout(timer);
             const text = stdout.trim();
             try {
-                resolve(JSON.parse(text));
+                finish(JSON.parse(text));
             } catch {
                 // Some commands print one JSON line after others.
                 const last = text.split(/\r?\n/).reverse().find(line => line.trim().startsWith('{') || line.trim().startsWith('['));
-                try { resolve(last ? JSON.parse(last) : null); } catch { resolve(null); }
+                try { finish(last ? JSON.parse(last) : null); } catch { finish(null); }
             }
         });
     });
@@ -1184,7 +1225,15 @@ function runText(args, settings = {}, timeout = 30000) {
     if (!command) return Promise.resolve(null);
     return new Promise((resolve) => {
         let stdout = '';
+        let stderr = '';
+        let settled = false;
         let child;
+        const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(value);
+        };
         try {
             child = spawn(command.command, command.args, {
                 cwd: workspace(),
@@ -1196,22 +1245,28 @@ function runText(args, settings = {}, timeout = 30000) {
             resolve(null);
             return;
         }
-        const timer = setTimeout(() => { acp.stopProcess(child); resolve(null); }, timeout);
+        const timer = setTimeout(() => { acp.stopProcess(child); finish(null); }, timeout);
         child.stdout.setEncoding('utf8');
         child.stdout.on('data', (chunk) => { stdout += chunk; });
-        child.stderr.resume();
-        child.on('error', () => { clearTimeout(timer); resolve(null); });
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (chunk) => {
+            stderr = (stderr + chunk).slice(-4000);
+            if (AUTH_PROMPT_PATTERN.test(stderr)) {
+                acp.stopProcess(child);
+                finish(null);
+            }
+        });
+        child.on('error', () => finish(null));
         child.on('close', (code) => {
-            clearTimeout(timer);
-            if (code !== 0 || !stdout.trim()) resolve(null);
-            else resolve(stdout);
+            if (code !== 0 || !stdout.trim()) finish(null);
+            else finish(stdout);
         });
     });
 }
 
-async function listModels() {
+async function listModels({ settings = {} } = {}) {
     if (!(await resolveCommand(['models']))) return null;
-    const rows = describeModels(await runText(['models']));
+    const rows = describeModels(await runText(['models'], settings));
     return rows.length ? rows : null;
 }
 
@@ -1289,9 +1344,9 @@ function windowsFrom(answer, now = Date.now()) {
     return windows;
 }
 
-async function readLimits() {
+async function readLimits({ settings = {} } = {}) {
     if (!(await resolveCommand([]))) return { identity: null, windows: [], error: 'Antigravity is not installed on this machine.' };
-    const answer = await runJson(['-p', '/usage', '--output-format', 'json'], {}, 45000);
+    const answer = await runJson(['-p', '/usage', '--output-format', 'json'], settings, 45000);
     if (!answer) return { identity: null, windows: [], error: 'Antigravity did not answer /usage. Check that it is signed in.' };
     if (answer.status === 'ERROR' || answer.error) {
         return { identity: { signedIn: false, email: '', plan: '', organization: '', method: '' }, windows: [] };
@@ -1320,6 +1375,117 @@ async function readLimits() {
     };
 }
 
+/**
+ * Sign an Antigravity account in with `agy acp --login`.
+ *
+ * For an added account, `accountEnv` points `agy` at its isolated home with
+ * SSH_CONNECTION set, so `agy acp --login` uses file-based token storage,
+ * prints the Google OAuth URL, and waits for the authorization code (or full
+ * redirect URL) on stdin. On the default account, `agy` opens the browser on
+ * its own and finishes via its local callback unless it asks for a code.
+ */
+function login({ settings = {}, onProgress = () => {} } = {}) {
+    let child = null;
+    let cancelled = false;
+    let finished = false;
+    let sawUrl = false;
+    let asked = false;
+    let tail = '';
+    const openUrl = Boolean(settings?.accountEnv?.SSH_CONNECTION);
+
+    const done = (async () => {
+        const command = await resolveCommand(['acp', '--login']);
+        if (cancelled) {
+            finished = true;
+            return { ok: false, message: 'Cancelled.' };
+        }
+        if (!command) {
+            finished = true;
+            return { ok: false, message: 'Antigravity is not installed on this machine. Install the Antigravity app or CLI, then try again.' };
+        }
+        return new Promise((resolve) => {
+            let settled = false;
+            let timer = null;
+            const finish = (verdict) => {
+                if (settled) return;
+                settled = true;
+                finished = true;
+                clearTimeout(timer);
+                resolve(verdict);
+            };
+            try {
+                child = spawn(command.command, command.args, {
+                    cwd: workspace(),
+                    env: { ...process.env, ...(settings.accountEnv || {}) },
+                    stdio: ['pipe', 'pipe', 'pipe'],
+                    windowsHide: true,
+                });
+            } catch (error) {
+                finish({ ok: false, message: describeFailure(error?.message) });
+                return;
+            }
+            timer = setTimeout(() => {
+                acp.stopProcess(child);
+                finish({ ok: false, message: 'The sign-in took too long. Try again.' });
+            }, 10 * 60 * 1000);
+            timer.unref?.();
+
+            const read = (chunk) => {
+                const text = chunk.toString('utf8');
+                tail = (tail + text).slice(-4000);
+                for (const line of text.split(/\r?\n/).map(entry => entry.trim()).filter(Boolean)) {
+                    onProgress({ line: line.slice(0, 500) });
+                    const url = /https:\/\/\S+/.exec(line)?.[0];
+                    if (url && !sawUrl) {
+                        sawUrl = true;
+                        onProgress({ url, openUrl });
+                    }
+                }
+                if (!asked && AUTH_PASTE_PATTERN.test(tail)) {
+                    asked = true;
+                    onProgress({ asking: true });
+                }
+            };
+            child.stdout.on('data', read);
+            child.stderr.on('data', read);
+            child.on('error', (error) => finish({ ok: false, message: describeFailure(error?.message) }));
+            child.on('close', (code) => {
+                if (cancelled) finish({ ok: false, message: 'Cancelled.' });
+                else if (code === 0) finish({ ok: true, message: '' });
+                else {
+                    const last = tail.trim().split(/\r?\n/).map(entry => entry.trim()).filter(Boolean).pop() || '';
+                    finish({ ok: false, message: last || `The sign-in stopped (exit ${code}).` });
+                }
+            });
+        });
+    })();
+
+    return {
+        done,
+        submit(code) {
+            const clean = String(code || '').trim();
+            if (!clean || finished || !child || !child.stdin || child.stdin.destroyed) return false;
+            try {
+                child.stdin.write(`${clean}\n`);
+                return true;
+            } catch {
+                return false;
+            }
+        },
+        cancel() {
+            cancelled = true;
+            acp.stopProcess(child);
+        },
+    };
+}
+
+/** Sign a managed Antigravity account out, best effort before deleting its folder. */
+async function logout({ settings = {} } = {}) {
+    if (!(await resolveCommand([]))) return { ok: false };
+    const answer = await runJson(['-p', '/logout', '--output-format', 'json'], settings, 10000);
+    return { ok: Boolean(answer && answer.status !== 'ERROR' && !answer.error) };
+}
+
 function detect(options) {
     const probing = Boolean(options && (options.home || options.platform || options.env || options.accessSync || options.statSync));
     if ((!probing && override) || findAgy(options)) return { ok: true, reason: '' };
@@ -1342,6 +1508,8 @@ module.exports = {
     start,
     listModels,
     readLimits,
+    login,
+    logout,
     detect,
     findAgy,
     findAntigravityDesktop,

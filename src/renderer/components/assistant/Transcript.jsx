@@ -72,15 +72,22 @@ const ROW_STYLE = { contentVisibility: 'auto', containIntrinsicHeight: 'auto 72p
  */
 function SignInAction({ provider, accountId }) {
     const t = useT();
-    const [state, setState] = useState({ phase: '', url: '', message: '' });
+    const [state, setState] = useState({ phase: '', url: '', asking: false, message: '' });
+    const [pasteCode, setPasteCode] = useState('');
+    const [submittingCode, setSubmittingCode] = useState(false);
 
     useEffect(() => {
         const off = window.api?.ai?.accounts?.onLogin?.((event) => {
             if (event.provider !== provider) return;
             if (accountId && event.accountId && event.accountId !== accountId) return;
+            if (event.phase === 'done' || event.phase === 'failed') {
+                setPasteCode('');
+                setSubmittingCode(false);
+            }
             setState(current => ({
                 phase: event.phase,
                 url: event.url || (event.phase === 'waiting' ? current.url : ''),
+                asking: event.phase === 'waiting' ? Boolean(event.asking ?? current.asking) : false,
                 message: event.message || '',
             }));
         });
@@ -88,10 +95,21 @@ function SignInAction({ provider, accountId }) {
     }, [provider, accountId]);
 
     const start = async () => {
-        setState({ phase: 'started', url: '', message: '' });
+        setState({ phase: 'started', url: '', asking: false, message: '' });
         const result = await window.api.ai.accounts.login(provider, accountId || undefined)
             .catch(error => ({ error: error.message }));
-        if (result?.error) setState({ phase: 'failed', url: '', message: result.error });
+        if (result?.error) setState({ phase: 'failed', url: '', asking: false, message: result.error });
+    };
+    const submit = async (event) => {
+        event.preventDefault();
+        if (!pasteCode.trim() || submittingCode) return;
+        setSubmittingCode(true);
+        const result = await window.api.ai.accounts.submitLogin(provider, accountId || undefined, pasteCode.trim())
+            .catch(error => ({ error: error.message }));
+        if (result?.error || !result?.submitted) {
+            setSubmittingCode(false);
+            if (result?.error) setState(current => ({ ...current, message: result.error }));
+        }
     };
     const cancel = () => window.api.ai.accounts.cancelLogin(provider, accountId || undefined);
 
@@ -103,34 +121,55 @@ function SignInAction({ provider, accountId }) {
     }
 
     return (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-            {waiting ? (
-                <>
-                    <Loading03Icon size={13} className="animate-spin shrink-0" />
-                    <span>{t('settings.accounts.waiting', { name })}</span>
-                    {state.url && (
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            icon={<LinkSquare02Icon size={13} strokeWidth={2} />}
-                            onClick={() => window.api.links.open(state.url)}
-                        >
-                            {t('settings.accounts.openPage')}
+        <div className="mt-2 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+                {waiting ? (
+                    <>
+                        <Loading03Icon size={13} className="animate-spin shrink-0" />
+                        <span>{t('settings.accounts.waiting', { name })}</span>
+                        {state.url && (
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={<LinkSquare02Icon size={13} strokeWidth={2} />}
+                                onClick={() => window.api.links.open(state.url)}
+                            >
+                                {t('settings.accounts.openPage')}
+                            </Button>
+                        )}
+                        <Button size="sm" variant="ghost" icon={<Cancel01Icon size={13} strokeWidth={2} />} onClick={cancel}>
+                            {t('common.cancel')}
                         </Button>
-                    )}
-                    <Button size="sm" variant="ghost" icon={<Cancel01Icon size={13} strokeWidth={2} />} onClick={cancel}>
-                        {t('common.cancel')}
+                    </>
+                ) : (
+                    <>
+                        <Button size="sm" variant="primary" onClick={start}>
+                            {t('assistant.signIn.button', { name })}
+                        </Button>
+                        {state.phase === 'failed' && state.message && state.message !== 'Cancelled.' && (
+                            <span>{t('assistant.signIn.failed', { message: state.message })}</span>
+                        )}
+                    </>
+                )}
+            </div>
+            {waiting && state.asking && (
+                <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
+                    <input
+                        autoFocus
+                        aria-label={t('settings.accounts.pasteCode')}
+                        placeholder={t('settings.accounts.pasteCodePlaceholder')}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="flex-1 min-w-[12rem] px-2.5 py-1 rounded-lg text-[11px] font-jetbrains bg-white dark:bg-neutral-800
+                            border border-gray-300 dark:border-neutral-700 text-gray-900 dark:text-gray-100 outline-none
+                            focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25"
+                        value={pasteCode}
+                        onChange={(event) => setPasteCode(event.target.value)}
+                    />
+                    <Button size="sm" variant="primary" type="submit" disabled={!pasteCode.trim() || submittingCode}>
+                        {submittingCode ? t('settings.accounts.submittingCode') : t('settings.accounts.submitCode')}
                     </Button>
-                </>
-            ) : (
-                <>
-                    <Button size="sm" variant="primary" onClick={start}>
-                        {t('assistant.signIn.button', { name })}
-                    </Button>
-                    {state.phase === 'failed' && state.message && state.message !== 'Cancelled.' && (
-                        <span>{t('assistant.signIn.failed', { message: state.message })}</span>
-                    )}
-                </>
+                </form>
             )}
         </div>
     );

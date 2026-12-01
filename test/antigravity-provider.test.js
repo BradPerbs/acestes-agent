@@ -315,6 +315,80 @@ async function test(name, fn) {
     });
 
     await session.close();
+
+    await test('isolated Antigravity accounts fail fast when signed out, sign in with pasted code, and isolate limits and models', async () => {
+        const accounts = require('../src/main/ai/accounts');
+        const accountActions = require('../src/main/ai/account-actions');
+        const added = accounts.add({ provider: 'antigravity', label: 'Google Work' });
+        assert.ok(added.account, added.error);
+        const env = accounts.envFor('antigravity', added.account.id);
+        assert.strictEqual(env.HOME, added.account.home);
+        assert.ok(env.SSH_CONNECTION, 'uses SSH_CONNECTION to trigger file-based token storage');
+        if (process.platform === 'win32') {
+            assert.strictEqual(env.USERPROFILE, added.account.home);
+            assert.strictEqual(env.APPDATA, path.join(added.account.home, 'appdata'));
+        }
+        assert.deepStrictEqual(accountActions.overview().capabilities.antigravity, { multiple: true, signIn: true });
+
+        // Unsigned-in readLimits and listModels fail fast instead of hanging on the OAuth prompt.
+        const t0 = Date.now();
+        const before = await agy.readLimits({ settings: { accountEnv: env } });
+        assert.strictEqual(before.identity?.signedIn, false);
+        assert.ok(Date.now() - t0 < 5000, 'readLimits returned promptly instead of waiting 60s');
+        assert.strictEqual(await agy.listModels({ settings: { accountEnv: env } }), null);
+
+        // An unsigned-in turn emits signInNeeded immediately.
+        const authEvents = [];
+        const authSession = await agy.start({
+            settings: { approval: 'writes', allowLocalTools: false, mcpServers: [], accountEnv: env },
+            getSettings: () => ({ approval: 'writes', allowLocalTools: false, mcpServers: [], accountEnv: env }),
+            systemPrompt: '',
+            toolContext: () => ({ settings: {} }),
+            requestApproval: async () => ({ approved: true }),
+            onEvent: event => authEvents.push(event),
+        });
+        authSession.send('hello');
+        await until(() => authEvents.some(event => event.type === 'result'), 'unsigned-in turn result');
+        const authErr = authEvents.find(event => event.type === 'error');
+        assert.strictEqual(authErr?.code, 'signInNeeded');
+        assert.strictEqual(authErr?.provider, 'antigravity');
+        await authSession.close();
+
+        // Sign in through accountActions: emits URL + asking, accepts pasted code, then checks limits.
+        const loginEvents = [];
+        accountActions.setNotifier((channel, payload) => {
+            if (channel === 'ai-account-login') loginEvents.push(payload);
+        });
+        const started = accountActions.startLogin('antigravity', added.account.id);
+        assert.strictEqual(started.started, true);
+        await until(() => loginEvents.some(event => event.asking && event.url), 'login URL and paste prompt');
+        const active = accountActions.overview().logins.find(entry => entry.provider === 'antigravity' && entry.accountId === added.account.id);
+        assert.strictEqual(active?.asking, true);
+        assert.match(active?.url || '', /^https:\/\/accounts\.google\.com\//);
+
+        const submitted = accountActions.submitLogin('antigravity', added.account.id, 'test-auth-code-123');
+        assert.strictEqual(submitted.submitted, true);
+        await until(() => loginEvents.some(event => event.phase === 'done'), 'login completion');
+
+        const after = await agy.readLimits({ settings: { accountEnv: env } });
+        assert.strictEqual(after.identity?.signedIn, true);
+        assert.strictEqual(after.identity?.email, 'second@example.com');
+        assert.strictEqual(after.identity?.plan, 'ultra');
+        assert.strictEqual(after.windows.find(w => w.id === 'five_hour')?.used, 10);
+
+        const models = await agy.listModels({ settings: { accountEnv: env } });
+        assert.ok(models.some(row => row.value === 'gemini-4-neon'), 'listModels receives accountEnv');
+
+        // Default account remains completely separate.
+        const machine = await agy.readLimits({ settings: { accountEnv: {} } });
+        assert.strictEqual(machine.identity?.email, 'me@example.com');
+
+        // Removing the managed account logs it out and deletes its folder.
+        await accountActions.remove(added.account.id);
+        assert.ok(!fs.existsSync(added.account.home));
+        accountActions.setNotifier(() => {});
+    });
+
     agy._test.useCommand(null);
 
     await test('desktopCandidates lists the standard Windows, macOS and Linux Antigravity desktop paths', () => {
