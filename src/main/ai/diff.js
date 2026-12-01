@@ -151,17 +151,17 @@ function pick(input, keys) {
     return undefined;
 }
 
-const PATH_KEYS = ['path', 'file_path', 'filePath', 'target_file', 'targetFile', 'file'];
-const OLD_KEYS = ['old', 'old_string', 'oldString', 'old_str', 'search'];
-const NEW_KEYS = ['new', 'new_string', 'newString', 'new_str', 'replace'];
-const CONTENT_KEYS = ['content', 'contents', 'text', 'file_text'];
+const PATH_KEYS = ['path', 'Path', 'file_path', 'filePath', 'target_file', 'targetFile', 'TargetFile', 'AbsolutePath', 'file'];
+const OLD_KEYS = ['old', 'old_string', 'oldString', 'old_str', 'search', 'Target', 'TargetContent'];
+const NEW_KEYS = ['new', 'new_string', 'newString', 'new_str', 'replace', 'Replacement', 'ReplacementContent'];
+const CONTENT_KEYS = ['content', 'Content', 'contents', 'CodeContent', 'text', 'file_text'];
 
 /** Tools that replace a file whole, across the runtimes. */
-const WRITE_TOOLS = new Set(['write_file', 'write', 'create_file', 'write_local_file']);
+const WRITE_TOOLS = new Set(['write_file', 'write', 'create_file', 'write_local_file', 'write_to_file']);
 /** Tools that replace a passage, across the runtimes. */
 const EDIT_TOOLS = new Set([
     'edit_file', 'edit_local_file', 'edit', 'multiedit', 'search_replace', 'str_replace', 'apply_patch',
-    'replace',
+    'replace', 'replace_file_content', 'multi_replace_file_content',
 ]);
 
 const bareName = (toolName) => String(toolName || '').toLowerCase().replace(/^mcp__[^_]+__/, '');
@@ -175,6 +175,7 @@ function editTarget(toolName, input) {
     if (!input || typeof input !== 'object') return '';
     const bare = bareName(toolName);
     const shaped = Array.isArray(input.edits)
+        || Array.isArray(input.ReplacementChunks)
         || (pick(input, OLD_KEYS) !== undefined && pick(input, NEW_KEYS) !== undefined);
     if (!shaped && !WRITE_TOOLS.has(bare) && !EDIT_TOOLS.has(bare)) return '';
     return pick(input, PATH_KEYS) || '';
@@ -196,9 +197,14 @@ function fromToolInput(toolName, input) {
     const bare = bareName(toolName);
     const path = pick(input, PATH_KEYS) || '';
 
-    if (Array.isArray(input.edits) && input.edits.length > 0) {
-        // MultiEdit: every passage in the one call, in order.
-        const parts = input.edits
+    const chunks = Array.isArray(input.edits) && input.edits.length > 0
+        ? input.edits
+        : Array.isArray(input.ReplacementChunks) && input.ReplacementChunks.length > 0
+            ? input.ReplacementChunks
+            : null;
+    if (chunks) {
+        // MultiEdit / multi_replace_file_content: every passage in the one call, in order.
+        const parts = chunks
             .map(edit => between(pick(edit, OLD_KEYS) ?? '', pick(edit, NEW_KEYS) ?? ''))
             .filter(Boolean);
         if (parts.length === 0) return null;

@@ -188,6 +188,7 @@ function passagesOf(input) {
             : [];
     };
     if (Array.isArray(input.edits)) return input.edits.flatMap(one);
+    if (Array.isArray(input.ReplacementChunks)) return input.ReplacementChunks.flatMap(one);
     return one(input);
 }
 

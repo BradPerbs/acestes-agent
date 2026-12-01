@@ -28,7 +28,7 @@ export function toolBucket(name = '') {
 }
 
 /** The todo tools, which get their own verb and progress instead of "Edit". */
-const TODO_TOOLS = new Set(['todowrite', 'todo_write', 'todo']);
+const TODO_TOOLS = new Set(['todowrite', 'todo_write', 'todo', 'update_steps']);
 
 /**
  * The row's verb and icon, or null when the tool has none and the row shows
@@ -51,20 +51,23 @@ const CHIP_TOOLS = new Set([
     'read_file', 'write_file', 'edit_file',
     'read_local_file', 'write_local_file', 'edit_local_file',
 ]);
-const NATIVE_FILE_TOOLS = new Set(['read', 'write', 'edit', 'multiedit', 'notebookedit', 'notebookread']);
+const NATIVE_FILE_TOOLS = new Set([
+    'read', 'write', 'edit', 'multiedit', 'notebookedit', 'notebookread',
+    'view_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'sed_file',
+]);
 
 /**
  * The file a call targets, as a chip: the base name to draw, the full path
- * for the tooltip. Only when the tool names exactly one file — a query or a
+ * for the tooltip. Only when the tool names exactly one file: a query or a
  * command line is not a chip. Null otherwise.
  */
 export function chipFor(name = '', input = {}) {
     const lower = String(name || '').toLowerCase();
     let full = '';
     if (CHIP_TOOLS.has(lower)) {
-        full = input?.path || '';
+        full = input?.path ?? input?.Path ?? input?.file_path ?? input?.filePath ?? input?.TargetFile ?? input?.AbsolutePath ?? '';
     } else if (NATIVE_FILE_TOOLS.has(lower)) {
-        full = input?.file_path ?? input?.filePath ?? input?.path ?? '';
+        full = input?.file_path ?? input?.filePath ?? input?.path ?? input?.Path ?? input?.TargetFile ?? input?.AbsolutePath ?? '';
     } else {
         return null;
     }
@@ -75,12 +78,19 @@ export function chipFor(name = '', input = {}) {
 }
 
 /**
- * A todo tool's progress ("1/3 done"), or '' when the input carries no todo
- * list to count. Counts a todo as done when its status says completed.
+ * A todo tool's progress ("1/3 done"), or null when the input carries no todo
+ * list to count. Counts a todo as done when its status says completed or done.
  */
 export function todoProgress(input = {}) {
-    const todos = Array.isArray(input?.todos) ? input.todos : null;
-    if (!todos) return null;
-    const done = todos.filter(todo => String(todo?.status || '').toLowerCase() === 'completed').length;
-    return { done, total: todos.length };
+    const items = Array.isArray(input?.todos)
+        ? input.todos
+        : Array.isArray(input?.steps)
+            ? input.steps
+            : null;
+    if (!items) return null;
+    const done = items.filter((item) => {
+        const status = String(item?.status || '').toLowerCase();
+        return status === 'completed' || status === 'done';
+    }).length;
+    return { done, total: items.length };
 }

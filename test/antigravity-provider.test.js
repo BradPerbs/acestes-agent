@@ -20,6 +20,7 @@ Module._load = function patched(request, ...rest) {
     return originalLoad.call(this, request, ...rest);
 };
 
+const { pathToFileURL } = require('url');
 const agy = require('../src/main/ai/providers/antigravity');
 agy._test.useCommand({ command: process.execPath, args: [path.join(__dirname, 'fixtures', 'fake-agy.js')] });
 
@@ -77,6 +78,151 @@ async function test(name, fn) {
         assert.strictEqual(answer.identity.plan, 'pro');
         const byId = Object.fromEntries(answer.windows.map(window => [window.id, window.used]));
         assert.deepStrictEqual(byId, { five_hour: 25, seven_day: 60 });
+    });
+
+    await test('real grouped /usage keeps Gemini and Claude/GPT windows apart instead of overwriting with 0%', async () => {
+        const payload = {
+            status: 'SUCCESS',
+            command: {
+                name: 'usage',
+                data: {
+                    groups: [
+                        {
+                            name: 'Gemini Models',
+                            buckets: [
+                                { id: 'gemini-weekly', name: 'Weekly Limit Remaining', window: 'weekly', remaining_fraction: 0.79, reset_time: '2026-12-03T07:02:50Z' },
+                                { id: 'gemini-5h', name: 'Five Hour Limit Remaining', window: '5h', remaining_fraction: 0.43, reset_time: '2026-11-27T18:48:28Z' },
+                            ],
+                        },
+                        {
+                            name: 'Claude and GPT models',
+                            buckets: [
+                                { id: '3p-weekly', name: 'Weekly Limit Remaining', window: 'weekly', remaining_fraction: 1, reset_time: '1970-01-01T00:00:00Z' },
+                                { id: '3p-5h', name: 'Five Hour Limit Remaining', window: '5h', remaining_fraction: 1, reset_time: '1970-01-01T00:00:00Z' },
+                            ],
+                        },
+                    ],
+                },
+            },
+        };
+        const windows = agy._test.windowsFrom(payload);
+        const byId = Object.fromEntries(windows.map(window => [window.id, window]));
+        assert.strictEqual(windows.length, 4);
+        assert.strictEqual(byId.five_hour.used, 57);
+        assert.strictEqual(byId.five_hour.label, '');
+        assert.strictEqual(byId.seven_day.used, 21);
+        assert.strictEqual(byId['other:five_hour'].used, 0);
+        assert.strictEqual(byId['other:five_hour'].label, 'Claude & GPT');
+        assert.strictEqual(byId['other:five_hour'].resetsAt, null, 'epoch 0 reset_time becomes null');
+        assert.strictEqual(byId['other:seven_day'].used, 0);
+
+        const usageLimits = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'renderer', 'lib', 'usage-limits.js')).href);
+        assert.deepStrictEqual(
+            usageLimits.sortWindows(windows).map(window => window.id),
+            ['five_hour', 'seven_day', 'other:five_hour', 'other:seven_day'],
+        );
+        const headline = usageLimits.headlineWindows(windows);
+        assert.deepStrictEqual(headline.map(window => [window.id, window.used]), [['five_hour', 57], ['seven_day', 21]]);
+        const bar = usageLimits.barWindows(windows);
+        assert.deepStrictEqual(bar.map(window => [window.id, window.used]), [['five_hour', 57]]);
+
+        // The status bar shows each quota group, so Claude/GPT spend is not
+        // hidden behind Gemini's figure (live read: Gemini 5h 0% / 7d 81%,
+        // Claude & GPT 5h 33% / 7d 16%).
+        const live = [
+            { id: 'seven_day', label: '', minutes: 10080, used: 81 },
+            { id: 'five_hour', label: '', minutes: 300, used: 0 },
+            { id: 'other:seven_day', label: 'Claude & GPT', minutes: 10080, used: 16 },
+            { id: 'other:five_hour', label: 'Claude & GPT', minutes: 300, used: 33 },
+        ];
+        assert.deepStrictEqual(
+            usageLimits.barGroups(live).map(group => [group.key, group.label, group.windows.map(window => [window.id, window.used])]),
+            [
+                ['', '', [['five_hour', 0], ['seven_day', 81]]],
+                ['other', 'Claude & GPT', [['other:five_hour', 33]]],
+            ],
+        );
+        assert.deepStrictEqual(usageLimits.barGroups(windows.filter(window => !window.id.includes(':'))).length, 1);
+
+        const extraRows = usageLimits.groupExtraWindows([
+            byId['other:five_hour'],
+            byId['other:seven_day'],
+            { id: 'model:fable', label: 'Fable', minutes: 10080, used: 30 },
+        ]);
+        assert.strictEqual(extraRows.length, 2);
+        assert.strictEqual(extraRows[0].label, 'Claude & GPT');
+        assert.strictEqual(extraRows[0].short.id, 'other:five_hour');
+        assert.strictEqual(extraRows[0].week.id, 'other:seven_day');
+        assert.strictEqual(extraRows[1].label, 'Fable');
+        assert.strictEqual(extraRows[1].short, null);
+        assert.strictEqual(extraRows[1].week.id, 'model:fable');
+
+        assert.deepStrictEqual(
+            agy._test.windowsFrom({ buckets: [{ id: 'gemini-5h', remaining_fraction: null, remainingFraction: null }] }),
+            [],
+            'null remaining fractions do not read as 100% used',
+        );
+    });
+
+    await test('translator emits live context readings, unwraps call_mcp_tool, and closes non-DONE tools', () => {
+        const emitted = [];
+        const translator = agy._test.createTranslator(event => emitted.push(event), { model: 'gemini-4-neon' });
+        translator.line({ event: 'init', conversation_id: 'c-1', init: { model: 'gemini-4-neon', tools: ['read_file', 'call_mcp_tool'] } });
+        // Preliminary placeholder with empty parameters waits for ACTIVE with real parameters.
+        translator.line({ event: 'step_update', step_update: { step_index: 1, state: 'PENDING', step_type: 'tool', tool_name: 'read_file', tool_info: { name: 'read_file', parameters: {} } } });
+        assert.strictEqual(emitted.filter(event => event.type === 'tool-call').length, 0);
+        translator.line({ event: 'step_update', step_update: { step_index: 1, state: 'ACTIVE', step_type: 'tool', tool_name: 'read_file', tool_info: { name: 'read_file', parameters: { Path: 'C:\\repo\\a.js' } } } });
+        translator.line({ event: 'step_update', step_update: { step_index: 1, state: 'ERROR', step_type: 'tool', tool_name: 'read_file', tool_info: { name: 'read_file', error: { message: 'not found' } } } });
+        // Lazy MCP wrapper unwraps our remote server tools cleanly.
+        translator.line({ event: 'step_update', step_update: { step_index: 2, state: 'ACTIVE', step_type: 'tool', tool_name: 'call_mcp_tool', tool_info: { name: 'call_mcp_tool', parameters: { ServerName: 'remote', ToolName: 'list_hosts', Arguments: { query: 'prod' } } } } });
+        // Still-open tool closes when result arrives.
+        translator.line({ event: 'step_update', step_update: { step_index: 3, state: 'DONE', step_type: 'agent_response', text_delta: 'hi', usage: { input_tokens: 2000, output_tokens: 54, thinking_tokens: 50, cache_read_tokens: 8000, total_tokens: 2054 } } });
+        translator.line({ event: 'result', result: { conversation_id: 'c-1', status: 'SUCCESS', num_turns: 2, usage: { input_tokens: 99999, output_tokens: 999, thinking_tokens: 0, cache_read_tokens: 99999, total_tokens: 100998 } } });
+
+        const calls = emitted.filter(event => event.type === 'tool-call');
+        assert.strictEqual(calls.length, 2);
+        assert.deepStrictEqual(calls[0].input, { Path: 'C:\\repo\\a.js' });
+        assert.strictEqual(calls[1].name, 'list_hosts');
+        assert.strictEqual(calls[1].local, false);
+        assert.deepStrictEqual(calls[1].input, { query: 'prod' });
+
+        const results = emitted.filter(event => event.type === 'tool-result');
+        assert.strictEqual(results.length, 2, 'both errored and still-open tools are closed');
+        assert.strictEqual(results[0].isError, true);
+        assert.strictEqual(results[0].text, 'not found');
+        assert.strictEqual(results[1].id, calls[1].id);
+
+        const contexts = emitted.filter(event => event.type === 'context');
+        assert.strictEqual(contexts.length, 1);
+        assert.deepStrictEqual(contexts[0], {
+            type: 'context',
+            used: 10054,
+            limit: 1000000,
+            percent: 1,
+            model: 'gemini-4-neon',
+            cached: 8000,
+        });
+        assert.deepStrictEqual(translator.turnUsage, {
+            input_tokens: 2000,
+            output_tokens: 54,
+            cache_read_input_tokens: 8000,
+        });
+    });
+
+    await test('tool-bucket recognises Antigravity PascalCase file paths and update_steps progress', async () => {
+        const bucket = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'renderer', 'lib', 'tool-bucket.js')).href);
+        assert.deepStrictEqual(bucket.chipFor('read_file', { Path: 'C:\\repo\\src\\app.js' }), { base: 'app.js', full: 'C:\\repo\\src\\app.js' });
+        assert.deepStrictEqual(bucket.chipFor('edit_file', { Path: 'C:\\repo\\src\\app.js', Target: 'a', Replacement: 'b' }), { base: 'app.js', full: 'C:\\repo\\src\\app.js' });
+        assert.deepStrictEqual(bucket.chipFor('view_file', { AbsolutePath: '/srv/nginx.conf' }), { base: 'nginx.conf', full: '/srv/nginx.conf' });
+        assert.deepStrictEqual(bucket.chipFor('replace_file_content', { TargetFile: '/srv/app.ts' }), { base: 'app.ts', full: '/srv/app.ts' });
+        assert.deepStrictEqual(bucket.verbFor('update_steps'), { key: 'assistant.verbTodo', icon: 'todo' });
+        assert.deepStrictEqual(bucket.todoProgress({
+            steps: [
+                { title: 'Inspect', status: 'done' },
+                { title: 'Fix', status: 'in_progress' },
+                { title: 'Test', status: 'pending' },
+            ],
+        }), { done: 1, total: 3 });
     });
 
     const events = [];

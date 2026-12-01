@@ -2077,13 +2077,13 @@ const blockedMessage = (rule) =>
  * Compared in lower case with the underscores kept.
  */
 const NATIVE_READS = new Set([
-    'read', 'read_file', 'glob', 'grep', 'ls', 'list', 'list_dir', 'list_directory',
+    'read', 'read_file', 'view_file', 'glob', 'grep', 'grep_search', 'find_by_name', 'ls', 'list', 'list_dir', 'list_directory',
     'notebookread', 'bashoutput', 'get_command_or_subagent_output',
     // `search_tool` stays a read: the name does not say web, and guessing
     // wrong here would put a card in front of every local file search.
     // Anything that does say web is in NATIVE_WEB below and always asks.
     'search_tool',
-    'todowrite', 'todoread', 'todo_write', 'task', 'exitplanmode',
+    'todowrite', 'todoread', 'todo_write', 'update_steps', 'task', 'exitplanmode',
     // Handing work to a subagent, or checking on one, touches nothing by
     // itself: each call the subagent makes is asked about on its own.
     'agent', 'taskoutput', 'taskstop',
@@ -2173,8 +2173,9 @@ function allowlistIntact(settings) {
  * text that merely looks like a path must not pass a file gate.
  */
 const NATIVE_PATH_KEYS = new Set([
-    'file_path', 'filepath', 'filePath', 'path', 'filename',
-    'fileName', 'file', 'directory', 'dir', 'folder', 'cwd',
+    'file_path', 'filepath', 'filePath', 'path', 'Path', 'filename',
+    'fileName', 'file', 'TargetFile', 'AbsolutePath', 'directory', 'DirectoryPath',
+    'SearchPath', 'SearchDirectory', 'dir', 'folder', 'cwd',
     'working_directory', 'workingDirectory',
 ]);
 

@@ -62,7 +62,46 @@ export function sortWindows(windows) {
         const index = WINDOW_ORDER.indexOf(window.id.startsWith('model:') ? 'seven_day_opus' : baseOf(window));
         return index < 0 ? WINDOW_ORDER.length : index;
     };
-    return [...(windows || [])].sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+    const prefixed = (window) => (window.id.includes(':') && !window.id.startsWith('model:') ? 1 : 0);
+    return [...(windows || [])].sort((a, b) => prefixed(a) - prefixed(b) || rank(a) - rank(b) || a.id.localeCompare(b.id));
+}
+
+/**
+ * Secondary windows for the usage panel's two-column table.
+ *
+ * A secondary bucket that carries both a five-hour and a weekly window (such
+ * as Antigravity's `other:five_hour` and `other:seven_day` for Claude & GPT,
+ * or a second Codex limit id) pairs onto one row under the shared column
+ * heads. Single-window extras (Claude's Opus, Sonnet, or `model:*` weekly
+ * limits) stay one row each in the column they belong to.
+ */
+export function groupExtraWindows(windows, labelFor = (window) => window.label || window.id) {
+    const rows = [];
+    const byPrefix = new Map();
+    for (const window of windows || []) {
+        const isPrefixed = window.id.includes(':') && !window.id.startsWith('model:');
+        const base = baseOf(window);
+        if (isPrefixed && (base === 'five_hour' || base === 'seven_day' || base === 'seven_day_overage_included')) {
+            const prefix = window.id.slice(0, window.id.lastIndexOf(':'));
+            let row = byPrefix.get(prefix);
+            if (!row) {
+                row = { key: prefix, label: window.label || prefix, short: null, week: null };
+                byPrefix.set(prefix, row);
+                rows.push(row);
+            }
+            if (base === 'five_hour' && !row.short) row.short = window;
+            else if (!row.week) row.week = window;
+            continue;
+        }
+        const isShort = windowShort(window) === '5h';
+        rows.push({
+            key: window.id,
+            label: labelFor(window),
+            short: isShort ? window : null,
+            week: isShort ? null : window,
+        });
+    }
+    return rows;
 }
 
 /**
@@ -89,6 +128,32 @@ export function barWindows(windows) {
     const short = headline.find(window => baseOf(window) === 'five_hour');
     if (!short) return headline.slice(0, 1);
     return headline.filter(window => window === short || toneOf(window) !== 'ok');
+}
+
+/**
+ * The bar's windows for a plan whose models are split into quota groups,
+ * each with a five-hour and a weekly window of its own (Antigravity: Gemini
+ * as `five_hour`/`seven_day`, Claude & GPT as `other:five_hour` and
+ * `other:seven_day`). Each group gets its own `barWindows`, so the group the
+ * user is actually spending is on the bar, not just the first one. Returns
+ * `[{ key, label, windows }]`, the unprefixed group first with an empty
+ * label; with one group it is the same as `barWindows`.
+ */
+export function barGroups(windows) {
+    const groups = new Map();
+    for (const window of windows || []) {
+        const prefixed = window.id.includes(':') && !window.id.startsWith('model:');
+        const key = prefixed ? window.id.slice(0, window.id.lastIndexOf(':')) : '';
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(window);
+    }
+    const out = [];
+    for (const [key, members] of groups) {
+        const shown = barWindows(members);
+        if (!shown.length) continue;
+        out.push({ key, label: key ? (members.find(window => window.label)?.label || key) : '', windows: shown });
+    }
+    return out.sort((a, b) => (a.key ? 1 : 0) - (b.key ? 1 : 0));
 }
 
 /** How loud a window is: over, close, or fine. */

@@ -1,15 +1,15 @@
 import { memo, useMemo } from 'react';
 import { DashboardSpeed01Icon, Database01Icon } from 'hugeicons-react';
 import Tooltip from '../ui/Tooltip';
-import ContextRing, { cacheHitRate } from './ContextRing';
+import { cacheHitRate } from './ContextRing';
 import { localeTag, useT } from '../../i18n';
 
 /**
  * The chat's stats, one line under the composer: how fast the latest reply
- * was written, how much of the latest request the cache served, and how
- * full the context is. One per chat rather than a number under every turn;
- * it moves as each turn finishes (the rate) and each model call reports
- * (the cache and the ring).
+ * was written and how much of the latest request the cache served. One per
+ * chat rather than a number under every turn; it moves as each turn
+ * finishes (the rate) and each model call reports (the cache). How full the
+ * context is lives beside the model chip, as the ring (ContextRing).
  *
  * The rate is the one turn-rate.js stamps on the result: output tokens
  * over generation time, with tool runs, approvals and the wait for first
@@ -48,7 +48,7 @@ function Row({ name, value }) {
 const ITEM = 'h-6 px-1.5 flex items-center gap-1.5 text-[11px] font-medium tabular-nums select-none '
     + 'text-gray-500 dark:text-gray-400';
 
-function ChatStats({ turnRates, context, provider, ringProps }) {
+function ChatStats({ turnRates, context, provider }) {
     const t = useT();
     const number = new Intl.NumberFormat(localeTag());
     const rate = useMemo(() => latestRate(turnRates), [turnRates]);
@@ -80,6 +80,9 @@ function ChatStats({ turnRates, context, provider, ringProps }) {
         </span>
     );
 
+    // Nothing to say yet (no reply timed, no cache read): no empty line.
+    if (!speed && hitRate === null) return null;
+
     return (
         <div className="mt-1.5 flex items-center justify-center gap-3">
             {speed && (
@@ -98,7 +101,6 @@ function ChatStats({ turnRates, context, provider, ringProps }) {
                     </span>
                 </Tooltip>
             )}
-            <ContextRing context={context} provider={provider} showPercent {...ringProps} />
         </div>
     );
 }

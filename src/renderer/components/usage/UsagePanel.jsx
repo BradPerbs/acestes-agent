@@ -7,7 +7,7 @@ import { IconButton } from '../ui/Button';
 import ProviderMark from '../../lib/provider-marks';
 import { PROVIDER_NAMES } from '../../lib/ai-catalog';
 import {
-    PLAN_RUNTIMES, compact, keyOf, lastRead, sortWindows, span, tickedAccounts, toggleAccountPatch, toneOf, windowLabel, windowShort,
+    PLAN_RUNTIMES, compact, groupExtraWindows, keyOf, lastRead, sortWindows, span, tickedAccounts, toggleAccountPatch, toneOf, windowLabel,
 } from '../../lib/usage-limits';
 import { useEnterOn } from '../../hooks/useEnter';
 import { HEADING } from '../../lib/text-styles';
@@ -105,7 +105,7 @@ function WindowCell({ window, now, small = false }) {
  */
 function splitWindows(windows) {
     const sorted = sortWindows(windows);
-    const base = (window) => window.id.split(':').pop();
+    const base = (window) => (window.id.includes(':') && !window.id.startsWith('model:') ? window.id.split(':').pop() : window.id);
     const short = sorted.find(window => base(window) === 'five_hour');
     const week = sorted.find(window => base(window) === 'seven_day' || base(window) === 'seven_day_overage_included');
     const extra = sorted.filter(window => window !== short && window !== week);
@@ -210,12 +210,11 @@ function AccountRow({ account, entry, ticked, last, login, now, onToggle, onSign
                 )}
             </div>
 
-            {!state && extra.map(window => (
-                <div key={window.id} className={`${COLUMNS} items-center mt-2`}>
-                    <span className={`pl-5 text-[11px] truncate ${MUTED}`}>{extraLabel(window, t)}</span>
-                    {windowShort(window) === '5h'
-                        ? <><WindowCell window={window} now={now} small /><span /></>
-                        : <><span /><WindowCell window={window} now={now} small /></>}
+            {!state && groupExtraWindows(extra, window => extraLabel(window, t)).map(row => (
+                <div key={row.key} className={`${COLUMNS} items-center mt-2`}>
+                    <span className={`pl-5 text-[11px] truncate ${MUTED}`}>{row.label}</span>
+                    {row.short ? <WindowCell window={row.short} now={now} small /> : <span />}
+                    {row.week ? <WindowCell window={row.week} now={now} small /> : <span />}
                 </div>
             ))}
         </div>

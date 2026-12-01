@@ -69,6 +69,8 @@ check('the same edit is found however the runtime spells its tool', () => {
         ['Edit', { file_path: 'a.js', old_string: 'const a = 1;', new_string: 'const a = 2;' }],
         ['edit', { filePath: 'a.js', oldString: 'const a = 1;', newString: 'const a = 2;' }],
         ['search_replace', { file_path: 'a.js', old_string: 'const a = 1;', new_string: 'const a = 2;' }],
+        ['edit_file', { Path: 'a.js', Target: 'const a = 1;', Replacement: 'const a = 2;' }],
+        ['replace_file_content', { TargetFile: 'a.js', TargetContent: 'const a = 1;', ReplacementContent: 'const a = 2;' }],
         ['mcp__somewhere__edit', { file_path: 'a.js', old_string: 'const a = 1;', new_string: 'const a = 2;' }],
     ];
     for (const [name, input] of calls) {
@@ -92,6 +94,18 @@ check('several passages in one call are one change with a hunk each', () => {
     assert.strictEqual(change.hunks.length, 2);
     assert.strictEqual(change.added, 2);
     assert.strictEqual(change.removed, 2);
+
+    const agyMulti = diff.fromToolInput('multi_replace_file_content', {
+        TargetFile: 'a.js',
+        ReplacementChunks: [
+            { TargetContent: 'one', ReplacementContent: 'ONE' },
+            { TargetContent: 'two', ReplacementContent: 'TWO' },
+        ],
+    });
+    assert.strictEqual(agyMulti.path, 'a.js');
+    assert.strictEqual(agyMulti.hunks.length, 2);
+    assert.strictEqual(agyMulti.added, 2);
+    assert.strictEqual(agyMulti.removed, 2);
 });
 
 check('a whole-file write is every line added, and says so', () => {
@@ -100,6 +114,8 @@ check('a whole-file write is every line added, and says so', () => {
     assert.strictEqual(change.removed, 0);
     assert.strictEqual(change.whole, true);
     assert.strictEqual(diff.fromToolInput('write', { filePath: 'n.js', content: 'x' }).added, 1);
+    assert.strictEqual(diff.fromToolInput('write_file', { Path: 'agy.js', Content: 'a\nb' }).added, 2);
+    assert.strictEqual(diff.fromToolInput('write_to_file', { TargetFile: 'agy2.js', CodeContent: 'a\nb' }).added, 2);
 });
 
 check('anything that is not an edit has no diff', () => {

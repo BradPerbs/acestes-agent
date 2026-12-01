@@ -7,7 +7,7 @@ import ProviderMark from '../lib/provider-marks';
 import { PROVIDER_ORDER } from '../lib/ai-catalog';
 import { foldOut, growIn } from '../lib/barMotion';
 import {
-    PLAN_RUNTIMES, STALE_AFTER, accountName, barWindows, chosenAccount, keyOf, lastRead, tickedAccounts, toneOf,
+    PLAN_RUNTIMES, STALE_AFTER, accountName, barGroups, barWindows, chosenAccount, keyOf, lastRead, tickedAccounts, toneOf,
     windowShort, worstTone,
 } from '../lib/usage-limits';
 import useUsageLimits, { useAgentSettings } from '../hooks/useUsageLimits';
@@ -193,12 +193,22 @@ function usePresence(items) {
     return [drawn.map(entry => (entry.leaving ? entry : { ...entry, item: current.get(entry.key) })), gone];
 }
 
+/**
+ * Runtimes whose plan splits its models into quota groups, each with its own
+ * windows, and what to call the unprefixed group on the bar. The other
+ * groups go by the label the runtime's read gave them.
+ */
+const GROUPED = { antigravity: 'Gemini' };
+
 /** One account's meters, under its name once there are two to tell apart. */
 function AccountMeter({ meter, named, lead, now }) {
     const t = useT();
-    const { account, entry, windows, pending } = meter;
+    const { account, entry, windows, groups, pending, provider } = meter;
     // Faded per account: one can be fresh while the other has not been read.
     const faded = !pending && now - lastRead(entry) > FADED_AFTER;
+    // A plan with quota groups names each group before its meters once there
+    // is more than one, so `5h 0%` for Gemini is not read as the Claude figure.
+    const split = !pending && groups?.length > 1;
     return (
         <span className={`flex items-center shrink-0 ${lead} transition-[padding,opacity] duration-200 ${faded ? 'opacity-50' : ''}`}>
             <Unfold show={named} appear={false}>
@@ -209,7 +219,14 @@ function AccountMeter({ meter, named, lead, now }) {
                 </span>
             </Unfold>
             <span className="flex items-center gap-1.5 shrink-0">
-                {pending ? <PendingMeter /> : windows.map(window => <Meter key={window.id} window={window} />)}
+                {pending && <PendingMeter />}
+                {!pending && !split && windows.map(window => <Meter key={window.id} window={window} />)}
+                {split && groups.map((group, index) => (
+                    <span key={group.key || 'main'} className={`flex items-center gap-1.5 shrink-0 ${index > 0 ? 'pl-1.5' : ''}`}>
+                        <span className="text-gray-500 dark:text-neutral-400">{group.label || GROUPED[provider] || ''}</span>
+                        {group.windows.map(window => <Meter key={window.id} window={window} />)}
+                    </span>
+                ))}
             </span>
         </span>
     );
@@ -302,13 +319,16 @@ export default function StatusBar({ agentId, agentName = '', tabs, onOpenSetting
             named: row.ticked.length > 1,
             meters: row.ticked
                 .map(({ account, entry }) => {
-                    const windows = barWindows(entry?.windows);
+                    // A plan with quota groups puts each group's windows on
+                    // the bar; the rest show their first group's alone.
+                    const groups = row.provider in GROUPED ? barGroups(entry?.windows) : null;
+                    const windows = groups ? groups.flatMap(group => group.windows) : barWindows(entry?.windows);
                     // An account just ticked has nothing read yet. It takes
                     // its place at once and fills in when the read lands,
                     // rather than turning up seconds after the click.
                     const pending = windows.length === 0 && PLAN_RUNTIMES.has(row.provider) && !entry?.error
                         && (!entry || checking.has(keyOf(row.provider, account.id)));
-                    return { key: account.id, account, entry, windows, pending };
+                    return { key: account.id, account, entry, windows, groups, pending, provider: row.provider };
                 })
                 .filter(meter => meter.windows.length > 0 || meter.pending),
         }))

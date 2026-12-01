@@ -86,10 +86,13 @@ function callLine(call, t) {
     if (BARE.has(call.name)) return { verb: said, detail: '', mono: false };
     // A runtime's own tools spell what they look for or fetch in a field
     // of their own; the row's generic summary would list every argument.
-    if (toolBucket(call.name) === 'searches' && (input.pattern || input.query)) {
-        return { verb: said, detail: oneLine(input.query || input.pattern), mono: Boolean(input.pattern && !input.query) };
+    if (toolBucket(call.name) === 'searches' && (input.pattern || input.Pattern || input.query || input.Query)) {
+        const query = input.query || input.Query || '';
+        const pattern = input.pattern || input.Pattern || '';
+        return { verb: said, detail: oneLine(query || pattern), mono: Boolean(pattern && !query) };
     }
-    if (typeof input.url === 'string' && input.url) return { verb: said, detail: oneLine(input.url), mono: true };
+    const url = typeof input.url === 'string' && input.url ? input.url : (typeof input.Url === 'string' ? input.Url : '');
+    if (url) return { verb: said, detail: oneLine(url), mono: true };
     if (call.name === 'do_steps') {
         return { verb: said, detail: t('activity.stepCount', { count: (input.steps || []).length }), mono: false };
     }

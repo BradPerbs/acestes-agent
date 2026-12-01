@@ -31,6 +31,7 @@ import Transcript, { Notice } from './Transcript';
 import { Thought } from './ToolGroup';
 import ModelMenu from './ModelMenu';
 import ChatStats from './ChatStats';
+import ContextRing from './ContextRing';
 import ApprovalMenu from './ApprovalMenu';
 import DictationButton from './DictationButton';
 import CipherField from '../home/CipherField';
@@ -2101,6 +2102,23 @@ export default function AssistantConversation({
                         )}
 
                         <div className="ml-auto flex items-center gap-1">
+                            {/* How full the context is, beside the model it
+                                describes. Not on Home, which has no
+                                conversation to measure. */}
+                            {!home && (
+                                <ContextRing
+                                    context={assistant.context}
+                                    provider={shownSettings?.provider}
+                                    // The OpenAI-compatible runtimes take their
+                                    // window from here; the agent CLIs report
+                                    // their own and keep a plain ring.
+                                    {...(WINDOW_PICKERS.has(shownSettings?.provider) ? {
+                                        windowPick: Number(shownSettings?.contextWindow) || 0,
+                                        onPickWindow: pickWindow,
+                                    } : {})}
+                                />
+                            )}
+
                             <Usage
                                 account={assistant.account}
                                 rateLimit={assistant.rateLimit}
@@ -2187,22 +2205,15 @@ export default function AssistantConversation({
                     </div>
                 </div>
 
-                {/* The chat's stats: the latest reply's pace, the cache, and
-                    how full the context is. One line for the chat rather
-                    than a number under every turn. Not on Home, which has
-                    no conversation to describe. */}
+                {/* The chat's stats: the latest reply's pace and the cache.
+                    One line for the chat rather than a number under every
+                    turn. The context ring sits beside the model instead.
+                    Not on Home, which has no conversation to describe. */}
                 {!home && (
                     <ChatStats
                         turnRates={assistant.turnRates}
                         context={assistant.context}
                         provider={shownSettings?.provider}
-                        // The OpenAI-compatible runtimes take their window
-                        // from the ring; the agent CLIs report their own and
-                        // keep a plain one.
-                        ringProps={WINDOW_PICKERS.has(shownSettings?.provider) ? {
-                            windowPick: Number(shownSettings?.contextWindow) || 0,
-                            onPickWindow: pickWindow,
-                        } : null}
                     />
                 )}
             </div>

@@ -609,12 +609,72 @@ function describeFailure(text, stderr = '') {
 /** A result's token usage, in the shape the limits page reads. */
 function usageOf(usage) {
     if (!usage) return null;
+    const input = Number(usage.input_tokens) || 0;
+    const output = Number(usage.output_tokens) || 0;
+    const thinking = Number(usage.thinking_tokens) || 0;
+    const total = Number(usage.total_tokens) || 0;
+    // Older/scripted payloads keep thinking outside output_tokens (total = input + output + thinking);
+    // current `agy` builds already include thinking_tokens inside output_tokens (total = input + output).
+    const separateThinking = thinking > 0 && (total === 0 || total >= input + output + thinking);
     return {
-        input_tokens: Number(usage.input_tokens) || 0,
-        output_tokens: (Number(usage.output_tokens) || 0) + (Number(usage.thinking_tokens) || 0),
+        input_tokens: input,
+        output_tokens: output + (separateThinking ? thinking : 0),
         cache_read_input_tokens: Number(usage.cache_read_tokens) || 0,
     };
 }
+
+/**
+ * The model's context window, for the composer's ring.
+ *
+ * `agy` print mode reports per-round token usage on `step_update` but does not
+ * include the model's window size in `init` or `result`, and `/context` is
+ * refused in print mode. Known Antigravity model families map to their
+ * published windows; unknown models report 0 (tokens shown, no guessed percent).
+ */
+function contextWindowFor(model) {
+    const id = String(model || '').toLowerCase();
+    if (!id) return 0;
+    if (/\[1m\]/.test(id)) return 1000000;
+    if (/^gemini-/.test(id)) return 1000000;
+    if (/^claude-/.test(id)) return 200000;
+    if (/^gpt-oss-/.test(id)) return 128000;
+    return 0;
+}
+
+/** Total context occupancy of one model round, and how much of it came from cache. */
+function contextTokensOf(usage) {
+    if (!usage || typeof usage !== 'object') return { used: 0, cached: 0 };
+    const input = Number(usage.input_tokens) || 0;
+    const output = Number(usage.output_tokens) || 0;
+    const thinking = Number(usage.thinking_tokens) || 0;
+    const cached = Number(usage.cache_read_tokens) || 0;
+    const total = Number(usage.total_tokens) || 0;
+    const separateThinking = thinking > 0 && (total === 0 || total >= input + output + thinking);
+    const nonCached = input + output + (separateThinking ? thinking : 0);
+    // In `agy`, `cache_read_tokens` is reported alongside uncached `input_tokens`
+    // (total_tokens = input_tokens + output_tokens without cache_read_tokens).
+    // Guard against a future build that folds cache_read_tokens into total_tokens.
+    const used = total >= nonCached + cached ? total : nonCached + cached;
+    return { used, cached };
+}
+
+/** Unwrap `agy`'s lazy `call_mcp_tool` wrapper into the underlying tool call. */
+function unwrapTool(rawName, rawParameters) {
+    const params = rawParameters && typeof rawParameters === 'object' ? rawParameters : {};
+    if (rawName === 'call_mcp_tool' && params.ToolName) {
+        const server = String(params.ServerName || '').trim();
+        const toolName = String(params.ToolName || '').trim();
+        const innerArgs = params.Arguments && typeof params.Arguments === 'object' ? params.Arguments : {};
+        const ours = acp._test.ourTool({ server, toolName });
+        if (ours) return { name: ours, rawName: toolName, local: false, input: innerArgs };
+        const qualified = server ? `mcp__${server}__${toolName}` : toolName;
+        return { name: qualified, rawName: toolName, local: true, input: innerArgs };
+    }
+    const ours = acp._test.ourTool({ title: rawName, toolName: rawName });
+    return { name: ours || rawName, rawName, local: !ours, input: params };
+}
+
+const TERMINAL_TOOL_STATES = new Set(['DONE', 'ERROR', 'FAILED', 'CANCELED', 'CANCELLED', 'DENIED', 'SKIPPED']);
 
 /** What a headless run skipped for want of an approval, in one sentence. */
 function deniedNotice(denied) {
@@ -651,11 +711,15 @@ function promptWithImages(text, paths = []) {
 }
 
 /** One turn's stdout, as the transcript's events. */
-function createTranslator(onEvent) {
+function createTranslator(onEvent, { model = '', idPrefix = 'step' } = {}) {
     const steps = new Map();
     let conversationId = '';
     let result = null;
     let toolsSeen = null;
+    let activeModel = String(model || '');
+    let explicitLimit = 0;
+    let lastContext = '';
+    const roundTotals = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, seen: false };
 
     const flush = (step) => {
         if (step?.text?.trim() && !step.flushed) {
@@ -664,29 +728,98 @@ function createTranslator(onEvent) {
         }
     };
 
+    const reportContext = (usage) => {
+        const { used, cached } = contextTokensOf(usage);
+        if (used <= 0) return;
+        const reportedLimit = Number(usage?.context_window ?? usage?.contextWindow) || explicitLimit;
+        const limit = reportedLimit > 0 ? reportedLimit : contextWindowFor(activeModel);
+        const key = `${used}/${limit}/${cached}`;
+        if (key === lastContext) return;
+        lastContext = key;
+        onEvent({
+            type: 'context',
+            used,
+            limit,
+            percent: limit > 0 ? Math.round((used / limit) * 100) : null,
+            model: activeModel,
+            ...(cached > 0 ? { cached } : {}),
+        });
+    };
+
+    const closeOpenTools = (reason = '') => {
+        for (const step of steps.values()) {
+            if (step.type === 'tool' && step.announced && !step.finished) {
+                step.finished = true;
+                onEvent({
+                    type: 'tool-result',
+                    id: step.id,
+                    isError: Boolean(reason),
+                    text: reason,
+                });
+            }
+        }
+    };
+
     return {
         get conversationId() { return conversationId; },
         get result() { return result; },
         get tools() { return toolsSeen; },
+        get turnUsage() {
+            return roundTotals.seen
+                ? {
+                    input_tokens: roundTotals.input_tokens,
+                    output_tokens: roundTotals.output_tokens,
+                    cache_read_input_tokens: roundTotals.cache_read_input_tokens,
+                }
+                : null;
+        },
+        finish(reason = '') {
+            for (const step of steps.values()) flush(step);
+            closeOpenTools(reason);
+        },
         line(message) {
             if (message?.conversation_id && !conversationId) conversationId = message.conversation_id;
             switch (message?.event) {
                 case 'init':
                     conversationId = message.init?.conversation_id || message.conversation_id || conversationId;
                     toolsSeen = Array.isArray(message.init?.tools) ? message.init.tools : null;
+                    if (message.init?.model) activeModel = String(message.init.model);
+                    if (Number(message.init?.context_window ?? message.init?.contextWindow) > 0) {
+                        explicitLimit = Number(message.init.context_window ?? message.init.contextWindow);
+                    }
                     return;
                 case 'step_update': {
                     const update = message.step_update || {};
                     if (update.conversation_id && !conversationId) conversationId = update.conversation_id;
                     const index = update.step_index ?? steps.size;
-                    const step = steps.get(index) || { text: '', announced: false, type: update.step_type };
+                    const step = steps.get(index) || {
+                        id: `${idPrefix}-${index}`,
+                        text: '',
+                        announced: false,
+                        finished: false,
+                        usageRecorded: false,
+                        type: update.step_type,
+                    };
                     steps.set(index, step);
                     const type = update.step_type || step.type;
+                    step.type = type;
                     // A new step closes the text of the ones before it, even
                     // those that never said DONE, so the transcript keeps the
                     // order things happened in.
                     for (const [other, earlier] of steps) {
                         if (other !== index) flush(earlier);
+                    }
+
+                    if (update.usage && !step.usageRecorded && update.state === 'DONE') {
+                        step.usageRecorded = true;
+                        const round = usageOf(update.usage);
+                        if (round) {
+                            roundTotals.seen = true;
+                            roundTotals.input_tokens += round.input_tokens;
+                            roundTotals.output_tokens += round.output_tokens;
+                            roundTotals.cache_read_input_tokens += round.cache_read_input_tokens;
+                        }
+                        reportContext(update.usage);
                     }
 
                     if (type === 'agent_response') {
@@ -709,19 +842,32 @@ function createTranslator(onEvent) {
                     }
                     if (type === 'tool') {
                         const info = update.tool_info || {};
-                        const name = info.name || update.tool_name || 'tool';
-                        const ours = acp._test.ourTool({ title: name, toolName: name });
-                        const id = `step-${index}`;
-                        if (!step.announced) {
+                        const rawName = info.name || update.tool_name || 'tool';
+                        const state = String(update.state || '').toUpperCase();
+                        const terminal = TERMINAL_TOOL_STATES.has(state);
+                        const hasParams = info.parameters && typeof info.parameters === 'object' && Object.keys(info.parameters).length > 0;
+                        // Wait for parameters if a preliminary placeholder arrives before the call is active.
+                        if (!step.announced && (hasParams || terminal || !['PENDING', 'GENERATING'].includes(state))) {
                             step.announced = true;
-                            onEvent({ type: 'tool-call', id, name: ours || name, rawName: name, local: !ours, input: info.parameters || {} });
+                            const unwrapped = unwrapTool(rawName, info.parameters);
+                            onEvent({
+                                type: 'tool-call',
+                                id: step.id,
+                                name: unwrapped.name,
+                                rawName: unwrapped.rawName,
+                                local: unwrapped.local,
+                                input: unwrapped.input,
+                            });
                         }
-                        if (update.state === 'DONE') {
+                        if (terminal && step.announced && !step.finished) {
+                            step.finished = true;
+                            const failedState = state !== 'DONE';
+                            const errorText = info.error?.message ?? (typeof info.error === 'string' ? info.error : '');
                             onEvent({
                                 type: 'tool-result',
-                                id,
-                                isError: Boolean(info.error),
-                                text: String(info.output ?? info.error?.message ?? ''),
+                                id: step.id,
+                                isError: Boolean(info.error) || failedState,
+                                text: String(info.output ?? errorText ?? (failedState ? state.toLowerCase() : '')),
                             });
                         }
                     }
@@ -729,8 +875,12 @@ function createTranslator(onEvent) {
                 }
                 case 'result':
                     for (const step of steps.values()) flush(step);
+                    closeOpenTools();
                     result = message.result || message;
                     if (result.conversation_id) conversationId = result.conversation_id;
+                    if (!roundTotals.seen && result?.usage && (Number(result.num_turns) || 0) <= 1) {
+                        reportContext(result.usage);
+                    }
                     return;
                 default:
             }
@@ -759,9 +909,11 @@ async function start({
     let child = null;
     let cancelled = false;
     let warnedTools = false;
+    let turnCount = 0;
     let queue = Promise.resolve();
 
     async function turn(text, images = []) {
+        turnCount += 1;
         const current = getSettings();
         // Config stays in the app directory even when a grant appears
         // mid-conversation. The grant rides as `--add-dir` below.
@@ -788,7 +940,10 @@ async function start({
         if (!command) {
             throw new Error('Antigravity is not installed on this machine. Install the Antigravity app or CLI, then try again.');
         }
-        const translator = createTranslator(onEvent);
+        const translator = createTranslator(onEvent, {
+            model: baseModelOf(current.model),
+            idPrefix: turnCount > 1 ? `step-t${turnCount}` : 'step',
+        });
         let stderr = '';
         let lastActivity = Date.now();
         cancelled = false;
@@ -836,6 +991,10 @@ async function start({
         });
         child = null;
 
+        // Close any still-open tool steps so a cancelled or failed run never
+        // leaves a tool row pulsing as running in the transcript.
+        translator.finish(cancelled ? 'cancelled' : '');
+
         if (translator.conversationId && translator.conversationId !== conversationId) {
             conversationId = translator.conversationId;
             onEvent({ type: 'session', sessionId: conversationId, model: current.model || '' });
@@ -843,18 +1002,25 @@ async function start({
 
         // The workspace config can be passed over (a known CLI bug); say so
         // once, rather than leaving the model to explain missing tools.
+        // Current `agy` releases lazy-load MCP servers behind `call_mcp_tool`,
+        // so that tool's presence means MCP servers are reachable too.
         const tools = translator.tools;
-        if (!warnedTools && Array.isArray(tools) && tools.length && !tools.some(name => acp._test.ourTool({ title: String(name) }) || String(name).includes(SERVER_NAME))) {
+        const hasMcpTools = Array.isArray(tools) && tools.some((name) => {
+            const label = String(name);
+            return label === 'call_mcp_tool' || acp._test.ourTool({ title: label }) || label.includes(SERVER_NAME);
+        });
+        if (host && !warnedTools && Array.isArray(tools) && tools.length && !hasMcpTools) {
             warnedTools = true;
             onEvent({ type: 'notice', tone: 'warn', text: 'Antigravity did not load the app\'s tools from its workspace config, so it cannot reach your servers this turn.' });
         }
 
         const result = translator.result;
+        const turnUsage = translator.turnUsage || usageOf(result?.usage);
         const notice = deniedNotice(result?.denied_actions);
         if (notice) onEvent({ type: 'notice', tone: 'warn', text: notice });
 
         if (cancelled) {
-            onEvent({ type: 'result', subtype: 'cancelled', isError: false, costUsd: 0, usage: usageOf(result?.usage) });
+            onEvent({ type: 'result', subtype: 'cancelled', isError: false, costUsd: 0, usage: turnUsage });
             return;
         }
         const failed = exit.error || !result || (result.status && !['SUCCESS', 'WAITING'].includes(result.status));
@@ -866,7 +1032,7 @@ async function start({
             subtype: failed ? 'error' : 'success',
             isError: Boolean(failed),
             costUsd: 0,
-            usage: usageOf(result?.usage),
+            usage: turnUsage,
             turns: 1,
             sessionId: conversationId,
         });
@@ -1050,31 +1216,74 @@ async function listModels() {
 }
 
 /**
- * The plan's windows from `/usage`, which starts no turn. The payload is not
- * documented, so it is walked for anything shaped like a quota: a remaining
- * fraction or a used percentage, with a reset beside it.
+ * The plan's windows from `/usage`, which starts no turn.
+ *
+ * Current `agy` returns `command.data.groups`, with one group for Gemini models
+ * (`gemini-5h`, `gemini-weekly`) and a second group for third-party models
+ * (`3p-5h`, `3p-weekly`, "Claude and GPT models"). Both groups give their
+ * buckets the same generic names ("Five Hour Limit Remaining", "Weekly Limit
+ * Remaining"), so the enclosing group name and bucket id are carried through
+ * to keep them apart; otherwise the second group's 0% buckets overwrite the
+ * primary Gemini windows.
  */
 function windowsFrom(answer, now = Date.now()) {
     const windows = [];
+    const byId = new Map();
     const seen = new Set();
-    const visit = (node, key = '') => {
+    const parseReset = (raw) => {
+        const parsed = Date.parse(raw || '');
+        // `agy` sends Unix epoch (1970-01-01T00:00:00Z) for untouched buckets.
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    };
+    const visit = (node, key = '', groupName = '') => {
         if (!node || typeof node !== 'object' || seen.has(node)) return;
         seen.add(node);
-        const remaining = node.remaining_fraction ?? node.remainingFraction;
-        const usedPercent = node.used_percent ?? node.usedPercent ?? node.percent_used;
-        if (remaining !== undefined || usedPercent !== undefined) {
-            const used = usedPercent !== undefined ? Number(usedPercent) : (1 - Number(remaining)) * 100;
-            const resetsAt = node.reset_in_seconds !== undefined
-                ? now + Number(node.reset_in_seconds) * 1000
-                : Date.parse(node.reset_time || node.resets_at || '') || null;
-            const name = String(node.name || node.window || key || '').toLowerCase();
-            const id = /week/.test(name) ? 'seven_day' : /5.?h|five|hour/.test(name) ? 'five_hour' : `window_${name.replace(/[^a-z0-9]+/g, '_') || windows.length}`;
-            const label = /non.?gemini|claude|other/.test(name) ? 'Other models' : '';
+        const num = (value) => (value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null);
+        const remaining = num(node.remaining_fraction ?? node.remainingFraction);
+        const usedPercent = num(node.used_percent ?? node.usedPercent ?? node.percent_used);
+        if (remaining !== null || usedPercent !== null) {
+            const used = usedPercent !== null ? usedPercent : (1 - remaining) * 100;
+            const resetSeconds = num(node.reset_in_seconds);
+            const resetsAt = resetSeconds !== null
+                ? now + resetSeconds * 1000
+                : parseReset(node.reset_time || node.resets_at);
+            const bucketId = String(node.id || '');
+            const spanHint = `${node.window || ''} ${bucketId} ${node.name || ''} ${key || ''}`.toLowerCase();
+            const groupHint = `${groupName || ''} ${bucketId} ${node.name || ''} ${key || ''}`.toLowerCase();
+            const base = /week/.test(spanHint)
+                ? 'seven_day'
+                : /5.?h|five|hour/.test(spanHint)
+                    ? 'five_hour'
+                    : `window_${spanHint.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || windows.length}`;
+            const secondary = /non.?gemini|claude|gpt|(^|[^a-z0-9])3p([^a-z0-9]|$)|other/.test(groupHint);
+            const label = secondary
+                ? (/claude/.test(groupHint) && /gpt/.test(groupHint) ? 'Claude & GPT' : 'Other models')
+                : '';
+            const id = secondary ? `other:${base}` : base;
             if (Number.isFinite(used)) {
-                windows.push({ id: label ? `${id}:other` : id, label, minutes: id === 'seven_day' ? 10080 : id === 'five_hour' ? 300 : null, used: Math.max(0, Math.min(100, Math.round(used))), resetsAt, status: used >= 100 ? 'rejected' : '' });
+                const entry = {
+                    id,
+                    label,
+                    minutes: base === 'seven_day' ? 10080 : base === 'five_hour' ? 300 : null,
+                    used: Math.max(0, Math.min(100, Math.round(used))),
+                    resetsAt,
+                    status: used >= 100 ? 'rejected' : '',
+                };
+                if (!byId.has(id)) {
+                    byId.set(id, entry);
+                    windows.push(entry);
+                }
             }
+            return;
         }
-        for (const [child, value] of Object.entries(node)) visit(value, child);
+        const nextGroup = Array.isArray(node.buckets) && typeof node.name === 'string' && node.name
+            ? node.name
+            : groupName;
+        if (Array.isArray(node)) {
+            for (const item of node) visit(item, key, nextGroup);
+            return;
+        }
+        for (const [child, value] of Object.entries(node)) visit(value, child, nextGroup);
     };
     visit(answer);
     return windows;
@@ -1144,6 +1353,10 @@ module.exports = {
     supportsImages: true,
     _test: {
         createTranslator,
+        contextWindowFor,
+        contextTokensOf,
+        unwrapTool,
+        usageOf,
         runArguments,
         baseModelOf,
         deniedNotice,

@@ -193,6 +193,25 @@ const REFUSED = {
     expired: 'assistant.timedOut',
 };
 
+/** Format an arbitrary tool parameter value without ever producing "[object Object]". */
+function formatValue(value) {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (Array.isArray(value)) {
+        if (value.length === 0) return '';
+        if (value.every(item => item === null || typeof item !== 'object')) return value.join(', ');
+        return `${value.length} item${value.length === 1 ? '' : 's'}`;
+    }
+    if (typeof value === 'object') {
+        const picked = value.name || value.title || value.path || value.Path || value.id || value.label || value.query || value.command;
+        if (typeof picked === 'string' && picked.trim()) return picked.trim();
+        const keys = Object.keys(value);
+        return keys.length ? `{${keys.slice(0, 3).join(', ')}${keys.length > 3 ? ', ...' : ''}}` : '';
+    }
+    return '';
+}
+
 /** The one line that says what this call actually was. */
 export function describeCall(name, input = {}) {
     switch (name) {
@@ -204,9 +223,10 @@ export function describeCall(name, input = {}) {
         case 'run_terminal_command':
             // The verb row already says Run, so the row carries the bare
             // command rather than a "command: …" dump.
-            return { mono: true, text: input.command || input.cmd || '' };
+            return { mono: true, text: input.command || input.cmd || input.CommandLine || input.toolSummary || '' };
         case 'send_input':
-            return { mono: true, text: input.text || '' };
+        case 'send_command_input':
+            return { mono: true, text: input.text || input.Input || '' };
         case 'watch_metric':
             // The command on the row; on the approval card, under it, the
             // pattern and how long and how often it will run.
@@ -224,20 +244,51 @@ export function describeCall(name, input = {}) {
         case 'stop_metric':
             return { mono: true, text: input.watchId || '' };
         case 'read_file':
+        case 'view_file':
         case 'write_file':
+        case 'write_to_file':
         case 'list_directory':
-            return { mono: true, text: input.path || '' };
+        case 'list_dir':
+        case 'sed_file':
+            return { mono: true, text: input.path || input.Path || input.AbsolutePath || input.TargetFile || input.DirectoryPath || '' };
         case 'edit_file':
         case 'edit_local_file':
+        case 'replace_file_content':
+        case 'multi_replace_file_content': {
             // The path on the row; the change itself is what the approval
             // card shows in full, old above new.
+            const before = input.old ?? input.Target ?? input.TargetContent;
+            const after = input.new ?? input.Replacement ?? input.ReplacementContent;
             return {
                 mono: true,
-                text: input.path || '',
-                detail: input.old !== undefined
-                    ? `- ${String(input.old)}\n+ ${String(input.new ?? '')}`
+                text: input.path || input.Path || input.TargetFile || '',
+                detail: before !== undefined
+                    ? `- ${String(before)}\n+ ${String(after ?? '')}`
                     : '',
             };
+        }
+        case 'grep_search':
+        case 'find_by_name':
+        case 'search_web':
+            return {
+                mono: Boolean(input.Pattern || input.pattern),
+                text: input.Query || input.query || input.Pattern || input.pattern || input.SearchPath || input.SearchDirectory || '',
+            };
+        case 'read_url_content':
+            return { mono: true, text: input.Url || input.url || '' };
+        case 'invoke_subagent':
+            return { mono: false, text: [input.Role || input.TypeName, input.Prompt].filter(Boolean).join(': ') };
+        case 'ask_question': {
+            const first = Array.isArray(input.questions) ? input.questions[0]?.question : '';
+            return { mono: false, text: first || '' };
+        }
+        case 'run_workflow':
+            return { mono: false, text: input.Description || '' };
+        case 'manage_task':
+        case 'manage_subagents':
+            return { mono: false, text: [input.Action, input.TaskId].filter(Boolean).join(' ') };
+        case 'call_mcp_tool':
+            return { mono: false, text: [input.ServerName, input.ToolName].filter(Boolean).join(' / ') };
         case 'search_local_files':
         case 'search_conversations':
             return { mono: false, text: input.query || '' };
@@ -395,7 +446,10 @@ export function describeCall(name, input = {}) {
                 text: `${input.file || ''} → ${input.to === 'agent' ? (input.agent || '') : (input.path || input.to || '')}`,
             };
         default: {
-            const entries = Object.entries(input).filter(([key]) => key !== 'session');
+            const entries = Object.entries(input)
+                .filter(([key]) => key !== 'session')
+                .map(([key, value]) => [key, formatValue(value)])
+                .filter(([, text]) => text);
             if (entries.length === 0) return { mono: false, text: '' };
             return { mono: false, text: entries.map(([key, value]) => `${key}: ${value}`).join(', ') };
         }
@@ -543,7 +597,7 @@ export default function ToolCall({ item, conversationId = '', onOpenConversation
             {open && item.diff && (
                 <DiffView
                     diff={item.diff}
-                    path={item.input?.path || item.input?.file_path || item.input?.filePath || ''}
+                    path={item.input?.path || item.input?.Path || item.input?.file_path || item.input?.filePath || item.input?.TargetFile || item.input?.AbsolutePath || ''}
                     className="border-t border-black/[0.06] dark:border-white/[0.06]"
                 />
             )}
