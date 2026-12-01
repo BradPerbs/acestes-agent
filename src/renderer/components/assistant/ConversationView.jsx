@@ -3,7 +3,6 @@ import { Cancel01Icon, CommandLineIcon, ComputerIcon, Copy01Icon, Search01Icon, 
 import AgentMark from './AgentMark';
 import ConversationPaneSwitcher from './ConversationPaneSwitcher';
 import ConversationFind from './ConversationFind';
-import ScopeMenu from './ScopeMenu';
 import OctopusBar, { AgentPicker } from '../home/OctopusBar';
 import useOctopusMode from '../../hooks/useOctopusMode';
 import LocalTerminalPanel from './LocalTerminalPanel';
@@ -486,8 +485,8 @@ function ConversationView({
                     </div>
                 )}
 
-                <div className="shrink-0 w-64 max-w-[40%]">
-                    {device ? (
+                {device && (
+                    <div className="shrink-0 max-w-[40%]">
                         <span
                             className="flex items-center justify-center gap-1.5 h-8 text-xs font-medium text-gray-700 dark:text-gray-300 truncate"
                             title={t('assistant.runsOnHint', { device })}
@@ -495,10 +494,8 @@ function ConversationView({
                             <ComputerIcon size={14} strokeWidth={1.75} className="shrink-0" />
                             <span className="truncate">{t('assistant.runsOn', { device })}</span>
                         </span>
-                    ) : (
-                        <ScopeMenu scope={tab.scope} {...scopeProps} />
-                    )}
-                </div>
+                    </div>
+                )}
 
                 {tab.conversationId && (
                     <HeaderButton

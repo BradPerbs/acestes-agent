@@ -2344,6 +2344,7 @@ function App() {
                     onNewConversation={handleNewConversation}
                     onDeleteConversation={confirmDeleteConversation}
                     onPinConversation={pinConversation}
+                    onOpenSettings={handleOpenAssistantSettings}
                     // A terminal takes the width. A conversation leaves the
                     // column where it is: the chat has no use for the room,
                     // and the pages the column leads to are then a click away.

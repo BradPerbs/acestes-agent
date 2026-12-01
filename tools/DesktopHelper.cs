@@ -304,7 +304,6 @@ static partial class DesktopHelper
             case "settle": return Settle(request);
             case "clipboard": return ReadClipboard();
             case "drive": return Drive(request);
-            case "record": return Record(request);
             case "ptt": return PushToTalk(request);
             case "place": return Place(request);
             case "forget": return Forget(Text(request, "whose"));
@@ -335,9 +334,6 @@ static partial class DesktopHelper
         bool on = Flag(request, "on");
         if (on)
         {
-            // Recording and driving are exclusive: the person is at the keyboard
-            // while recording, so the agent may not take the desktop then.
-            if (recordingOn) throw new Stop("recording", "A recording is under way. Stop recording before the agent drives the desktop.");
             if (Text(request, "label").Length > 0) labelDriving = Text(request, "label");
             if (Text(request, "paused").Length > 0) labelPaused = Text(request, "paused");
             if (Text(request, "stopped").Length > 0) labelStopped = Text(request, "stopped");
@@ -2352,15 +2348,14 @@ static partial class DesktopHelper
     /// <summary>
     /// Keeping the computer awake: the cursor a pixel over and straight back,
     /// which Windows counts as the person being there, so it neither sleeps
-    /// nor locks nor blanks the screen. Not while the agent is driving or a
-    /// recording is under way: the cursor is theirs then, and this would only
-    /// get in the way.
+    /// nor locks nor blanks the screen. Not while the agent is driving: the
+    /// cursor is theirs then, and this would only get in the way.
     /// </summary>
     static Dictionary<string, object> Nudge()
     {
         var answer = new Dictionary<string, object>();
         Native.POINT at;
-        if (driving || recordingOn || !Native.GetCursorPos(out at))
+        if (driving || !Native.GetCursorPos(out at))
         {
             answer["nudged"] = false;
             return answer;
@@ -3304,10 +3299,6 @@ static class Native
 
     public delegate bool EnumProc(IntPtr window, IntPtr parameter);
     public delegate IntPtr HookProc(int code, IntPtr message, IntPtr data);
-    // The desktop helper uses this for recording (teach mode): see
-    // DesktopRecorder.cs. Out-of-context, so it is delivered to the message loop
-    // of the thread that installed it.
-    public delegate void WinEventDelegate(IntPtr hook, uint eventType, IntPtr window, int idObject, int idChild, uint eventThread, uint eventTime);
 
     [DllImport("user32.dll")] public static extern IntPtr SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
@@ -3353,8 +3344,6 @@ static class Native
     [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr module, uint thread);
     [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
-    [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventDelegate proc, uint process, uint thread, uint flags);
-    [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandle(string name);
     [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);

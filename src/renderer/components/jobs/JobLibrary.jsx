@@ -9,24 +9,16 @@ import Select from '../ui/Select';
 import SearchField from '../ui/SearchField';
 import Disclosure from '../ui/Disclosure';
 import IconTile from '../hosts/IconTile';
+import { ScheduleRunnerBar } from './RunnerControls';
 import { CARD_GRID } from '../../lib/layout';
 import { HEADING } from '../../lib/text-styles';
 import { useT } from '../../i18n';
 import { CHIP, CHIP_OFF, CHIP_ON, moment } from './schedule';
 
 /**
- * The job library: work worth doing on a schedule, ready to switch on.
- *
- * The same object as the MCP library, a sheet over its page with the
- * inventory's cards on the inventory's grid, because it is the same idea:
- * something ready-made, a couple of blanks, and it is yours. The templates
- * live in the main process (runs/job-templates.js), where the agent can
- * reach them too; this only browses them and fills them in.
- *
- * Picking a card turns the sheet into the short form for that template,
- * with what it will do underneath: when it fires next, how far it may go,
- * and the brief the agent will be handed, filled in as you type. Add saves
- * it as it stands; Customise hands the filled-in job to the full editor.
+ * The schedule template library: ready-made schedules you can turn on in seconds.
+ * Picking a template lets you fill in its blanks and pick the Agent, Model & Effort,
+ * and Permissions right there before adding (or jump into Customize for full options).
  */
 
 const CATEGORIES = ['code', 'servers', 'security', 'web', 'files', 'reports'];
@@ -42,7 +34,6 @@ export const CATEGORY_ICON = {
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
 
-/** `showCategory` is off on a shelf that is already headed by the category. */
 export function TemplateCard({ template, added, onPick, showCategory = true, t }) {
     const Icon = CATEGORY_ICON[template.category] || Analytics01Icon;
     return (
@@ -81,7 +72,7 @@ export function TemplateCard({ template, added, onPick, showCategory = true, t }
                 </p>
                 <p className="mt-1.5 text-[11px] text-gray-400 dark:text-neutral-500 truncate first-letter:uppercase">
                     {added ? t('jobs.library.added') : template.scheduleText}
-                    {!added && template.approvals === 'read-only' && ` · ${t('jobs.approvals.read-only').toLowerCase()}`}
+                    {!added && template.approvals === 'read-only' && ` · ${t('jobs.approvals.short.read-only').toLowerCase()}`}
                 </p>
             </div>
         </button>
@@ -135,7 +126,7 @@ function Shelf({ title, children }) {
     );
 }
 
-export default function JobLibrary({ agentId, jobs = [], hosts = [], initial = null, dismiss, onClose, onAdded, onCustomise }) {
+export default function JobLibrary({ agentId, agents = [], jobs = [], hosts = [], initial = null, dismiss, onClose, onAdded, onCustomise }) {
     const t = useT();
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('');
@@ -144,6 +135,11 @@ export default function JobLibrary({ agentId, jobs = [], hosts = [], initial = n
 
     const [values, setValues] = useState({});
     const [name, setName] = useState('');
+    const [selectedAgentId, setSelectedAgentId] = useState(agentId);
+    const [runner, setRunner] = useState({ provider: '', model: '', effort: '' });
+    const [approvals, setApprovals] = useState('read-only');
+    const [tools, setTools] = useState('');
+
     const [made, setMade] = useState(null); // { spec } | { error }
     const [next, setNext] = useState([]);
     const [adding, setAdding] = useState(false);
@@ -161,45 +157,74 @@ export default function JobLibrary({ agentId, jobs = [], hosts = [], initial = n
         setPicked(template);
         setValues(Object.fromEntries(template.fields.map(field => [field.key, field.default || ''])));
         setName(template.name);
+        setSelectedAgentId(agentId);
+        setRunner({ provider: '', model: '', effort: '' });
+        setApprovals(template.approvals || 'read-only');
+        setTools('');
         setMade(null);
         setNext([]);
         setError('');
-    }, []);
+    }, [agentId]);
 
-    // Opened from a card on the empty Jobs page: straight to its form.
     useEffect(() => {
         if (initial) pick(initial);
     }, [initial, pick]);
 
-    // The template filled in as it is typed: the brief the agent will get,
-    // and when it fires, from the same code that will save and fire it.
     useEffect(() => {
         if (!picked) return undefined;
         let cancelled = false;
         const timer = setTimeout(async () => {
-            const result = await window.api.jobs.fromTemplate({ template: picked.id, values, tz: TIME_ZONE, agentId, name });
+            const result = await window.api.jobs.fromTemplate({
+                template: picked.id,
+                values,
+                tz: TIME_ZONE,
+                agentId: selectedAgentId,
+                name,
+            });
             if (cancelled) return;
             setMade(result);
             if (result?.spec && window.api.jobs.preview) {
-                const found = await window.api.jobs.preview(result.spec.schedule, 3);
+                const found = await window.api.jobs.preview(result.spec.schedule, 2);
                 if (!cancelled) setNext(found?.next || []);
             } else {
                 setNext([]);
             }
         }, 200);
         return () => { cancelled = true; clearTimeout(timer); };
-    }, [picked, values, name, agentId]);
+    }, [picked, values, name, selectedAgentId]);
+
+    const agentHosts = useMemo(
+        () => hosts.filter(host => !selectedAgentId || host.agentId === selectedAgentId),
+        [hosts, selectedAgentId],
+    );
+
+    const buildFinalSpec = useCallback(() => {
+        if (!made?.spec) return null;
+        return {
+            ...made.spec,
+            agentId: selectedAgentId || agentId,
+            provider: runner.model ? runner.provider : '',
+            model: runner.model || '',
+            effort: runner.effort || '',
+            policy: {
+                ...(made.spec.policy || {}),
+                approvals,
+                tools: tools.split(',').map(entry => entry.trim()).filter(Boolean),
+            },
+        };
+    }, [made, selectedAgentId, agentId, runner, approvals, tools]);
 
     const usedTemplates = useMemo(() => new Set(jobs.map(job => job.template).filter(Boolean)), [jobs]);
     const missing = picked ? picked.fields.filter(field => field.required && !String(values[field.key] || '').trim()) : [];
     const ready = Boolean(picked) && !adding && missing.length === 0 && Boolean(name.trim()) && Boolean(made?.spec);
 
     const add = useCallback(async () => {
-        if (!ready) return;
+        const spec = buildFinalSpec();
+        if (!ready || !spec) return;
         setAdding(true);
         setError('');
         try {
-            const result = await window.api.jobs.create(made.spec);
+            const result = await window.api.jobs.create(spec);
             if (result?.error) {
                 setError(result.error);
                 return;
@@ -209,19 +234,19 @@ export default function JobLibrary({ agentId, jobs = [], hosts = [], initial = n
         } finally {
             setAdding(false);
         }
-    }, [ready, made, onAdded, onClose]);
+    }, [ready, buildFinalSpec, onAdded, onClose]);
 
     const customise = useCallback(() => {
-        if (!made?.spec) return;
-        onCustomise?.(made.spec);
-    }, [made, onCustomise]);
+        const spec = buildFinalSpec();
+        if (!spec) return;
+        onCustomise?.(spec);
+    }, [buildFinalSpec, onCustomise]);
 
     const back = useCallback(() => {
         setPicked(null);
         setError('');
     }, []);
 
-    // Grouped by category when nothing narrows the list, one shelf otherwise.
     const shelves = useMemo(() => {
         if (query.trim() || category) return [{ id: 'results', templates }];
         return CATEGORIES
@@ -250,20 +275,19 @@ export default function JobLibrary({ agentId, jobs = [], hosts = [], initial = n
             {picked ? (
                 <form onSubmit={(event) => { event.preventDefault(); add(); }} className="flex flex-col gap-5 max-w-2xl">
                     <div className="rounded-xl px-3.5 py-3 bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-neutral-800 flex flex-col gap-1.5">
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                             <span className="font-medium text-gray-800 dark:text-gray-200 first-letter:uppercase">
                                 {made?.scheduleText || picked.scheduleText}
                             </span>
-                            <span className="text-gray-500">{t(`jobs.approvals.${picked.approvals}`)}</span>
-                            {picked.budget?.maxToolCalls && (
-                                <span className="text-gray-500">{t('jobs.summary.calls', { count: picked.budget.maxToolCalls })}</span>
+                            {next.length > 0 && (
+                                <>
+                                    <span aria-hidden="true" className="text-gray-300 dark:text-neutral-700">·</span>
+                                    <span className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
+                                        {t('jobs.preview.next', { times: next.map(moment).join(' · ') })}
+                                    </span>
+                                </>
                             )}
                         </div>
-                        {next.length > 0 && (
-                            <p className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
-                                {t('jobs.preview.next', { times: next.map(moment).join(' · ') })}
-                            </p>
-                        )}
                         {picked.needs && (
                             <p className="text-[11px] text-gray-500 dark:text-gray-400">{t('jobs.library.needs', { what: picked.needs })}</p>
                         )}
@@ -291,12 +315,27 @@ export default function JobLibrary({ agentId, jobs = [], hosts = [], initial = n
                                     field={field}
                                     value={values[field.key] ?? ''}
                                     onChange={(value) => setValues(current => ({ ...current, [field.key]: value }))}
-                                    hosts={hosts}
+                                    hosts={agentHosts}
                                     autoFocus={index === 0}
                                     t={t}
                                 />
                             </div>
                         ))}
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                        <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{t('jobs.runnerSection')}</span>
+                        <ScheduleRunnerBar
+                            agents={agents}
+                            agentId={selectedAgentId}
+                            onAgentChange={setSelectedAgentId}
+                            provider={runner.provider}
+                            model={runner.model}
+                            effort={runner.effort}
+                            onModelChange={setRunner}
+                            approvals={approvals}
+                            onApprovalsChange={setApprovals}
+                        />
                     </div>
 
                     {made?.spec?.prompt && (
@@ -344,7 +383,6 @@ export default function JobLibrary({ agentId, jobs = [], hosts = [], initial = n
                                     showCategory={shelf.id === 'results'}
                                     t={t}
                                 />
-
                             ))}
                         </Shelf>
                     ))}

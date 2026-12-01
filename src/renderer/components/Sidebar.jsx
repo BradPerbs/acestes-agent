@@ -12,7 +12,6 @@ import {
     PencilEdit02Icon,
     PlusSignIcon,
     Search01Icon,
-    Settings01Icon,
     UnfoldMoreIcon,
 } from 'hugeicons-react';
 import { setSidebar, slideSidebar } from '../lib/panelMotion';
@@ -23,6 +22,7 @@ import { cubicBezier, prefersReducedMotion, seconds } from '../lib/motion';
 import AgentMark from './assistant/AgentMark';
 import PanelMenu from './assistant/PanelMenu';
 import { Ring, WaitingMark } from './assistant/WorkingIndicator';
+import SidebarFooter from './SidebarFooter';
 import MarqueeText from './ui/MarqueeText';
 import { useT } from '../i18n';
 
@@ -586,6 +586,7 @@ function Sidebar({
     onDeleteConversation,
     onPinConversation,
     onNewConversationWith,
+    onOpenSettings,
 }) {
     const t = useT();
 
@@ -821,20 +822,16 @@ function Sidebar({
                         )}
                     />
 
-                    {/* The agent's two places, straight under it with a breath of
-                        space between rather than a rule or a box. */}
+                    {/* The agent's inventory, straight under it with a breath of
+                        space between rather than a rule or a box. General app
+                        controls (Settings, Usage, Updates) live in the footer
+                        at the bottom of the sidebar. */}
                     <div className="mt-1.5 flex flex-col gap-0.5">
                         <NavItem
                             label={t('nav.inventory')}
                             icon={<Layers01Icon size={17} strokeWidth={1.6} />}
                             active={activeNav === 'inventory'}
                             onClick={() => onNavChange('inventory')}
-                        />
-                        <NavItem
-                            label={t('nav.settings')}
-                            icon={<Settings01Icon size={17} strokeWidth={1.6} />}
-                            active={activeNav === 'settings'}
-                            onClick={() => onNavChange('settings')}
                         />
                     </div>
 
@@ -924,6 +921,13 @@ function Sidebar({
                             </>
                         )}
                     </div>
+
+                    <SidebarFooter
+                        activeNav={activeNav}
+                        onNavChange={onNavChange}
+                        activeAgent={activeAgent}
+                        onOpenSettings={onOpenSettings}
+                    />
                 </div>
             </nav>
             {/* Only while the column is out: there is no edge to a column that

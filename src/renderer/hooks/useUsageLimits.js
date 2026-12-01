@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { keyOf } from '../lib/usage-limits';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PROVIDER_ORDER } from '../lib/ai-catalog';
+import { chosenAccount, keyOf, tickedAccounts } from '../lib/usage-limits';
 
 const EMPTY = { accounts: {}, limits: {}, logins: [] };
 
@@ -95,4 +96,23 @@ export function useAgentSettings(agentId) {
     }, [agentId]);
 
     return settings;
+}
+
+/**
+ * The runtimes the usage view speaks for, each with the account it runs under,
+ * its figures, and every account ticked for it (`ticked`, the one in use among
+ * them), each with its own figures.
+ */
+export function useUsageRows(overview, settings) {
+    return useMemo(() => {
+        const on = new Set(settings?.providers || []);
+        return PROVIDER_ORDER.filter(provider => on.has(provider)).map((provider) => {
+            const account = chosenAccount(overview, settings, provider);
+            const entry = overview.limits?.[keyOf(provider, account?.id)];
+            const others = (overview.accounts?.[provider] || []).filter(other => other.id !== account?.id);
+            const ticked = tickedAccounts(overview, settings, provider)
+                .map(each => ({ account: each, entry: overview.limits?.[keyOf(provider, each.id)] }));
+            return { provider, account, entry, others, ticked, multi: Boolean(account) };
+        });
+    }, [overview, settings]);
 }

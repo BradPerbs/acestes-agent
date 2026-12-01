@@ -5,7 +5,6 @@ import InventoryTabs, { INVENTORY_PAGES } from './InventoryTabs';
 import InventoryOverview from './InventoryOverview';
 import McpPanel from './McpPanel';
 import MemoryPanel from './MemoryPanel';
-import TeachPanel from './TeachPanel';
 import FilesPanel from './FilesPanel';
 import HostsPanel from './HostsPanel';
 import KeychainPanel from './KeychainPanel';
@@ -114,10 +113,6 @@ function HomeView({
                 <MemoryPanel agentId={agentId} />
             )}
 
-            {activeNav === 'teach' && (
-                <TeachPanel agentId={agentId} />
-            )}
-
             {/* Home: where a conversation begins. The list of them is the
                 sidebar's; the page that searches them is the next one. */}
             {activeNav === 'home' && (
@@ -207,7 +202,13 @@ function HomeView({
             )}
 
             {activeNav === 'jobs' && (
-                <JobsPanel agentId={agentId} hosts={allHosts} reachedForPage={reachedForPage} onOpenConversation={onOpenConversation} />
+                <JobsPanel
+                    agentId={agentId}
+                    agents={agents}
+                    hosts={allHosts}
+                    reachedForPage={reachedForPage}
+                    onOpenConversation={onOpenConversation}
+                />
             )}
 
             {activeNav === 'runs' && (

@@ -6,8 +6,7 @@ import Select from '../ui/Select';
 import Button from '../ui/Button';
 import Reveal from '../ui/Reveal';
 import { FIELD_CLASS } from './useAssistantSettings';
-import useTrySay, { spokenEngine, voiceOptions } from './useTrySay';
-import { SETTINGS_JUMP } from './SettingsNav';
+import useTrySay, { voiceOptions } from './useTrySay';
 import { useAgents } from '../../hooks/useAgents';
 import { useT } from '../../i18n';
 
@@ -20,7 +19,8 @@ const TONE_NOTE_CHARS = 200;
  * How it talks: a tone (plain, friendly, funny, memer, hype, serious), and
  * the person's own words for it. It shapes the words of the spoken recap and
  * questions, and how lively the voice is (ElevenLabs' settings, OpenRouter's
- * direction to the models that take it). The voice itself is on the Voice page.
+ * direction to the models that take it). The voice itself is in the Spoken
+ * Voice card directly below on the Buddy page.
  */
 function ToneSettings({ settings, update }) {
     const t = useT();
@@ -80,38 +80,6 @@ function ToneSettings({ settings, update }) {
                 {trySay.error && <p className="text-xs text-red-600 dark:text-red-400">{trySay.error}</p>}
             </div>
         </SettingRow>
-    );
-}
-
-/** Settings' Voice page, from here: where the voice it speaks in is picked. */
-function openVoicePage() {
-    try {
-        window.localStorage.setItem('settings.category', 'voice');
-    } catch {
-        // No storage: the event alone does nothing, and the nav is still there.
-    }
-    window.dispatchEvent(new Event(SETTINGS_JUMP));
-}
-
-/**
- * Which voice says the recap, as set on the Voice page, with the way there:
- * the voice is the machine's, and is picked beside the microphone's.
- */
-function VoiceSettings({ settings }) {
-    const t = useT();
-    const engine = spokenEngine(settings);
-    return (
-        <SettingRow
-            className={DIVIDED}
-            align="center"
-            title={t('settings.buddy.voice')}
-            description={t('settings.buddy.voiceOn', { voice: t(`settings.speech.engineName.${engine}`) })}
-            control={(
-                <Button size="sm" variant="secondary" onClick={openVoicePage}>
-                    {t('settings.buddy.voiceOpen')}
-                </Button>
-            )}
-        />
     );
 }
 
@@ -232,9 +200,6 @@ export default function BuddyCard({ settings, update }) {
                         />
                     )}
                 />
-                <Reveal open={settings.buddySpeak !== false}>
-                    <VoiceSettings settings={settings} />
-                </Reveal>
             </Reveal>
 
             {/* For the agents at work as much as for always on. */}

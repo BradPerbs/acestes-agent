@@ -32,7 +32,6 @@ export default {
 
     /* ---- Sidebar ---- */
     'nav.hosts': 'Anfitriões',
-    'nav.teach': 'Teach',
     'nav.keychain': 'Porta-chaves',
     'nav.proxies': 'Proxies',
     'nav.snippets': 'Excertos',
@@ -288,7 +287,7 @@ export default {
     'settings.nav.permissions': 'Permissões',
     'settings.nav.agentic': 'Uso agêntico',
     'settings.nav.chat': 'Conversa',
-    'settings.nav.voice': 'Voz',
+    'settings.nav.buddy': 'Buddy',
     'settings.nav.channels': 'Canais',
     'settings.nav.security': 'Segurança',
     'settings.nav.backup': 'Cópia de segurança',
@@ -587,8 +586,8 @@ export default {
     'settings.chat.title': 'Conversa',
     'settings.chat.desc': 'A conversa com {name}: as perguntas que uma conversa vazia oferece, se anota o que '
         + 'aprendeu, e por quanto tempo o histórico é guardado.',
-    'settings.voicePage.title': 'Voz',
-    'settings.voicePage.desc': 'Falar com o agente em vez de escrever, e a voz com que ele responde em voz alta.',
+    'settings.buddyPage.title': 'Buddy',
+    'settings.buddyPage.desc': 'O notch no ecrã, a voz com que o agente responde em voz alta e falar com ele em vez de escrever.',
 
     /* ---- Settings: Monitoring ---- */
     'settings.monitoring.title': 'Monitorização',

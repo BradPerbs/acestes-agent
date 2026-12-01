@@ -7,7 +7,7 @@ import AssistantPage from './pages/AssistantPage';
 import PermissionsPage from './pages/PermissionsPage';
 import AgenticPage from './pages/AgenticPage';
 import ChatPage from './pages/ChatPage';
-import VoicePage from './pages/VoicePage';
+import BuddyPage from './pages/BuddyPage';
 import ChannelsPage from './pages/ChannelsPage';
 import DevicesPage from './pages/DevicesPage';
 import AppearancePage from './pages/AppearancePage';
@@ -23,7 +23,7 @@ const PAGES = {
     permissions: PermissionsPage,
     agentic: AgenticPage,
     chat: ChatPage,
-    voice: VoicePage,
+    buddy: BuddyPage,
     channels: ChannelsPage,
     devices: DevicesPage,
     appearance: AppearancePage,
@@ -38,7 +38,7 @@ const PAGES = {
  * servers page. A remembered selection of one of them lands there rather
  * than back at General.
  */
-const FOLDED = { terminal: 'servers', monitoring: 'servers', logging: 'servers' };
+const FOLDED = { terminal: 'servers', monitoring: 'servers', logging: 'servers', voice: 'buddy' };
 
 /**
  * The two widths this page changes shape at, measured on the panel itself: the

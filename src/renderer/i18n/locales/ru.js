@@ -33,7 +33,6 @@ export default {
 
     /* ---- Sidebar ---- */
     'nav.hosts': 'Хосты',
-    'nav.teach': 'Teach',
     'nav.keychain': 'Ключи',
     'nav.proxies': 'Прокси',
     'nav.snippets': 'Сниппеты',
@@ -304,7 +303,7 @@ export default {
     'settings.nav.permissions': 'Разрешения',
     'settings.nav.agentic': 'Агентная работа',
     'settings.nav.chat': 'Чат',
-    'settings.nav.voice': 'Голос',
+    'settings.nav.buddy': 'Buddy',
     'settings.nav.channels': 'Каналы',
     'settings.nav.security': 'Безопасность',
     'settings.nav.backup': 'Резервные копии',
@@ -603,8 +602,8 @@ export default {
     'settings.chat.title': 'Чат',
     'settings.chat.desc': 'Разговор с {name}: вопросы, которые предлагает пустой чат, записывает ли агент '
         + 'то, что узнал, и как долго хранится история.',
-    'settings.voicePage.title': 'Голос',
-    'settings.voicePage.desc': 'Голосовой ввод вместо набора и голос, которым агент отвечает вслух.',
+    'settings.buddyPage.title': 'Buddy',
+    'settings.buddyPage.desc': 'Панель на экране и метка у курсора, голос, которым агент отвечает вслух, и голосовой ввод вместо набора.',
 
     /* ---- Settings: Monitoring ---- */
     'settings.monitoring.title': 'Мониторинг',

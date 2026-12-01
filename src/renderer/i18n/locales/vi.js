@@ -32,7 +32,6 @@ export default {
 
     /* ---- Sidebar ---- */
     'nav.hosts': 'Máy chủ',
-    'nav.teach': 'Teach',
     'nav.keychain': 'Kho khoá',
     'nav.proxies': 'Proxy',
     'nav.snippets': 'Đoạn lệnh',
@@ -278,7 +277,7 @@ export default {
     'settings.nav.permissions': 'Quyền hạn',
     'settings.nav.agentic': 'Tác vụ tự động',
     'settings.nav.chat': 'Trò chuyện',
-    'settings.nav.voice': 'Giọng nói',
+    'settings.nav.buddy': 'Buddy',
     'settings.nav.channels': 'Kênh',
     'settings.nav.security': 'Bảo mật',
     'settings.nav.backup': 'Sao lưu',
@@ -569,8 +568,8 @@ export default {
     'settings.chat.title': 'Trò chuyện',
     'settings.chat.desc': 'Cuộc trò chuyện với {name}: các câu hỏi mà một cuộc trò chuyện trống gợi '
         + 'ý, việc nó có ghi lại điều đã học hay không, và lịch sử được giữ bao lâu.',
-    'settings.voicePage.title': 'Giọng nói',
-    'settings.voicePage.desc': 'Nói với tác tử thay vì gõ, và giọng nói nó dùng để trả lời thành tiếng.',
+    'settings.buddyPage.title': 'Buddy',
+    'settings.buddyPage.desc': 'Thanh nổi trên màn hình và dấu bên con trỏ, giọng nói tác tử trả lời thành tiếng và nói chuyện thay vì gõ.',
 
     /* ---- Settings: Monitoring ---- */
     'settings.monitoring.title': 'Theo dõi',

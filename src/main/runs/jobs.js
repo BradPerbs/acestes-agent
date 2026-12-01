@@ -349,13 +349,13 @@ function list({ agentId = '', enabled = null } = {}) {
 
 function create(raw = {}, now = Date.now()) {
     const name = clean(raw.name);
-    if (!name) return { error: 'A job needs a name.' };
+    if (!name) return { error: 'A schedule needs a name.' };
     const agentId = clean(raw.agentId, 80);
-    if (!agentId) return { error: 'A job belongs to an agent.' };
+    if (!agentId) return { error: 'A schedule belongs to an agent.' };
     const parsed = parseSchedule(raw.schedule, now);
     if (parsed.error) return { error: parsed.error };
     const prompt = String(raw.prompt || '').trim().slice(0, MAX_PROMPT);
-    if (!prompt && parsed.schedule.kind !== 'heartbeat') return { error: 'A job needs a prompt: what the agent should do.' };
+    if (!prompt && parsed.schedule.kind !== 'heartbeat') return { error: 'A schedule needs instructions: what the agent should do.' };
 
     const session = SESSIONS.has(raw.session) ? raw.session : (clean(raw.session, 80) || 'isolated');
     const job = {
@@ -394,12 +394,17 @@ function create(raw = {}, now = Date.now()) {
 
 function update(jobId, patch = {}, now = Date.now()) {
     const existing = get(jobId);
-    if (!existing) return { error: 'No such job.' };
+    if (!existing) return { error: 'No such schedule.' };
 
     const next = { ...existing };
+    if (patch.agentId !== undefined) {
+        const nextAgent = clean(patch.agentId, 80);
+        if (!nextAgent) return { error: 'A schedule belongs to an agent.' };
+        next.agentId = nextAgent;
+    }
     if (patch.name !== undefined) {
         const name = clean(patch.name);
-        if (!name) return { error: 'A job needs a name.' };
+        if (!name) return { error: 'A schedule needs a name.' };
         next.name = name;
     }
     if (patch.schedule !== undefined) {
@@ -427,15 +432,18 @@ function update(jobId, patch = {}, now = Date.now()) {
     const nextRun = next.enabled ? nextRunAt(next, now) : null;
     const db = database.open();
     db.prepare(`
-        UPDATE jobs SET name = ?, enabled = ?, schedule = ?, prompt = ?, session = ?, policy = ?, provider = ?, model = ?, effort = ?,
+        UPDATE jobs SET agent_id = ?, name = ?, enabled = ?, schedule = ?, prompt = ?, session = ?, policy = ?, provider = ?, model = ?, effort = ?,
                         delivery = ?, missed = ?, keep_after_run = ?, token = ?, last_run_at = ?, run_count = ?, failures = ?,
                         next_run_at = ?, updated_at = ?
         WHERE id = ?
-    `).run(next.name, next.enabled ? 1 : 0, json(next.schedule), next.prompt, next.session, json(next.policy), next.provider, next.model,
+    `).run(next.agentId, next.name, next.enabled ? 1 : 0, json(next.schedule), next.prompt, next.session, json(next.policy), next.provider, next.model,
         next.effort, json(next.delivery), next.missed, next.keepAfterRun ? 1 : 0, next.token, next.lastRunAt, next.runCount,
         next.failures, nextRun, now, jobId);
     const saved = get(jobId);
     notify('jobs-changed', { jobId, agentId: saved.agentId });
+    if (existing.agentId && existing.agentId !== saved.agentId) {
+        notify('jobs-changed', { jobId, agentId: existing.agentId });
+    }
     return { job: saved };
 }
 

@@ -351,15 +351,16 @@ export default function PanelMenu({
         // scroll of the strip would move out from under it.
         const close = () => setOpen(false);
 
+        const keyTarget = portal ? window : document;
         document.addEventListener('mousedown', onPointerDown, true);
-        document.addEventListener('keydown', onKeyDown, true);
+        keyTarget.addEventListener('keydown', onKeyDown, true);
         if (portal) {
             window.addEventListener('resize', close);
             window.addEventListener('blur', close);
         }
         return () => {
             document.removeEventListener('mousedown', onPointerDown, true);
-            document.removeEventListener('keydown', onKeyDown, true);
+            keyTarget.removeEventListener('keydown', onKeyDown, true);
             if (portal) {
                 window.removeEventListener('resize', close);
                 window.removeEventListener('blur', close);

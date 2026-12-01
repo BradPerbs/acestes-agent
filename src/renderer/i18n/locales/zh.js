@@ -32,7 +32,6 @@ export default {
 
     /* ---- Sidebar ---- */
     'nav.hosts': '主机',
-    'nav.teach': 'Teach',
     'nav.keychain': '密钥串',
     'nav.proxies': '代理',
     'nav.snippets': '代码片段',
@@ -272,7 +271,7 @@ export default {
     'settings.nav.permissions': '权限',
     'settings.nav.agentic': '代理操作',
     'settings.nav.chat': '对话',
-    'settings.nav.voice': '语音',
+    'settings.nav.buddy': 'Buddy',
     'settings.nav.channels': '渠道',
     'settings.nav.security': '安全',
     'settings.nav.backup': '备份',
@@ -520,8 +519,8 @@ export default {
     'settings.agentic.noLimit': '不限制',
     'settings.chat.title': '对话',
     'settings.chat.desc': '与 {name} 的对话：空白对话提供的快捷问题、它是否记下学到的东西，以及历史记录保留多久。',
-    'settings.voicePage.title': '语音',
-    'settings.voicePage.desc': '用说话代替打字，以及智能体朗读回答时使用的声音。',
+    'settings.buddyPage.title': 'Buddy',
+    'settings.buddyPage.desc': '桌面悬浮条与光标指示、智能体朗读回答的声音，以及用说话代替打字。',
 
     /* ---- Settings: Monitoring ---- */
     'settings.monitoring.title': '监控',

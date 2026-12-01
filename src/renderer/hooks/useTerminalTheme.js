@@ -531,6 +531,22 @@ export const TERMINAL_THEMES = {
         cyan: '#5fd7d7',
         white: '#e4e4e4',
     },
+    // Pairs with the app's Antigravity palette (#070708 main canvas).
+    'antigravity': {
+        background: '#070708',
+        foreground: '#e4e4e7',
+        cursor: '#ffffff',
+        cursorAccent: '#070708',
+        selectionBackground: 'rgba(58, 58, 65, 0.6)',
+        black: '#3a3a41',
+        red: '#f87171',
+        green: '#4ade80',
+        yellow: '#facc15',
+        blue: '#60a5fa',
+        magenta: '#c084fc',
+        cyan: '#22d3ee',
+        white: '#e4e4e7',
+    },
 };
 
 /**
@@ -543,6 +559,7 @@ export const TERMINAL_THEME_PRESETS = [
     // settings who picked it. The name is what it has always been made of.
     { id: 'default', label: 'VS Code Dark' },
     { id: 'black', label: 'Black' },
+    { id: 'antigravity', label: 'Antigravity' },
     { id: 'monokai', label: 'Monokai' },
     { id: 'monokai-pro', label: 'Monokai Pro' },
     { id: 'dracula', label: 'Dracula' },

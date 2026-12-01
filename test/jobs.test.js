@@ -92,6 +92,14 @@ const NOW = Date.parse('2026-09-02T12:00:00Z');
         assert.strictEqual(jobs.byToken(hook.job.id, 'wrong'), null);
         assert.ok(jobs.create({ agentId: 'a', name: '', schedule: 'every 1h', prompt: 'x' }).error);
         assert.ok(jobs.create({ agentId: 'a', name: 'No prompt', schedule: 'every 1h' }).error);
+        const moved = jobs.update(made.job.id, { agentId: 'b', provider: 'codex', model: 'gpt-5', effort: 'high' }, NOW);
+        assert.ok(!moved.error, moved.error);
+        assert.strictEqual(moved.job.agentId, 'b');
+        assert.strictEqual(moved.job.provider, 'codex');
+        assert.strictEqual(moved.job.model, 'gpt-5');
+        assert.strictEqual(moved.job.effort, 'high');
+        assert.ok(jobs.update(made.job.id, { agentId: '' }, NOW).error);
+        jobs.update(made.job.id, { agentId: 'a' }, NOW);
     });
 
     await check('firing moves the next time on and counts; success resets failures', () => {

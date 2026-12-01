@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Loading03Icon } from 'hugeicons-react';
 import Tooltip from './ui/Tooltip';
 import UsagePanel from './usage/UsagePanel';
 import AppResources from './usage/AppResources';
 import ProviderMark from '../lib/provider-marks';
-import { PROVIDER_ORDER } from '../lib/ai-catalog';
 import { foldOut, growIn } from '../lib/barMotion';
 import {
-    PLAN_RUNTIMES, STALE_AFTER, accountName, barGroups, barWindows, chosenAccount, keyOf, lastRead, tickedAccounts, toneOf,
+    PLAN_RUNTIMES, STALE_AFTER, accountName, barGroups, barWindows, keyOf, lastRead, toneOf,
     windowShort, worstTone,
 } from '../lib/usage-limits';
-import useUsageLimits, { useAgentSettings } from '../hooks/useUsageLimits';
+import useUsageLimits, { useAgentSettings, useUsageRows } from '../hooks/useUsageLimits';
 import { useT } from '../i18n';
 
 /**
@@ -252,30 +251,11 @@ function ProviderGroup({ row, first, now }) {
     );
 }
 
-/**
- * The runtimes the bar speaks for, each with the account it runs under, its
- * figures, and every account ticked for it (`ticked`, the one in use among
- * them), each with its own figures.
- */
-function useRows(overview, settings) {
-    return useMemo(() => {
-        const on = new Set(settings?.providers || []);
-        return PROVIDER_ORDER.filter(provider => on.has(provider)).map((provider) => {
-            const account = chosenAccount(overview, settings, provider);
-            const entry = overview.limits?.[keyOf(provider, account?.id)];
-            const others = (overview.accounts?.[provider] || []).filter(other => other.id !== account?.id);
-            const ticked = tickedAccounts(overview, settings, provider)
-                .map(each => ({ account: each, entry: overview.limits?.[keyOf(provider, each.id)] }));
-            return { provider, account, entry, others, ticked, multi: Boolean(account) };
-        });
-    }, [overview, settings]);
-}
-
 export default function StatusBar({ agentId, agentName = '', tabs, onOpenSettings }) {
     const t = useT();
     const settings = useAgentSettings(agentId);
     const { overview, checking, check } = useUsageLimits();
-    const rows = useRows(overview, settings);
+    const rows = useUsageRows(overview, settings);
     const [open, setOpen] = useState(false);
     const [now, setNow] = useState(() => Date.now());
     const buttonRef = useRef(null);

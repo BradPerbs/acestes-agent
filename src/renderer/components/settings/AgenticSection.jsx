@@ -10,7 +10,6 @@ import Toggle from './ui/Toggle';
 import Slider from './ui/Slider';
 import SegmentedControl from '../ui/SegmentedControl';
 import Capability, { Detail } from './Capability';
-import BuddyCard from './BuddyCard';
 import SpaceyardCapability from './SpaceyardCapability';
 import useAssistantSettings from './useAssistantSettings';
 import { useT } from '../../i18n';
@@ -160,12 +159,6 @@ export default function AgenticSection() {
                     same tools, on any system. */}
                 <SpaceyardCapability className={DIVIDED} settings={settings} update={update} />
             </SettingCard>
-
-            {/* The buddy: how an agent using this computer shows itself, and,
-                always on, Ctrl+Alt anywhere to talk to it (Windows only: its
-                push to talk is the Windows helper's). Wherever there is
-                computer use. */}
-            {desktop && <BuddyCard settings={settings} update={update} />}
 
             <SettingCard>
                 <SettingRow

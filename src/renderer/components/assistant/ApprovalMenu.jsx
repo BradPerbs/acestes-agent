@@ -61,17 +61,21 @@ export default function ApprovalMenu({ settings, onChange, runPolicy }) {
     // main): the menu would be a control that changes nothing, so the chip
     // shows the effective state instead and stays shut while it is set.
     if (runPolicy && runPolicy !== 'inherit') {
-        const effective = runPolicy === 'full'
-            ? options[2]
-            : runPolicy === 'read-only'
-                ? {
-                    value: 'read-only',
-                    label: t('assistant.approvalReadOnlyRun'),
-                    hint: t('assistant.approvalReadOnlyRunHint'),
-                    icon: <Shield01Icon size={14} strokeWidth={1.5} />,
-                }
-                : options[1];
-        const loud = runPolicy === 'full';
+        const effective = runPolicy === 'unrestricted'
+            ? options[3]
+            : (runPolicy === 'full' || runPolicy === 'never')
+                ? options[2]
+                : runPolicy === 'always'
+                    ? options[0]
+                    : runPolicy === 'read-only'
+                        ? {
+                            value: 'read-only',
+                            label: t('assistant.approvalReadOnlyRun'),
+                            hint: t('assistant.approvalReadOnlyRunHint'),
+                            icon: <Shield01Icon size={14} strokeWidth={1.5} />,
+                        }
+                        : options[1];
+        const loud = runPolicy === 'full' || runPolicy === 'never' || runPolicy === 'unrestricted';
         return (
             <span
                 role="img"

@@ -1,32 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Notification03Icon } from 'hugeicons-react';
 import { useEnterOn } from '../hooks/useEnter';
-import { Loading03Icon, Notification03Icon, Refresh01Icon } from 'hugeicons-react';
-import useUpdate from '../hooks/useUpdate';
-import { formatDateTime } from '../lib/format';
-import { useT } from '../i18n';
 import Tooltip from './ui/Tooltip';
 
 /**
  * The bell in the title bar and the panel that hangs off it.
  *
- * The release notice is the one thing filling this so far, and it is read here
- * rather than handed down: the title bar takes a dozen props already and has no
- * stake in any of them. Nothing produces the general `items` yet, so the empty
- * state is what is actually on screen most of the time -- an entry is rendered
- * out all the same, because it is the part the feature will need to look right.
- *
- * Anchored by its right edge rather than its left: it sits a few pixels from
- * the window's corner, and a panel that grew rightwards from the button would
- * go straight off the screen.
+ * Updates live in the sidebar footer now, so this bell is solely for general
+ * notifications. Anchored by its right edge so the panel never overflows off
+ * the window's corner.
  */
 
 const PANEL_WIDTH = 288;
 const EDGE = 8;
-
-// Shared so the row keeps its shape whether or not it is pressable, and a
-// download in flight does not visibly reflow the panel when it finishes.
-const NOTICE = 'w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left';
 
 /** Placeholder shape, so the panel below reads as the thing it will be. */
 // items: { id, title, body, time, unread }
@@ -65,34 +52,8 @@ function NotificationItem({ item }) {
     );
 }
 
-/**
- * The line under "Check for updates": the answer to the last press, or else
- * what is already known. Empty when the update row above says it already, or
- * while a download or restart is the thing in progress.
- */
-function checkLine(t, status, message) {
-    if (message) return message;
-    if (!status || status.checking || status.downloading || status.ready) return '';
-
-    // Newer but not on the row above: a version this user was already sent
-    // to download, which is still worth saying when they ask.
-    if (status.newer) {
-        if (status.available) return '';
-        return status.mode === 'install'
-            ? t('settings.about.available', { version: status.latest.version })
-            : t('settings.about.availableToDownload', { version: status.latest.version });
-    }
-
-    return status.checkedAt
-        ? t('settings.about.upToDate', { when: formatDateTime(status.checkedAt) })
-        : '';
-}
-
 export default function NotificationsMenu({ items = [], onMarkAllRead }) {
-    const t = useT();
     const [open, setOpen] = useState(false);
-    const [checkBusy, setCheckBusy] = useState(false);
-    const [checkMessage, setCheckMessage] = useState('');
     const [pos, setPos] = useState(null);
     const btnRef = useRef(null);
     const panelRef = useRef(null);
@@ -101,86 +62,8 @@ export default function NotificationsMenu({ items = [], onMarkAllRead }) {
     // for each time it opens. See lib/enterMotion.
     useEnterOn(panelRef, open && 'fade');
 
-    // `open` is the panel's own state above, so the browser handoff is renamed
-    // rather than shadowed.
-    const { status, check, open: openInBrowser, download, install } = useUpdate();
-
-    // `available` and not `newer`: in notify mode a version the user has
-    // already been sent to download is still newer, and still not worth a dot
-    // in their title bar. In install mode nothing clears it on the way past,
-    // because a downloaded build still has a restart to ask for and the dot is
-    // the only thing asking.
-    const update = status?.available ? status.latest : null;
-
-    const ready = Boolean(status?.ready);
-    const downloading = Boolean(status?.downloading);
-
-    // Written once and used by the tooltip, the screen reader label and the row
-    // itself, so the three cannot drift into describing different states.
-    const summary = !update ? '' : ready
-        ? `Version ${status.readyVersion} is ready to install`
-        : downloading
-            ? `Downloading version ${update.version}`
-            : `Version ${update.version} is available`;
-
-    // What pressing the row does. A download in flight has nothing to offer,
-    // so it reports a percentage and is not a button at all.
-    const verb = ready ? 'Restart' : downloading ? `${status.progress ?? 0}%` : 'Download';
-    const act = ready
-        ? install
-        : downloading
-            ? null
-            // "Download" means two different things by mode, and both are
-            // honest: fetch it, or go and get it yourself.
-            : (status?.mode === 'install' ? download : openInBrowser);
-
     const unread = items.filter(item => item.unread).length;
-
-    // The row's insides, lifted out because the row is a button most of the
-    // time and a plain div while a download is running.
-    const notice = (
-        <>
-            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-            <span className="flex-1 min-w-0 truncate text-xs font-medium text-gray-900 dark:text-white">
-                {summary}
-            </span>
-            {/* Never "Update" on its own. Each of the three says what the press
-                actually does: fetch it, go and get it, or close the app. */}
-            <span className="shrink-0 text-[10px] font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
-                {verb}
-            </span>
-        </>
-    );
-
     const close = useCallback(() => setOpen(false), []);
-
-    // The same check as the About page, and the same rules for when it can
-    // run. The panel stays open so the answer lands where it was asked: a
-    // found update appears as the row at the top, anything else as the line
-    // under the button.
-    const checking = checkBusy || Boolean(status?.checking);
-    const canCheck = Boolean(status) && !status.disabled;
-
-    const runCheck = async () => {
-        setCheckBusy(true);
-        setCheckMessage('');
-
-        try {
-            const result = await check();
-            setCheckMessage(result.success ? '' : result.message);
-        } catch (error) {
-            setCheckMessage(error.message);
-        } finally {
-            setCheckBusy(false);
-        }
-    };
-
-    // A failure from the last time the panel was open is not news now.
-    useEffect(() => {
-        if (open) setCheckMessage('');
-    }, [open]);
-
-    const checkNote = checking ? '' : checkLine(t, status, checkMessage);
 
     // Measured before paint, or the panel shows up at the top-left of the
     // window for a frame on its way to the corner.
@@ -217,17 +100,12 @@ export default function NotificationsMenu({ items = [], onMarkAllRead }) {
 
     return (
         <div className="shrink-0 app-no-drag">
-            <Tooltip
-                label={summary || 'Notifications'}
-                enabled={!open}
-            >
+            <Tooltip label="Notifications" enabled={!open}>
                 <button
                     ref={btnRef}
                     aria-haspopup="dialog"
                     aria-expanded={open}
-                    aria-label={summary
-                        ? `Notifications, ${summary.toLowerCase()}`
-                        : (unread ? `Notifications (${unread} unread)` : 'Notifications')}
+                    aria-label={unread ? `Notifications (${unread} unread)` : 'Notifications'}
                     className={`relative w-8 h-8 flex items-center justify-center rounded-xl transition-colors ${
                         open
                             ? 'bg-gray-200 dark:bg-white/10'
@@ -245,18 +123,11 @@ export default function NotificationsMenu({ items = [], onMarkAllRead }) {
                         strokeWidth={2}
                     />
 
-                    {/* A waiting build is the one thing here worth a colour of
-                        its own, and it outranks the unread count: only one dot
-                        ever shows, and green means there is a new version.
-                        Ringed in the bar's own background so it stays legible
-                        where it overlaps the bell's outline. */}
-                    {(update || unread > 0) && (
+                    {unread > 0 && (
                         <span
                             aria-hidden="true"
-                            className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full
-                                ring-2 ring-white dark:ring-surface-base ${
-                                update ? 'bg-emerald-500' : 'bg-blue-500'
-                            }`}
+                            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full
+                                ring-2 ring-white dark:ring-surface-base bg-blue-500"
                         />
                     )}
                 </button>
@@ -276,9 +147,6 @@ export default function NotificationsMenu({ items = [], onMarkAllRead }) {
                         visibility: pos ? 'visible' : 'hidden',
                     }}
                 >
-                    {/* No title bar on the panel: it hangs off the bell, which
-                        already says what it is. "Mark all read" appears only
-                        when there is something to mark. */}
                     {unread > 0 && (
                         <div className="flex justify-end px-1 pt-0.5 pb-1">
                             <button
@@ -291,75 +159,16 @@ export default function NotificationsMenu({ items = [], onMarkAllRead }) {
                         </div>
                     )}
 
-                    {/* The update sits at the top and stays there: it is the one
-                        row that is worth acting on rather than reading. */}
-                    {update && (
-                        <>
-                            {act ? (
-                                <button
-                                    className={`${NOTICE} transition-colors hover:bg-gray-100 dark:hover:bg-neutral-800`}
-                                    onClick={() => { close(); act(); }}
-                                >
-                                    {notice}
-                                </button>
-                            ) : (
-                                // A download in flight. Nothing to press, so
-                                // nothing that looks pressable.
-                                <div className={NOTICE}>{notice}</div>
-                            )}
-                            {items.length > 0 && (
-                                <div className="-mx-1 my-1 border-t border-gray-100 dark:border-neutral-800" />
-                            )}
-                        </>
-                    )}
-
                     {items.length > 0 ? (
                         <div className="max-h-[280px] overflow-y-auto">
                             {items.map(item => (
                                 <NotificationItem key={item.id} item={item} />
                             ))}
                         </div>
-                    ) : !update && (
+                    ) : (
                         <div className="px-2 py-5 text-center text-[11px] text-gray-400 dark:text-neutral-500">
                             No notifications
                         </div>
-                    )}
-
-                    {canCheck && (
-                        <>
-                            <div className="-mx-1 my-1 border-t border-gray-100 dark:border-neutral-800" />
-                            {/* Disabled while a download runs or a build waits
-                                for a restart, as on the About page: a check then
-                                could only start the transfer over. */}
-                            <button
-                                type="button"
-                                onClick={runCheck}
-                                disabled={checking || Boolean(status.downloading) || ready}
-                                className="w-full flex items-start gap-2 px-2 py-1.5 rounded-lg text-left transition-colors
-                                    hover:bg-gray-100 dark:hover:bg-neutral-800
-                                    disabled:cursor-not-allowed disabled:hover:bg-transparent dark:disabled:hover:bg-transparent"
-                            >
-                                <span className="mt-px shrink-0 text-gray-500 dark:text-gray-400">
-                                    {checking
-                                        ? <Loading03Icon size={13} strokeWidth={2} className="animate-spin" />
-                                        : <Refresh01Icon size={13} strokeWidth={2} />}
-                                </span>
-                                <span className="flex-1 min-w-0">
-                                    <span className={`block text-xs font-medium ${
-                                        status.downloading || ready
-                                            ? 'text-gray-400 dark:text-neutral-500'
-                                            : 'text-gray-900 dark:text-white'
-                                    }`}>
-                                        {checking ? t('settings.about.checkingShort') : t('settings.about.checkNow')}
-                                    </span>
-                                    {checkNote && (
-                                        <span className="block mt-0.5 text-[11px] leading-snug text-gray-400 dark:text-neutral-500">
-                                            {checkNote}
-                                        </span>
-                                    )}
-                                </span>
-                            </button>
-                        </>
                     )}
                 </div>,
                 document.body

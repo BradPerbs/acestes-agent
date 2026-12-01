@@ -18,8 +18,8 @@ import { useT } from '../../i18n';
  * model, and a voice; ElevenLabs' and OpenRouter's choices are kept apart,
  * so switching between them loses neither. See main/ai/buddy.js.
  *
- * The tone (plain, friendly, funny...) is the buddy's, set with it under
- * Agentic Use: it shapes the words as much as the voice.
+ * The tone (plain, friendly, funny...) is set in the Buddy card right above
+ * this one: it shapes the words as much as the voice.
  */
 
 /** ElevenLabs' models, by id, as offered (see main/ai/elevenlabs.js). */

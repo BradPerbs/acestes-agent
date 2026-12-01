@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowDown01Icon, Loading03Icon, Refresh01Icon, Search01Icon, StarIcon, Tick02Icon } from 'hugeicons-react';
 import EffortSlider from './EffortSlider';
 import ProviderMark from '../../lib/provider-marks';
@@ -379,9 +380,10 @@ function MenuBody({ rows, model, settings, providers, catalogs, offered, loading
  * which sits at the bottom of the window, 'down' on a page where the chip is
  * near the top (Teach). It opens towards the left edge then, as a form reads.
  */
-export default function ModelMenu({ settings, catalogs, providers, loading, onRefresh, onChange, accent, starred = null, onStar, placement = 'up' }) {
+export default function ModelMenu({ settings, catalogs, providers, loading, onRefresh, onChange, accent, starred = null, onStar, placement = 'up', portal = false }) {
     const t = useT();
     const [open, setOpen] = useState(false);
+    const [position, setPosition] = useState(null);
     const wrapperRef = useRef(null);
     const menuRef = useRef(null);
     // Whether the open menu has already had its one retry for the agents
@@ -431,10 +433,41 @@ export default function ModelMenu({ settings, catalogs, providers, loading, onRe
     const shown = nearestEffort(stops, settings.effort);
     const effort = stops.find(option => option.value === shown);
 
+    useLayoutEffect(() => {
+        if (!open || !portal || !wrapperRef.current) {
+            setPosition(null);
+            return undefined;
+        }
+        const place = (event) => {
+            if (event && menuRef.current?.contains(event.target)) return;
+            const rect = wrapperRef.current?.getBoundingClientRect();
+            if (!rect) return;
+            const width = menuRef.current?.offsetWidth || 336;
+            const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+            const below = window.innerHeight - rect.bottom - 14;
+            const above = rect.top - 14;
+            const openUp = placement === 'up' ? (above >= 260 || above >= below) : (below < 260 && above > below);
+            setPosition({
+                left,
+                ...(openUp
+                    ? { bottom: window.innerHeight - rect.top + 6 }
+                    : { top: rect.bottom + 6 }),
+            });
+        };
+        place();
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, true);
+        return () => {
+            window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', place, true);
+        };
+    }, [open, portal, placement]);
+
     useEffect(() => {
         if (!open) return undefined;
         const onPointerDown = (event) => {
             if (wrapperRef.current?.contains(event.target)) return;
+            if (menuRef.current?.contains(event.target)) return;
             setOpen(false);
         };
         // Escape closes from anywhere in the menu, the dial included. In the
@@ -448,13 +481,14 @@ export default function ModelMenu({ settings, catalogs, providers, loading, onRe
             event.stopPropagation();
             setOpen(false);
         };
+        const keyTarget = portal ? window : document;
         document.addEventListener('mousedown', onPointerDown, true);
-        document.addEventListener('keydown', onKeyDown, true);
+        keyTarget.addEventListener('keydown', onKeyDown, true);
         return () => {
             document.removeEventListener('mousedown', onPointerDown, true);
-            document.removeEventListener('keydown', onKeyDown, true);
+            keyTarget.removeEventListener('keydown', onKeyDown, true);
         };
-    }, [open]);
+    }, [open, portal]);
 
     // The effort travels with the model, because the scales differ, and the
     // agent travels with it too: a row names one model of one agent's. So
@@ -470,6 +504,39 @@ export default function ModelMenu({ settings, catalogs, providers, loading, onRe
             account: row.account || '',
         });
     };
+
+    const popover = open && (
+        <div
+            ref={menuRef}
+            role="dialog"
+            aria-label={t('assistant.modelAndEffort')}
+            className={`${portal ? 'fixed z-[9999]' : `absolute z-40 ${placement === 'down' ? 'top-full mt-1.5 left-0' : 'bottom-full mb-1.5 right-0'}`} ${WIDTH} flex flex-col overflow-hidden rounded-2xl
+                bg-white dark:bg-surface-raised
+                border border-gray-200 dark:border-white/[0.08]
+                shadow-[0_20px_48px_-12px_rgba(0,0,0,0.3)] dark:shadow-[0_20px_48px_-12px_rgba(0,0,0,0.65)]`}
+            style={portal ? {
+                ...(position || {}),
+                visibility: position ? 'visible' : 'hidden',
+            } : undefined}
+        >
+            <MenuBody
+                rows={rows}
+                model={model}
+                settings={settings}
+                providers={providers}
+                catalogs={catalogs}
+                offered={offered}
+                loading={loading}
+                onRefresh={onRefresh}
+                onPick={pick}
+                onEffort={(value) => onChange({ effort: value })}
+                onClose={() => setOpen(false)}
+                accent={accent}
+                starred={starred}
+                onStar={onStar}
+            />
+        </div>
+    );
 
     return (
         <div ref={wrapperRef} className="relative">
@@ -512,34 +579,7 @@ export default function ModelMenu({ settings, catalogs, providers, loading, onRe
                 />
             </button>
 
-            {open && (
-                <div
-                    ref={menuRef}
-                    role="dialog"
-                    aria-label={t('assistant.modelAndEffort')}
-                    className={`absolute z-40 ${placement === 'down' ? 'top-full mt-1.5 left-0' : 'bottom-full mb-1.5 right-0'} ${WIDTH} flex flex-col overflow-hidden rounded-2xl
-                        bg-white dark:bg-surface-raised
-                        border border-gray-200 dark:border-white/[0.08]
-                        shadow-[0_20px_48px_-12px_rgba(0,0,0,0.3)] dark:shadow-[0_20px_48px_-12px_rgba(0,0,0,0.65)]`}
-                >
-                    <MenuBody
-                        rows={rows}
-                        model={model}
-                        settings={settings}
-                        providers={providers}
-                        catalogs={catalogs}
-                        offered={offered}
-                        loading={loading}
-                        onRefresh={onRefresh}
-                        onPick={pick}
-                        onEffort={(value) => onChange({ effort: value })}
-                        onClose={() => setOpen(false)}
-                        accent={accent}
-                        starred={starred}
-                        onStar={onStar}
-                    />
-                </div>
-            )}
+            {portal ? createPortal(popover, document.body) : popover}
         </div>
     );
 }

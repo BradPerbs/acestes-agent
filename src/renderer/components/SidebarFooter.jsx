@@ -1,0 +1,408 @@
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+    CircleArrowUp02Icon,
+    Loading03Icon,
+    Refresh01Icon,
+    Settings01Icon,
+} from 'hugeicons-react';
+import Tooltip from './ui/Tooltip';
+import UsagePanel from './usage/UsagePanel';
+import useUpdate from '../hooks/useUpdate';
+import useUsageLimits, { useAgentSettings, useUsageRows } from '../hooks/useUsageLimits';
+import { useEnterOn } from '../hooks/useEnter';
+import { formatDateTime } from '../lib/format';
+import { useT } from '../i18n';
+
+const PANEL_WIDTH = 288;
+const EDGE = 12;
+
+const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25';
+const ACTIVE = 'bg-gray-900/[0.06] dark:bg-surface-control/80 text-gray-900 dark:text-white';
+const IDLE = 'text-gray-500 dark:text-gray-400 hover:bg-gray-900/[0.06] hover:text-gray-900 dark:hover:bg-surface-control/80 dark:hover:text-white';
+const NOTICE = 'w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left';
+
+/** Three vertical bars of rising/varied height for usage, matching the footer's stroke weight. */
+function UsageBarsIcon({ size = 17, strokeWidth = 1.8 }) {
+    return (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            aria-hidden="true"
+        >
+            <line x1="6.5" y1="19" x2="6.5" y2="14" />
+            <line x1="12" y1="19" x2="12" y2="5.5" />
+            <line x1="17.5" y1="19" x2="17.5" y2="10.5" />
+        </svg>
+    );
+}
+
+/**
+ * The line under "Check for updates": the answer to the last press, or else
+ * what is already known. Empty when the update row above says it already, or
+ * while a download or restart is the thing in progress.
+ */
+function checkLine(t, status, message) {
+    if (message) return message;
+    if (!status || status.checking || status.downloading || status.ready) return '';
+
+    if (status.newer) {
+        if (status.available) return '';
+        return status.mode === 'install'
+            ? t('settings.about.available', { version: status.latest.version })
+            : t('settings.about.availableToDownload', { version: status.latest.version });
+    }
+
+    return status.checkedAt
+        ? t('settings.about.upToDate', { when: formatDateTime(status.checkedAt) })
+        : '';
+}
+
+/**
+ * The usage button in the sidebar footer: opens the plan-limits UsagePanel
+ * upward from the button.
+ */
+function SidebarUsageButton({ agentId, agentName, onOpenSettings }) {
+    const t = useT();
+    const settings = useAgentSettings(agentId);
+    const { overview, checking, check } = useUsageLimits();
+    const rows = useUsageRows(overview, settings);
+    const [open, setOpen] = useState(false);
+    const [now, setNow] = useState(() => Date.now());
+    const btnRef = useRef(null);
+
+    // Keep reset countdowns fresh while the panel is open.
+    useEffect(() => {
+        if (!open) return undefined;
+        setNow(Date.now());
+        const timer = setInterval(() => setNow(Date.now()), 60 * 1000);
+        return () => clearInterval(timer);
+    }, [open]);
+
+    // Hidden only once settings explicitly report the assistant switched off.
+    if (settings && settings.enabled === false) return null;
+
+    return (
+        <>
+            <Tooltip label={t('statusBar.usageHint')} placement="top" enabled={!open}>
+                <button
+                    ref={btnRef}
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-expanded={open}
+                    aria-label={t('statusBar.usageLabel')}
+                    onClick={() => setOpen(prev => !prev)}
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${FOCUS} ${open ? ACTIVE : IDLE}`}
+                >
+                    <UsageBarsIcon size={17} strokeWidth={1.8} />
+                </button>
+            </Tooltip>
+
+            {open && (
+                <UsagePanel
+                    anchor={btnRef}
+                    rows={rows}
+                    overview={overview}
+                    settings={settings}
+                    checking={checking}
+                    now={now}
+                    agentName={agentName}
+                    onCheck={check}
+                    onClose={() => setOpen(false)}
+                    onManage={() => { setOpen(false); onOpenSettings?.('accounts'); }}
+                />
+            )}
+        </>
+    );
+}
+
+/**
+ * The update button at the bottom-right of the sidebar, moved here from the
+ * title bar bell. Shows an up-arrow-in-circle inside a subtle circular button
+ * and opens an upward popover to check, download, or restart to install.
+ */
+function SidebarUpdateButton() {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    const [checkBusy, setCheckBusy] = useState(false);
+    const [checkMessage, setCheckMessage] = useState('');
+    const [pos, setPos] = useState(null);
+    const btnRef = useRef(null);
+    const panelRef = useRef(null);
+
+    useEnterOn(panelRef, open && 'fade');
+
+    const { status, check, open: openInBrowser, download, install } = useUpdate();
+
+    const update = status?.available ? status.latest : null;
+    const ready = Boolean(status?.ready);
+    const downloading = Boolean(status?.downloading);
+
+    const summary = !update ? '' : ready
+        ? t('settings.about.ready', { version: status.readyVersion })
+        : downloading
+            ? t('settings.about.downloadingVersion', { version: update.version })
+            : t('settings.about.available', { version: update.version });
+
+    const verb = ready
+        ? t('settings.about.restartShort')
+        : downloading
+            ? `${status.progress ?? 0}%`
+            : t('settings.about.downloadShort');
+    const act = ready
+        ? install
+        : downloading
+            ? null
+            : (status?.mode === 'install' ? download : openInBrowser);
+
+    const checking = checkBusy || Boolean(status?.checking);
+    const canCheck = Boolean(status) && !status.disabled;
+
+    const close = useCallback(() => setOpen(false), []);
+
+    const runCheck = async () => {
+        setCheckBusy(true);
+        setCheckMessage('');
+
+        try {
+            const result = await check();
+            setCheckMessage(result.success ? '' : result.message);
+        } catch (error) {
+            setCheckMessage(error.message);
+        } finally {
+            setCheckBusy(false);
+        }
+    };
+
+    useEffect(() => {
+        if (open) setCheckMessage('');
+    }, [open]);
+
+    const checkNote = checking ? '' : checkLine(t, status, checkMessage);
+
+    useLayoutEffect(() => {
+        if (!open || !btnRef.current) return;
+        const rect = btnRef.current.getBoundingClientRect();
+        setPos({
+            bottom: window.innerHeight - rect.top + 8,
+            left: Math.max(EDGE, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - EDGE)),
+        });
+    }, [open]);
+
+    useEffect(() => {
+        if (!open) return;
+
+        const handlePointer = (event) => {
+            if (panelRef.current?.contains(event.target)) return;
+            if (btnRef.current?.contains(event.target)) return;
+            close();
+        };
+        const handleKey = (event) => { if (event.key === 'Escape') close(); };
+
+        document.addEventListener('mousedown', handlePointer);
+        document.addEventListener('keydown', handleKey);
+        window.addEventListener('resize', close);
+        window.addEventListener('blur', close);
+        return () => {
+            document.removeEventListener('mousedown', handlePointer);
+            document.removeEventListener('keydown', handleKey);
+            window.removeEventListener('resize', close);
+            window.removeEventListener('blur', close);
+        };
+    }, [open, close]);
+
+    const notice = (
+        <>
+            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+            <span className="flex-1 min-w-0 truncate text-xs font-medium text-gray-900 dark:text-white">
+                {summary}
+            </span>
+            <span className="shrink-0 text-[10px] font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
+                {verb}
+            </span>
+        </>
+    );
+
+    return (
+        <>
+            <Tooltip label={summary || t('settings.about.updates')} placement="top" enabled={!open}>
+                <button
+                    ref={btnRef}
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-expanded={open}
+                    aria-label={summary || t('settings.about.updates')}
+                    onClick={() => setOpen(prev => !prev)}
+                    className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors ${FOCUS} ${
+                        update
+                            ? 'bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25'
+                            : open
+                                ? 'bg-gray-900/[0.1] dark:bg-surface-hover text-gray-900 dark:text-white'
+                                : 'bg-gray-900/[0.06] dark:bg-surface-control/80 text-gray-600 dark:text-gray-300 hover:bg-gray-900/[0.1] hover:text-gray-900 dark:hover:bg-surface-hover dark:hover:text-white'
+                    }`}
+                >
+                    {checking
+                        ? <Loading03Icon size={16} strokeWidth={2} className="animate-spin" />
+                        : <CircleArrowUp02Icon size={17} strokeWidth={1.75} />}
+                    {update && (
+                        <span
+                            aria-hidden="true"
+                            className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-surface-base"
+                        />
+                    )}
+                </button>
+            </Tooltip>
+
+            {open && createPortal(
+                <div
+                    ref={panelRef}
+                    role="dialog"
+                    aria-label={t('settings.about.updates')}
+                    className="fixed p-1.5 rounded-xl bg-white dark:bg-neutral-900 border border-gray-200
+                        dark:border-neutral-700 shadow-xl z-[9999] app-no-drag"
+                    style={{
+                        bottom: pos?.bottom ?? -9999,
+                        left: pos?.left ?? EDGE,
+                        width: PANEL_WIDTH,
+                        visibility: pos ? 'visible' : 'hidden',
+                    }}
+                >
+                    {status?.version && (
+                        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-gray-500 dark:text-neutral-400">
+                            <span className="font-medium text-gray-700 dark:text-gray-200">Acestes Agent</span>
+                            <span className="tabular-nums">v{status.version}</span>
+                        </div>
+                    )}
+
+                    {update && (
+                        <>
+                            <div className="-mx-1.5 my-1 border-t border-gray-100 dark:border-neutral-800" />
+                            {act ? (
+                                <button
+                                    type="button"
+                                    className={`${NOTICE} transition-colors hover:bg-gray-100 dark:hover:bg-neutral-800`}
+                                    onClick={() => { close(); act(); }}
+                                >
+                                    {notice}
+                                </button>
+                            ) : (
+                                <div className={NOTICE}>{notice}</div>
+                            )}
+
+                            {downloading && status.progress !== null && (
+                                <div className="px-2 pb-1.5">
+                                    <div
+                                        role="progressbar"
+                                        aria-label={t('settings.about.downloading')}
+                                        aria-valuenow={status.progress}
+                                        aria-valuemin={0}
+                                        aria-valuemax={100}
+                                        className="h-1 rounded-full bg-gray-200 dark:bg-neutral-700 overflow-hidden"
+                                    >
+                                        <div
+                                            className="h-full rounded-full bg-emerald-500 transition-[width] duration-300 ease-out"
+                                            style={{ width: `${status.progress}%` }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+
+                    {canCheck && (
+                        <>
+                            <div className="-mx-1.5 my-1 border-t border-gray-100 dark:border-neutral-800" />
+                            <button
+                                type="button"
+                                onClick={runCheck}
+                                disabled={checking || Boolean(status.downloading) || ready}
+                                className="w-full flex items-start gap-2 px-2 py-1.5 rounded-lg text-left transition-colors
+                                    hover:bg-gray-100 dark:hover:bg-neutral-800
+                                    disabled:cursor-not-allowed disabled:hover:bg-transparent dark:disabled:hover:bg-transparent"
+                            >
+                                <span className="mt-px shrink-0 text-gray-500 dark:text-gray-400">
+                                    {checking
+                                        ? <Loading03Icon size={13} strokeWidth={2} className="animate-spin" />
+                                        : <Refresh01Icon size={13} strokeWidth={2} />}
+                                </span>
+                                <span className="flex-1 min-w-0">
+                                    <span className={`block text-xs font-medium ${
+                                        status.downloading || ready
+                                            ? 'text-gray-400 dark:text-neutral-500'
+                                            : 'text-gray-900 dark:text-white'
+                                    }`}>
+                                        {checking ? t('settings.about.checkingShort') : t('settings.about.checkNow')}
+                                    </span>
+                                    {checkNote && (
+                                        <span className="block mt-0.5 text-[11px] leading-snug text-gray-400 dark:text-neutral-500">
+                                            {checkNote}
+                                        </span>
+                                    )}
+                                </span>
+                            </button>
+                        </>
+                    )}
+
+                    {status?.disabled && (
+                        <>
+                            <div className="-mx-1.5 my-1 border-t border-gray-100 dark:border-neutral-800" />
+                            <p className="px-2 py-1.5 text-[11px] text-gray-400 dark:text-neutral-500">
+                                {t('settings.about.disabled')}
+                            </p>
+                        </>
+                    )}
+                </div>,
+                document.body
+            )}
+        </>
+    );
+}
+
+/**
+ * The app-level utility strip at the bottom of the sidebar: general Settings
+ * and Usage on the left, Update on the right. Kept out of the agent block
+ * above because these belong to the app as a whole, not one agent.
+ */
+function SidebarFooter({ activeNav, onNavChange, activeAgent, onOpenSettings }) {
+    const t = useT();
+    const settingsActive = activeNav === 'settings';
+
+    return (
+        <div className="shrink-0 flex items-center justify-between gap-2 pt-2 pb-1 px-1.5">
+            <div className="flex items-center gap-1">
+                <Tooltip label={t('nav.settings')} placement="top">
+                    <button
+                        type="button"
+                        aria-label={t('nav.settings')}
+                        aria-current={settingsActive ? 'page' : undefined}
+                        onClick={() => onNavChange('settings')}
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${FOCUS} ${
+                            settingsActive ? ACTIVE : IDLE
+                        }`}
+                    >
+                        <Settings01Icon
+                            size={17}
+                            strokeWidth={1.75}
+                            className={settingsActive ? 'agent-accent' : undefined}
+                        />
+                    </button>
+                </Tooltip>
+
+                <SidebarUsageButton
+                    agentId={activeAgent?.id}
+                    agentName={activeAgent?.name || ''}
+                    onOpenSettings={onOpenSettings}
+                />
+            </div>
+
+            <SidebarUpdateButton />
+        </div>
+    );
+}
+
+export default memo(SidebarFooter);

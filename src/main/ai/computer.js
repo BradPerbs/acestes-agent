@@ -529,8 +529,6 @@ let hooks = {
     held: () => {},
     // Told the voice shortcut was pressed while driving, with who is driving.
     voice: () => {},
-    // A recorder event line, in teach mode. See teach.js.
-    recorded: () => {},
     // Told what an agent did in an app and whether it went through, for the
     // map of procedures it keeps of that app. See procedures.js.
     acted: () => {},
@@ -589,13 +587,6 @@ function onEvent(message) {
             console.error('Could not start listening:', error.message);
         }
     }
-    if (message.event === 'rec' && message.line) {
-        try {
-            hooks.recorded(message.line);
-        } catch (error) {
-            console.error('Could not record an event:', error.message);
-        }
-    }
     if (message.event === 'ptt') {
         try {
             hooks.ptt(message);
@@ -603,24 +594,6 @@ function onEvent(message) {
             console.error('Could not hand on push to talk:', error.message);
         }
     }
-}
-
-/* ------------------------------------------------------------------ *
- * Recording, in teach mode: the helper reports what the person does,
- * rather than the agent doing anything. See teach.js for what becomes of it.
- * ------------------------------------------------------------------ */
-
-/** Tell the helper to start recording the apps named. See teach.js. */
-function recordStart({ apps = [], label = '', paused = '' } = {}) {
-    return call('record', { on: true, apps, label, paused }, 10000);
-}
-
-function recordPause(on) {
-    return call('record', { pause: Boolean(on) }, 10000);
-}
-
-function recordStop() {
-    return call('record', { on: false }, 10000);
 }
 
 /** Whoever is watching who drives (the buddy) hears it on every change. */
@@ -2438,9 +2411,6 @@ module.exports = {
     mapped,
     isBrowser,
     pageOf,
-    recordStart,
-    recordPause,
-    recordStop,
     pushToTalk,
     look,
     seed,

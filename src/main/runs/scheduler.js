@@ -319,7 +319,7 @@ function runEnded(run) {
     if (outcome.disabled && job.schedule.kind !== 'at') {
         deps.notifyUser({
             title: `${job.name} was switched off`,
-            body: `It failed ${jobs.MAX_FAILURES} times in a row. Fix it and switch it back on from the Jobs page.`,
+            body: `It failed ${jobs.MAX_FAILURES} times in a row. Fix it and switch it back on from the Schedules page.`,
             jobId: job.id,
         });
     }

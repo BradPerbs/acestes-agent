@@ -80,6 +80,13 @@ export const APP_COLOR_PRESETS = [
         label: 'Claude',
         colors: { base: '#141413', raised: '#1e1e1c', control: '#30302e', hover: '#3e3e3a', active: '#4d4c48', muted: '#87867f' },
     },
+    // Matches the Antigravity shell: cool charcoal sidebar/chrome (#111114)
+    // framing a near-black inset canvas (#070708), with #262629 pills/borders.
+    {
+        id: 'antigravity',
+        label: 'Antigravity',
+        colors: { base: '#111114', raised: '#070708', control: '#262629', hover: '#2f2f34', active: '#3a3a41', muted: '#87888e' },
+    },
     {
         id: 'midnight',
         label: 'Midnight',
