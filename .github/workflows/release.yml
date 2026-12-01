@@ -32,12 +32,23 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      publish_run_id:
+        description: 'Existing workflow run ID whose artifacts should be published (skips build)'
+        required: false
+        type: string
+      publish_tag:
+        description: 'Tag name to publish (for example v2.5.9) when publish_run_id is set'
+        required: false
+        type: string
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   build:
+    if: ${{ !inputs.publish_run_id }}
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -215,9 +226,9 @@ jobs:
     name: Publish the release
     needs: build
     runs-on: ubuntu-latest
-    # Only a tag publishes. A manual run stops after the build job, so the
-    # artifacts can be inspected without anything going out.
-    if: startsWith(github.ref, 'refs/tags/')
+    # Only a tag publishes, unless a manual dispatch explicitly names an
+    # existing run ID and tag to publish from its already-built artifacts.
+    if: ${{ always() && ((startsWith(github.ref, 'refs/tags/') && needs.build.result == 'success') || (inputs.publish_run_id != '' && inputs.publish_tag != '')) }}
 
     steps:
       # For scripts/merge-update-manifests.js, and nothing else. No npm install:
@@ -226,7 +237,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
+        if: ${{ !inputs.publish_run_id }}
         with:
+          path: artifacts
+
+      - uses: actions/download-artifact@v4
+        if: ${{ inputs.publish_run_id != '' }}
+        with:
+          run-id: ${{ inputs.publish_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts
 
       - name: Collect the builds
@@ -256,12 +275,14 @@ jobs:
       - name: Attach the builds to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.publish_tag || github.ref_name }}
         run: |
           # The manifests and blockmaps go up with the installers. The app looks
           # for them by name on the release, so a release without them is one
           # the previous version cannot update to.
-          gh release create "${GITHUB_REF_NAME}" \
+          shopt -s nullglob
+          gh release create "${RELEASE_TAG}" \
             --repo "${GITHUB_REPOSITORY}" \
-            --title "${GITHUB_REF_NAME}" \
+            --title "${RELEASE_TAG}" \
             --generate-notes \
             *.exe *.dmg *.AppImage *.zip *.blockmap *.yml
