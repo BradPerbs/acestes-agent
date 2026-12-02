@@ -130,6 +130,8 @@ export default {
     /* ---- Title bar ---- */
     'titleBar.hideSidebar': 'Скрыть боковую панель',
     'titleBar.showSidebar': 'Показать боковую панель',
+    'titleBar.back': 'Назад',
+    'titleBar.forward': 'Вперёд',
     'sidebar.resize': 'Изменить ширину боковой панели',
     'titleBar.reload': 'Перезагрузить',
     'titleBar.devTools': 'Инструменты разработчика',
@@ -1289,4 +1291,12 @@ export default {
     'assistant.findRegex': 'Регулярное выражение',
     'assistant.findPrevious': 'Предыдущее совпадение',
     'assistant.findNext': 'Следующее совпадение',
+    'assistant.turnRail': 'Шкала разговора',
+    'assistant.railTurn': 'Сообщение {index}',
+    'assistant.railBookmark': 'Добавить в закладки',
+    'assistant.railUnbookmark': 'Убрать из закладок',
+    'assistant.railTools_one': '{count} вызов инструмента',
+    'assistant.railTools_few': '{count} вызова инструментов',
+    'assistant.railTools_many': '{count} вызовов инструментов',
+    'assistant.railTools_other': '{count} вызовов инструментов',
 };

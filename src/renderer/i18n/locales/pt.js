@@ -121,6 +121,8 @@ export default {
     /* ---- Title bar ---- */
     'titleBar.hideSidebar': 'Ocultar barra lateral',
     'titleBar.showSidebar': 'Mostrar barra lateral',
+    'titleBar.back': 'Voltar',
+    'titleBar.forward': 'Avançar',
     'sidebar.resize': 'Redimensionar barra lateral',
     'titleBar.reload': 'Recarregar',
     'titleBar.devTools': 'Ferramentas de programador',
@@ -1242,4 +1244,10 @@ export default {
     'assistant.findRegex': 'Usar expressão regular',
     'assistant.findPrevious': 'Ocorrência anterior',
     'assistant.findNext': 'Ocorrência seguinte',
+    'assistant.turnRail': 'Linha do tempo da conversa',
+    'assistant.railTurn': 'Turno {index}',
+    'assistant.railBookmark': 'Marcar este turno',
+    'assistant.railUnbookmark': 'Remover marcador',
+    'assistant.railTools_one': '{count} chamada de ferramenta',
+    'assistant.railTools_other': '{count} chamadas de ferramenta',
 };

@@ -299,6 +299,7 @@ export default function PanelMenu({
     header,
     align = 'left',
     direction = 'down',
+    side = null,
     menuClassName = 'w-64',
     className = '',
     portal = false,
@@ -321,6 +322,13 @@ export default function PanelMenu({
         }
         const rect = wrapperRef.current.getBoundingClientRect();
         const width = menuRef.current?.offsetWidth || 256;
+        const height = menuRef.current?.offsetHeight || 0;
+        if (side === 'right') {
+            const left = Math.max(8, Math.min(rect.right + 6, window.innerWidth - width - 8));
+            const top = Math.max(8, Math.min(rect.top, window.innerHeight - height - 8));
+            setPosition({ left, top });
+            return;
+        }
         const left = align === 'right' ? rect.right - width : rect.left;
         setPosition({
             // Never off the edge of the window, whichever side it opens from.
@@ -329,7 +337,7 @@ export default function PanelMenu({
                 ? { bottom: window.innerHeight - rect.top + 4 }
                 : { top: rect.bottom + 4 }),
         });
-    }, [open, portal, align, direction]);
+    }, [open, portal, align, direction, side]);
 
     useEffect(() => {
         if (!open) return undefined;

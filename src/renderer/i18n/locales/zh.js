@@ -113,6 +113,8 @@ export default {
     /* ---- Title bar ---- */
     'titleBar.hideSidebar': '隐藏侧边栏',
     'titleBar.showSidebar': '显示侧边栏',
+    'titleBar.back': '返回',
+    'titleBar.forward': '前进',
     'sidebar.resize': '调整侧边栏宽度',
     'titleBar.reload': '重新加载',
     'titleBar.devTools': '开发者工具',
@@ -1086,4 +1088,9 @@ export default {
     'assistant.findRegex': '使用正则表达式',
     'assistant.findPrevious': '上一个匹配项',
     'assistant.findNext': '下一个匹配项',
+    'assistant.turnRail': '对话时间线',
+    'assistant.railTurn': '第 {index} 轮',
+    'assistant.railBookmark': '收藏这一轮',
+    'assistant.railUnbookmark': '取消收藏',
+    'assistant.railTools_other': '{count} 次工具调用',
 };

@@ -20,14 +20,14 @@ export const TITLE_BAR_BOTTOM = APP_GUTTER + TITLE_BAR_HEIGHT;
 
 /**
  * The sidebar's own width, not counting the gutter it holds to the content
- * panel. Its edge can be dragged anywhere between the two bounds: narrow enough
- * that the agent's name and a chat title still read, wide enough for long
- * titles without the column becoming the page. The default is where it starts
- * and where a double-click on the edge puts it back.
+ * panel. Includes the narrow left icon rail (agent selector, inventory, app
+ * controls) and the resizable conversations column beside it. Its edge can be
+ * dragged anywhere between the two bounds; the default is where it starts and
+ * where a double-click on the edge puts it back.
  */
-export const SIDEBAR_DEFAULT_WIDTH = 220;
-export const SIDEBAR_MIN_WIDTH = 180;
-export const SIDEBAR_MAX_WIDTH = 420;
+export const SIDEBAR_DEFAULT_WIDTH = 268;
+export const SIDEBAR_MIN_WIDTH = 224;
+export const SIDEBAR_MAX_WIDTH = 460;
 
 // Height of a terminal pane's own header row.
 export const PANE_HEADER_HEIGHT = 44;

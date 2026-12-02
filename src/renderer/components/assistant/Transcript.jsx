@@ -383,7 +383,11 @@ const Row = memo(function Row({
     return (
         // Never squeezed by the column it sits in: a flex column would
         // otherwise shrink its rows to fit rather than scroll.
-        <div className="shrink-0" style={ROW_STYLE}>
+        <div
+            className="shrink-0"
+            style={ROW_STYLE}
+            data-turn-id={item.kind === 'user' ? String(item.id) : undefined}
+        >
             {!waiting && (
                 <RowContent
                     item={item}
@@ -514,6 +518,8 @@ function Transcript({
     onLayout,
     /** Fold consecutive tool calls into one summary row. On unless switched off in settings. */
     groupTools = true,
+    /** Ensure a specific user turn id is mounted immediately (for jumping from the rail). */
+    revealTurnId = '',
 }) {
     const t = useT();
     const items = useGrouped(allItems, groupTools);
@@ -523,6 +529,13 @@ function Transcript({
     // the browser is idle, as a transition, so a key pressed meanwhile is
     // never kept waiting behind them.
     const [from, setFrom] = useState(() => Math.max(0, items.length - FIRST_ROWS));
+    useEffect(() => {
+        if (!revealTurnId || from <= 0) return;
+        const targetIndex = items.findIndex(item => item.kind === 'user' && String(item.id) === String(revealTurnId));
+        if (targetIndex >= 0 && targetIndex < from) {
+            setFrom(targetIndex);
+        }
+    }, [revealTurnId, items, from]);
     useEffect(() => {
         if (from <= 0) return undefined;
         const idle = window.requestIdleCallback

@@ -22,6 +22,7 @@ import ApprovalRequest from './ApprovalRequest';
 import QuestionRequest from './QuestionRequest';
 import WorkingIndicator from './WorkingIndicator';
 import Transcript, { Notice } from './Transcript';
+import ConversationRail from './ConversationRail';
 import { Thought } from './ToolGroup';
 import ModelMenu from './ModelMenu';
 import ChatStats from './ChatStats';
@@ -36,6 +37,7 @@ import { IMAGE_TYPES, imageFiles, readImage } from '../../lib/images';
 import { isAttachableFile, readTextFile } from '../../lib/files';
 import { describe, toWire } from '../../lib/assistant-scope';
 import { agentColor } from '../../lib/agent-colors';
+import { extractTurns, stripPreview } from '../../lib/conversation-rail';
 import { TRANSCRIPT_HOLD } from '../../lib/transcript-find';
 
 /** `/btw <question>`, Claude Code's side question. */
@@ -884,6 +886,74 @@ export default function AssistantConversation({
         lastTop.current = node.scrollTop;
     }, []);
 
+    // Left-edge turn rail: extract turns only when items or busy change, then
+    // lightly patch the last turn's preview from the streaming draft if needed.
+    const transcriptWrapRef = useRef(null);
+    const [revealTurnId, setRevealTurnId] = useState('');
+    const pendingJumpRef = useRef('');
+    const baseTurns = useMemo(
+        () => extractTurns(assistant.items, { busy: assistant.busy }),
+        [assistant.items, assistant.busy],
+    );
+    const draftPreview = assistant.busy && assistant.draft.text
+        ? stripPreview(assistant.draft.text.slice(0, 420))
+        : '';
+    const turns = useMemo(() => {
+        if (!draftPreview || baseTurns.length === 0) return baseTurns;
+        const last = baseTurns[baseTurns.length - 1];
+        if (last.reply) return baseTurns;
+        const next = baseTurns.slice();
+        next[next.length - 1] = { ...last, reply: draftPreview };
+        return next;
+    }, [baseTurns, draftPreview]);
+
+    const scrollTurnIntoView = useCallback((turnId) => {
+        const scroller = scrollRef.current;
+        if (!scroller || !turnId) return false;
+        const escaped = typeof CSS !== 'undefined' && CSS.escape
+            ? CSS.escape(String(turnId))
+            : String(turnId).replace(/"/g, '\\"');
+        const target = scroller.querySelector(`[data-turn-id="${escaped}"]`);
+        if (!target) return false;
+        stickToBottom.current = false;
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+        // Off-screen rows coming out of content-visibility may shift once laid
+        // out; gently re-align if the jump landed far off target.
+        setTimeout(() => {
+            if (!target.isConnected) return;
+            const view = scroller.getBoundingClientRect();
+            const box = target.getBoundingClientRect();
+            if (Math.abs(box.top - (view.top + 20)) > 48) {
+                target.scrollIntoView({ behavior: 'auto', block: 'start' });
+            }
+        }, reduced ? 40 : 380);
+        return true;
+    }, []);
+
+    const jumpToTurn = useCallback((turn) => {
+        if (!turn?.id) return;
+        stickToBottom.current = false;
+        if (scrollTurnIntoView(turn.id)) {
+            pendingJumpRef.current = '';
+            return;
+        }
+        pendingJumpRef.current = turn.id;
+        setRevealTurnId(turn.id);
+    }, [scrollTurnIntoView]);
+
+    useLayoutEffect(() => {
+        if (!pendingJumpRef.current) return;
+        if (scrollTurnIntoView(pendingJumpRef.current)) {
+            pendingJumpRef.current = '';
+        }
+    }, [revealTurnId, assistant.items, scrollTurnIntoView]);
+
+    useEffect(() => {
+        setRevealTurnId('');
+        pendingJumpRef.current = '';
+    }, [assistant.conversationId]);
+
     const draftQuiet = useQuiet(assistant.draft.text);
 
     // `busy` too: the row under a turn arrives when it ends, not with an item.
@@ -1572,53 +1642,67 @@ export default function AssistantConversation({
                 on it in input.css. The controls inside opt back out
                 individually: dragging across a transcript should pick up the
                 reply, not the label on the button next to it. */}
-            <div
-                ref={scrollRef}
-                data-transcript=""
-                onScroll={onScroll}
-                onWheel={onWheel}
-                onKeyDown={onScrollKey}
-                className="assistant-prose flex-1 min-h-0 overflow-y-auto"
-            >
-                <div className="w-full max-w-3xl mx-auto px-3 py-3 flex flex-col gap-3">
-                    {assistant.failure && <Notice item={{ tone: 'error', text: assistant.failure }} />}
+            <div ref={transcriptWrapRef} className="relative flex-1 min-h-0 flex flex-col">
+                <div
+                    ref={scrollRef}
+                    data-transcript=""
+                    onScroll={onScroll}
+                    onWheel={onWheel}
+                    onKeyDown={onScrollKey}
+                    className="assistant-prose flex-1 min-h-0 overflow-y-auto"
+                >
+                    <div className="w-full max-w-3xl mx-auto px-3 py-3 flex flex-col gap-3">
+                        {assistant.failure && <Notice item={{ tone: 'error', text: assistant.failure }} />}
 
-                    <Transcript
-                        key={assistant.conversationId || 'new'}
-                        items={assistant.items}
-                        busy={assistant.busy}
-                        conversationId={assistant.conversationId}
-                        onRespond={assistant.respond}
-                        onAnswer={assistant.answer}
-                        onRevert={assistant.revertTurn}
-                        onBranch={onOpenConversation && !assistant.subagent ? branchFrom : null}
-                        onOpenConversation={onOpenConversation}
-                        onLayout={keepAtBottom}
-                        groupTools={settings ? settings.groupToolCalls !== false : true}
-                    />
+                        <Transcript
+                            key={assistant.conversationId || 'new'}
+                            items={assistant.items}
+                            busy={assistant.busy}
+                            conversationId={assistant.conversationId}
+                            onRespond={assistant.respond}
+                            onAnswer={assistant.answer}
+                            onRevert={assistant.revertTurn}
+                            onBranch={onOpenConversation && !assistant.subagent ? branchFrom : null}
+                            onOpenConversation={onOpenConversation}
+                            onLayout={keepAtBottom}
+                            groupTools={settings ? settings.groupToolCalls !== false : true}
+                            revealTurnId={revealTurnId}
+                        />
 
-                    {/* The turn in progress. Replaced by a finished block the
-                        moment the model closes it, so both are never shown. The
-                        thinking stays above the words as they stream, where the
-                        finished block draws it, rather than vanishing when they
-                        start and coming back when they end. */}
-                    {assistant.busy && assistant.draft.thinking.trim() && (
-                        <Thought item={{ text: '', thinking: assistant.draft.thinking }} live />
-                    )}
-                    {assistant.draft.text && (
-                        <StreamingText text={assistant.draft.text} onReveal={keepAtBottom} active={active} />
-                    )}
+                        {/* The turn in progress. Replaced by a finished block the
+                            moment the model closes it, so both are never shown. The
+                            thinking stays above the words as they stream, where the
+                            finished block draws it, rather than vanishing when they
+                            start and coming back when they end. */}
+                        {assistant.busy && assistant.draft.thinking.trim() && (
+                            <Thought item={{ text: '', thinking: assistant.draft.thinking }} live />
+                        )}
+                        {assistant.draft.text && (
+                            <StreamingText text={assistant.draft.text} onReveal={keepAtBottom} active={active} />
+                        )}
 
-                    {/* Not while a question is standing: the turn is still open, so
-                        `busy` is true, but nothing is happening and the thing to
-                        look at is the card below. Not while words are arriving
-                        either, since they say it well enough, but back as soon as
-                        they stop and the turn has not. */}
-                    {assistant.busy && (!assistant.draft.text || draftQuiet)
-                        && asking.length === 0 && questions.length === 0 && (
-                        <WorkingIndicator items={assistant.items} draft={assistant.draft} />
-                    )}
+                        {/* Not while a question is standing: the turn is still open, so
+                            `busy` is true, but nothing is happening and the thing to
+                            look at is the card below. Not while words are arriving
+                            either, since they say it well enough, but back as soon as
+                            they stop and the turn has not. */}
+                        {assistant.busy && (!assistant.draft.text || draftQuiet)
+                            && asking.length === 0 && questions.length === 0 && (
+                            <WorkingIndicator items={assistant.items} draft={assistant.draft} />
+                        )}
+                    </div>
                 </div>
+
+                {!home && turns.length > 0 && (
+                    <ConversationRail
+                        turns={turns}
+                        conversationId={assistant.conversationId}
+                        scrollRef={scrollRef}
+                        containerRef={transcriptWrapRef}
+                        onJump={jumpToTurn}
+                        active={active}
+                    />
+                )}
             </div>
 
             {/* The questions, pinned.

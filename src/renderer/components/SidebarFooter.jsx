@@ -65,7 +65,7 @@ function checkLine(t, status, message) {
  * The usage button in the sidebar footer: opens the Usage page in the main
  * area, where the footer then turns into the way back.
  */
-function SidebarUsageButton({ agentId, onOpen }) {
+function SidebarUsageButton({ agentId, onOpen, tooltipPlacement = 'top' }) {
     const t = useT();
     const settings = useAgentSettings(agentId);
 
@@ -73,7 +73,7 @@ function SidebarUsageButton({ agentId, onOpen }) {
     if (settings && settings.enabled === false) return null;
 
     return (
-        <Tooltip label={t('statusBar.usageHint')} placement="top">
+        <Tooltip label={t('statusBar.usageHint')} placement={tooltipPlacement}>
             <button
                 type="button"
                 aria-label={t('statusBar.usageLabel')}
@@ -91,7 +91,7 @@ function SidebarUsageButton({ agentId, onOpen }) {
  * title bar bell. Shows an up-arrow-in-circle inside a subtle circular button
  * and opens an upward popover to check, download, or restart to install.
  */
-function SidebarUpdateButton() {
+function SidebarUpdateButton({ tooltipPlacement = 'top', popoverSide = 'top' }) {
     const t = useT();
     const [open, setOpen] = useState(false);
     const [checkBusy, setCheckBusy] = useState(false);
@@ -154,11 +154,18 @@ function SidebarUpdateButton() {
     useLayoutEffect(() => {
         if (!open || !btnRef.current) return;
         const rect = btnRef.current.getBoundingClientRect();
+        if (popoverSide === 'right') {
+            setPos({
+                bottom: Math.max(EDGE, window.innerHeight - rect.bottom),
+                left: Math.max(EDGE, Math.min(rect.right + 8, window.innerWidth - PANEL_WIDTH - EDGE)),
+            });
+            return;
+        }
         setPos({
             bottom: window.innerHeight - rect.top + 8,
             left: Math.max(EDGE, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - EDGE)),
         });
-    }, [open]);
+    }, [open, popoverSide]);
 
     useEffect(() => {
         if (!open) return;
@@ -196,7 +203,7 @@ function SidebarUpdateButton() {
 
     return (
         <>
-            <Tooltip label={summary || t('settings.about.updates')} placement="top" enabled={!open}>
+            <Tooltip label={summary || t('settings.about.updates')} placement={tooltipPlacement} enabled={!open}>
                 <button
                     ref={btnRef}
                     type="button"
@@ -353,9 +360,62 @@ function SidebarUpdateButton() {
  * button, the way T3 Code's sidebar does for its Issues and Pull requests:
  * the page has taken the main area, so the way out sits where you came in.
  */
-function SidebarFooter({ activeNav, onNavChange, onNavBack, activeAgent }) {
+function SidebarFooter({ activeNav, onNavChange, onNavBack, activeAgent, vertical = false }) {
     const t = useT();
     const settingsActive = activeNav === 'settings';
+    const tooltipPlacement = vertical ? 'right' : 'top';
+    const popoverSide = vertical ? 'right' : 'top';
+
+    if (vertical) {
+        if (activeNav === 'usage') {
+            return (
+                <div className="shrink-0 flex flex-col items-center gap-1 pt-2 pb-1">
+                    <Tooltip label={t('usage.back')} placement="right">
+                        <button
+                            type="button"
+                            aria-label={t('usage.back')}
+                            onClick={() => onNavBack?.()}
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${FOCUS} ${IDLE}`}
+                        >
+                            <ArrowLeft01Icon size={17} strokeWidth={1.9} />
+                        </button>
+                    </Tooltip>
+
+                    <SidebarUpdateButton tooltipPlacement={tooltipPlacement} popoverSide={popoverSide} />
+                </div>
+            );
+        }
+
+        return (
+            <div className="shrink-0 flex flex-col items-center gap-1 pt-2 pb-1">
+                <Tooltip label={t('nav.settings')} placement="right">
+                    <button
+                        type="button"
+                        aria-label={t('nav.settings')}
+                        aria-current={settingsActive ? 'page' : undefined}
+                        onClick={() => onNavChange('settings')}
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${FOCUS} ${
+                            settingsActive ? ACTIVE : IDLE
+                        }`}
+                    >
+                        <Settings01Icon
+                            size={17}
+                            strokeWidth={1.75}
+                            className={settingsActive ? 'agent-accent' : undefined}
+                        />
+                    </button>
+                </Tooltip>
+
+                <SidebarUsageButton
+                    agentId={activeAgent?.id}
+                    onOpen={() => onNavChange('usage')}
+                    tooltipPlacement={tooltipPlacement}
+                />
+
+                <SidebarUpdateButton tooltipPlacement={tooltipPlacement} popoverSide={popoverSide} />
+            </div>
+        );
+    }
 
     if (activeNav === 'usage') {
         return (

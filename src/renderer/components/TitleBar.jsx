@@ -1,7 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
+    ArrowLeft02Icon,
     ArrowRight01Icon,
+    ArrowRight02Icon,
     Cancel01Icon,
     CancelCircleIcon,
     Copy01Icon,
@@ -40,7 +42,7 @@ function useRippleEffect() {
     useEffect(() => {
         const createRipple = (event) => {
             const target = event.target.closest('button, .nav-item, .host-card, .folder-card, .btn-primary, .btn-secondary, .btn-icon');
-            if (!target || target.closest('.tab-item')) return;
+            if (!target || target.closest('.tab-item, .no-ripple')) return;
 
             const rect = target.getBoundingClientRect();
             const size = Math.max(rect.width, rect.height);
@@ -71,6 +73,49 @@ function useRippleEffect() {
         document.addEventListener('mousedown', createRipple);
         return () => document.removeEventListener('mousedown', createRipple);
     }, []);
+}
+
+/**
+ * Back and Forward buttons in the top-left corner, beside the sidebar toggle,
+ * to move across previously visited pages and tabs.
+ */
+function HistoryButtons({ canBack, canForward, onBack, onForward }) {
+    const t = useT();
+    const backHint = IS_MAC ? '⌥←' : 'Alt+Left';
+    const forwardHint = IS_MAC ? '⌥→' : 'Alt+Right';
+
+    return (
+        <div className="flex items-center gap-0.5 shrink-0 -ml-1.5 app-no-drag">
+            <Tooltip label={t('titleBar.back')} hint={backHint}>
+                <button
+                    type="button"
+                    aria-label={t('titleBar.back')}
+                    disabled={!canBack}
+                    onClick={onBack}
+                    className="w-8 h-8 flex items-center justify-center rounded-xl transition-colors
+                        text-gray-500 dark:text-gray-400
+                        hover:bg-gray-200 dark:hover:bg-neutral-800 hover:text-gray-900 dark:hover:text-white
+                        disabled:opacity-30 disabled:pointer-events-none"
+                >
+                    <ArrowLeft02Icon size={16} strokeWidth={1.75} />
+                </button>
+            </Tooltip>
+            <Tooltip label={t('titleBar.forward')} hint={forwardHint}>
+                <button
+                    type="button"
+                    aria-label={t('titleBar.forward')}
+                    disabled={!canForward}
+                    onClick={onForward}
+                    className="w-8 h-8 flex items-center justify-center rounded-xl transition-colors
+                        text-gray-500 dark:text-gray-400
+                        hover:bg-gray-200 dark:hover:bg-neutral-800 hover:text-gray-900 dark:hover:text-white
+                        disabled:opacity-30 disabled:pointer-events-none"
+                >
+                    <ArrowRight02Icon size={16} strokeWidth={1.75} />
+                </button>
+            </Tooltip>
+        </div>
+    );
 }
 
 /**
@@ -690,6 +735,11 @@ function TitleBar({
     /** Whether the sidebar is on screen, and the way to change that. */
     sidebarOpen = true,
     onToggleSidebar,
+    /** Screen navigation history: back and forward in the top-left corner. */
+    canGoBack = false,
+    canGoForward = false,
+    onGoBack,
+    onGoForward,
     /** The project panel on the right (to-do list and Git changes), and its toggle. */
     projectPanelOpen = false,
     onToggleProjectPanel,
@@ -1115,6 +1165,15 @@ function TitleBar({
                 />
 
                 {onToggleSidebar && <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />}
+
+                {(onGoBack || onGoForward) && (
+                    <HistoryButtons
+                        canBack={canGoBack}
+                        canForward={canGoForward}
+                        onBack={onGoBack}
+                        onForward={onGoForward}
+                    />
+                )}
 
                 {/* Home Tab - Fixed width */}
                 {homeTab && (

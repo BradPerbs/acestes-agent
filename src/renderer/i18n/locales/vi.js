@@ -115,6 +115,8 @@ export default {
     /* ---- Title bar ---- */
     'titleBar.hideSidebar': 'Ẩn thanh bên',
     'titleBar.showSidebar': 'Hiện thanh bên',
+    'titleBar.back': 'Quay lại',
+    'titleBar.forward': 'Tiếp theo',
     'sidebar.resize': 'Đổi kích thước thanh bên',
     'titleBar.reload': 'Tải lại',
     'titleBar.devTools': 'Công cụ nhà phát triển',
@@ -1178,4 +1180,9 @@ export default {
     'assistant.findRegex': 'Dùng biểu thức chính quy',
     'assistant.findPrevious': 'Kết quả trước',
     'assistant.findNext': 'Kết quả tiếp theo',
+    'assistant.turnRail': 'Dòng thời gian hội thoại',
+    'assistant.railTurn': 'Lượt {index}',
+    'assistant.railBookmark': 'Đánh dấu lượt này',
+    'assistant.railUnbookmark': 'Bỏ đánh dấu',
+    'assistant.railTools_other': '{count} lệnh gọi công cụ',
 };

@@ -31,6 +31,16 @@ import { useTerminalSettings } from './hooks/useTerminalSettings';
 import { useKeychain } from './hooks/useKeychain';
 import { useT } from './i18n';
 import { APP_GUTTER } from './lib/layout';
+import { IS_MAC } from './lib/platform';
+import {
+    canStepNav,
+    createNavHistory,
+    navEntryKey,
+    pruneNavHistory,
+    pushNavHistory,
+    replaceNavHistory,
+    stepNavHistory,
+} from './lib/nav-history';
 import StatusBar from './components/StatusBar';
 import { hostOs } from './lib/os-icons';
 import { tagCounts } from './lib/tags';
@@ -480,6 +490,9 @@ function App() {
     // effect gets to read it.
     const savedSessionRef = useRef(undefined);
     if (savedSessionRef.current === undefined) savedSessionRef.current = readSavedSession();
+    // Set when startup session restore activates a saved tab, replacing the
+    // initial history entry rather than leaving a phantom Home behind it.
+    const navReplaceNextRef = useRef(false);
 
     // Load data on mount
     useEffect(() => {
@@ -539,6 +552,7 @@ function App() {
 
         setTabs(prev => [...prev, ...restored.filter(t => !prev.some(p => p.id === t.id))]);
         if (restored.some(t => t.id === saved.activeTabId)) {
+            navReplaceNextRef.current = true;
             setActiveTabId(saved.activeTabId);
         }
     }, [hosts]);
@@ -2014,6 +2028,130 @@ function App() {
     }, [assistantShown, handleNewTab, handleNewConversation, toggleSidebar]);
 
     /**
+     * Back / Forward screen history for the top-left arrows in the title bar.
+     *
+     * Tracks Home pages (including Hosts folders) as well as conversation,
+     * terminal and launcher tabs. Closed non-conversation tabs are skipped so
+     * Back and Forward never land on a dead screen; closed conversations can
+     * still be revisited unless deleted.
+     */
+    const activeTabForNav = tabs.find(tab => tab.id === activeTabId);
+    const activeConversationIdForNav = activeTabForNav?.type === 'conversation'
+        ? (activeTabForNav.conversationId || '')
+        : '';
+    const [navHistory, setNavHistory] = useState(() => createNavHistory({
+        tabId: activeTabId,
+        nav: activeNav,
+        folderId: currentFolderId,
+        conversationId: activeConversationIdForNav,
+    }));
+    const navHistoryRef = useRef(navHistory);
+    navHistoryRef.current = navHistory;
+    // Set while applying a Back / Forward jump so the watcher below does not
+    // treat that transition as a new visit and wipe the forward stack.
+    const navSteppingRef = useRef(false);
+
+    useEffect(() => {
+        const entry = {
+            tabId: activeTabId,
+            nav: activeNav,
+            folderId: activeNav === 'hosts' ? currentFolderId : '',
+            conversationId: activeConversationIdForNav,
+        };
+        if (navSteppingRef.current) {
+            navSteppingRef.current = false;
+            setNavHistory(current => {
+                const top = current.entries[current.index];
+                if (top && navEntryKey(top) === navEntryKey(entry)) {
+                    return replaceNavHistory(current, entry);
+                }
+                return current;
+            });
+            return;
+        }
+        if (navReplaceNextRef.current) {
+            navReplaceNextRef.current = false;
+            setNavHistory(current => replaceNavHistory(current, entry));
+            return;
+        }
+        setNavHistory(current => pushNavHistory(current, entry));
+    }, [activeTabId, activeNav, currentFolderId, activeConversationIdForNav]);
+
+    const canVisitNavEntry = useCallback((entry) => {
+        if (!entry) return false;
+        if (entry.tabId === 'home') {
+            if (!assistantShown && (entry.nav === 'home' || entry.nav === 'conversations')) return false;
+            if (entry.nav === 'hosts' && entry.folderId && !folders.some(folder => folder.id === entry.folderId)) {
+                return false;
+            }
+            return true;
+        }
+        if (tabs.some(tab => tab.id === entry.tabId)) return true;
+        if (entry.conversationId && assistantShown) return true;
+        return false;
+    }, [assistantShown, folders, tabs]);
+
+    const canGoBack = useMemo(
+        () => canStepNav(navHistory, -1, canVisitNavEntry),
+        [navHistory, canVisitNavEntry],
+    );
+    const canGoForward = useMemo(
+        () => canStepNav(navHistory, 1, canVisitNavEntry),
+        [navHistory, canVisitNavEntry],
+    );
+
+    const stepNavigation = useCallback((direction) => {
+        const { state: nextState, entry } = stepNavHistory(navHistoryRef.current, direction, canVisitNavEntry);
+        if (!entry) return;
+        navSteppingRef.current = true;
+        navHistoryRef.current = nextState;
+        setNavHistory(nextState);
+
+        if (entry.tabId === 'home') {
+            setActiveTabId('home');
+            setActiveNav(entry.nav || 'home');
+            if (entry.nav === 'hosts') setCurrentFolderId(entry.folderId || '');
+            return;
+        }
+        if (tabsRef.current.some(tab => tab.id === entry.tabId)) {
+            setActiveTabId(entry.tabId);
+            return;
+        }
+        if (entry.conversationId) {
+            handleOpenConversation(entry.conversationId);
+        }
+    }, [canVisitNavEntry, handleOpenConversation]);
+
+    const handleGoBack = useCallback(() => stepNavigation(-1), [stepNavigation]);
+    const handleGoForward = useCallback(() => stepNavigation(1), [stepNavigation]);
+
+    // Alt+Left / Alt+Right (outside terminals, and outside text fields on Mac
+    // where Option+Arrow moves by word) and mouse Back / Forward side buttons.
+    useEffect(() => {
+        const onKeyDown = (event) => {
+            if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            const active = tabsRef.current.find(tab => tab.id === activeTabIdRef.current);
+            if (active?.type === 'terminal') return;
+            if (IS_MAC && document.activeElement?.matches?.('input, textarea, [contenteditable="true"]')) return;
+            event.preventDefault();
+            event.stopPropagation();
+            stepNavigation(event.key === 'ArrowLeft' ? -1 : 1);
+        };
+        const onMouseUp = (event) => {
+            if (event.button !== 3 && event.button !== 4) return;
+            event.preventDefault();
+            stepNavigation(event.button === 3 ? -1 : 1);
+        };
+        document.addEventListener('keydown', onKeyDown, true);
+        window.addEventListener('mouseup', onMouseUp);
+        return () => {
+            document.removeEventListener('keydown', onKeyDown, true);
+            window.removeEventListener('mouseup', onMouseUp);
+        };
+    }, [stepNavigation]);
+
+    /**
      * The agent switched off in Settings takes its tabs with it, and the
      * Conversations page gives way to Hosts. Nothing is parked or closed:
      * switching it back on reads the same ids back from the last launch's
@@ -2040,6 +2178,7 @@ function App() {
             confirmLabel: t('common.delete'),
             onConfirm: async () => {
                 setConfirming(null);
+                setNavHistory(current => pruneNavHistory(current, entry => entry.conversationId !== conversationId));
                 await removeConversation(conversationId);
                 refreshConversations();
             },
@@ -2325,6 +2464,10 @@ function App() {
                     onNewSession={handleNewTab}
                     sidebarOpen={!sidebarCollapsed}
                     onToggleSidebar={toggleSidebar}
+                    canGoBack={canGoBack}
+                    canGoForward={canGoForward}
+                    onGoBack={handleGoBack}
+                    onGoForward={handleGoForward}
                     projectPanelOpen={projectPanelOpen}
                     onToggleProjectPanel={toggleProjectPanel}
                 />
@@ -2340,10 +2483,8 @@ function App() {
                     onDeleteAgent={handleDeleteAgent}
                     onNewConversationWith={handleNewConversationWith}
                     // A conversation in front lights the list it is in; any
-                    // inventory page lights the one entry for all of them.
-                    activeNav={activeTab?.type === 'conversation'
-                        ? 'conversations'
-                        : (INVENTORY_PAGES.includes(activeNav) ? 'inventory' : activeNav)}
+                    // inventory page lights its own icon in the left rail.
+                    activeNav={activeTab?.type === 'conversation' ? 'conversations' : activeNav}
                     onNavChange={handleNavChange}
                     onNavBack={handleNavBack}
                     conversationList={sidebarConversations}

@@ -3,16 +3,27 @@ import { gsap } from 'gsap';
 import {
     ArrowDown01Icon,
     ArrowRight01Icon,
+    BrainIcon,
     BubbleChatAddIcon,
+    Calendar03Icon,
     Cancel01Icon,
     Delete02Icon,
+    File01Icon,
+    FilterHorizontalIcon,
+    FlashIcon,
+    Key01Icon,
+    Layers01Icon,
+    MoreHorizontalIcon,
+    PencilEdit02Icon,
     PinIcon,
     PinOffIcon,
-    Layers01Icon,
-    PencilEdit02Icon,
+    PlugSocketIcon,
     PlusSignIcon,
+    Route02Icon,
+    ScrollIcon,
     Search01Icon,
-    UnfoldMoreIcon,
+    ServerStack03Icon,
+    TimelineIcon,
 } from 'hugeicons-react';
 import { setSidebar, slideSidebar } from '../lib/panelMotion';
 import { APP_GUTTER, SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../lib/layout';
@@ -24,28 +35,30 @@ import PanelMenu from './assistant/PanelMenu';
 import { Ring, WaitingMark } from './assistant/WorkingIndicator';
 import SidebarFooter from './SidebarFooter';
 import MarqueeText from './ui/MarqueeText';
+import Tooltip from './ui/Tooltip';
 import { useT } from '../i18n';
 
 /** No chat waiting to be looked at: one set, so a list with none is not a new prop each render. */
 const NONE_FINISHED = new Set();
 
 /**
- * The column down the left: which agent, and the agent's own things.
+ * The two-column sidebar down the left of the shell:
  *
- * The agent is the thing the app is about, so it is the first thing in the
- * column and everything under it is that agent's: the inventory it works
- * from, its settings, and its conversations, newest first, with the one on
- * screen lit. Changing the agent changes all of it.
+ * - A narrow icon rail on the far left holding the active agent selector,
+ *   direct links into the agent's inventory (with a More menu for the rest),
+ *   and the app-level controls (Settings, Usage, Updates) anchored at the foot.
+ * - The resizable conversations column beside it, showing the active agent's
+ *   name, quick search, New conversation, and pinned/recent/older chats.
  */
 
 /**
- * The column has no background, cards or borders of its own. It stands on the
+ * The sidebar has no card or solid background of its own. It stands on the
  * window's ground (`.app-ground` in input.css), and everything in it is a
  * translucent fill on that ground: a whisper on hover, a little more for the
- * one you are on. In dark mode the fills are the ramp's control step, so they
+ * active item. In dark mode the fills are the ramp's control step, so they
  * keep the theme's hue rather than going grey.
  */
-const ACTIVE = 'bg-gray-900/[0.06] dark:bg-surface-control/80 text-gray-900 dark:text-white';
+const ACTIVE = 'bg-gray-900/[0.07] dark:bg-surface-control/85 text-gray-900 dark:text-white';
 const HOVER = 'hover:bg-gray-900/[0.04] dark:hover:bg-surface-control/50';
 const IDLE = `text-gray-600 dark:text-gray-400 ${HOVER} hover:text-gray-900 dark:hover:text-gray-200`;
 
@@ -61,11 +74,36 @@ const NO_LIST = { recent: [], older: [], olderCount: 0, olderOpen: false, hasMor
  */
 const LIST_FADE = 72;
 
-/** The width the column was last dragged to, kept across launches. */
+/** The width the sidebar was last dragged to, kept across launches. */
 const WIDTH_KEY = 'sidebar.width';
 
 /** How far one arrow key moves the column's edge. */
 const WIDTH_STEP = 16;
+
+/** Primary inventory icons shown above the rail divider. */
+const PRIMARY_INVENTORY = [
+    { page: 'overview', labelKey: 'nav.overview', Icon: Layers01Icon },
+    { page: 'hosts', labelKey: 'nav.hosts', Icon: ServerStack03Icon },
+    { page: 'jobs', labelKey: 'nav.jobs', Icon: Calendar03Icon },
+    { page: 'mcp', labelKey: 'nav.mcp', Icon: PlugSocketIcon },
+];
+
+/** Inventory pages tucked into the rail's More popover. */
+const MORE_INVENTORY = [
+    { page: 'keychain', labelKey: 'nav.keychain', Icon: Key01Icon },
+    { page: 'snippets', labelKey: 'nav.snippets', Icon: FlashIcon },
+    { page: 'proxies', labelKey: 'nav.proxies', Icon: Route02Icon },
+    { page: 'runs', labelKey: 'nav.runs', Icon: TimelineIcon },
+    { page: 'logs', labelKey: 'nav.logs', Icon: ScrollIcon },
+];
+
+const MORE_INVENTORY_SET = new Set(MORE_INVENTORY.map((item) => item.page));
+
+/** Secondary inventory icons shown below the rail divider. */
+const SECONDARY_INVENTORY = [
+    { page: 'memory', labelKey: 'nav.memory', Icon: BrainIcon },
+    { page: 'files', labelKey: 'nav.files', Icon: File01Icon },
+];
 
 const clampWidth = (width) => Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)));
 
@@ -79,35 +117,24 @@ function storedWidth() {
 }
 
 /**
- * The column's right edge, which can be dragged to make it wider or narrower.
+ * The sidebar's right edge, which can be dragged to make it wider or narrower.
  *
- * It sits in the gutter between the column and the content panel, so it takes
+ * It sits in the gutter between the sidebar and the content panel, so it takes
  * no room from either, and draws the same grip the split panes do: nothing
  * until the pointer finds it, then a short bar. Double-click, or Enter, puts
  * the column back to its default width; the arrow keys move it a step.
- *
- * The drag writes the width straight onto the column through GSAP, which owns
- * it (see `lib/panelMotion`), and tells React only where it ended, so the
- * column follows the pointer without the list re-rendering on every move.
- *
- * Rendered as a zero-width item after the column in the shell's row, with the
- * handle hung back over the gutter: inside the column it would be clipped by
- * the column's own overflow, which is what hides its contents as it shuts.
  */
 function SidebarEdge({ navRef, width, onWidth }) {
     const t = useT();
     const drag = useRef(null);
     const [dragging, setDragging] = useState(false);
 
-    // A drag cut short by the column shutting must not leave the whole window
-    // with a resize cursor and no text selection.
     useEffect(() => () => document.body.classList.remove('pane-resizing-x'), []);
 
     const handlePointerDown = (event) => {
         const node = navRef.current;
         if (event.button !== 0 || !node) return;
 
-        // Mid-slide, the slide gives way to the hand.
         gsap.killTweensOf(node);
         setSidebar(node, true, width);
 
@@ -191,27 +218,26 @@ function SidebarEdge({ navRef, width, onWidth }) {
     );
 }
 
-function NavItem({ label, icon, active, onClick }) {
+/** One icon-only button in the left rail, with a tooltip to its right. */
+function RailButton({ label, icon, active, onClick }) {
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            aria-current={active ? 'page' : undefined}
-            // Inset 12px like every row in the column, so the icons, the
-            // heading and the chat titles all start on one line.
-            className={`nav-item group/nav w-full flex items-center gap-2.5 h-8 px-3 rounded-lg text-left
-                text-[13px] font-medium transition-colors ${FOCUS} ${active ? ACTIVE : IDLE}`}
-        >
-            {/* The page you are on has its icon in the agent's colour: the
-                one touch of it below the helmet. */}
-            <span className={`shrink-0 flex transition-colors
-                ${active
-                    ? 'agent-accent'
-                    : 'text-gray-400 dark:text-neutral-500 group-hover/nav:text-gray-700 dark:group-hover/nav:text-gray-300'}`}>
-                {icon}
-            </span>
-            <span className="truncate">{label}</span>
-        </button>
+        <Tooltip label={label} placement="right">
+            <button
+                type="button"
+                aria-label={label}
+                aria-current={active ? 'page' : undefined}
+                onClick={onClick}
+                className={`nav-item group/rail w-9 h-9 rounded-xl flex items-center justify-center
+                    transition-colors ${FOCUS} ${active ? ACTIVE : IDLE}`}
+            >
+                <span className={`shrink-0 flex transition-colors
+                    ${active
+                        ? 'agent-accent'
+                        : 'text-gray-500 dark:text-neutral-400 group-hover/rail:text-gray-900 dark:group-hover/rail:text-white'}`}>
+                    {icon}
+                </span>
+            </button>
+        </Tooltip>
     );
 }
 
@@ -223,28 +249,18 @@ const EASE_OUT = cubicBezier(0, 0, 0.58, 1);
 const PILL_START = 28;
 
 /**
- * The conversations heading, which is also the quick search.
- *
- * Two faces in one row, both always mounted, so the change between them is
- * a movement rather than a swap. Open, the magnifier button itself grows:
- * the pill starts exactly over it, the same 28px circle, and widens across
- * the row to the left while the heading text slides out under it and the
- * plus fades. The magnifier never moves, which is what makes the pill read
- * as the button having opened rather than a box having appeared. The text
- * and the cross come in a beat later, once there is room for them. Close
- * runs it backwards.
- *
- * Borderless and soft, like everything else in the column: the sidebar's
- * controls are translucent fills on the column's own ground, and a bordered
- * white box would be the one thing in it drawn in another hand.
+ * The top row of the conversations column: the active agent's name (which also
+ * opens the agent switcher), a button to open the full conversations page, and
+ * the quick search trigger that grows into a search pill across the row.
  */
-function ConversationsHeading({
-    active,
+function ConversationsHeader({
+    agentName,
+    agentSections,
+    allActive,
     open,
     onOpen,
     onClose,
     onOpenPage,
-    onNew,
     query,
     onQuery,
     onSubmit,
@@ -252,8 +268,8 @@ function ConversationsHeading({
     const t = useT();
     const rowRef = useRef(null);
     const titleRef = useRef(null);
+    const filterRef = useRef(null);
     const magnifierRef = useRef(null);
-    const plusRef = useRef(null);
     const pillRef = useRef(null);
     const insideRef = useRef(null);
     const inputRef = useRef(null);
@@ -265,33 +281,31 @@ function ConversationsHeading({
         const pill = pillRef.current;
         if (!row || !pill) return;
 
-        // The first paint lays the faces out for the state they are in,
-        // without playing anything.
+        const magnifierLeft = () => (magnifierRef.current
+            ? magnifierRef.current.getBoundingClientRect().left - row.getBoundingClientRect().left
+            : 0);
+
         if (shown.current === open && !timeline.current) {
             gsap.set(pill, open
                 ? { visibility: 'visible', left: 0, width: '100%' }
-                : { visibility: 'hidden', left: magnifierRef.current?.offsetLeft || 0, width: PILL_START });
+                : { visibility: 'hidden', left: magnifierLeft(), width: PILL_START });
             gsap.set(insideRef.current, { opacity: open ? 1 : 0 });
-            gsap.set([titleRef.current, plusRef.current, magnifierRef.current], { opacity: open ? 0 : 1, x: 0 });
+            gsap.set([titleRef.current, filterRef.current, magnifierRef.current], { opacity: open ? 0 : 1, x: 0 });
             return;
         }
         shown.current = open;
 
         timeline.current?.kill();
-        const from = magnifierRef.current?.offsetLeft || 0;
+        const from = magnifierLeft();
         const full = row.clientWidth;
         const tl = gsap.timeline({ defaults: { overwrite: 'auto' } });
         timeline.current = tl;
 
         if (open) {
-            // The pill's own magnifier lands on the button's the same frame
-            // the pill appears, so the button is hidden outright rather than
-            // faded: two magnifiers a hair apart is the one thing this must
-            // never show.
             tl.set(pill, { visibility: 'visible' }, 0);
             tl.set(magnifierRef.current, { opacity: 0 }, 0);
             tl.to(titleRef.current, { opacity: 0, x: -8, duration: seconds(110), ease: EASE_OUT }, 0);
-            tl.to(plusRef.current, { opacity: 0, scale: 0.6, duration: seconds(100), ease: EASE_OUT }, 0);
+            tl.to(filterRef.current, { opacity: 0, scale: 0.6, duration: seconds(100), ease: EASE_OUT }, 0);
             tl.fromTo(pill,
                 { left: from, width: PILL_START },
                 { left: 0, width: full, duration: seconds(240), ease: EASE_SOFT }, 0);
@@ -299,13 +313,11 @@ function ConversationsHeading({
                 { opacity: 0, x: 6 },
                 { opacity: 1, x: 0, duration: seconds(140), ease: EASE_OUT }, 0.07);
             tl.call(() => inputRef.current?.focus({ preventScroll: true }), null, 0.05);
-            // Grown, it is as wide as the row rather than as wide as the row
-            // was, so it follows the column's edge being dragged while open.
             tl.set(pill, { width: '100%' });
         } else {
             tl.to(insideRef.current, { opacity: 0, x: 6, duration: seconds(80), ease: EASE_OUT }, 0);
             tl.to(pill, { left: from, width: PILL_START, duration: seconds(200), ease: EASE_SOFT }, 0.02);
-            tl.to(plusRef.current, { opacity: 1, scale: 1, duration: seconds(140), ease: EASE_SOFT }, 0.08);
+            tl.to(filterRef.current, { opacity: 1, scale: 1, duration: seconds(140), ease: EASE_SOFT }, 0.08);
             tl.to(titleRef.current, { opacity: 1, x: 0, duration: seconds(160), ease: EASE_SOFT }, 0.06);
             tl.set(magnifierRef.current, { opacity: 1 });
             tl.set(pill, { visibility: 'hidden' });
@@ -320,68 +332,74 @@ function ConversationsHeading({
     }, [open]);
 
     return (
-        <div ref={rowRef} className="relative mt-4 mx-1.5 h-9">
-            {/* The heading face. Inert while the search is open, since it is
-                still there under the pill. */}
-            <div className={`absolute inset-0 flex items-center ${open ? 'pointer-events-none' : ''}`}>
-                <button
-                    ref={titleRef}
-                    type="button"
-                    tabIndex={open ? -1 : 0}
-                    onClick={onOpenPage}
-                    // Said in the column's own voice rather than as a label
-                    // stamped over it; the chevron on hover is what says the
-                    // heading goes somewhere.
-                    className={`group/title flex-1 min-w-0 flex items-center gap-1 pl-1.5 py-1.5 text-left
-                        text-[12px] font-medium transition-colors ${FOCUS} rounded-md
-                        ${active
-                            ? 'text-gray-900 dark:text-white'
-                            : 'text-gray-500 dark:text-neutral-500 hover:text-gray-900 dark:hover:text-gray-200'}`}
-                >
-                    <span className="truncate">{t('nav.conversations')}</span>
-                    <ArrowRight01Icon
-                        size={12}
-                        strokeWidth={2}
-                        className="shrink-0 transition-all duration-150 opacity-0 -translate-x-1
-                            group-hover/title:opacity-100 group-hover/title:translate-x-0
-                            group-focus-visible/title:opacity-100 group-focus-visible/title:translate-x-0"
+        <div ref={rowRef} className="relative mx-1 h-9 shrink-0">
+            <div className={`absolute inset-0 flex items-center gap-0.5 ${open ? 'pointer-events-none' : ''}`}>
+                <div ref={titleRef} className="flex-1 min-w-0">
+                    <PanelMenu
+                        portal
+                        menuClassName="w-64"
+                        sections={agentSections}
+                        trigger={({ open: menuOpen, toggle }) => (
+                            <button
+                                type="button"
+                                tabIndex={open ? -1 : 0}
+                                aria-haspopup="menu"
+                                aria-expanded={menuOpen}
+                                onClick={toggle}
+                                className={`group/heading max-w-full inline-flex items-center gap-1 px-1.5 h-8 rounded-lg
+                                    text-left transition-colors ${FOCUS} ${menuOpen ? ACTIVE : HOVER}`}
+                            >
+                                <span className="truncate text-[15px] leading-5 font-semibold tracking-[-0.015em]
+                                    text-gray-900 dark:text-white">
+                                    {agentName}
+                                </span>
+                                <ArrowDown01Icon
+                                    size={13}
+                                    strokeWidth={2}
+                                    className="shrink-0 transition-colors text-gray-400 dark:text-neutral-500
+                                        group-hover/heading:text-gray-700 dark:group-hover/heading:text-gray-300"
+                                />
+                            </button>
+                        )}
                     />
-                </button>
-                <button
-                    ref={magnifierRef}
-                    type="button"
-                    tabIndex={open ? -1 : 0}
-                    aria-label={t('conversations.quickSearch')}
-                    title={t('conversations.quickSearch')}
-                    onClick={onOpen}
-                    className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full transition-colors
-                        text-gray-500 dark:text-gray-400
-                        hover:bg-gray-900/[0.06] hover:text-gray-900
-                        dark:hover:bg-surface-control/80 dark:hover:text-white"
-                >
-                    <Search01Icon size={15} strokeWidth={2} />
-                </button>
-                <button
-                    ref={plusRef}
-                    type="button"
-                    tabIndex={open ? -1 : 0}
-                    aria-label={t('conversations.new')}
-                    title={t('conversations.new')}
-                    onClick={onNew}
-                    className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full transition-colors
-                        text-gray-500 dark:text-gray-400
-                        hover:bg-gray-900/[0.06] hover:text-gray-900
-                        dark:hover:bg-surface-control/80 dark:hover:text-white"
-                >
-                    <PlusSignIcon size={15} strokeWidth={2.5} />
-                </button>
+                </div>
+
+                <Tooltip label={t('nav.conversations')} placement="bottom" enabled={!open}>
+                    <button
+                        ref={filterRef}
+                        type="button"
+                        tabIndex={open ? -1 : 0}
+                        aria-label={t('nav.conversations')}
+                        aria-current={allActive ? 'page' : undefined}
+                        onClick={onOpenPage}
+                        className={`shrink-0 w-7 h-7 flex items-center justify-center rounded-full transition-colors ${FOCUS}
+                            ${allActive
+                                ? 'bg-gray-900/[0.08] dark:bg-surface-control text-gray-900 dark:text-white'
+                                : 'text-gray-500 dark:text-gray-400 hover:bg-gray-900/[0.06] hover:text-gray-900 dark:hover:bg-surface-control/80 dark:hover:text-white'}`}
+                    >
+                        <FilterHorizontalIcon size={15} strokeWidth={1.85} />
+                    </button>
+                </Tooltip>
+
+                <Tooltip label={t('conversations.quickSearch')} placement="bottom" enabled={!open}>
+                    <button
+                        ref={magnifierRef}
+                        type="button"
+                        tabIndex={open ? -1 : 0}
+                        aria-label={t('conversations.quickSearch')}
+                        onClick={onOpen}
+                        className={`shrink-0 w-7 h-7 flex items-center justify-center rounded-full transition-colors ${FOCUS}
+                            text-gray-500 dark:text-gray-400
+                            hover:bg-gray-900/[0.06] hover:text-gray-900
+                            dark:hover:bg-surface-control/80 dark:hover:text-white`}
+                    >
+                        <Search01Icon size={15} strokeWidth={2} />
+                    </button>
+                </Tooltip>
             </div>
 
-            {/* The search face: the pill, which is the magnifier grown. */}
             <div
                 ref={pillRef}
-                // The same fill as the magnifier's hover, which is what it
-                // grows out of, and translucent like the rest of the column.
                 className="absolute top-1/2 -translate-y-1/2 h-7 rounded-full overflow-hidden
                     bg-gray-900/[0.06] dark:bg-surface-control/80
                     focus-within:bg-gray-900/[0.05] dark:focus-within:bg-surface-control/60
@@ -433,7 +451,7 @@ function ConversationsHeading({
     );
 }
 
-/** One chat in the list: its title, whether it is waiting on you, working or done, and a bin on hover. */
+/** One chat in the list: flush-left title, right-side status indicator, pin and delete on hover. */
 function ConversationRow({ conversation, active, finished, onOpen, onDelete, onPin, deleteLabel }) {
     const t = useT();
     const title = conversation.title || t('assistant.newConversation');
@@ -441,7 +459,6 @@ function ConversationRow({ conversation, active, finished, onOpen, onDelete, onP
     const [hovered, setHovered] = useState(false);
     const rowRef = useRef(null);
 
-    // A row drawn under a pointer that is already there gets no enter event.
     useEffect(() => {
         if (rowRef.current?.matches(':hover')) setHovered(true);
     }, []);
@@ -458,65 +475,53 @@ function ConversationRow({ conversation, active, finished, onOpen, onDelete, onP
             <button
                 type="button"
                 onClick={onOpen}
-                // The marquee shows the whole title; the tooltip is for
-                // whoever has asked for things on screen not to move.
                 title={prefersReducedMotion() ? title : undefined}
-                // The title has the row to itself until the actions are asked
-                // for: a pinned row keeps room for its pin, and hover or focus
-                // makes room for both. Held back all the time, the gap cut
-                // every title short for buttons that were not there.
-                // Lit the way the rows above it are, a fill on the ground
-                // rather than a white tile lifted off it.
-                className={`w-full flex items-center gap-2 pl-3 h-8 rounded-[10px] text-left text-[13px]
+                className={`w-full flex items-center gap-2 pl-2.5 h-8 rounded-[10px] text-left text-[13px]
                     transition-colors ${FOCUS}
-                    ${conversation.pinned ? 'pr-8' : 'pr-3'} group-hover/row:pr-14 group-focus-within/row:pr-14
+                    ${conversation.pinned ? 'pr-8' : 'pr-2.5'} group-hover/row:pr-14 group-focus-within/row:pr-14
                     ${active ? ACTIVE : IDLE}`}
             >
-                {/* Waiting on you, first: a question or an approval standing,
-                    parked ones included, which a turn held on a question is
-                    busy through as well. Working, said with the spinner the
-                    chat's own working line turns; done while you were
-                    elsewhere, a dot until it is opened. The way the tab strip
-                    says all three, and in one slot, so the title does not move
-                    when one becomes another. */}
+                <MarqueeText text={title} playing={hovered} />
+
+                {conversation.device && (
+                    <span
+                        title={t('assistant.runsOn', { device: conversation.device })}
+                        className="shrink-0 max-w-[5.5rem] truncate text-[11px] text-gray-400 dark:text-gray-500
+                            group-hover/row:hidden group-focus-within/row:hidden"
+                    >
+                        {conversation.device}
+                    </span>
+                )}
+
                 {conversation.waiting ? (
                     <span
                         aria-label={t('titleBar.waiting')}
                         title={t('titleBar.waiting')}
-                        className="shrink-0 w-3 h-3 flex items-center justify-center"
+                        className="shrink-0 w-3 h-3 flex items-center justify-center
+                            group-hover/row:hidden group-focus-within/row:hidden"
                     >
                         <WaitingMark />
                     </span>
                 ) : conversation.busy ? (
-                    <span aria-hidden="true" className="shrink-0 w-3 h-3 flex items-center justify-center">
+                    <span
+                        aria-hidden="true"
+                        className="shrink-0 w-3 h-3 flex items-center justify-center
+                            group-hover/row:hidden group-focus-within/row:hidden"
+                    >
                         <Ring />
                     </span>
                 ) : finished ? (
                     <span
                         aria-label={t('titleBar.finished')}
                         title={t('titleBar.finished')}
-                        className="shrink-0 w-3 h-3 flex items-center justify-center"
+                        className="shrink-0 w-3 h-3 flex items-center justify-center
+                            group-hover/row:hidden group-focus-within/row:hidden"
                     >
-                        <span className="w-1.5 h-1.5 rounded-full bg-gray-900 dark:bg-white" />
+                        <span className="w-2 h-2 rounded-full bg-blue-500 dark:bg-blue-400" />
                     </span>
                 ) : null}
-                <MarqueeText text={title} playing={hovered} />
-                {/* One that runs on another of the user's computers says which,
-                    quietly, and gives the room back to the actions on hover. */}
-                {conversation.device && (
-                    <span
-                        title={t('assistant.runsOn', { device: conversation.device })}
-                        className="shrink-0 max-w-[6rem] truncate text-[11px] text-gray-400 dark:text-gray-500 group-hover/row:hidden group-focus-within/row:hidden"
-                    >
-                        {conversation.device}
-                    </span>
-                )}
             </button>
 
-            {/* The pin of a pinned row is always shown, at the far right where
-                the actions live, and is the unpin button on hover: one glyph
-                in one place, rather than a marker in the row and a button
-                beside it. */}
             <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                 <button
                     type="button"
@@ -524,8 +529,6 @@ function ConversationRow({ conversation, active, finished, onOpen, onDelete, onP
                     aria-pressed={Boolean(conversation.pinned)}
                     title={pinLabel}
                     onClick={onPin}
-                    // No tile behind it on hover: the glyph itself comes up to
-                    // full colour, which is all the row needs to say "this one".
                     className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors
                         focus-visible:opacity-100
                         text-gray-400 dark:text-neutral-500
@@ -546,10 +549,6 @@ function ConversationRow({ conversation, active, finished, onOpen, onDelete, onP
                     type="button"
                     aria-label={deleteLabel}
                     onClick={onDelete}
-                    // Out of the layout, not only transparent, until the row is
-                    // hovered or focused: an invisible bin still took its 24px,
-                    // which pushed a pinned row's pin left onto the end of the
-                    // title, past the room the title keeps for it.
                     className="w-6 h-6 rounded-md hidden group-hover/row:flex group-focus-within/row:flex
                         items-center justify-center transition-colors
                         text-gray-400 dark:text-neutral-500
@@ -578,32 +577,18 @@ function Sidebar({
     /** The agent's chats as useSidebarConversations keeps them: recent, and older on demand. */
     conversationList = NO_LIST,
     activeConversationId = '',
-    // Chats whose turn ended out of sight and have not been looked at since,
-    // by conversation id. The tab strip keeps the list; see App.
     finishedConversationIds = NONE_FINISHED,
     onOpenConversation,
     onNewConversation,
     onDeleteConversation,
     onPinConversation,
     onNewConversationWith,
-    onOpenSettings,
 }) {
     const t = useT();
 
     const navRef = useRef(null);
-
-    /**
-     * The state the sidebar has been drawn in, so the first render lays it out
-     * rather than animating it from itself to itself, and so StrictMode's
-     * second mount does not read as the sidebar having been asked to move.
-     */
     const shown = useRef(!collapsed);
 
-    /**
-     * The width the column opens to, as last dragged. The edge writes the
-     * width onto the column itself while it is being moved; this is only where
-     * it came to rest, for the next time the column opens and the next launch.
-     */
     const [width, setWidth] = useState(storedWidth);
     const widthRef = useRef(width);
     widthRef.current = width;
@@ -613,13 +598,6 @@ function Sidebar({
         try { window.localStorage.setItem(WIDTH_KEY, String(next)); } catch { /* no storage */ }
     }, []);
 
-    /**
-     * Opening and shutting is GSAP's, from `lib/panelMotion`. Nothing is set
-     * here in a `style` prop: a re-render mid-slide would write the far end of
-     * the movement straight onto the element and the column would jump there.
-     * The width is read rather than depended on, since a change of width has
-     * already been drawn by the edge that made it.
-     */
     useLayoutEffect(() => {
         const node = navRef.current;
         if (!node) return;
@@ -633,12 +611,6 @@ function Sidebar({
         slideSidebar(node, open, widthRef.current);
     }, [collapsed]);
 
-    /**
-     * The list's foot fading out while there is more of it below. The fade's
-     * height is the scroll left to go, up to `LIST_FADE`, so it gives way as
-     * the end comes into view and is not there at all for a list that fits.
-     * Written straight onto the element: it changes on every scroll frame.
-     */
     const listRef = useRef(null);
     const updateFade = useCallback(() => {
         const list = listRef.current;
@@ -647,11 +619,8 @@ function Sidebar({
         list.style.setProperty('--list-fade', `${Math.max(0, Math.min(LIST_FADE, Math.round(below)))}px`);
     }, []);
 
-    // Every render, since the rows the list holds may be what changed.
     useLayoutEffect(updateFade);
 
-    // And whenever the list's own box changes: the window, or the column's
-    // other contents, growing or shrinking.
     useEffect(() => {
         const list = listRef.current;
         if (!list || typeof ResizeObserver === 'undefined') return undefined;
@@ -660,13 +629,6 @@ function Sidebar({
         return () => observer.disconnect();
     }, [updateFade]);
 
-    /**
-     * The agent menu: every agent, the one selected ticked, and under them
-     * the way to make another. Each row does its own things on hover: start
-     * a chat with that agent there and then, without switching the column
-     * to it, and edit it. A bin is offered only while there is another agent
-     * to fall back to.
-     */
     const agentSections = useMemo(() => [
         {
             heading: t('agents.heading'),
@@ -703,25 +665,28 @@ function Sidebar({
         },
     ], [agents, activeAgent, onSelectAgent, onNewAgent, onRenameAgent, onDeleteAgent, onNewConversationWith, t]);
 
-    /**
-     * The quick search: a box under the heading that narrows the column by
-     * title as you type, and hands the words to the page's full search on
-     * Enter. Quick because it is local and instant; the page is where the
-     * contents are searched, and Enter is the way there.
-     */
+    const moreInventorySections = useMemo(() => [
+        {
+            heading: t('nav.inventory'),
+            value: MORE_INVENTORY_SET.has(activeNav) ? activeNav : '',
+            onChange: (page) => onNavChange(page),
+            options: MORE_INVENTORY.map(({ page, labelKey, Icon }) => ({
+                value: page,
+                label: t(labelKey),
+                icon: <Icon size={15} strokeWidth={1.7} />,
+            })),
+        },
+    ], [activeNav, onNavChange, t]);
+
+    const moreInventoryActive = MORE_INVENTORY_SET.has(activeNav);
+
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
 
-    // Closing clears: the list goes back to all of it as the pill shrinks.
     useEffect(() => {
         if (!searchOpen) setQuery('');
     }, [searchOpen]);
 
-    /**
-     * Pinned first, then the last seven days, then (only once opened, and a
-     * chunk at a time) the older ones. The quick search narrows what is
-     * loaded; Enter takes it to the page, which searches everything.
-     */
     const needle = query.trim().toLowerCase();
     const matches = useCallback(
         conversation => !needle || (conversation.title || '').toLowerCase().includes(needle),
@@ -755,182 +720,240 @@ function Sidebar({
         onNavChange('conversations');
     };
 
-    /**
-     * The agent's colour, as the accent on the lit page's icon. Left unset for
-     * white and black, which have no hue to lend and whose ink would vanish
-     * into one theme or the other as an icon colour.
-     */
     const ink = agentInk(agentLook(activeAgent).color);
     const accent = hasHue(agentLook(activeAgent).color)
         ? { '--agent-accent': ink.line, '--agent-accent-dark': ink.lineDark }
         : undefined;
+
+    const agentName = activeAgent?.name || t('agents.agent');
 
     return (
         <>
             <nav
                 id="sidebar"
                 ref={navRef}
-                // No background of its own: the window's ground is the column's background.
-                className="flex flex-col shrink-0 overflow-hidden"
+                className="flex flex-row shrink-0 overflow-hidden"
             >
-                <div className="flex flex-col gap-0.5 flex-1 min-h-0" style={accent}>
-                    {/* Who this column is about. Drawn as a menu rather than a
-                        page, since choosing an agent is a switch, not a place to
-                        go. Portalled: the column clips, and a list of agents
-                        hanging off its foot would be cut off at the first row.
-
-                        The mark sits 6px in, so its middle lines up with the
-                        icons under it. */}
-                    <PanelMenu
-                        portal
-                        menuClassName="w-64"
-                        sections={agentSections}
-                        trigger={({ open, toggle }) => (
-                            <button
-                                type="button"
-                                aria-haspopup="menu"
-                                aria-expanded={open}
-                                onClick={toggle}
-                                className={`group/agent w-full flex items-center gap-2.5 pl-1.5 pr-2.5 py-1.5 rounded-xl
-                                    text-left transition-colors ${FOCUS} ${open ? ACTIVE : HOVER}`}
-                            >
-                                <AgentMark size={28} look={activeAgent} />
-                                <span className="min-w-0 flex-1">
-                                    <span className="block text-[13px] leading-5 font-semibold tracking-[-0.01em]
-                                        truncate text-gray-900 dark:text-white">
-                                        {activeAgent?.name || t('agents.agent')}
-                                    </span>
-                                    {/* What the agent is for, in its own words, or
-                                        what it is when it has not been given any. */}
-                                    <span
-                                        className="block text-[11px] leading-4 truncate text-gray-500 dark:text-neutral-500"
-                                        title={activeAgent?.description || undefined}
+                <div className="flex flex-row flex-1 min-w-0 min-h-0" style={accent}>
+                    {/* Left icon rail: agent selector at the top, inventory pages
+                        down the middle, and app-level controls anchored at the foot. */}
+                    <div className="w-[46px] shrink-0 flex flex-col items-center pr-1.5
+                        border-r border-gray-900/[0.08] dark:border-white/[0.08]">
+                        <PanelMenu
+                            portal
+                            side="right"
+                            menuClassName="w-64"
+                            sections={agentSections}
+                            trigger={({ open, toggle }) => (
+                                <Tooltip
+                                    label={agentName}
+                                    hint={activeAgent?.description || undefined}
+                                    placement="right"
+                                    enabled={!open}
+                                >
+                                    <button
+                                        type="button"
+                                        aria-label={agentName}
+                                        aria-haspopup="menu"
+                                        aria-expanded={open}
+                                        onClick={toggle}
+                                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors
+                                            ${FOCUS} ${open
+                                                ? 'bg-gray-900/[0.11] dark:bg-surface-hover'
+                                                : 'bg-gray-900/[0.06] dark:bg-surface-control/80 hover:bg-gray-900/[0.1] dark:hover:bg-surface-hover'}`}
                                     >
-                                        {activeAgent?.description || t('agents.agent')}
-                                    </span>
-                                </span>
-                                {/* Up and down rather than down: this opens a
-                                    list to switch between, not a section. */}
-                                <UnfoldMoreIcon
-                                    size={14}
-                                    strokeWidth={2}
-                                    className="shrink-0 transition-colors text-gray-400 dark:text-neutral-500
-                                        group-hover/agent:text-gray-700 dark:group-hover/agent:text-gray-300"
-                                />
-                            </button>
-                        )}
-                    />
+                                        <AgentMark size={22} look={activeAgent} />
+                                    </button>
+                                </Tooltip>
+                            )}
+                        />
 
-                    {/* The agent's inventory, straight under it with a breath of
-                        space between rather than a rule or a box. General app
-                        controls (Settings, Usage, Updates) live in the footer
-                        at the bottom of the sidebar. */}
-                    <div className="mt-1.5 flex flex-col gap-0.5">
-                        <NavItem
-                            label={t('nav.inventory')}
-                            icon={<Layers01Icon size={17} strokeWidth={1.6} />}
-                            active={activeNav === 'inventory'}
-                            onClick={() => onNavChange('inventory')}
+                        <div className="mt-2 flex flex-col items-center gap-1">
+                            {PRIMARY_INVENTORY.map(({ page, labelKey, Icon }) => (
+                                <RailButton
+                                    key={page}
+                                    label={t(labelKey)}
+                                    icon={<Icon size={18} strokeWidth={1.65} />}
+                                    active={activeNav === page}
+                                    onClick={() => onNavChange(page)}
+                                />
+                            ))}
+
+                            <PanelMenu
+                                portal
+                                side="right"
+                                menuClassName="w-48"
+                                sections={moreInventorySections}
+                                trigger={({ open, toggle }) => (
+                                    <Tooltip label={t('jobs.mode.more')} placement="right" enabled={!open}>
+                                        <button
+                                            type="button"
+                                            aria-label={t('jobs.mode.more')}
+                                            aria-haspopup="menu"
+                                            aria-expanded={open}
+                                            onClick={toggle}
+                                            className={`nav-item group/rail w-9 h-9 rounded-xl flex items-center justify-center
+                                                transition-colors ${FOCUS} ${open || moreInventoryActive ? ACTIVE : IDLE}`}
+                                        >
+                                            <span className={`shrink-0 flex transition-colors
+                                                ${moreInventoryActive
+                                                    ? 'agent-accent'
+                                                    : 'text-gray-500 dark:text-neutral-400 group-hover/rail:text-gray-900 dark:group-hover/rail:text-white'}`}>
+                                                <MoreHorizontalIcon size={18} strokeWidth={1.8} />
+                                            </span>
+                                        </button>
+                                    </Tooltip>
+                                )}
+                            />
+                        </div>
+
+                        <div
+                            role="separator"
+                            aria-hidden="true"
+                            className="w-5 my-2 border-t border-gray-900/[0.08] dark:border-white/[0.08]"
+                        />
+
+                        <div className="flex flex-col items-center gap-1">
+                            {SECONDARY_INVENTORY.map(({ page, labelKey, Icon }) => (
+                                <RailButton
+                                    key={page}
+                                    label={t(labelKey)}
+                                    icon={<Icon size={18} strokeWidth={1.65} />}
+                                    active={activeNav === page}
+                                    onClick={() => onNavChange(page)}
+                                />
+                            ))}
+                        </div>
+
+                        <div className="flex-1 min-h-2" />
+
+                        <SidebarFooter
+                            vertical
+                            activeNav={activeNav}
+                            onNavChange={onNavChange}
+                            onNavBack={onNavBack}
+                            activeAgent={activeAgent}
                         />
                     </div>
 
-                    {/* The conversations: a heading that is also the way to the
-                        page listing all of them, the plus beside it, and the
-                        newest underneath. */}
-                    <ConversationsHeading
-                        active={activeNav === 'conversations'}
-                        open={searchOpen}
-                        onOpen={() => setSearchOpen(true)}
-                        onClose={() => setSearchOpen(false)}
-                        onOpenPage={() => onNavChange('conversations')}
-                        onNew={onNewConversation}
-                        query={query}
-                        onQuery={setQuery}
-                        onSubmit={searchEverything}
-                    />
+                    {/* Right column: the active agent's conversations. */}
+                    <div className="flex-1 min-w-0 flex flex-col pl-2">
+                        <ConversationsHeader
+                            agentName={agentName}
+                            agentSections={agentSections}
+                            allActive={activeNav === 'conversations'}
+                            open={searchOpen}
+                            onOpen={() => setSearchOpen(true)}
+                            onClose={() => setSearchOpen(false)}
+                            onOpenPage={() => onNavChange('conversations')}
+                            query={query}
+                            onQuery={setQuery}
+                            onSubmit={searchEverything}
+                        />
 
-                    <div
-                        ref={listRef}
-                        onScroll={updateFade}
-                        className="sidebar-list-fade flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 pb-4"
-                    >
-                        {nothing ? (
-                            <p className="px-3 py-1.5 text-xs text-gray-500 dark:text-neutral-500">
-                                {t('conversations.empty')}
-                            </p>
-                        ) : (
-                            <>
-                                {pinnedRows.map(row)}
+                        <button
+                            type="button"
+                            onClick={onNewConversation}
+                            className={`mt-1 mb-1 w-full shrink-0 flex items-center gap-2.5 h-8 px-2.5 rounded-[10px]
+                                text-left text-[13px] font-medium transition-colors ${FOCUS} ${IDLE}`}
+                        >
+                            <PencilEdit02Icon
+                                size={15}
+                                strokeWidth={1.75}
+                                className="shrink-0 text-gray-500 dark:text-neutral-400"
+                            />
+                            <span className="truncate">{t('conversations.new')}</span>
+                        </button>
 
-                                {/* A rule under the pinned ones, so where
-                                    they end is plain: they stay on top
-                                    whatever their age, and the rows below
-                                    are by date. */}
-                                {pinnedRows.length > 0 && (recentRows.length > 0 || showOlder) && (
-                                    <div
-                                        role="separator"
-                                        aria-label={t('conversations.pinnedEnd')}
-                                        className="mx-3 my-1.5 border-t border-gray-900/[0.08] dark:border-white/[0.08]"
-                                    />
-                                )}
+                        <div
+                            ref={listRef}
+                            onScroll={updateFade}
+                            className="sidebar-list-fade flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 pb-4"
+                        >
+                            {nothing ? (
+                                <p className="px-2.5 py-2 text-xs text-gray-500 dark:text-neutral-500">
+                                    {t('conversations.empty')}
+                                </p>
+                            ) : (
+                                <>
+                                    {pinnedRows.length > 0 && (
+                                        <>
+                                            <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-medium
+                                                text-gray-500 dark:text-neutral-500 select-none">
+                                                {t('conversations.pinned')}
+                                            </div>
+                                            {pinnedRows.map(row)}
+                                        </>
+                                    )}
 
-                                {recentRows.map(row)}
+                                    {(recentRows.length > 0 || showOlder) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onNavChange('conversations')}
+                                            className={`group/title mt-1.5 mb-0.5 w-full flex items-center gap-1 px-2.5 py-1
+                                                rounded-md text-left text-[12px] font-medium transition-colors ${FOCUS}
+                                                ${activeNav === 'conversations'
+                                                    ? 'text-gray-900 dark:text-white'
+                                                    : 'text-gray-500 dark:text-neutral-500 hover:text-gray-900 dark:hover:text-gray-200'}`}
+                                        >
+                                            <span className="truncate">{t('conversations.others')}</span>
+                                            <ArrowRight01Icon
+                                                size={12}
+                                                strokeWidth={2}
+                                                className="shrink-0 transition-all duration-150 opacity-0 -translate-x-1
+                                                    group-hover/title:opacity-100 group-hover/title:translate-x-0
+                                                    group-focus-visible/title:opacity-100 group-focus-visible/title:translate-x-0"
+                                            />
+                                        </button>
+                                    )}
 
-                                {/* The older ones: nothing is read until this
-                                    is opened, and then a chunk at a time. */}
-                                {showOlder && (
-                                    <button
-                                        type="button"
-                                        aria-expanded={conversationList.olderOpen}
-                                        onClick={conversationList.olderOpen
-                                            ? conversationList.closeOlder
-                                            : conversationList.openOlder}
-                                        className={`mt-1 w-full flex items-center gap-1.5 px-3 py-1.5 rounded-lg
-                                            text-left text-[11px] font-medium select-none transition-colors ${FOCUS}
-                                            text-gray-500 dark:text-neutral-500 ${HOVER}
-                                            hover:text-gray-900 dark:hover:text-gray-200`}
-                                    >
-                                        <ArrowDown01Icon
-                                            size={12}
-                                            strokeWidth={2}
-                                            className={`shrink-0 transition-transform
-                                                ${conversationList.olderOpen ? '' : '-rotate-90'}`}
-                                        />
-                                        <span className="flex-1 truncate">{t('conversations.older')}</span>
-                                        <span className="tabular-nums opacity-70">{conversationList.olderCount}</span>
-                                    </button>
-                                )}
+                                    {recentRows.map(row)}
 
-                                {conversationList.olderOpen && olderRows.map(row)}
+                                    {showOlder && (
+                                        <button
+                                            type="button"
+                                            aria-expanded={conversationList.olderOpen}
+                                            onClick={conversationList.olderOpen
+                                                ? conversationList.closeOlder
+                                                : conversationList.openOlder}
+                                            className={`mt-1 w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg
+                                                text-left text-[11px] font-medium select-none transition-colors ${FOCUS}
+                                                text-gray-500 dark:text-neutral-500 ${HOVER}
+                                                hover:text-gray-900 dark:hover:text-gray-200`}
+                                        >
+                                            <ArrowDown01Icon
+                                                size={12}
+                                                strokeWidth={2}
+                                                className={`shrink-0 transition-transform
+                                                    ${conversationList.olderOpen ? '' : '-rotate-90'}`}
+                                            />
+                                            <span className="flex-1 truncate">{t('conversations.older')}</span>
+                                            <span className="tabular-nums opacity-70">{conversationList.olderCount}</span>
+                                        </button>
+                                    )}
 
-                                {conversationList.olderOpen && (conversationList.hasMore || conversationList.loadingOlder) && (
-                                    <button
-                                        type="button"
-                                        onClick={conversationList.loadMore}
-                                        disabled={conversationList.loadingOlder}
-                                        className={`w-full px-3 py-1.5 rounded-lg text-left text-[11px] select-none
-                                            transition-colors ${FOCUS}
-                                            text-gray-500 dark:text-neutral-500 ${HOVER}
-                                            hover:text-gray-900 dark:hover:text-gray-200
-                                            disabled:opacity-60 disabled:cursor-default`}
-                                    >
-                                        {conversationList.loadingOlder ? t('conversations.loading') : t('conversations.showMore')}
-                                    </button>
-                                )}
-                            </>
-                        )}
+                                    {conversationList.olderOpen && olderRows.map(row)}
+
+                                    {conversationList.olderOpen && (conversationList.hasMore || conversationList.loadingOlder) && (
+                                        <button
+                                            type="button"
+                                            onClick={conversationList.loadMore}
+                                            disabled={conversationList.loadingOlder}
+                                            className={`w-full px-2.5 py-1.5 rounded-lg text-left text-[11px] select-none
+                                                transition-colors ${FOCUS}
+                                                text-gray-500 dark:text-neutral-500 ${HOVER}
+                                                hover:text-gray-900 dark:hover:text-gray-200
+                                                disabled:opacity-60 disabled:cursor-default`}
+                                        >
+                                            {conversationList.loadingOlder ? t('conversations.loading') : t('conversations.showMore')}
+                                        </button>
+                                    )}
+                                </>
+                            )}
+                        </div>
                     </div>
-
-                    <SidebarFooter
-                        activeNav={activeNav}
-                        onNavChange={onNavChange}
-                        onNavBack={onNavBack}
-                        activeAgent={activeAgent}
-                    />
                 </div>
             </nav>
-            {/* Only while the column is out: there is no edge to a column that
-                has been put away. */}
             {!collapsed && <SidebarEdge navRef={navRef} width={width} onWidth={commitWidth} />}
         </>
     );
