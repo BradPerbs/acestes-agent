@@ -34,6 +34,8 @@ const EDGE = 12;
 
 /** The column template every row of an agent shares, so the figures line up. */
 const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_6.5rem_6.5rem] gap-x-5';
+/** The same columns with the room of a page rather than a popover. */
+const COLUMNS_WIDE = 'grid grid-cols-[minmax(0,1fr)_minmax(7rem,14rem)_minmax(7rem,14rem)] gap-x-8';
 
 const FILL = {
     ok: 'bg-gray-800/80 dark:bg-white/75',
@@ -119,8 +121,9 @@ function extraLabel(window, t) {
     return windowLabel(window, t);
 }
 
-function AccountRow({ account, entry, ticked, last, login, now, onToggle, onSignIn, onSubmitSignIn, onCancelSignIn }) {
+function AccountRow({ account, entry, ticked, last, login, now, wide = false, onToggle, onSignIn, onSubmitSignIn, onCancelSignIn }) {
     const t = useT();
+    const cols = wide ? COLUMNS_WIDE : COLUMNS;
     const [pasteCode, setPasteCode] = useState('');
     const [submittingCode, setSubmittingCode] = useState(false);
     useEffect(() => {
@@ -180,7 +183,7 @@ function AccountRow({ account, entry, ticked, last, login, now, onToggle, onSign
             ? 'bg-gray-50 dark:bg-white/[0.035]'
             : 'hover:bg-gray-50/70 dark:hover:bg-white/[0.02]'}`}
         >
-            <div className={`${COLUMNS} items-center`}>
+            <div className={`${cols} items-center`}>
                 <div className="flex items-start gap-2.5 min-w-0">
                     {/* Tick the accounts to use. Both ticked and the model
                         menu lists each one's models; one, and it is that one. */}
@@ -253,7 +256,7 @@ function AccountRow({ account, entry, ticked, last, login, now, onToggle, onSign
             )}
 
             {!state && groupExtraWindows(extra, window => extraLabel(window, t)).map(row => (
-                <div key={row.key} className={`${COLUMNS} items-center mt-2`}>
+                <div key={row.key} className={`${cols} items-center mt-2`}>
                     <span className={`pl-5 text-[11px] truncate ${MUTED}`}>{row.label}</span>
                     {row.short ? <WindowCell window={row.short} now={now} small /> : <span />}
                     {row.week ? <WindowCell window={row.week} now={now} small /> : <span />}
@@ -264,7 +267,7 @@ function AccountRow({ account, entry, ticked, last, login, now, onToggle, onSign
 }
 
 /** One agent that reports plan limits: its accounts as rows under two column heads. */
-function AgentBlock({ row, overview, settings, now, first }) {
+function AgentBlock({ row, overview, settings, now, first, wide = false }) {
     const t = useT();
     const { provider } = row;
     const accounts = overview.accounts?.[provider] || [];
@@ -283,8 +286,8 @@ function AgentBlock({ row, overview, settings, now, first }) {
     }, { turns: 0, tokens: 0 });
 
     return (
-        <section className={`px-5 py-4 ${first ? '' : 'border-t border-gray-100 dark:border-white/[0.06]'}`}>
-            <div className={`${COLUMNS} items-end mb-1.5`}>
+        <section className={`${wide ? 'py-5' : 'px-5 py-4'} ${first ? '' : 'border-t border-gray-100 dark:border-white/[0.06]'}`}>
+            <div className={`${wide ? COLUMNS_WIDE : COLUMNS} items-end mb-1.5`}>
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="text-gray-800 dark:text-gray-100 leading-none"><ProviderMark provider={provider} size={14} /></span>
                     <span className="text-[13px] font-semibold text-gray-900 dark:text-white truncate">{PROVIDER_NAMES[provider]}</span>
@@ -306,6 +309,7 @@ function AgentBlock({ row, overview, settings, now, first }) {
                         last={ticked.size === 1}
                         login={logins.find(entry => entry.provider === provider && entry.accountId === account.id)}
                         now={now}
+                        wide={wide}
                         onToggle={() => toggle(account.id)}
                         onSignIn={() => window.api.ai.accounts.login(provider, account.id).catch(() => {})}
                         onSubmitSignIn={(code) => window.api.ai.accounts.submitLogin(provider, account.id, code).catch(() => ({ submitted: false }))}
@@ -324,11 +328,11 @@ function AgentBlock({ row, overview, settings, now, first }) {
 }
 
 /** The agents with no plan to report, one quiet line each. */
-function OtherAgents({ rows, overview, first }) {
+function OtherAgents({ rows, overview, first, wide = false }) {
     const t = useT();
     if (rows.length === 0) return null;
     return (
-        <section className={`px-5 py-3.5 ${first ? '' : 'border-t border-gray-100 dark:border-white/[0.06]'}`}>
+        <section className={`${wide ? 'py-4' : 'px-5 py-3.5'} ${first ? '' : 'border-t border-gray-100 dark:border-white/[0.06]'}`}>
             <div className="flex items-baseline justify-between mb-1.5">
                 <span className={HEADING}>{t('statusBar.otherAgents')}</span>
                 <span className={`text-[10px] ${MUTED}`}>{t('statusBar.noPlan')}</span>
@@ -351,6 +355,23 @@ function OtherAgents({ rows, overview, first }) {
                 })}
             </ul>
         </section>
+    );
+}
+
+/**
+ * The limits themselves, one block per agent with a plan and a line for each
+ * of the rest: the body of the popover, and the Limits view of the Usage page.
+ */
+export function LimitsSections({ rows, overview, settings, now, wide = false }) {
+    const planned = rows.filter(row => row.multi && PLAN_RUNTIMES.has(row.provider));
+    const quiet = rows.filter(row => !planned.includes(row));
+    return (
+        <>
+            {planned.map((row, index) => (
+                <AgentBlock key={row.provider} row={row} overview={overview} settings={settings} now={now} first={index === 0} wide={wide} />
+            ))}
+            <OtherAgents rows={quiet} overview={overview} first={planned.length === 0} wide={wide} />
+        </>
     );
 }
 
@@ -391,7 +412,6 @@ export default function UsagePanel({ anchor, rows, overview, settings, checking,
     }, [anchor, onClose]);
 
     const planned = rows.filter(row => row.multi && PLAN_RUNTIMES.has(row.provider));
-    const quiet = rows.filter(row => !planned.includes(row));
     const every = planned.flatMap(row => (overview.accounts?.[row.provider] || []).map(account => ({ provider: row.provider, account })));
     const busy = every.some(({ provider, account }) => checking.has(keyOf(provider, account.id)));
     const newest = Math.max(0, ...every.map(({ provider, account }) => lastRead(overview.limits?.[keyOf(provider, account.id)])));
@@ -442,10 +462,7 @@ export default function UsagePanel({ anchor, rows, overview, settings, checking,
             </header>
 
             <div className="overflow-y-auto">
-                {planned.map((row, index) => (
-                    <AgentBlock key={row.provider} row={row} overview={overview} settings={settings} now={now} first={index === 0} />
-                ))}
-                <OtherAgents rows={quiet} overview={overview} first={planned.length === 0} />
+                <LimitsSections rows={rows} overview={overview} settings={settings} now={now} />
             </div>
 
             <footer className="flex items-center justify-between gap-3 px-5 py-3 border-t border-gray-100 dark:border-white/[0.06]

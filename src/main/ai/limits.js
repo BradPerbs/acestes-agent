@@ -26,8 +26,10 @@ const path = require('path');
  */
 
 const VERSION = 1;
-/** Long enough for a weekly view with room over, short enough to stay small. */
-const KEEP_DAYS = 35;
+/** Long enough for the usage page's 90-day view with room over. */
+const KEEP_DAYS = 95;
+/** Conversations remembered per day per account, for the sessions count. */
+const KEEP_CONVERSATIONS = 400;
 const SAVE_DELAY = 800;
 
 const filePath = () => path.join(app.getPath('userData'), 'ai-limits.json');
@@ -165,7 +167,7 @@ function fromCodexLimits(snapshot) {
 
 /** Token counts from whichever usage shape a runtime reports. */
 function tokens(usage) {
-    if (!usage || typeof usage !== 'object') return { input: 0, output: 0, cached: 0 };
+    if (!usage || typeof usage !== 'object') return { input: 0, output: 0, cached: 0, cacheWrite: 0 };
     const pick = (...names) => {
         for (const name of names) {
             const n = number(usage[name]);
@@ -176,8 +178,41 @@ function tokens(usage) {
     return {
         input: pick('input_tokens', 'prompt_tokens', 'inputTokens', 'input'),
         output: pick('output_tokens', 'completion_tokens', 'outputTokens', 'output'),
-        cached: pick('cache_read_input_tokens', 'cached_input_tokens', 'cachedInputTokens', 'cache_read'),
+        cached: pick('cache_read_input_tokens', 'cached_input_tokens', 'cachedInputTokens', 'cacheReadInputTokens', 'cache_read'),
+        cacheWrite: pick('cache_creation_input_tokens', 'cache_creation_tokens', 'cacheCreationInputTokens', 'cacheWriteTokens', 'cache_write'),
     };
+}
+
+/** A tally of one slice of a day: an hour of it, or one model's share. */
+const emptyTally = () => ({ turns: 0, input: 0, output: 0, cached: 0, cacheWrite: 0, costUsd: 0 });
+
+function addTo(tally, counted, cost) {
+    tally.turns += 1;
+    tally.input += counted.input;
+    tally.output += counted.output;
+    tally.cached += counted.cached;
+    tally.cacheWrite = (tally.cacheWrite || 0) + counted.cacheWrite;
+    tally.costUsd = Math.round(((tally.costUsd || 0) + cost) * 1e6) / 1e6;
+}
+
+/**
+ * The model a turn mostly ran on. Claude Code says per model what a turn
+ * used (`modelUsage`), and a turn can touch a small model for its own
+ * chores, so the one that did most of the work names the turn.
+ */
+function mainModel(modelUsage) {
+    if (!modelUsage || typeof modelUsage !== 'object') return '';
+    let best = '';
+    let bestWeight = -1;
+    for (const [name, figures] of Object.entries(modelUsage)) {
+        const counted = tokens(figures);
+        const weight = (number(figures?.costUSD) || 0) * 1e9 + counted.input + counted.output + counted.cached + counted.cacheWrite;
+        if (weight > bestWeight) {
+            best = name;
+            bestWeight = weight;
+        }
+    }
+    return best;
 }
 
 function load() {
@@ -299,20 +334,43 @@ const dayOf = (at = Date.now()) => {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
-/** One finished turn, added to today's tally for the account that ran it. */
-function recordTurn(provider, accountId, { usage, costUsd = 0, isError = false } = {}) {
+/**
+ * One finished turn, added to today's tally for the account that ran it.
+ *
+ * Besides the day's totals, the bucket keeps what the usage page breaks
+ * them down by: the hour (for the past-24-hours view), the model, cache
+ * writes, and which conversations ran, so it can count sessions.
+ */
+function recordTurn(provider, accountId, {
+    usage, costUsd = 0, isError = false, model = '', modelUsage = null, conversationId = '', at = Date.now(),
+} = {}) {
     const current = load();
     const id = key(provider, accountId);
     const days = current.usage[id] || (current.usage[id] = {});
-    const today = dayOf();
+    const today = dayOf(at);
     const bucket = days[today] || (days[today] = { turns: 0, errors: 0, input: 0, output: 0, cached: 0, costUsd: 0 });
     const counted = tokens(usage);
+    const cost = number(costUsd) || 0;
     bucket.turns += 1;
     if (isError) bucket.errors += 1;
     bucket.input += counted.input;
     bucket.output += counted.output;
     bucket.cached += counted.cached;
-    bucket.costUsd = Math.round((bucket.costUsd + (number(costUsd) || 0)) * 1e6) / 1e6;
+    bucket.cacheWrite = (bucket.cacheWrite || 0) + counted.cacheWrite;
+    bucket.costUsd = Math.round((bucket.costUsd + cost) * 1e6) / 1e6;
+
+    const hour = String(new Date(at).getHours()).padStart(2, '0');
+    const hours = bucket.hours || (bucket.hours = {});
+    addTo(hours[hour] || (hours[hour] = emptyTally()), counted, cost);
+
+    const name = String(mainModel(modelUsage) || model || '').slice(0, 120);
+    const models = bucket.models || (bucket.models = {});
+    addTo(models[name] || (models[name] = emptyTally()), counted, cost);
+
+    if (conversationId) {
+        const convs = bucket.convs || (bucket.convs = []);
+        if (!convs.includes(conversationId) && convs.length < KEEP_CONVERSATIONS) convs.push(String(conversationId).slice(0, 80));
+    }
 
     const cutoff = dayOf(Date.now() - KEEP_DAYS * 86400000);
     for (const day of Object.keys(days)) {
@@ -366,6 +424,14 @@ function snapshot(now = Date.now()) {
     return out;
 }
 
+/**
+ * Every day kept, per account, as the usage page reads it: `{ [runtime:account]:
+ * { [YYYY-MM-DD]: bucket } }`. A copy, so the page cannot write into it.
+ */
+function history() {
+    return JSON.parse(JSON.stringify(load().usage || {}));
+}
+
 /** Forget an account's figures, for when the account itself goes. */
 function forget(provider, accountId) {
     const current = load();
@@ -383,10 +449,11 @@ module.exports = {
     recordError,
     recordTurn,
     snapshot,
+    history,
     forget,
     flush,
     fromClaudeUsage,
     fromClaudeEvent,
     fromCodexLimits,
-    _test: { tokens, toMillis, idForMinutes, dayOf, reset: () => { state = null; } },
+    _test: { tokens, mainModel, toMillis, idForMinutes, dayOf, reset: () => { state = null; } },
 };

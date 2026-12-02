@@ -572,6 +572,8 @@ function Sidebar({
     onDeleteAgent,
     activeNav,
     onNavChange,
+    /** Out of a page that took the main area (Usage), to wherever it was opened from. */
+    onNavBack,
     collapsed,
     /** The agent's chats as useSidebarConversations keeps them: recent, and older on demand. */
     conversationList = NO_LIST,
@@ -922,8 +924,8 @@ function Sidebar({
                     <SidebarFooter
                         activeNav={activeNav}
                         onNavChange={onNavChange}
+                        onNavBack={onNavBack}
                         activeAgent={activeAgent}
-                        onOpenSettings={onOpenSettings}
                     />
                 </div>
             </nav>

@@ -1520,6 +1520,8 @@ function resultEvent(message) {
         text: message.result || '',
         costUsd: message.total_cost_usd || 0,
         usage: message.usage || null,
+        // Per model, for the usage page's breakdown by model.
+        modelUsage: message.modelUsage || null,
         turns: message.num_turns || 0,
         sessionId: message.session_id,
     };

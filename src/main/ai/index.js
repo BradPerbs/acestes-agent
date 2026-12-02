@@ -2477,6 +2477,11 @@ function handleProviderEvent(conversation, event) {
             usage: event.usage,
             costUsd: event.costUsd,
             isError: event.isError,
+            // For the usage page's breakdown: the model the runtime said it
+            // ran, else the one the conversation asked for.
+            modelUsage: event.modelUsage || null,
+            model: event.model || conversation.reportedModel || effectiveSettings(conversation).model || '',
+            conversationId: conversation.id,
         });
     }
     if (event.type === 'error' || event.type === 'closed') {
@@ -2526,6 +2531,7 @@ function handleProviderEvent(conversation, event) {
     // Whose window it is, so a panel shows it only while that runtime is the
     // one answering: a reading from before a switch is about another model.
     if (event.type === 'context') {
+        if (event.model) conversation.reportedModel = String(event.model);
         emit(conversation, { ...event, provider: conversation.provider || '' });
         return;
     }

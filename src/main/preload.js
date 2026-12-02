@@ -601,6 +601,9 @@ contextBridge.exposeInMainWorld('api', {
         // by runtime, the machine's own first; limits by `runtime:account`.
         accounts: {
             overview: () => ipcRenderer.invoke('ai-accounts'),
+            // `{ [runtime:account]: { [YYYY-MM-DD]: bucket } }`: every day kept,
+            // with its hours, models and conversations, for the Usage page.
+            history: () => ipcRenderer.invoke('ai-usage-history'),
             add: ({ provider, label, home } = {}) => ipcRenderer.invoke('ai-accounts-add', { provider, label, home }),
             rename: (id, label) => ipcRenderer.invoke('ai-accounts-rename', { id, label }),
             remove: (id) => ipcRenderer.invoke('ai-accounts-remove', id),

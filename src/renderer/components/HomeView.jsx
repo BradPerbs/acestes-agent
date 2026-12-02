@@ -14,6 +14,7 @@ import LogsPanel from './LogsPanel';
 import RunsPanel from './RunsPanel';
 import JobsPanel from './JobsPanel';
 import SettingsPanel from './settings/SettingsPanel';
+import UsagePage from './usage/UsagePage';
 
 function HomeView({
     activeNav,
@@ -87,6 +88,18 @@ function HomeView({
     onDeleteKey,
     onGenerateKey,
 }) {
+    // Usage takes the whole of the main area, header and all, and scrolls
+    // its own body, so it skips the padded scroller the other pages share.
+    if (activeNav === 'usage') {
+        return (
+            <UsagePage
+                agentId={agentId}
+                agentName={activeAgent?.name || ''}
+                onOpenSettings={onOpenAssistantSettings}
+            />
+        );
+    }
+
     return (
         <div className="absolute inset-0 flex flex-col p-6 overflow-y-auto" id="home-view">
             {/* The inventory is one sidebar entry and several pages; the row

@@ -1,15 +1,15 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+    ArrowLeft01Icon,
     CircleArrowUp02Icon,
     Loading03Icon,
     Refresh01Icon,
     Settings01Icon,
 } from 'hugeicons-react';
 import Tooltip from './ui/Tooltip';
-import UsagePanel from './usage/UsagePanel';
 import useUpdate from '../hooks/useUpdate';
-import useUsageLimits, { useAgentSettings, useUsageRows } from '../hooks/useUsageLimits';
+import { useAgentSettings } from '../hooks/useUsageLimits';
 import { useEnterOn } from '../hooks/useEnter';
 import { formatRelativeTime } from '../lib/format';
 import { useT } from '../i18n';
@@ -62,60 +62,27 @@ function checkLine(t, status, message) {
 }
 
 /**
- * The usage button in the sidebar footer: opens the plan-limits UsagePanel
- * upward from the button.
+ * The usage button in the sidebar footer: opens the Usage page in the main
+ * area, where the footer then turns into the way back.
  */
-function SidebarUsageButton({ agentId, agentName, onOpenSettings }) {
+function SidebarUsageButton({ agentId, onOpen }) {
     const t = useT();
     const settings = useAgentSettings(agentId);
-    const { overview, checking, check } = useUsageLimits();
-    const rows = useUsageRows(overview, settings);
-    const [open, setOpen] = useState(false);
-    const [now, setNow] = useState(() => Date.now());
-    const btnRef = useRef(null);
-
-    // Keep reset countdowns fresh while the panel is open.
-    useEffect(() => {
-        if (!open) return undefined;
-        setNow(Date.now());
-        const timer = setInterval(() => setNow(Date.now()), 60 * 1000);
-        return () => clearInterval(timer);
-    }, [open]);
 
     // Hidden only once settings explicitly report the assistant switched off.
     if (settings && settings.enabled === false) return null;
 
     return (
-        <>
-            <Tooltip label={t('statusBar.usageHint')} placement="top" enabled={!open}>
-                <button
-                    ref={btnRef}
-                    type="button"
-                    aria-haspopup="dialog"
-                    aria-expanded={open}
-                    aria-label={t('statusBar.usageLabel')}
-                    onClick={() => setOpen(prev => !prev)}
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${FOCUS} ${open ? ACTIVE : IDLE}`}
-                >
-                    <UsageBarsIcon size={17} strokeWidth={1.8} />
-                </button>
-            </Tooltip>
-
-            {open && (
-                <UsagePanel
-                    anchor={btnRef}
-                    rows={rows}
-                    overview={overview}
-                    settings={settings}
-                    checking={checking}
-                    now={now}
-                    agentName={agentName}
-                    onCheck={check}
-                    onClose={() => setOpen(false)}
-                    onManage={() => { setOpen(false); onOpenSettings?.('accounts'); }}
-                />
-            )}
-        </>
+        <Tooltip label={t('statusBar.usageHint')} placement="top">
+            <button
+                type="button"
+                aria-label={t('statusBar.usageLabel')}
+                onClick={onOpen}
+                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${FOCUS} ${IDLE}`}
+            >
+                <UsageBarsIcon size={17} strokeWidth={1.8} />
+            </button>
+        </Tooltip>
     );
 }
 
@@ -381,10 +348,32 @@ function SidebarUpdateButton() {
  * The app-level utility strip at the bottom of the sidebar: general Settings
  * and Usage on the left, Update on the right. Kept out of the agent block
  * above because these belong to the app as a whole, not one agent.
+ *
+ * While the Usage page is up, Settings and Usage give way to one wide Back
+ * button, the way T3 Code's sidebar does for its Issues and Pull requests:
+ * the page has taken the main area, so the way out sits where you came in.
  */
-function SidebarFooter({ activeNav, onNavChange, activeAgent, onOpenSettings }) {
+function SidebarFooter({ activeNav, onNavChange, onNavBack, activeAgent }) {
     const t = useT();
     const settingsActive = activeNav === 'settings';
+
+    if (activeNav === 'usage') {
+        return (
+            <div className="shrink-0 flex items-center justify-between gap-2 pt-2 pb-1 px-1.5">
+                <button
+                    type="button"
+                    onClick={() => onNavBack?.()}
+                    className={`flex-1 min-w-0 h-8 px-2.5 rounded-lg flex items-center gap-2 text-[13px] font-medium
+                        transition-colors ${FOCUS} ${IDLE}`}
+                >
+                    <ArrowLeft01Icon size={16} strokeWidth={1.9} className="shrink-0" />
+                    <span className="truncate">{t('usage.back')}</span>
+                </button>
+
+                <SidebarUpdateButton />
+            </div>
+        );
+    }
 
     return (
         <div className="shrink-0 flex items-center justify-between gap-2 pt-2 pb-1 px-1.5">
@@ -409,8 +398,7 @@ function SidebarFooter({ activeNav, onNavChange, activeAgent, onOpenSettings }) 
 
                 <SidebarUsageButton
                     agentId={activeAgent?.id}
-                    agentName={activeAgent?.name || ''}
-                    onOpenSettings={onOpenSettings}
+                    onOpen={() => onNavChange('usage')}
                 />
             </div>
 

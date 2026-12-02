@@ -1555,6 +1555,8 @@ function register(getWindow) {
     // Every account of every runtime that can hold more than one, and the
     // limits and usage kept for each. See ai/account-actions.js.
     handle('ai-accounts', () => accountActions.overview());
+    // Every day of usage kept, per account, for the full-page Usage view.
+    handle('ai-usage-history', () => require('./ai/limits').history());
     handle('ai-accounts-add', (event, payload) => accountActions.add(payload));
     handle('ai-accounts-rename', (event, { id, label } = {}) => accountActions.rename(id, label));
     handle('ai-accounts-remove', (event, id) => accountActions.remove(id));

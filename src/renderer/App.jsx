@@ -189,11 +189,26 @@ function App() {
 
     const handleNavChange = useCallback((nav) => {
         const page = nav === 'inventory' ? lastInventory.current : nav;
+        // The Usage page takes the main area and the sidebar's footer becomes
+        // its Back button, so it remembers where it was opened from.
+        if (page === 'usage' && activeNavRef.current !== 'usage') {
+            navBeforeUsage.current = { nav: activeNavRef.current, tabId: activeTabIdRef.current };
+        }
         // The sidebar stays up beside a conversation, so a click on it from
         // there is also the trip back to Home.
         if (activeTabIdRef.current !== 'home') setActiveTabId('home');
         if (page === activeNavRef.current) setReachedForPage(count => count + 1);
         else setActiveNav(page);
+    }, []);
+
+    /** Back out of the Usage page to the page, and the tab, it was opened from. */
+    const navBeforeUsage = useRef(null);
+    const handleNavBack = useCallback(() => {
+        const before = navBeforeUsage.current || { nav: 'home', tabId: 'home' };
+        navBeforeUsage.current = null;
+        setActiveNav(before.nav && before.nav !== 'usage' ? before.nav : 'home');
+        const tabStillOpen = before.tabId && tabsRef.current.some(tab => tab.id === before.tabId);
+        setActiveTabId(tabStillOpen ? before.tabId : 'home');
     }, []);
 
     /**
@@ -2330,6 +2345,7 @@ function App() {
                         ? 'conversations'
                         : (INVENTORY_PAGES.includes(activeNav) ? 'inventory' : activeNav)}
                     onNavChange={handleNavChange}
+                    onNavBack={handleNavBack}
                     conversationList={sidebarConversations}
                     activeConversationId={activeTab?.type === 'conversation' ? activeTab.conversationId : ''}
                     finishedConversationIds={finishedConversationIds}
