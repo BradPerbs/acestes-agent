@@ -63,10 +63,15 @@ export default function useUpdate() {
     }, []);
 
     /**
-     * Deliberately not awaited anywhere useful. Main closes the app a tick
-     * after answering, so the only thing past this point is the installer.
+     * Checks for a newer release before restarting into the ready build. If a
+     * newer version is found it starts downloading instead of restarting into
+     * the older one, so the returned status updates the UI right away.
      */
-    const install = useCallback(() => window.api.updates.install(), []);
+    const install = useCallback(async () => {
+        const result = await window.api.updates.install();
+        if (result?.status) setStatus(result.status);
+        return result;
+    }, []);
 
     return { status, check, open, download, install };
 }

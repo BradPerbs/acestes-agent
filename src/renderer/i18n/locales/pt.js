@@ -827,6 +827,7 @@ export default {
     'settings.about.available': 'A versão {version} está disponível.',
     'settings.about.availableToDownload': 'A versão {version} está disponível para transferir.',
     'settings.about.upToDate': 'Atualizado. Última verificação {when}.',
+    'settings.about.checkedAt': 'Verificado {when}',
     'settings.about.neverChecked': 'Ainda não verificado.',
     'settings.about.restartToUpdate': 'Reiniciar para atualizar',
     'settings.about.download': 'Transferir {version}',

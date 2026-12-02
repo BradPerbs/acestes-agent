@@ -2181,6 +2181,7 @@ export default {
     'settings.about.available': 'Version {version} is available.',
     'settings.about.availableToDownload': 'Version {version} is available to download.',
     'settings.about.upToDate': 'Up to date. Last checked {when}.',
+    'settings.about.checkedAt': 'Checked {when}',
     'settings.about.neverChecked': 'Not checked yet.',
     'settings.about.restartToUpdate': 'Restart to update',
     'settings.about.restartShort': 'Restart',

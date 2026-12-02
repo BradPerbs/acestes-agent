@@ -65,7 +65,11 @@ const SCHEMA_VERSION = 1;
 const MANUAL_LIMIT = 10;
 const MANUAL_WINDOW_MS = 60 * 60 * 1000;
 
-const AUTO_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const AUTO_INTERVAL_MS = 4 * 60 * 60 * 1000;
+
+// Short cap on the pre-install latest check so an offline or slow network never
+// keeps the user from restarting into a build that is already downloaded.
+const PRE_INSTALL_CHECK_TIMEOUT_MS = 5 * 1000;
 
 // A launch check, but not *during* the launch: the first seconds belong to the
 // window and to the sessions being restored into it.
@@ -95,6 +99,9 @@ let lastError = '';
 // is not a download, and a build sitting in the cache from last week is either
 // already installed (it installs on quit) or was superseded.
 let downloading = false;
+let downloadingVersion = '';
+let downloadCancellation = null;
+let installing = false;
 let percent = 0;
 let readyVersion = '';
 
@@ -323,10 +330,12 @@ function api() {
 
     ({ autoUpdater: updater } = require('electron-updater'));
 
-    // Downloading is the cheap half and the half a user cannot start early.
-    // Installing is the half that closes their terminals, so it waits to be
-    // asked, or for a quit they were making anyway.
-    updater.autoDownload = true;
+    // Controlled explicitly in `runInstall` rather than by electron-updater's
+    // `autoDownload`: when a build is already ready on disk, re-checking must
+    // download again only if GitHub has a newer release than the one already
+    // downloaded, so the app jumps straight to the latest instead of stepping
+    // through intermediate versions or re-downloading what it already has.
+    updater.autoDownload = false;
     updater.autoInstallOnAppQuit = true;
 
     // The default logger narrates every check to stdout. Errors are worth
@@ -352,12 +361,6 @@ function api() {
         current.latest = fromUpdateInfo(info);
         lastError = '';
 
-        // autoDownload means this has already started. Said here rather than on
-        // a later event because there is no event for a download beginning, and
-        // a progress bar that appears only once bytes arrive reads as a stall.
-        downloading = updater.autoDownload && current.latest.version !== readyVersion;
-        percent = 0;
-
         persist();
         emit();
     });
@@ -371,6 +374,7 @@ function api() {
         current.latest = fromUpdateInfo(info);
         lastError = '';
         downloading = false;
+        downloadingVersion = '';
 
         persist();
         emit();
@@ -389,9 +393,19 @@ function api() {
     });
 
     updater.on('update-downloaded', (info) => {
+        const downloaded = String(info?.version || '').replace(/^v/i, '');
+
+        // Ignore a late completion from an older download that a newer release
+        // has already superseded.
+        if (downloadingVersion && downloaded && compareVersions(downloaded, downloadingVersion) < 0) {
+            return;
+        }
+
         downloading = false;
+        downloadingVersion = '';
+        downloadCancellation = null;
         percent = 100;
-        readyVersion = String(info?.version || '').replace(/^v/i, '');
+        readyVersion = downloaded;
         lastError = '';
         emit();
     });
@@ -408,6 +422,8 @@ function api() {
         }
 
         downloading = false;
+        downloadingVersion = '';
+        downloadCancellation = null;
         emit();
     });
 
@@ -486,18 +502,76 @@ function fromUpdateInfo(info) {
     };
 }
 
+function createCancellationToken() {
+    try {
+        const { CancellationToken } = require('builder-util-runtime');
+        return new CancellationToken();
+    } catch {
+        return { cancelled: false, cancel() { this.cancelled = true; } };
+    }
+}
+
+/**
+ * Start downloading `targetVersion`, superseding any older ready build or
+ * older in-flight download so the user always lands directly on the latest.
+ */
+function startDownload(targetVersion) {
+    const u = api();
+    const target = String(targetVersion || '').replace(/^v/i, '');
+
+    if (downloading && downloadingVersion && target && compareVersions(downloadingVersion, target) >= 0) {
+        return null;
+    }
+
+    if (readyVersion && target && compareVersions(readyVersion, target) >= 0) {
+        return null;
+    }
+
+    if (downloadCancellation) {
+        try { downloadCancellation.cancel(); } catch {}
+        downloadCancellation = null;
+    }
+
+    // Clear the superseded ready version right away so the UI transitions to
+    // downloading the latest release and never offers an obsolete restart.
+    readyVersion = '';
+    if ('squirrelDownloadedUpdate' in u) {
+        u.squirrelDownloadedUpdate = false;
+    }
+
+    downloading = true;
+    downloadingVersion = target;
+    percent = 0;
+    lastError = '';
+    emit();
+
+    const token = createCancellationToken();
+    downloadCancellation = token;
+
+    // Wait for any cancelled previous download inside electron-updater to
+    // clear its internal `downloadPromise` before starting the new transfer.
+    const launch = async () => {
+        if (u.downloadPromise) {
+            await u.downloadPromise.catch(() => {});
+        }
+        if (downloadCancellation !== token) return null;
+        return u.downloadUpdate(token);
+    };
+
+    return launch().catch(() => {
+        // Failures are already recorded and emitted by the updater's `error`
+        // listener; catching here only avoids an unhandled rejection warning.
+        if (downloadCancellation === token) {
+            downloadCancellation = null;
+        }
+    });
+}
+
 async function runInstall() {
     const current = load();
 
     try {
         const result = await api().checkForUpdates();
-
-        // autoDownload leaves this running behind the check. Caught rather than
-        // awaited: the button is answering "is there an update", and a hundred
-        // megabytes is not something to hold a click open for. The failure is
-        // already going to the window through the `error` event, so this only
-        // stops node complaining about a rejection nobody handled.
-        result?.downloadPromise?.catch(() => {});
 
         // Set after the await, so a check that threw does not get recorded as
         // one that happened. `manifestMissing` is the exception: the release
@@ -505,6 +579,27 @@ async function runInstall() {
         // reads the same release properly rather than leaving the user with
         // nothing.
         if (manifestMissing) return runNotify();
+
+        const latestVersion = String(result?.updateInfo?.version || current.latest?.version || '').replace(/^v/i, '');
+        const isNewerThanApp = Boolean(
+            result?.isUpdateAvailable
+            && latestVersion
+            && compareVersions(latestVersion, app.getVersion()) > 0
+        );
+
+        if (isNewerThanApp) {
+            // Keep `current.latest` in sync even if an updater implementation
+            // resolves without emitting `update-available`.
+            if (result?.updateInfo && current.latest?.version !== latestVersion) {
+                current.latest = fromUpdateInfo(result.updateInfo);
+            }
+
+            // Start downloading whenever nothing is ready yet, or when GitHub
+            // has published a newer release than the build already on disk.
+            if (!readyVersion || compareVersions(latestVersion, readyVersion) > 0) {
+                startDownload(latestVersion);
+            }
+        }
 
         current.checkedAt = new Date().toISOString();
         lastError = '';
@@ -685,7 +780,9 @@ function status() {
     const latest = current.latest;
 
     const newer = Boolean(latest && compareVersions(latest.version, version) > 0);
-    const ready = Boolean(readyVersion) && compareVersions(readyVersion, version) > 0;
+    const ready = Boolean(readyVersion)
+        && compareVersions(readyVersion, version) > 0
+        && (!latest || compareVersions(readyVersion, latest.version) >= 0);
 
     return {
         version,
@@ -735,13 +832,6 @@ async function check({ manual = false } = {}) {
     // The timer and the button can land together, and one request answers both.
     if (inFlight) return inFlight;
 
-    // Nothing to check for. A second check cannot improve on a build already
-    // sitting on disk waiting for a restart, and running one would only give
-    // the download a chance to start over.
-    if (readyVersion) {
-        return { success: true, message: '', status: status() };
-    }
-
     const current = load();
 
     if (manual) {
@@ -790,38 +880,22 @@ async function check({ manual = false } = {}) {
 }
 
 /**
- * Fetch the release, for a download that failed or one nobody started.
- *
- * Not the usual path: autoDownload means an available update is already on its
- * way by the time anyone sees it. This is the retry, and it is why a failed
- * download does not need a fresh check to recover from.
+ * Fetch the latest release, for a download that failed or to jump ahead if a
+ * newer version came out while an older one was waiting.
  */
 async function download() {
     if (!installable()) return { success: false, message: 'This build installs updates from a browser', status: status() };
-    if (readyVersion) return { success: true, message: '', status: status() };
+    if (downloading) return { success: true, message: '', status: status() };
 
-    try {
-        downloading = true;
-        percent = 0;
-        lastError = '';
-        emit();
-
-        await api().downloadUpdate();
-
-        return { success: true, message: '', status: status() };
-    } catch (error) {
-        // The `error` event has already recorded this and pushed it out; the
-        // message is repeated here for whoever pressed the button.
-        lastError = describe(error);
-        downloading = false;
-        emit();
-
-        return { success: false, message: lastError, status: status() };
-    }
+    return check({ manual: false });
 }
 
 /**
  * Close the app and let the installer replace it.
+ *
+ * Before restarting into an already-downloaded build, checks GitHub briefly so
+ * a user who fell several releases behind jumps straight to the latest instead
+ * of installing an older build and restarting again for each version.
  *
  * Silent, and running again afterwards. The assisted installer asks where to
  * put the app and whether to make shortcuts, which are first-install questions;
@@ -833,8 +907,41 @@ async function download() {
  * has been answered, which surfaces as an error in a UI that is about to be
  * replaced anyway.
  */
-function install() {
-    if (!installable() || !readyVersion) return false;
+async function install() {
+    if (!installable() || !readyVersion || installing) {
+        return { success: true, message: '', installed: false, updated: false, status: status() };
+    }
+
+    installing = true;
+    let timer = null;
+
+    try {
+        await Promise.race([
+            check({ manual: false }),
+            new Promise((resolve) => {
+                timer = setTimeout(resolve, PRE_INSTALL_CHECK_TIMEOUT_MS);
+                timer.unref?.();
+            }),
+        ]);
+    } catch {
+        // Offline or GitHub error: fall through and install the ready build.
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+
+    // If the pre-install check found a newer release and started downloading it,
+    // abort the restart so the user does not install an obsolete version.
+    if (!readyVersion || downloading) {
+        installing = false;
+        return {
+            success: true,
+            message: '',
+            installed: false,
+            updated: true,
+            version: load().latest?.version || '',
+            status: status(),
+        };
+    }
 
     setImmediate(() => {
         try {
@@ -843,12 +950,13 @@ function install() {
             require('./failover').standDown('installing an update');
             api().quitAndInstall(true, true);
         } catch (error) {
+            installing = false;
             lastError = describe(error);
             emit();
         }
     });
 
-    return true;
+    return { success: true, message: '', installed: true, updated: false, status: status() };
 }
 
 /**

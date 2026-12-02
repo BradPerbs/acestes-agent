@@ -791,6 +791,7 @@ export default {
     'settings.about.available': 'Đã có phiên bản {version}.',
     'settings.about.availableToDownload': 'Đã có phiên bản {version} để tải về.',
     'settings.about.upToDate': 'Đã là bản mới nhất. Kiểm tra lần cuối {when}.',
+    'settings.about.checkedAt': 'Đã kiểm tra {when}',
     'settings.about.neverChecked': 'Chưa kiểm tra.',
     'settings.about.restartToUpdate': 'Khởi động lại để cập nhật',
     'settings.about.download': 'Tải {version}',

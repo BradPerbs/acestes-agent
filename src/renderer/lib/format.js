@@ -1,4 +1,4 @@
-import { localeTag } from '../i18n';
+import { localeTag, translate } from '../i18n';
 
 const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
 
@@ -58,6 +58,52 @@ export function formatDateTime(timestamp) {
     const date = new Date(timestamp);
     if (Number.isNaN(date.getTime())) return '-';
     return date.toLocaleString(localeTag());
+}
+
+const relativeFormatters = new Map();
+
+function relativeFormatter(tag) {
+    if (!relativeFormatters.has(tag)) {
+        relativeFormatters.set(tag, new Intl.RelativeTimeFormat(tag, { numeric: 'auto' }));
+    }
+    return relativeFormatters.get(tag);
+}
+
+/**
+ * Short relative timestamp ("just now", "5 minutes ago", "yesterday", "3 days ago").
+ * Uses calendar-day boundaries once an event is from an earlier day and more than a
+ * few hours old so "yesterday" reads naturally instead of a full date and clock time.
+ */
+export function formatRelativeTime(timestamp, now = Date.now()) {
+    if (!timestamp) return '-';
+    const ms = new Date(timestamp).getTime();
+    if (Number.isNaN(ms)) return '-';
+
+    const age = now - ms;
+    if (age < 60_000) return translate('monitor.justNow');
+
+    const rtf = relativeFormatter(localeTag());
+    const minutes = Math.floor(age / 60_000);
+    if (minutes < 60) return rtf.format(-minutes, 'minute');
+
+    const startOfDay = (t) => {
+        const d = new Date(t);
+        d.setHours(0, 0, 0, 0);
+        return d.getTime();
+    };
+    const dayDiff = Math.round((startOfDay(now) - startOfDay(ms)) / DAY);
+    const hours = Math.floor(minutes / 60);
+
+    if (dayDiff <= 0 || (dayDiff === 1 && hours < 6)) {
+        return rtf.format(-hours, 'hour');
+    }
+
+    if (dayDiff < 30) return rtf.format(-dayDiff, 'day');
+
+    const months = Math.floor(dayDiff / 30);
+    if (months < 12) return rtf.format(-months, 'month');
+
+    return rtf.format(-Math.floor(dayDiff / 365), 'year');
 }
 
 const RWX = ['---', '--x', '-w-', '-wx', 'r--', 'r-x', 'rw-', 'rwx'];

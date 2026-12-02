@@ -863,6 +863,7 @@ export default {
     'settings.about.available': 'Доступна версия {version}.',
     'settings.about.availableToDownload': 'Версия {version} доступна для загрузки.',
     'settings.about.upToDate': 'Установлена последняя версия. Последняя проверка: {when}.',
+    'settings.about.checkedAt': 'Проверено {when}',
     'settings.about.neverChecked': 'Проверок ещё не было.',
     'settings.about.restartToUpdate': 'Перезапустить и обновить',
     'settings.about.download': 'Загрузить {version}',

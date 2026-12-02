@@ -713,6 +713,7 @@ export default {
     'settings.about.available': '版本 {version} 已发布。',
     'settings.about.availableToDownload': '版本 {version} 已可下载。',
     'settings.about.upToDate': '已是最新版本。上次检查于 {when}。',
+    'settings.about.checkedAt': '检查于 {when}',
     'settings.about.neverChecked': '尚未检查。',
     'settings.about.restartToUpdate': '重启以更新',
     'settings.about.download': '下载 {version}',

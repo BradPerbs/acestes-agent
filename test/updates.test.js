@@ -256,6 +256,153 @@ const checkAsync = async (label, fn) => {
         await pending;
     });
 
+    console.log('\nupdates: jumping directly to latest in install mode');
+
+    // Fresh module load with a packaged Windows stub and a fake electron-updater
+    // so we can drive multi-version jumps without touching GitHub or disk installers.
+    const { EventEmitter } = require('events');
+    const installUserData = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-test-updates-install-'));
+    let remoteVersion = '1.1.0';
+    let remoteOffline = false;
+    let downloadCalls = [];
+    let quitAndInstallCalls = 0;
+    let completeNextDownload = true;
+
+    const fakeUpdater = new EventEmitter();
+    fakeUpdater.autoDownload = true;
+    fakeUpdater.autoInstallOnAppQuit = true;
+    fakeUpdater.downloadPromise = null;
+    fakeUpdater.checkForUpdates = async () => {
+        if (remoteOffline) throw new Error('ENOTFOUND github.com');
+        const info = { version: remoteVersion, releaseName: `v${remoteVersion}`, releaseNotes: '' };
+        fakeUpdater.emit('update-available', info);
+        return { isUpdateAvailable: true, updateInfo: info };
+    };
+    fakeUpdater.downloadUpdate = async (token) => {
+        const version = remoteVersion;
+        downloadCalls.push(version);
+        if (completeNextDownload) {
+            fakeUpdater.emit('update-downloaded', { version });
+        }
+        return token ? [version] : [];
+    };
+    fakeUpdater.quitAndInstall = () => {
+        quitAndInstallCalls += 1;
+    };
+
+    const installElectronStub = {
+        app: {
+            getPath: () => installUserData,
+            getVersion: () => '1.0.0',
+            isPackaged: true,
+            on: () => {},
+        },
+        net: { fetch: async () => { throw new Error('offline'); } },
+        shell: { openExternal: async () => true },
+    };
+
+    const updatesModulePath = path.join(__dirname, '..', 'src', 'main', 'updates.js');
+    const failoverModulePath = path.join(__dirname, '..', 'src', 'main', 'failover.js');
+    const origPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+    const origPortable = process.env.PORTABLE_EXECUTABLE_DIR;
+    delete process.env.PORTABLE_EXECUTABLE_DIR;
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+
+    delete require.cache[require.resolve(updatesModulePath)];
+    Module._load = function (request, parent, isMain) {
+        if (request === 'electron') return installElectronStub;
+        if (request === 'electron-updater') return { autoUpdater: fakeUpdater };
+        if (request === './failover' && parent && parent.filename === updatesModulePath) {
+            return { standDown: () => {} };
+        }
+        if (request === failoverModulePath) return { standDown: () => {} };
+        return realLoad.call(this, request, parent, isMain);
+    };
+
+    const installUpdates = require(updatesModulePath);
+    installUpdates.start(() => {});
+
+    try {
+        await checkAsync('re-checking while ready does not re-download the same version', async () => {
+            remoteVersion = '1.1.0';
+            downloadCalls = [];
+
+            await installUpdates.check({ manual: false });
+            assert.strictEqual(installUpdates.status().readyVersion, '1.1.0');
+            assert.deepStrictEqual(downloadCalls, ['1.1.0']);
+
+            // Checking again while 1.1.0 is still the newest keeps it ready with no extra download.
+            await installUpdates.check({ manual: true });
+            assert.strictEqual(installUpdates.status().readyVersion, '1.1.0');
+            assert.deepStrictEqual(downloadCalls, ['1.1.0']);
+        });
+
+        await checkAsync('checking when several versions behind jumps directly to latest', async () => {
+            // Releases 1.2.0, 1.3.0, 1.4.0 shipped while 1.1.0 was waiting for restart.
+            remoteVersion = '1.4.0';
+            downloadCalls = [];
+
+            await installUpdates.check({ manual: true });
+            assert.deepStrictEqual(downloadCalls, ['1.4.0']);
+            assert.strictEqual(installUpdates.status().readyVersion, '1.4.0');
+            assert.strictEqual(installUpdates.status().latest.version, '1.4.0');
+        });
+
+        await checkAsync('install checks for a newer release before restarting into an older ready build', async () => {
+            // 1.4.0 is ready on disk, but 1.7.0 just shipped on GitHub.
+            remoteVersion = '1.7.0';
+            completeNextDownload = false;
+            downloadCalls = [];
+            quitAndInstallCalls = 0;
+
+            const result = await installUpdates.install();
+            await new Promise(resolve => setImmediate(resolve));
+
+            assert.strictEqual(result.installed, false);
+            assert.strictEqual(result.updated, true);
+            assert.strictEqual(result.version, '1.7.0');
+            assert.strictEqual(quitAndInstallCalls, 0);
+            assert.deepStrictEqual(downloadCalls, ['1.7.0']);
+            assert.strictEqual(installUpdates.status().downloading, true);
+            assert.strictEqual(installUpdates.status().ready, false);
+
+            // Once 1.7.0 finishes downloading, install restarts directly into 1.7.0.
+            fakeUpdater.emit('update-downloaded', { version: '1.7.0' });
+            assert.strictEqual(installUpdates.status().readyVersion, '1.7.0');
+
+            const second = await installUpdates.install();
+            await new Promise(resolve => setImmediate(resolve));
+            assert.strictEqual(second.installed, true);
+            assert.strictEqual(quitAndInstallCalls, 1);
+        });
+
+        await checkAsync('install falls through to ready build when offline', async () => {
+            // Reset module cleanly so `installing` latch from previous quitAndInstall is clear.
+            delete require.cache[require.resolve(updatesModulePath)];
+            fakeUpdater.removeAllListeners();
+            const offlineUpdates = require(updatesModulePath);
+            offlineUpdates.start(() => {});
+
+            remoteOffline = false;
+            remoteVersion = '1.8.0';
+            completeNextDownload = true;
+            quitAndInstallCalls = 0;
+
+            await offlineUpdates.check({ manual: false });
+            assert.strictEqual(offlineUpdates.status().readyVersion, '1.8.0');
+
+            remoteOffline = true;
+            const res = await offlineUpdates.install();
+            await new Promise(resolve => setImmediate(resolve));
+            assert.strictEqual(res.installed, true);
+            assert.strictEqual(quitAndInstallCalls, 1);
+        });
+    } finally {
+        Object.defineProperty(process, 'platform', origPlatform);
+        if (origPortable !== undefined) process.env.PORTABLE_EXECUTABLE_DIR = origPortable;
+        fs.rmSync(installUserData, { recursive: true, force: true });
+    }
+
     console.log(`\n${passed} passed`);
 
     Module._load = realLoad;

@@ -3,7 +3,7 @@ import SettingsPage from '../ui/SettingsPage';
 import SettingCard from '../ui/SettingCard';
 import SettingRow from '../ui/SettingRow';
 import useUpdate from '../../../hooks/useUpdate';
-import { formatDateTime } from '../../../lib/format';
+import { formatDateTime, formatRelativeTime } from '../../../lib/format';
 import { useT } from '../../../i18n';
 
 /**
@@ -41,7 +41,7 @@ function describe(t, status, message) {
     }
 
     if (status.checkedAt) {
-        return t('settings.about.upToDate', { when: formatDateTime(status.checkedAt) });
+        return t('settings.about.upToDate', { when: formatRelativeTime(status.checkedAt) });
     }
 
     return t('settings.about.neverChecked');
@@ -134,7 +134,12 @@ export default function AboutPage() {
                                 the only thing worth offering once a build is
                                 on disk, so nothing else appears beside it. */}
                             {status?.ready ? (
-                                <button type="button" onClick={install} className={PRIMARY}>
+                                <button
+                                    type="button"
+                                    onClick={() => run(install)}
+                                    disabled={checking}
+                                    className={`${PRIMARY} disabled:opacity-50 disabled:cursor-not-allowed`}
+                                >
                                     {t('settings.about.restartToUpdate')}
                                 </button>
                             ) : stalled ? (
@@ -152,15 +157,14 @@ export default function AboutPage() {
                                 </button>
                             ) : null}
 
-                            {/* Disabled while a download runs and once one has
-                                finished: a check then would either be answered
-                                from the release already in hand or start the
-                                transfer over, and neither is what pressing it
-                                means. */}
+                            {/* Disabled only while a check or download is actively
+                                running. Stays enabled when a build is ready on
+                                disk so the user can jump straight to a newer
+                                release without installing an older one first. */}
                             <button
                                 type="button"
                                 onClick={() => run(check)}
-                                disabled={checking || spent || status?.downloading || status?.ready}
+                                disabled={checking || spent || status?.downloading}
                                 className="shrink-0 flex items-center gap-2 px-4 h-9 rounded-xl text-sm font-medium
                                     text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-neutral-700
                                     hover:bg-gray-50 dark:hover:bg-neutral-800 disabled:opacity-50

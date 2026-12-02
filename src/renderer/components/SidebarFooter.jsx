@@ -11,7 +11,7 @@ import UsagePanel from './usage/UsagePanel';
 import useUpdate from '../hooks/useUpdate';
 import useUsageLimits, { useAgentSettings, useUsageRows } from '../hooks/useUsageLimits';
 import { useEnterOn } from '../hooks/useEnter';
-import { formatDateTime } from '../lib/format';
+import { formatRelativeTime } from '../lib/format';
 import { useT } from '../i18n';
 
 const PANEL_WIDTH = 288;
@@ -44,22 +44,20 @@ function UsageBarsIcon({ size = 17, strokeWidth = 1.8 }) {
 
 /**
  * The line under "Check for updates": the answer to the last press, or else
- * what is already known. Empty when the update row above says it already, or
- * while a download or restart is the thing in progress.
+ * a short relative timestamp ("Checked yesterday") for when it last checked.
  */
 function checkLine(t, status, message) {
     if (message) return message;
-    if (!status || status.checking || status.downloading || status.ready) return '';
+    if (!status || status.checking || status.downloading) return '';
 
-    if (status.newer) {
-        if (status.available) return '';
+    if (status.newer && !status.available && !status.ready) {
         return status.mode === 'install'
             ? t('settings.about.available', { version: status.latest.version })
             : t('settings.about.availableToDownload', { version: status.latest.version });
     }
 
     return status.checkedAt
-        ? t('settings.about.upToDate', { when: formatDateTime(status.checkedAt) })
+        ? t('settings.about.checkedAt', { when: formatRelativeTime(status.checkedAt) })
         : '';
 }
 
@@ -130,6 +128,7 @@ function SidebarUpdateButton() {
     const t = useT();
     const [open, setOpen] = useState(false);
     const [checkBusy, setCheckBusy] = useState(false);
+    const [installBusy, setInstallBusy] = useState(false);
     const [checkMessage, setCheckMessage] = useState('');
     const [pos, setPos] = useState(null);
     const btnRef = useRef(null);
@@ -150,7 +149,7 @@ function SidebarUpdateButton() {
             : t('settings.about.available', { version: update.version });
 
     const verb = ready
-        ? t('settings.about.restartShort')
+        ? (installBusy ? t('settings.about.checkingShort') : t('settings.about.restartShort'))
         : downloading
             ? `${status.progress ?? 0}%`
             : t('settings.about.downloadShort');
@@ -285,8 +284,23 @@ function SidebarUpdateButton() {
                             {act ? (
                                 <button
                                     type="button"
-                                    className={`${NOTICE} transition-colors hover:bg-gray-100 dark:hover:bg-neutral-800`}
-                                    onClick={() => { close(); act(); }}
+                                    disabled={act === install && installBusy}
+                                    className={`${NOTICE} transition-colors hover:bg-gray-100 dark:hover:bg-neutral-800 disabled:opacity-60 disabled:cursor-not-allowed`}
+                                    onClick={async () => {
+                                        if (act === install) {
+                                            if (installBusy) return;
+                                            setInstallBusy(true);
+                                            try {
+                                                const result = await install();
+                                                if (result?.installed) close();
+                                            } finally {
+                                                setInstallBusy(false);
+                                            }
+                                            return;
+                                        }
+                                        close();
+                                        act();
+                                    }}
                                 >
                                     {notice}
                                 </button>
@@ -320,7 +334,7 @@ function SidebarUpdateButton() {
                             <button
                                 type="button"
                                 onClick={runCheck}
-                                disabled={checking || Boolean(status.downloading) || ready}
+                                disabled={checking || Boolean(status.downloading) || installBusy}
                                 className="w-full flex items-start gap-2 px-2 py-1.5 rounded-lg text-left transition-colors
                                     hover:bg-gray-100 dark:hover:bg-neutral-800
                                     disabled:cursor-not-allowed disabled:hover:bg-transparent dark:disabled:hover:bg-transparent"
@@ -332,7 +346,7 @@ function SidebarUpdateButton() {
                                 </span>
                                 <span className="flex-1 min-w-0">
                                     <span className={`block text-xs font-medium ${
-                                        status.downloading || ready
+                                        status.downloading || installBusy
                                             ? 'text-gray-400 dark:text-neutral-500'
                                             : 'text-gray-900 dark:text-white'
                                     }`}>
