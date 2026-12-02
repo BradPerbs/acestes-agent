@@ -16,6 +16,10 @@
   <a href="#build-from-source">Build from Source</a>
 </p>
 
+<p align="center">
+  <img src="docs/preview.png" alt="Acestes Agent fixing a failing test suite: diff view, tool calls, edited file card, live speed and cache stats, and multi-account plan meters" width="960">
+</p>
+
 ---
 
 ## Features
