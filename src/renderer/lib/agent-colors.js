@@ -119,17 +119,6 @@ export function nextAgentColor(agents) {
     return (free || AGENT_COLORS[(agents?.length || 0) % AGENT_COLORS.length]).id;
 }
 
-/**
- * The light an agent casts on the window behind the sidebar: its colour, and
- * the lighter one of its family for the fainter glow lower down. Null for
- * white and black, which have no hue to cast, so the ground keeps its own
- * neutral wash.
- */
-export function agentGlow(id) {
-    const color = agentColor(id);
-    return color.ink ? null : { from: color.from, to: color.to };
-}
-
 /** Whether a colour has a hue of its own, and so a choice of finish. White and black do not. */
 export const hasHue = (id) => !agentColor(id).ink;
 

@@ -23,8 +23,7 @@ import { useSidebarConversations } from './hooks/useSidebarConversations';
 import ProjectPanel from './components/project/ProjectPanel';
 import AgentDialog from './components/AgentDialog';
 import { INVENTORY_PAGES } from './components/InventoryTabs';
-import { agentLook, nextAgentLook } from './lib/agent-look';
-import { agentGlow } from './lib/agent-colors';
+import { nextAgentLook } from './lib/agent-look';
 import { useTheme } from './hooks/useTheme';
 import { useSessions } from './hooks/useSessions';
 import { useTerminalTheme } from './hooks/useTerminalTheme';
@@ -2263,11 +2262,6 @@ function App() {
             .catch(() => {});
     }, [assistantShown, assistantSessions, agentHosts, activeSessionId]);
 
-    // The selected agent's colour, washed faintly across the ground behind the
-    // sidebar (see `.app-ground` in input.css). Unset for white and black, which
-    // leaves the neutral wash the stylesheet starts from.
-    const groundGlow = agentGlow(agentLook(activeAgent).color);
-
     return (
         // `app-drag` turns the gutter around the shell into a window frame you
         // can drag; `#app-layout` below opts back out for the content.
@@ -2279,7 +2273,6 @@ function App() {
                 // so the terminal reaches the window edges.
                 padding: fullscreenTabId ? 0 : APP_GUTTER,
                 gap: fullscreenTabId ? 0 : APP_GUTTER,
-                ...(groundGlow && { '--ground-tint': groundGlow.from, '--ground-tint-2': groundGlow.to }),
             }}
         >
             {!fullscreenTabId && (

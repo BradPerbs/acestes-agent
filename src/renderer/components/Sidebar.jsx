@@ -16,7 +16,7 @@ import {
 } from 'hugeicons-react';
 import { setSidebar, slideSidebar } from '../lib/panelMotion';
 import { APP_GUTTER, SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../lib/layout';
-import { agentGlow, agentInk } from '../lib/agent-colors';
+import { agentInk, hasHue } from '../lib/agent-colors';
 import { agentLook } from '../lib/agent-look';
 import { cubicBezier, prefersReducedMotion, seconds } from '../lib/motion';
 import AgentMark from './assistant/AgentMark';
@@ -40,12 +40,10 @@ const NONE_FINISHED = new Set();
 
 /**
  * The column has no background, cards or borders of its own. It stands on the
- * window's ground, which carries the agent's faint wash (`.app-ground` in
- * input.css), and everything in it is a translucent fill on that ground: a
- * whisper on hover, a little more for the one you are on. Translucent rather
- * than solid so the wash runs on under a lit row instead of stopping at it.
- * In dark mode the fills are the ramp's control step, so they keep the
- * theme's hue rather than going grey.
+ * window's ground (`.app-ground` in input.css), and everything in it is a
+ * translucent fill on that ground: a whisper on hover, a little more for the
+ * one you are on. In dark mode the fills are the ramp's control step, so they
+ * keep the theme's hue rather than going grey.
  */
 const ACTIVE = 'bg-gray-900/[0.06] dark:bg-surface-control/80 text-gray-900 dark:text-white';
 const HOVER = 'hover:bg-gray-900/[0.04] dark:hover:bg-surface-control/50';
@@ -761,7 +759,7 @@ function Sidebar({
      * into one theme or the other as an icon colour.
      */
     const ink = agentInk(agentLook(activeAgent).color);
-    const accent = agentGlow(agentLook(activeAgent).color)
+    const accent = hasHue(agentLook(activeAgent).color)
         ? { '--agent-accent': ink.line, '--agent-accent-dark': ink.lineDark }
         : undefined;
 
@@ -770,8 +768,7 @@ function Sidebar({
             <nav
                 id="sidebar"
                 ref={navRef}
-                // No background of its own: the window's ground, and the agent's
-                // wash on it, is the column's background.
+                // No background of its own: the window's ground is the column's background.
                 className="flex flex-col shrink-0 overflow-hidden"
             >
                 <div className="flex flex-col gap-0.5 flex-1 min-h-0" style={accent}>
