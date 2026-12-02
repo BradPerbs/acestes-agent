@@ -16,27 +16,80 @@
   <a href="#build-from-source">Build from Source</a>
 </p>
 
-<p align="center">
-  <img src="docs/preview.png" alt="Acestes Agent fixing a failing test suite: diff view, tool calls, edited file card, live speed and cache stats, and multi-account plan meters" width="960">
-</p>
-
 ---
 
-## Why Acestes
+## Features
 
-Most AI tools are chat boxes that forget everything when you close the tab. Acestes lives on your desktop with its own inventory, persistent memory, real terminals, and native computer use, driven by the coding agent you already pay for.
+- Persistent memory, searchable conversation history, and procedural graphs for apps and websites
+- Real SSH/SFTP/serial terminals (built on [CloudTerm](https://github.com/BradPerbs/cloudterm)) plus local code editing with inline diffs and one-click undo
+- Native desktop computer use via UI Automation and vision
+- Multi-agent workspaces with Octopus mode for parallel prompts across specialized agents
+- Fleet & Devices over Tailscale or LAN (`run_on_device`), plus Spaceyard cloud sandboxes with live slide-out screens
+- Schedules (cron, webhooks, host-down triggers), Telegram/Discord/Slack/Matrix channels, and push-to-talk Buddy voice
+- Any runtime you already use (Claude Code, Codex, Cursor, Antigravity, local models, and more)
 
-| Capability | What it does |
-| --- | --- |
-| **Code & local work** | Reads, searches, and edits projects inside granted folders. Shows inline diffs, tracks turn changes, and lets you undo any turn in one click. |
-| **SSH & terminals** | Built on [CloudTerm](https://github.com/BradPerbs/cloudterm) with tabs, split panes, SFTP drag-and-drop, port forwarding, jump hosts, proxies, and serial consoles. Agents run commands right in your live terminal. |
-| **Computer use** | Operates real desktop apps via native UI Automation and vision, with a live cursor mark and desktop notch while the agent drives your screen. |
-| **Multi-agent & Octopus mode** | Create specialized agents with separate memory, inventory, folders, and models. Fire parallel prompts to multiple agents from Home or any new tab without switching away. |
-| **Fleet & Devices** | Link your other PCs and Windows servers over Tailscale or LAN and hand tasks off (`run_on_device`) that execute natively on that machine and mirror back as a tab. |
-| **Cloud sandboxes** | Launch isolated Linux or Windows desktops on Spaceyard with live slide-out screens beside your chat for untrusted installers, testing, or isolated browsing. |
-| **Persistent memory & procedures** | Semantic notes (rules, facts, events), searchable conversation history, and procedural graphs that map how apps and websites work step by step. |
-| **Schedules & channels** | Run automated checks on a schedule, webhook, or host-down trigger. Talk to your agents from Telegram, Discord, Slack, or Matrix. |
-| **Buddy & voice** | Push-to-talk dictation, spoken recaps, and a live desktop notch so you can work hands-free. |
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### Octopus mode & multi-agent Home
+
+Send prompts to specialized agents from Home or any new tab. Each runs in its own background tab across SSH, Remote Desktop, or your whole fleet while you keep working.
+
+<img src="./docs/screenshots/octopus.png" alt="Acestes Home in Octopus mode running parallel SSH, Remote Desktop, and fleet audit tasks across three agents" width="100%">
+
+</td>
+<td width="50%" valign="top">
+
+### Code, diffs & live terminals
+
+Edits show inline diffs with one-click undo, commands run in real terminals, and live speed, cache hit rate, and multi-account plan meters sit right in the window.
+
+<img src="./docs/screenshots/workspace.png" alt="Acestes conversation showing inline code diff, Edited 1 file card, live speed and cache stats, and multi-account plan meters" width="100%">
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Native computer use
+
+Reads real desktop apps through UI Automation and numbered overlays, clicking and typing through Event Viewer, admin consoles, and legacy Windows tools.
+
+<img src="./docs/screenshots/computer-use.png" alt="Acestes driving Windows Event Viewer with numbered UI Automation overlays" width="100%">
+
+</td>
+<td width="50%" valign="top">
+
+### Voice & desktop notch
+
+Hold a shortcut to speak from anywhere on your screen. A live desktop notch tracks progress, asks before making changes, and speaks back recaps.
+
+<img src="./docs/screenshots/voice.png" alt="Acestes desktop notch asking for confirmation while managing Windows Services" width="100%">
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Fleet & Devices
+
+Link your other PCs and Windows servers over Tailscale or LAN. Hand tasks off with `run_on_device` and watch the remote agent work in a mirrored tab.
+
+<img src="./docs/screenshots/devices.png" alt="Acestes Settings Devices page showing connected Tailscale fleet machines" width="100%">
+
+</td>
+<td width="50%" valign="top">
+
+### Chat from anywhere
+
+Reach your desktop agents from Telegram, Discord, Slack, or Matrix. Approve commands, switch models or effort, and check status right from your phone.
+
+<img src="./docs/screenshots/channels.png" alt="Acestes Telegram bot showing command approval and /status controls on mobile" width="100%">
+
+</td>
+</tr>
+</table>
 
 ---
 
