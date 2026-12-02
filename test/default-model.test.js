@@ -336,14 +336,25 @@ const forget = () => {
         assert.strictEqual(running.approval, settings.get(second).approval);
     });
 
-    await check('a job\'s policy still decides over a conversation\'s own mode', () => {
+    await check('a job\'s policy still decides over a conversation\'s own mode, until the user edits the mode', () => {
         forget();
         const tab = openTab(first);
         assistant.setConversationModel(tab.id, { approval: 'never' });
         const conversation = assistant._test.conversation(tab.id);
-        conversation.runPolicy = { approvals: 'read-only' };
+        conversation.runPolicy = { approvals: 'read-only', budget: { maxToolCalls: 20, maxTurns: 0, maxCostUsd: 0, maxMinutes: 0 } };
         try {
             assert.strictEqual(assistant.effectiveSettings(conversation).approval, 'writes');
+            assert.strictEqual(assistant.effectiveSettings(conversation).readOnlyRun, true);
+            assert.strictEqual(assistant.history(tab.id).runPolicy, 'read-only');
+
+            // Editing the mode clears the overriding run policy while keeping the budget.
+            const edited = assistant.setConversationModel(tab.id, { approval: 'writes' });
+            assert.deepStrictEqual(edited.mode, { from: 'read-only', to: 'writes' });
+            assert.strictEqual(edited.runPolicy, null);
+            assert.strictEqual(assistant.history(tab.id).runPolicy, null);
+            assert.strictEqual(assistant.effectiveSettings(conversation).approval, 'writes');
+            assert.ok(!assistant.effectiveSettings(conversation).readOnlyRun);
+            assert.strictEqual(conversation.runPolicy.budget.maxToolCalls, 20, 'budget stays intact');
         } finally {
             conversation.runPolicy = null;
         }

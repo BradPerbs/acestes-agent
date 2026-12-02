@@ -1767,7 +1767,14 @@ function register(getWindow) {
     });
     handle('ai-scope', (event, payload) => assistant.setScope(payload?.conversationId, payload || {}));
     handle('ai-send', async (event, payload) => {
-        const result = await assistant.send(payload?.conversationId, payload?.text, payload?.images, payload?.mentions, payload?.files);
+        const result = await assistant.send(
+            payload?.conversationId,
+            payload?.text,
+            payload?.images,
+            payload?.mentions,
+            payload?.files,
+            { interactive: true },
+        );
         // What a person sends with is what they are using: the next
         // conversation they open starts there, unless a model is starred.
         if (result?.success) assistant.rememberUsed(payload?.conversationId);

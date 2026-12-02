@@ -48,6 +48,21 @@ const APPROVALS = [
     },
 ];
 
+/**
+ * Resolve the effective approval mode for display, taking any active run
+ * policy override into account.
+ */
+export function effectiveApprovalMode(approval, runPolicy) {
+    if (runPolicy && runPolicy !== 'inherit') {
+        if (runPolicy === 'unrestricted') return 'full';
+        if (runPolicy === 'full' || runPolicy === 'never') return 'never';
+        if (runPolicy === 'always') return 'always';
+        if (runPolicy === 'read-only') return 'read-only';
+        return 'writes';
+    }
+    return approval || 'writes';
+}
+
 export default function ApprovalMenu({ settings, onChange, runPolicy }) {
     const t = useT();
 
@@ -57,41 +72,17 @@ export default function ApprovalMenu({ settings, onChange, runPolicy }) {
         hint: t(option.hintKey),
     }));
 
-    // A run policy overrides the conversation's mode (see effectiveSettings in
-    // main): the menu would be a control that changes nothing, so the chip
-    // shows the effective state instead and stays shut while it is set.
-    if (runPolicy && runPolicy !== 'inherit') {
-        const effective = runPolicy === 'unrestricted'
-            ? options[3]
-            : (runPolicy === 'full' || runPolicy === 'never')
-                ? options[2]
-                : runPolicy === 'always'
-                    ? options[0]
-                    : runPolicy === 'read-only'
-                        ? {
-                            value: 'read-only',
-                            label: t('assistant.approvalReadOnlyRun'),
-                            hint: t('assistant.approvalReadOnlyRunHint'),
-                            icon: <Shield01Icon size={14} strokeWidth={1.5} />,
-                        }
-                        : options[1];
-        const loud = runPolicy === 'full' || runPolicy === 'never' || runPolicy === 'unrestricted';
-        return (
-            <span
-                role="img"
-                aria-label={t('assistant.approvalsLabel', { mode: effective.label })}
-                title={`${t('assistant.approvalsLabel', { mode: effective.label })}: ${effective.hint}`}
-                className={`h-7 pl-1.5 pr-1.5 rounded-xl flex items-center gap-0.5
-                    ${loud
-                        ? 'text-amber-500 dark:text-amber-400'
-                        : 'text-gray-400 dark:text-gray-600'}`}
-            >
-                {effective.icon}
-            </span>
-        );
-    }
-
-    const current = options.find(option => option.value === settings.approval) || options[1];
+    const effectiveMode = effectiveApprovalMode(settings.approval, runPolicy);
+    const readOnlyOption = effectiveMode === 'read-only'
+        ? {
+            value: 'read-only',
+            label: t('assistant.approvalReadOnlyRun'),
+            hint: t('assistant.approvalReadOnlyRunHint'),
+            icon: <Shield01Icon size={14} strokeWidth={1.5} />,
+        }
+        : null;
+    const menuOptions = readOnlyOption ? [readOnlyOption, ...options] : options;
+    const current = readOnlyOption || options.find(option => option.value === effectiveMode) || options[1];
 
     // The one state worth colouring. Somebody who has turned approvals off and
     // then forgotten deserves to notice before the next destructive command,
@@ -104,9 +95,11 @@ export default function ApprovalMenu({ settings, onChange, runPolicy }) {
             menuClassName="w-56"
             sections={[
                 {
-                    value: settings.approval,
-                    onChange: (value) => onChange({ approval: value }),
-                    options,
+                    value: current.value,
+                    onChange: (value) => {
+                        if (value !== 'read-only') onChange({ approval: value });
+                    },
+                    options: menuOptions,
                 },
             ]}
             trigger={({ open, toggle }) => (

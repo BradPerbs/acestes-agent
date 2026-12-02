@@ -477,6 +477,18 @@ const check = async (label, fn) => {
         assert.strictEqual(free.approvals, 'full');
         assert.strictEqual(calls[1].model, undefined, 'no pin when no model was named');
 
+        const fullAccess = JSON.parse((await tool.handler({ task: 'Full system check', approval: 'full' }, ctx)).text);
+        assert.strictEqual(fullAccess.approvals, 'unrestricted');
+        assert.strictEqual(calls[2].policy.approvals, 'unrestricted');
+
+        const yolo = JSON.parse((await tool.handler({ task: 'Run tests', approval: 'never' }, ctx)).text);
+        assert.strictEqual(yolo.approvals, 'never');
+        assert.strictEqual(calls[3].policy.approvals, 'never');
+
+        const ro = JSON.parse((await tool.handler({ task: 'Inspect logs', approval: 'read-only' }, ctx)).text);
+        assert.strictEqual(ro.approvals, 'read-only');
+        assert.strictEqual(calls[4].policy.approvals, 'read-only');
+
         const missing = await tool.handler({ task: 'x', model: 'gemini' }, ctx);
         assert.strictEqual(missing.isError, true);
         assert.ok(/Closest: Grok 4.6 \(grok\)/.test(missing.text));

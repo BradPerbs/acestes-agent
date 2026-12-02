@@ -282,6 +282,7 @@ export default function useAssistant({
             // /model): the chip follows. Not part of the transcript.
             if (event.type === 'pinned') {
                 setPinned(event.pinned || null);
+                if ('runPolicy' in event) setRunPolicy(event.runPolicy || null);
                 return;
             }
             dispatch(event);
@@ -498,7 +499,10 @@ export default function useAssistant({
             return;
         }
         const result = await window.api.ai.setModel?.(conversationId, patch);
-        if (result && !result.error) setPinned(result.pinned || null);
+        if (result && !result.error) {
+            setPinned(result.pinned || null);
+            if ('runPolicy' in result) setRunPolicy(result.runPolicy || null);
+        }
     }, [conversationId]);
 
     /**

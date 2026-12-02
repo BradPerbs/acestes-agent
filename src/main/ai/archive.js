@@ -236,9 +236,13 @@ function readSettingsPatch(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const patch = {};
     // `account` is which of the runtime's sign-ins the composer's menu put
-    // it on, when the menu offers more than one.
-    for (const field of ['provider', 'model', 'effort', 'account']) {
+    // it on, when the menu offers more than one. `approval` is the mode the
+    // conversation was pinned to or spawned with.
+    for (const field of ['provider', 'model', 'effort', 'account', 'approval']) {
         if (typeof raw[field] === 'string' && raw[field]) patch[field] = raw[field];
+    }
+    if (Number.isFinite(Number(raw.contextWindow)) && Number(raw.contextWindow) > 0) {
+        patch.contextWindow = Math.round(Number(raw.contextWindow));
     }
     return Object.keys(patch).length ? patch : null;
 }

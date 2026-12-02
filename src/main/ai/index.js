@@ -831,6 +831,85 @@ function policySettings(conversation) {
     }
 }
 
+/** Strictness order for conversation approval levels, tightest first. */
+const APPROVAL_RANK = { 'read-only': 0, always: 1, writes: 2, never: 3, full: 4 };
+
+/** The active overriding approval policy on a conversation, or null. */
+function effectiveRunPolicy(conversation) {
+    const mode = conversation?.runPolicy?.approvals;
+    return mode && mode !== 'inherit' ? mode : null;
+}
+
+/** The effective permission level a conversation is running under right now. */
+function effectiveApprovalOf(conversation) {
+    const current = effectiveSettings(conversation);
+    if (current.readOnlyRun) return 'read-only';
+    return current.approval || 'writes';
+}
+
+/**
+ * Validate a requested permission level for a child conversation before
+ * creating it. Unattended runs and policy-constrained conversations cannot
+ * spawn children looser than themselves; interactive chats can pick any valid
+ * permission level.
+ */
+function validateChildApproval(parent, requested = '') {
+    const mode = typeof requested === 'string' ? requested.trim() : '';
+    if (!mode) return { mode: '' };
+    if (!(mode in APPROVAL_RANK)) {
+        return { error: `Unknown permission level "${mode}". Use read-only, always, writes, never, or full.` };
+    }
+    const parentPolicy = effectiveRunPolicy(parent);
+    const constrained = (parent.runKind && parent.runKind !== 'interactive') || Boolean(parentPolicy);
+    if (constrained) {
+        const parentLevel = effectiveApprovalOf(parent);
+        if (APPROVAL_RANK[mode] > (APPROVAL_RANK[parentLevel] ?? APPROVAL_RANK.writes)) {
+            return { error: `Cannot start a conversation with "${mode}" permissions from a "${parentLevel}" run.` };
+        }
+    }
+    return { mode };
+}
+
+/**
+ * Apply the chosen (or inherited) permission level to a newly spawned child
+ * conversation. Standard modes are pinned on `child.settingsPatch.approval`
+ * (never locked by an overriding `runPolicy`), so the user can edit them
+ * afterwards. `read-only` sets a `read-only` run policy, which the user can
+ * still switch out of in the composer's approval menu.
+ */
+function applyChildApproval(parent, child, requested = '', { inheritFrom = null } = {}) {
+    const { mode } = validateChildApproval(parent, requested);
+    const parentPolicy = effectiveRunPolicy(parent);
+    const budget = parent.runPolicy?.budget;
+    const hasBudget = Boolean(budget && Object.values(budget).some(value => Number(value) > 0));
+
+    if (mode) {
+        if (mode === 'read-only') {
+            child.runPolicy = parent.runPolicy
+                ? { ...parent.runPolicy, approvals: 'read-only' }
+                : { approvals: 'read-only' };
+            if (child.settingsPatch?.approval) {
+                const { approval: _dropped, ...rest } = child.settingsPatch;
+                child.settingsPatch = Object.keys(rest).length ? rest : null;
+            }
+        } else {
+            child.runPolicy = hasBudget ? { approvals: 'inherit', budget } : null;
+            child.settingsPatch = { ...(child.settingsPatch || {}), approval: mode };
+        }
+        return mode;
+    }
+
+    if (parentPolicy) {
+        child.runPolicy = { ...parent.runPolicy };
+        return effectiveApprovalOf(child);
+    }
+
+    const inherited = effectiveApprovalOf(inheritFrom || parent);
+    child.runPolicy = hasBudget ? { approvals: 'inherit', budget } : null;
+    child.settingsPatch = { ...(child.settingsPatch || {}), approval: inherited };
+    return inherited;
+}
+
 /** The ids of the live conversations, for the backup preview to count against. */
 function conversationIds() {
     hydrate();
@@ -2956,7 +3035,9 @@ function tallyChild(parent, outcome) {
 /** Most tabs one fan-out opens: past that it is a wall of tabs, not a view. */
 const MAX_OPENED_FAN_OUT = 12;
 
-async function runChild(parent, { agentId, brief, hostIds = [], title = '', open = false }) {
+async function runChild(parent, { agentId, brief, hostIds = [], title = '', open = false, approval = '' }) {
+    const checked = validateChildApproval(parent, approval);
+    if (checked.error) return { error: checked.error };
     const created = create({
         agentId,
         scope: hostIds.length ? 'targets' : (parent.scope === 'targets' ? 'targets' : 'global'),
@@ -2969,10 +3050,14 @@ async function runChild(parent, { agentId, brief, hostIds = [], title = '', open
     child.title = secrets.scrub(title || `${parent.title || 'Delegated'} → ${agents.get(agentId)?.name || 'agent'}`);
     child.runKind = 'delegated';
     child.runTrigger = { source: 'delegate', parentRunId: parent.runId || '', parentConversationId: parent.id };
-    // Never looser than the parent: the parent's policy, or, for a person's
-    // conversation, the agent's own settings, which are what the parent has.
-    child.runPolicy = parent.runPolicy || null;
-    child.settingsPatch = parent.settingsPatch || null;
+    // Keep the parent's pinned model/runtime only for the same agent; another
+    // specialist agent runs on its own runtime, with the chosen (or inherited)
+    // permission level pinned explicitly.
+    if (agentId === parent.agentId && parent.settingsPatch) {
+        child.settingsPatch = { ...parent.settingsPatch };
+    }
+    const appliedApproval = applyChildApproval(parent, child, checked.mode);
+    archive.save(child.id);
 
     // In a tab while it works, when asked: the brief lands where the user
     // can watch it. Its questions still come to the parent as well, since
@@ -2983,27 +3068,31 @@ async function runChild(parent, { agentId, brief, hostIds = [], title = '', open
     const sent = await send(child.id, brief);
     if (!sent.success) {
         waiting.cancel();
-        return { conversationId: child.id, status: 'failed', reason: sent.message || 'The brief could not be sent.', summary: '' };
+        return { conversationId: child.id, approval: appliedApproval, status: 'failed', reason: sent.message || 'The brief could not be sent.', summary: '' };
     }
     const outcome = await waiting.ended;
     tallyChild(parent, outcome);
     setTimeout(() => { park(child.id).catch(() => {}); }, 0);
-    return { conversationId: child.id, agentId, ...outcome, ...(shown ? { opened: shown.opened } : {}) };
+    return { conversationId: child.id, agentId, approval: appliedApproval, ...outcome, ...(shown ? { opened: shown.opened } : {}) };
 }
 
 function delegateApiFor(conversation) {
     const tooDeep = () => (conversation.depth || 0) >= MAX_DELEGATION_DEPTH;
     return {
         /** Hand a brief to an agent (by name) or to this one, and wait. */
-        run: async ({ agent = '', brief, title = '', open = false }) => {
+        run: async ({ agent = '', brief, title = '', open = false, approval = '' }) => {
             if (tooDeep()) return { error: `Delegation stops ${MAX_DELEGATION_DEPTH} levels deep. Do this part yourself.` };
+            const checked = validateChildApproval(conversation, approval);
+            if (checked.error) return { error: checked.error };
             const target = agent ? findAgent(agent) : agents.get(conversation.agentId);
             if (!target) return { error: `There is no agent called "${agent}".` };
-            return runChild(conversation, { agentId: target.id, brief, title, open });
+            return runChild(conversation, { agentId: target.id, brief, title, open, approval: checked.mode });
         },
         /** The same brief once per host, each child pinned to its host. */
-        fanOut: async ({ hostIds, brief, title = '', open = false }) => {
+        fanOut: async ({ hostIds, brief, title = '', open = false, approval = '' }) => {
             if (tooDeep()) return { error: `Delegation stops ${MAX_DELEGATION_DEPTH} levels deep. Do this part yourself.` };
+            const checked = validateChildApproval(conversation, approval);
+            if (checked.error) return { error: checked.error };
             // Only this agent's own hosts: a host id from another agent's
             // inventory is not one it may hand out.
             const hosts = store.getHosts().filter(host => host.agentId === conversation.agentId);
@@ -3022,6 +3111,7 @@ function delegateApiFor(conversation) {
                         hostIds: [host.id],
                         title: title ? `${title} · ${host.name}` : `${conversation.title || 'Fan-out'} · ${host.name}`,
                         open: open && position < MAX_OPENED_FAN_OUT,
+                        approval: checked.mode,
                     });
                     results.push({ hostId: host.id, host: host.name, ...outcome });
                 }
@@ -3463,8 +3553,6 @@ function conversationsApiFor(conversation) {
         // delegated run when this is a job's, which also keeps a job from
         // reaching the job tools through a conversation it started.
         child.runKind = conversation.runKind === 'interactive' ? 'interactive' : 'delegated';
-        // Never looser than this one.
-        child.runPolicy = conversation.runPolicy || null;
         // Told as an event, like a name the runtime gives it, so the tab
         // and a panel rebuilt from the log say it too.
         if (title) {
@@ -3498,7 +3586,7 @@ function conversationsApiFor(conversation) {
     };
 
     /** Open it, send the first message if there is one, and report. */
-    const launch = async (child, { message = '', open = true, focus = false, wait = false }) => {
+    const launch = async (child, { message = '', open = true, focus = false, wait = false, approval = '' }) => {
         const shown = open ? showConversations(conversation, [child.id], { focus }) : { opened: false };
         archive.save(child.id);
         const driven = message ? await drive(child, message, { wait, visible: shown.opened }) : { status: 'idle' };
@@ -3506,6 +3594,7 @@ function conversationsApiFor(conversation) {
         return {
             conversationId: child.id,
             title: child.title || '',
+            ...(approval ? { approval } : {}),
             opened: shown.opened,
             ...(open && shown.reason ? { note: shown.reason } : {}),
             ...driven,
@@ -3514,9 +3603,11 @@ function conversationsApiFor(conversation) {
 
     return {
         /** A new conversation, this agent's or another's, with a first message. */
-        start: async ({ agent = '', message = '', title = '', open = true, focus = false, wait = false }) => {
+        start: async ({ agent = '', message = '', title = '', open = true, focus = false, wait = false, approval = '' }) => {
             const refused = refusal();
             if (refused) return { error: refused };
+            const checked = validateChildApproval(conversation, approval);
+            if (checked.error) return { error: checked.error };
             const target = agent ? findAgent(agent) : agents.get(conversation.agentId);
             if (!target) return { error: `There is no agent called "${agent}".` };
             // Pointed where this one is: "another chat" is about the same machines.
@@ -3529,22 +3620,25 @@ function conversationsApiFor(conversation) {
             });
             const child = conversations.get(created.conversationId);
             adopt(child, title);
-            // On this chat's model and mode when it is the same agent's;
-            // otherwise on the model new conversations start on, like a tab
-            // opened by hand, but in its own agent's mode: the last mode a
-            // person picked is theirs to carry, not an agent's to hand on.
+            // On this chat's model when it is the same agent's; otherwise on
+            // the start model. The permission level is applied explicitly right
+            // after so the agent's choice (or this chat's current level) lands
+            // on the child and stays editable in its tab.
             if (target.id === conversation.agentId && conversation.settingsPatch) {
                 child.settingsPatch = { ...conversation.settingsPatch };
             } else {
                 startOnPick(child.id, { mode: false });
             }
-            return launch(child, { message, open, focus, wait });
+            const appliedApproval = applyChildApproval(conversation, child, checked.mode);
+            return launch(child, { message, open, focus, wait, approval: appliedApproval });
         },
 
         /** One of this agent's conversations, copied up to a turn, carrying on from there. */
-        branch: async ({ conversationId = '', turn = 0, message = '', title = '', open = true, focus = false, wait = false }) => {
+        branch: async ({ conversationId = '', turn = 0, message = '', title = '', open = true, focus = false, wait = false, approval = '' }) => {
             const refused = refusal();
             if (refused) return { error: refused };
+            const checked = validateChildApproval(conversation, approval);
+            if (checked.error) return { error: checked.error };
             hydrate();
             const source = conversations.get(conversationId || conversation.id);
             if (!source || source.agentId !== conversation.agentId) {
@@ -3556,7 +3650,8 @@ function conversationsApiFor(conversation) {
             if (!copied.success) return { error: copied.message };
             const child = conversations.get(copied.conversationId);
             adopt(child, title);
-            const launched = await launch(child, { message, open, focus, wait });
+            const appliedApproval = applyChildApproval(conversation, child, checked.mode, { inheritFrom: source });
+            const launched = await launch(child, { message, open, focus, wait, approval: appliedApproval });
             return launched.error ? launched : { ...launched, from: source.id, turns: cut.turns };
         },
 
@@ -4116,14 +4211,23 @@ function setConversationModel(conversationId, patch = {}) {
         && pinnedAccountFor(settings.get(conversation.agentId), next.provider, account.slice(0, 80))) {
         next.account = account.slice(0, 80);
     }
+    // An explicit approval pick from the user overrides any run policy left on
+    // this conversation (such as a background task or read-only run), keeping
+    // any budget ceilings intact.
+    if (patch.approval && settings.APPROVALS.has(patch.approval) && effectiveRunPolicy(conversation)) {
+        const budget = conversation.runPolicy?.budget;
+        const hasBudget = Boolean(budget && Object.values(budget).some(value => Number(value) > 0));
+        conversation.runPolicy = hasBudget ? { approvals: 'inherit', budget } : null;
+    }
     conversation.settingsPatch = Object.keys(next).length ? next : null;
     archive.save(conversation.id);
+    const activeRunPolicy = effectiveRunPolicy(conversation);
     // Told to the tab showing it, so a pick made somewhere else (a chat
     // app's /model) moves its chip too. Not recorded: it is not something
     // that was said, and the line below is what the transcript keeps.
     notify('ai-event', {
         conversationId: conversation.id,
-        event: { type: 'pinned', pinned: conversation.settingsPatch, at: Date.now() },
+        event: { type: 'pinned', pinned: conversation.settingsPatch, runPolicy: activeRunPolicy, at: Date.now() },
     });
 
     const after = effectiveSettings(conversation);
@@ -4147,11 +4251,13 @@ function setConversationModel(conversationId, patch = {}) {
     if ((before.approval === 'full') !== (after.approval === 'full') && (session || conversation.starting)) {
         conversation.needsRestart = true;
     }
+    const beforeMode = before.readOnlyRun ? 'read-only' : before.approval;
+    const afterMode = after.readOnlyRun ? 'read-only' : after.approval;
     // A mode that moved is said, so whoever made the change can log it as
     // the settings page's approvals are logged.
-    return before.approval !== after.approval
-        ? { pinned: conversation.settingsPatch, mode: { from: before.approval, to: after.approval } }
-        : { pinned: conversation.settingsPatch };
+    return beforeMode !== afterMode
+        ? { pinned: conversation.settingsPatch, runPolicy: activeRunPolicy, mode: { from: beforeMode, to: afterMode } }
+        : { pinned: conversation.settingsPatch, runPolicy: activeRunPolicy };
 }
 
 /**
@@ -4250,7 +4356,9 @@ function describeModelChange(before, after) {
     if ((before.effort || '') !== (after.effort || '') && after.effort) {
         parts.push(`${EFFORT_NAMES[after.effort] || after.effort} effort`);
     }
-    if ((before.approval || '') !== (after.approval || '') && MODE_NAMES[after.approval]) {
+    const beforeMode = before.readOnlyRun ? 'read-only' : (before.approval || '');
+    const afterMode = after.readOnlyRun ? 'read-only' : (after.approval || '');
+    if (beforeMode !== afterMode && MODE_NAMES[after.approval]) {
         parts.push(MODE_NAMES[after.approval]);
     }
     if (before.provider === after.provider && (before.accountId || '') !== (after.accountId || '')) {
@@ -4651,6 +4759,13 @@ async function send(conversationId, text, attachments = [], tagged = [], attache
     computer.resume(conversation.id);
     spaceyard.resume(conversation.id);
     nameConversation(conversation);
+
+    // A person taking over a finished background or delegated tab turns it
+    // back into an interactive chat instead of leaving it trapped as a job.
+    if (options?.interactive && !conversation.runId && conversation.runKind !== 'interactive') {
+        conversation.runKind = 'interactive';
+        conversation.runTrigger = null;
+    }
 
     // A message sent into a turn still going is a new turn of the same run
     // as far as the log is concerned; one sent into a quiet conversation
@@ -5129,7 +5244,7 @@ function history(conversationId) {
         // The run policy overriding the approval menu, if any. The composer
         // shows this instead of the agent's own mode while it is set, so a
         // background run never reads as yolo while it asks on everything.
-        runPolicy: conversation.runPolicy?.approvals || null,
+        runPolicy: effectiveRunPolicy(conversation),
     };
 }
 

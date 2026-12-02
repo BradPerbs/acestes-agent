@@ -177,6 +177,70 @@ function playConversation(conversationId) {
         assert.ok(/Nobody At All/.test(made.error), made.error);
     });
 
+    await check('starting a conversation lets the agent choose any permission level and edit it afterwards', async () => {
+        const parent = assistant._test.conversation(parentId);
+        parent.runPolicy = null;
+        assistant.setConversationModel(parentId, { approval: 'writes' });
+
+        // Interactive parent can choose Full Access explicitly.
+        const fullChild = await api.start({ title: 'Full access child', approval: 'full', open: false });
+        assert.ok(!fullChild.error, fullChild.error);
+        assert.strictEqual(fullChild.approval, 'full');
+        assert.strictEqual(assistant.effectiveSettings(assistant._test.conversation(fullChild.conversationId)).approval, 'full');
+        assert.strictEqual(assistant.history(fullChild.conversationId).runPolicy, null);
+
+        // User can edit permissions afterwards.
+        const edited = assistant.setConversationModel(fullChild.conversationId, { approval: 'writes' });
+        assert.strictEqual(edited.pinned.approval, 'writes');
+        assert.strictEqual(assistant.effectiveSettings(assistant._test.conversation(fullChild.conversationId)).approval, 'writes');
+
+        // Agent can also start a read-only conversation, and the user can still unlock/edit it afterwards.
+        const roChild = await api.start({ title: 'Read-only research', approval: 'read-only', open: false });
+        assert.ok(!roChild.error, roChild.error);
+        assert.strictEqual(roChild.approval, 'read-only');
+        assert.strictEqual(assistant.history(roChild.conversationId).runPolicy, 'read-only');
+        assert.strictEqual(assistant.effectiveSettings(assistant._test.conversation(roChild.conversationId)).readOnlyRun, true);
+        const unlocked = assistant.setConversationModel(roChild.conversationId, { approval: 'never' });
+        assert.strictEqual(unlocked.runPolicy, null);
+        assert.strictEqual(assistant.history(roChild.conversationId).runPolicy, null);
+        assert.strictEqual(assistant.effectiveSettings(assistant._test.conversation(roChild.conversationId)).approval, 'never');
+        assert.ok(!assistant.effectiveSettings(assistant._test.conversation(roChild.conversationId)).readOnlyRun);
+    });
+
+    await check('omitting approval inherits the parent\'s effective permission level, even across agents', async () => {
+        const agents = require(path.join(ROOT, 'agents'));
+        const specialistId = agents.save({ name: 'Specialist' }).saved;
+        assistant.settings.set({ approval: 'writes' }, specialistId);
+        assistant.setConversationModel(parentId, { approval: 'full' });
+
+        const made = await api.start({ agent: 'Specialist', title: 'Delegated work', open: false });
+        assert.ok(!made.error, made.error);
+        assert.strictEqual(made.approval, 'full');
+        const child = assistant._test.conversation(made.conversationId);
+        assert.strictEqual(child.agentId, specialistId);
+        assert.strictEqual(assistant.effectiveSettings(child).approval, 'full');
+        assert.strictEqual(assistant.history(made.conversationId).runPolicy, null);
+    });
+
+    await check('a branch can choose a permission level, and a constrained parent cannot escalate', async () => {
+        const parent = assistant._test.conversation(parentId);
+        const branched = await api.branch({ turn: 1, approval: 'always', open: false });
+        assert.ok(!branched.error, branched.error);
+        assert.strictEqual(branched.approval, 'always');
+        assert.strictEqual(assistant.effectiveSettings(assistant._test.conversation(branched.conversationId)).approval, 'always');
+
+        parent.runPolicy = { approvals: 'read-only' };
+        try {
+            const refused = await api.start({ title: 'Escalate', approval: 'full', open: false });
+            assert.ok(/Cannot start/.test(refused.error || ''), refused.error);
+            const allowed = await api.start({ title: 'Stay read-only', approval: 'read-only', open: false });
+            assert.ok(!allowed.error, allowed.error);
+            assert.strictEqual(allowed.approval, 'read-only');
+        } finally {
+            parent.runPolicy = null;
+        }
+    });
+
     await check('open shows this agent\'s conversations and its children, and nothing else', () => {
         const other = assistant._test.conversation(assistant.create({}).conversationId);
         other.agentId = 'somebody-else';
@@ -296,26 +360,32 @@ function playConversation(conversationId) {
         } };
         await tools.BY_NAME.get('new_conversation').handler({ message: 'look at logs' }, ctx);
         assert.deepStrictEqual(asked[0], ['start', { agent: '', message: 'look at logs', title: '', open: true, focus: false, wait: false }]);
-        await tools.BY_NAME.get('branch_conversation').handler({ turn: -2 }, ctx);
-        assert.strictEqual(asked[1][1].turn, -2);
-        assert.strictEqual(asked[1][1].open, true);
+        await tools.BY_NAME.get('new_conversation').handler({ message: 'fix prod', approval: 'full' }, ctx);
+        assert.strictEqual(asked[1][1].approval, 'full');
+        await tools.BY_NAME.get('branch_conversation').handler({ turn: -2, approval: 'never' }, ctx);
+        assert.strictEqual(asked[2][1].turn, -2);
+        assert.strictEqual(asked[2][1].open, true);
+        assert.strictEqual(asked[2][1].approval, 'never');
         const waitless = await tools.BY_NAME.get('branch_conversation').handler({ wait: true }, ctx);
         assert.strictEqual(waitless.isError, true, 'nothing to wait for without a message');
         const shown = await tools.BY_NAME.get('open_conversation').handler({ conversationIds: ['conv-a'] }, ctx);
         assert.strictEqual(shown.isError, true, 'a tab that did not open is a failure');
-        assert.strictEqual(asked[2][1].focus, true, 'opening on request brings it forward');
+        assert.strictEqual(asked[3][1].focus, true, 'opening on request brings it forward');
     });
 
-    await check('delegate passes open through, and reports it only when asked', async () => {
+    await check('delegate passes open and approval through, and reports them when present', async () => {
         const runs = [];
-        await tools.BY_NAME.get('delegate').handler({ brief: 'x', open: true }, { delegate: {
-            run: async (spec) => { runs.push(spec); return { status: 'done', conversationId: 'c', summary: '', opened: true }; },
-        } });
+        const withApproval = JSON.parse((await tools.BY_NAME.get('delegate').handler({ brief: 'x', open: true, approval: 'never' }, { delegate: {
+            run: async (spec) => { runs.push(spec); return { status: 'done', conversationId: 'c', summary: '', opened: true, approval: spec.approval }; },
+        } })).text);
         assert.strictEqual(runs[0].open, true);
+        assert.strictEqual(runs[0].approval, 'never');
+        assert.strictEqual(withApproval.approval, 'never');
         const result = JSON.parse((await tools.BY_NAME.get('delegate').handler({ brief: 'x' }, { delegate: {
             run: async (spec) => { runs.push(spec); return { status: 'done', conversationId: 'c', summary: '' }; },
         } })).text);
         assert.strictEqual(runs[1].open, false);
+        assert.strictEqual(runs[1].approval, undefined);
         assert.ok(!('opened' in result), 'not asked, not reported');
     });
 

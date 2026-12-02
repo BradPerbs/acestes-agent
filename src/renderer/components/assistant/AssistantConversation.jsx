@@ -26,7 +26,7 @@ import { Thought } from './ToolGroup';
 import ModelMenu from './ModelMenu';
 import ChatStats from './ChatStats';
 import ContextRing from './ContextRing';
-import ApprovalMenu from './ApprovalMenu';
+import ApprovalMenu, { effectiveApprovalMode } from './ApprovalMenu';
 import DictationButton from './DictationButton';
 import CipherField from '../home/CipherField';
 import { useT } from '../../i18n';
@@ -58,6 +58,7 @@ const MODE_LABELS = {
     writes: 'assistant.approvalWrites',
     never: 'assistant.approvalNever',
     full: 'assistant.approvalFull',
+    'read-only': 'assistant.approvalReadOnlyRun',
 };
 
 /** Which greeting the hour calls for. */
@@ -1503,7 +1504,7 @@ export default function AssistantConversation({
     // when nothing stops, as on the chip. Octopus controls sit on the right
     // on the start screen; live speed and cache stats sit there once a chat
     // is underway.
-    const mode = shownSettings?.approval || 'writes';
+    const mode = effectiveApprovalMode(shownSettings?.approval, assistant.runPolicy);
     const loudMode = mode === 'never' || mode === 'full';
     const strip = (
         <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5 select-none">

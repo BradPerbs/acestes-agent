@@ -466,14 +466,14 @@ check('packed conversations survive seal and unseal, and unpack honestly', () =>
     assert.ok(hanging.events.some(e => e.type === 'notice'));
 });
 
-check('the model a conversation was left on comes back with it', () => {
+check('the model and mode a conversation was left on come back with it', () => {
     const packed = archiveD.pack({
         id: 'conv-model', scope: 'global', events: [],
-        settingsPatch: { provider: 'codex', model: 'gpt-5.5', effort: 'high' },
+        settingsPatch: { provider: 'codex', model: 'gpt-5.5', effort: 'high', approval: 'full' },
         createdAt: 1, updatedAt: 2,
     });
     const back = archiveD.unpack(JSON.parse(JSON.stringify(packed)), 'codex');
-    assert.deepStrictEqual(back.settingsPatch, { provider: 'codex', model: 'gpt-5.5', effort: 'high' });
+    assert.deepStrictEqual(back.settingsPatch, { provider: 'codex', model: 'gpt-5.5', effort: 'high', approval: 'full' });
     // One that follows the agent's defaults keeps following them, and junk is
     // dropped rather than handed to the settings resolver.
     assert.strictEqual(archiveD.unpack({ ...packed, settingsPatch: null }, 'codex').settingsPatch, null);

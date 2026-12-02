@@ -80,9 +80,24 @@ function build({ z, ok, fail }) {
         };
     };
 
+    /** Map chat permission vocabulary to job policy approvals. */
+    const APPROVAL_TO_POLICY = {
+        'read-only': 'read-only',
+        always: 'always',
+        writes: 'park',
+        park: 'park',
+        never: 'never',
+        full: 'unrestricted',
+        unrestricted: 'unrestricted',
+    };
+
     /** The policy an agent-made job gets: parked unless the user asked for more. */
     const policyFor = (input) => {
+        if (input.approval && APPROVAL_TO_POLICY[input.approval]) return APPROVAL_TO_POLICY[input.approval];
         if (input.approvals === 'read-only') return 'read-only';
+        if (input.approvals && ['always', 'writes', 'park', 'never', 'full', 'unrestricted'].includes(input.approvals)) {
+            return input.approvals === 'writes' ? 'park' : input.approvals;
+        }
         if (input.autonomous === true) return 'full';
         return 'park';
     };
@@ -126,18 +141,24 @@ function build({ z, ok, fail }) {
                 + 'conversation moves on. Use it when the user says "work on X in the background", or names '
                 + 'a model or runtime to do it on ("using grok 4.6 xhigh", "with codex", "on fable"). To pin '
                 + 'a model, read list_models first and pass `provider` and the model `value` exactly as it '
-                + 'lists them. Write the task as a complete brief, with the goal and what a good result looks like. The '
-                + 'run waits for the user before changing anything unless the user said to do it without '
-                + 'asking, in which case pass autonomous: true. The result is delivered to the user and is on '
-                + 'the Runs page.',
+                + 'lists them. Write the task as a complete brief, with the goal and what a good result looks like. '
+                + 'Choose the permission level with `approval` ("read-only", "always", "writes", "never", or "full"); '
+                + 'without it, the run waits for the user before changing anything unless autonomous: true is passed. '
+                + 'The user can change the conversation\'s permissions afterwards in its tab. The result is delivered '
+                + 'to the user and is on the Runs page.',
             shape: {
                 task: z.string().min(1).max(20000).describe('The brief, complete in itself.'),
                 title: z.string().max(120).optional().describe('A short name for the run. Defaults to the first line of the task.'),
                 provider: z.string().max(40).optional().describe('The runtime, as list_models names it, e.g. "claude-code", "grok", "codex".'),
                 model: z.string().max(120).optional().describe('With provider: the model value exactly as list_models lists it. Alone: the user\'s words, matched across runtimes as a fallback. Omit for the agent\'s default.'),
                 effort: z.string().max(20).optional().describe('An effort level the model offers, from list_models.'),
-                autonomous: z.boolean().optional().describe('Only when the user said to do it without asking: nothing waits for approval. The blocked list still applies.'),
-                approvals: z.enum(['read-only']).optional().describe('read-only for a task that only reports.'),
+                approval: z.enum(['read-only', 'always', 'writes', 'never', 'full']).optional().describe(
+                    'Permission level for the task conversation: "read-only" (reads only, writes refused), '
+                    + '"always" (ask before every tool call), "writes" (Workspace only: reads and workspace tools run free, external writes ask), '
+                    + '"never" (Yolo Mode: nothing asks, workspace fence stays on), or "full" (Full Access: nothing asks, no folder fence).',
+                ),
+                autonomous: z.boolean().optional().describe('Shorthand for Yolo Mode when the user said to do it without asking: nothing waits for approval. The blocked list still applies.'),
+                approvals: z.enum(['read-only', 'always', 'writes', 'park', 'never', 'full', 'unrestricted']).optional().describe('Legacy policy alias; prefer `approval`.'),
                 notify: z.boolean().optional().describe('Notify the user when it ends. Defaults to true.'),
                 channels: z.boolean().optional().describe('Also send the result, and any approval it waits on, to the chat apps the user paired (Telegram, Discord, Slack, Matrix). When they asked to hear about it there.'),
                 open: z.boolean().optional().describe('Show the run\'s conversation in a tab, so the user can watch it work.'),
