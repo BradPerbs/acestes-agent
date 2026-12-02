@@ -308,6 +308,93 @@ body {
   }
 }
 
+/* Conversation top blur fade and progressive veil in the app replicas
+   (.chat-top-fade and .chat-top-veil in src/renderer/input.css, Black theme #0a0a0a). */
+.app-chat-top-fade {
+  --chat-top-fade: 108px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 12px,
+    rgb(0 0 0 / 0.04) 26px,
+    rgb(0 0 0 / 0.14) 42px,
+    rgb(0 0 0 / 0.34) 60px,
+    rgb(0 0 0 / 0.62) 78px,
+    rgb(0 0 0 / 0.86) 94px,
+    #000 var(--chat-top-fade)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 12px,
+    rgb(0 0 0 / 0.04) 26px,
+    rgb(0 0 0 / 0.14) 42px,
+    rgb(0 0 0 / 0.34) 60px,
+    rgb(0 0 0 / 0.62) 78px,
+    rgb(0 0 0 / 0.86) 94px,
+    #000 var(--chat-top-fade)
+  );
+}
+
+.app-chat-top-veil {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 124px;
+  pointer-events: none;
+  z-index: 10;
+  overflow: hidden;
+}
+
+.app-chat-top-veil-blur {
+  position: absolute;
+  inset: 0;
+}
+
+.app-chat-top-veil-blur-1 {
+  -webkit-backdrop-filter: blur(1.5px);
+  backdrop-filter: blur(1.5px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+}
+
+.app-chat-top-veil-blur-2 {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 78%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 78%);
+}
+
+.app-chat-top-veil-blur-3 {
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 24%, transparent 56%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 24%, transparent 56%);
+}
+
+.app-chat-top-veil-blur-4 {
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 34%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 34%);
+}
+
+.app-chat-top-veil-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(10 10 10 / 0.98) 0%,
+    rgb(10 10 10 / 0.92) 18%,
+    rgb(10 10 10 / 0.74) 36%,
+    rgb(10 10 10 / 0.48) 54%,
+    rgb(10 10 10 / 0.24) 72%,
+    rgb(10 10 10 / 0.08) 87%,
+    rgb(10 10 10 / 0) 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .agent-float,
   .app-caret {

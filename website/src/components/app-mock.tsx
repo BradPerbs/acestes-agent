@@ -4,7 +4,11 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   Alert02Icon,
   ArrowDown01Icon,
+  ArrowLeft02Icon,
+  ArrowRight02Icon,
   Attachment01Icon,
+  BrainIcon,
+  Calendar03Icon,
   Cancel01Icon,
   CircleArrowUp02Icon,
   Coffee02Icon,
@@ -15,32 +19,34 @@ import {
   Database01Icon,
   Edit02Icon,
   File01Icon,
+  FilterHorizontalIcon,
   GitBranchIcon,
   Home01Icon,
   ImageAdd01Icon,
   Layers01Icon,
-  LinkSquare02Icon,
   Mic01Icon,
+  MoreHorizontalIcon,
   Notification03Icon,
+  PencilEdit02Icon,
+  PlugSocketIcon,
   PlusMinusSquare01Icon,
-  PlusSignIcon,
   RefreshIcon,
   Search01Icon,
+  ServerStack03Icon,
   Settings01Icon,
   Shield01Icon,
   SidebarLeftIcon,
   SidebarRightIcon,
-  SplitIcon,
   StopCircleIcon,
   Tick02Icon,
   Undo02Icon,
-  UnfoldMoreIcon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { gsap, prefersReducedMotion, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
 import { useGlint, useSpin } from "./motion-fx";
 import { Helmet } from "./brand";
 import { BrandIcon, Icon } from "./icon";
+import { LiveHelmet } from "./live-helmet";
 
 /*
  * A replica of the Acestes window on its Black theme, drawn at the app's own
@@ -101,14 +107,16 @@ function Code({ children }: { children: ReactNode }) {
   return <code className={`rounded bg-white/10 px-1 py-0.5 ${MONO} text-[0.85em]`}>{children}</code>;
 }
 
-/** Markdown's text: 13px at 1.65. It reveals as it streams in, over a hidden copy that holds the space. */
+/** Markdown's text in a borderless assistant bubble: 13px at 1.65. Reveals as it streams in over a hidden copy. */
 function Prose({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div data-step={name} className="text-[13px] leading-[1.65] text-gray-200">
-      <div className="grid">
-        <div className="invisible col-start-1 row-start-1">{children}</div>
-        <div data-type className="col-start-1 row-start-1">
-          {children}
+    <div data-step={name} className="flex flex-col items-start">
+      <div className="max-w-[90%] min-w-0 rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2 text-[13px] leading-[1.65] text-gray-200">
+        <div className="grid">
+          <div className="invisible col-start-1 row-start-1">{children}</div>
+          <div data-type className="col-start-1 row-start-1">
+            {children}
+          </div>
         </div>
       </div>
     </div>
@@ -147,12 +155,16 @@ function Ring() {
   );
 }
 
-/** Done while you were elsewhere: a dot in the spinner's slot until it is opened. */
+/** Done while you were elsewhere: a white dot on its tab, a blue dot on its sidebar row. */
 function Dot() {
   return <span className="size-1.5 rounded-full bg-white" />;
 }
 
-/** A finished tool call: ToolCall.jsx's verb row. */
+function RowDot() {
+  return <span className="size-2 rounded-full bg-blue-400" />;
+}
+
+/** A finished tool call: ToolCall.jsx's minimal inline step row. */
 function ToolRow({
   name,
   icon,
@@ -173,29 +185,33 @@ function ToolRow({
   children?: ReactNode;
 }) {
   return (
-    <div data-step={name} className="overflow-hidden rounded-lg bg-white/[0.035]">
-      <div className="flex h-8 items-center gap-2 px-2.5">
+    <div data-step={name} className="-mt-1.5 overflow-hidden">
+      <div className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md pr-1.5 pl-2 text-neutral-400">
         {icon ? (
-          <Icon icon={icon} size={14} strokeWidth={2} className="shrink-0 text-gray-500" />
+          <Icon icon={icon} size={13} strokeWidth={1.85} className="shrink-0 text-neutral-500" />
         ) : (
           <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
         )}
-        <span className="shrink-0 text-[11px] font-medium text-gray-400">{label}</span>
+        <span className="shrink-0 text-[11.5px] font-medium">{label}</span>
         {chip ? (
-          <span className="flex max-w-[60%] min-w-0 items-center gap-1.5 truncate rounded-md bg-white/[0.07] px-1.5 py-0.5 text-[11px] text-gray-300">
-            <Icon icon={File01Icon} size={12} strokeWidth={2} className="shrink-0 text-gray-500" />
-            <span className={`truncate ${MONO}`}>{chip}</span>
+          <span
+            className={`inline-flex max-w-[18rem] min-w-0 items-center gap-1 truncate text-[11px] text-neutral-500 ${MONO}`}
+          >
+            <Icon icon={File01Icon} size={11} strokeWidth={1.8} className="shrink-0 opacity-75" />
+            <span className="truncate">{chip}</span>
           </span>
         ) : (
           detail && (
-            <span className={`min-w-0 flex-1 truncate text-[11px] text-gray-500 ${mono ? MONO : ""}`}>{detail}</span>
+            <span className={`max-w-[26rem] min-w-0 truncate text-[11px] text-neutral-500 ${mono ? MONO : ""}`}>
+              {detail}
+            </span>
           )
         )}
         <Icon
           icon={ArrowDown01Icon}
-          size={13}
+          size={12}
           strokeWidth={2}
-          className={`ml-auto shrink-0 text-gray-600 ${open ? "rotate-180" : ""}`}
+          className={`shrink-0 text-neutral-600 ${open ? "rotate-180" : ""}`}
         />
       </div>
       {children}
@@ -310,15 +326,15 @@ function Tab({ title, active, children }: { title: string; active?: boolean; chi
   );
 }
 
-/** A Sidebar.jsx chat row. */
+/** A Sidebar.jsx chat row: flush-left title, right-side status indicator. */
 function ChatRow({ title, active, children }: { title: string; active?: boolean; children?: ReactNode }) {
   return (
     <div
-      className={`flex h-8 shrink-0 items-center gap-2 rounded-[10px] px-3 text-[13px] ${active ? "text-white" : "text-gray-400"}`}
-      style={active ? { background: "rgb(20 20 20 / 0.8)" } : undefined}
+      className={`flex h-8 shrink-0 items-center gap-2 rounded-[10px] px-2.5 text-[13px] ${active ? "text-white" : "text-gray-400"}`}
+      style={active ? { background: "rgb(20 20 20 / 0.85)" } : undefined}
     >
-      {children}
       <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{title}</span>
+      {children}
     </div>
   );
 }
@@ -475,8 +491,8 @@ export function AppMock() {
       tl.set(idle, { display: "none" }, 0);
       tl.fromTo(
         fold,
-        { width: 0, marginRight: -8, autoAlpha: 0 },
-        { width: 12, marginRight: 0, autoAlpha: 1, duration: 0.3, ease: "power2.out" },
+        { width: 0, marginLeft: -8, autoAlpha: 0 },
+        { width: 12, marginLeft: 0, autoAlpha: 1, duration: 0.3, ease: "power2.out" },
         0,
       );
       work("Thinking", 0);
@@ -515,7 +531,7 @@ export function AppMock() {
       tl.to(working, { autoAlpha: 0, duration: 0.25 }, "+=0.2");
       tl.set(busy, { display: "none" });
       tl.set(idle, { display: "" }, "<");
-      tl.to(fold, { width: 0, marginRight: -8, autoAlpha: 0, duration: 0.35, ease: "power2.inOut" }, "<");
+      tl.to(fold, { width: 0, marginLeft: -8, autoAlpha: 0, duration: 0.35, ease: "power2.inOut" }, "<");
       tl.to(meter, { width: "63%", duration: 0.7, ease: "power2.out" }, "<");
       tl.to(meterText, { textContent: 63, duration: 0.7, snap: { textContent: 1 }, ease: "power2.out" }, "<");
       tl.set(stats, { display: "" }, "<");
@@ -591,6 +607,14 @@ export function AppMock() {
               <span className="-ml-2 grid size-8 shrink-0 place-items-center rounded-xl text-gray-400">
                 <Icon icon={SidebarLeftIcon} size={16} strokeWidth={1.75} />
               </span>
+              <span className="-ml-1.5 flex shrink-0 items-center gap-0.5">
+                <span className="grid size-8 place-items-center rounded-xl text-gray-400">
+                  <Icon icon={ArrowLeft02Icon} size={16} strokeWidth={1.75} />
+                </span>
+                <span className="grid size-8 place-items-center rounded-xl text-gray-400 opacity-30">
+                  <Icon icon={ArrowRight02Icon} size={16} strokeWidth={1.75} />
+                </span>
+              </span>
               <span
                 className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-gray-400"
                 style={{ background: RAISED }}
@@ -652,103 +676,153 @@ export function AppMock() {
 
           {/* ---------------- Body ---------------- */}
           <div className="flex min-h-0 flex-1 gap-1.5">
-            {/* Sidebar: stands on the window's ground with Inventory under the agent and app utilities at the foot */}
-            <div className="flex w-[220px] shrink-0 flex-col gap-0.5 overflow-hidden">
-              <div className="flex items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-1.5">
-                <Helmet size={28} color={VIOLET} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] text-white">
-                    Acestes
-                  </span>
-                  <span className="block truncate text-[11px] leading-4 text-neutral-500">Agent</span>
+            {/* Two-column sidebar: left icon rail + conversations column */}
+            <div className="flex w-[268px] shrink-0 flex-row overflow-hidden">
+              {/* Left icon rail: agent switcher, inventory icons, vertical footer */}
+              <div className="flex w-[46px] shrink-0 flex-col items-center border-r border-white/[0.08] pr-1.5">
+                <span
+                  className="grid size-9 shrink-0 place-items-center rounded-xl"
+                  style={{ background: "rgb(20 20 20 / 0.8)" }}
+                >
+                  <Helmet size={22} color={VIOLET} />
                 </span>
-                <Icon icon={UnfoldMoreIcon} size={14} strokeWidth={2} className="shrink-0 text-neutral-500" />
-              </div>
-              <div className="mt-1.5 flex flex-col gap-0.5">
-                <div className="flex h-8 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-gray-400">
-                  <Icon icon={Layers01Icon} size={17} strokeWidth={1.6} className="shrink-0 text-neutral-500" />
-                  Inventory
+                <div className="mt-2 flex flex-col items-center gap-1">
+                  {[Layers01Icon, ServerStack03Icon, Calendar03Icon, PlugSocketIcon].map((ic, idx) => (
+                    <span key={idx} className="grid size-9 place-items-center rounded-xl text-neutral-400">
+                      <Icon icon={ic} size={18} strokeWidth={1.65} />
+                    </span>
+                  ))}
+                  <span className="grid size-9 place-items-center rounded-xl text-neutral-400">
+                    <Icon icon={MoreHorizontalIcon} size={18} strokeWidth={1.8} />
+                  </span>
                 </div>
-              </div>
-
-              <div className="mx-1.5 mt-4 flex h-9 shrink-0 items-center">
-                <span className="flex-1 py-1.5 pl-1.5 text-[12px] font-medium text-white">Conversations</span>
-                <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                  <Icon icon={Search01Icon} size={15} strokeWidth={2} />
-                </span>
-                <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                  <Icon icon={PlusSignIcon} size={15} strokeWidth={2.5} />
-                </span>
-              </div>
-              <div
-                className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pb-4"
-                style={{ maskImage: LIST_FADE, WebkitMaskImage: LIST_FADE }}
-              >
-                <ChatRow title={TITLE} active>
-                  <span
-                    data-fold
-                    className="grid h-3 shrink-0 place-items-center overflow-hidden"
-                    style={{ width: 0, marginRight: -8, visibility: "hidden" }}
-                  >
-                    <Ring />
-                  </span>
-                </ChatRow>
-                <ChatRow title={ELSEWHERE}>
-                  <span data-away className="grid size-3 shrink-0 place-items-center">
-                    <Ring />
-                  </span>
-                  <span data-back className="grid size-3 shrink-0 place-items-center" style={hidden}>
-                    <Dot />
-                  </span>
-                </ChatRow>
-                {CHATS.map((c) => (
-                  <ChatRow key={c} title={c} />
-                ))}
-              </div>
-              {/* SidebarFooter: Settings and Usage on the left, Update on the right */}
-              <div className="flex shrink-0 items-center justify-between gap-2 px-1.5 pt-2 pb-1">
-                <div className="flex items-center gap-1">
+                <div className="my-2 w-5 border-t border-white/[0.08]" />
+                <div className="flex flex-col items-center gap-1">
+                  {[BrainIcon, File01Icon].map((ic, idx) => (
+                    <span key={idx} className="grid size-9 place-items-center rounded-xl text-neutral-400">
+                      <Icon icon={ic} size={18} strokeWidth={1.65} />
+                    </span>
+                  ))}
+                </div>
+                <div className="min-h-2 flex-1" />
+                <div className="flex shrink-0 flex-col items-center gap-1 pt-2 pb-1">
                   <span className="grid size-8 place-items-center rounded-lg text-gray-400">
                     <Icon icon={Settings01Icon} size={17} strokeWidth={1.75} />
                   </span>
                   <span className="grid size-8 place-items-center rounded-lg text-gray-400">
-                    <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+                    <svg
+                      width={17}
+                      height={17}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.8}
+                      strokeLinecap="round"
+                    >
                       <line x1="6.5" y1="19" x2="6.5" y2="14" />
                       <line x1="12" y1="19" x2="12" y2="5.5" />
                       <line x1="17.5" y1="19" x2="17.5" y2="10.5" />
                     </svg>
                   </span>
+                  <span
+                    className="grid size-8 place-items-center rounded-full text-gray-300"
+                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                  >
+                    <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
+                  </span>
                 </div>
-                <span
-                  className="grid size-8 place-items-center rounded-full text-gray-300"
-                  style={{ background: "rgb(20 20 20 / 0.8)" }}
+              </div>
+
+              {/* Right column: agent heading, new conversation, recent list */}
+              <div className="flex min-w-0 flex-1 flex-col pl-2">
+                <div className="mx-1 flex h-9 shrink-0 items-center gap-0.5">
+                  <div className="min-w-0 flex-1">
+                    <span className="inline-flex h-8 max-w-full items-center gap-1 rounded-lg px-1.5">
+                      <span className="truncate text-[15px] leading-5 font-semibold tracking-[-0.015em] text-white">
+                        Acestes
+                      </span>
+                      <Icon icon={ArrowDown01Icon} size={13} strokeWidth={2} className="shrink-0 text-neutral-500" />
+                    </span>
+                  </div>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+                    <Icon icon={FilterHorizontalIcon} size={15} strokeWidth={1.85} />
+                  </span>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+                    <Icon icon={Search01Icon} size={15} strokeWidth={2} />
+                  </span>
+                </div>
+
+                <div className="mt-1 mb-1 flex h-8 w-full shrink-0 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium text-gray-400">
+                  <Icon icon={PencilEdit02Icon} size={15} strokeWidth={1.75} className="shrink-0 text-neutral-400" />
+                  <span className="truncate">New conversation</span>
+                </div>
+
+                <div
+                  className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pb-4"
+                  style={{ maskImage: LIST_FADE, WebkitMaskImage: LIST_FADE }}
                 >
-                  <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
-                </span>
+                  <div className="mt-1.5 mb-0.5 flex items-center px-2.5 py-1 text-[12px] font-medium text-neutral-500">
+                    Recent
+                  </div>
+                  <ChatRow title={TITLE} active>
+                    <span
+                      data-fold
+                      className="grid h-3 shrink-0 place-items-center overflow-hidden"
+                      style={{ width: 0, marginLeft: -8, visibility: "hidden" }}
+                    >
+                      <Ring />
+                    </span>
+                  </ChatRow>
+                  <ChatRow title={ELSEWHERE}>
+                    <span data-away className="grid size-3 shrink-0 place-items-center">
+                      <Ring />
+                    </span>
+                    <span data-back className="grid size-3 shrink-0 place-items-center" style={hidden}>
+                      <RowDot />
+                    </span>
+                  </ChatRow>
+                  {CHATS.map((c) => (
+                    <ChatRow key={c} title={c} />
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Conversation panel */}
-            <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[16px]" style={{ background: RAISED }}>
-              {/* Header */}
-              <div className="flex h-11 shrink-0 items-center gap-3 border-b border-white/[0.06] px-3">
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <span data-pulse className="flex">
-                    <Helmet size={18} color={VIOLET} />
-                  </span>
-                  <span className="truncate text-xs font-semibold text-white">{TITLE}</span>
-                </div>
-                {[Search01Icon, Copy01Icon, CommandLineIcon, SplitIcon, LinkSquare02Icon].map((i, n) => (
-                  <span key={n} className="grid size-8 shrink-0 place-items-center rounded-xl text-gray-400">
-                    <Icon icon={i} size={16} strokeWidth={1.75} />
-                  </span>
-                ))}
+            {/* Conversation panel: floating agent header over progressive blur top fade */}
+            <div
+              className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[16px]"
+              style={{ background: RAISED }}
+            >
+              {/* Progressive blur and deep top fade underneath the floating agent badge */}
+              <div className="app-chat-top-veil" aria-hidden="true">
+                <div className="app-chat-top-veil-blur app-chat-top-veil-blur-1" />
+                <div className="app-chat-top-veil-blur app-chat-top-veil-blur-2" />
+                <div className="app-chat-top-veil-blur app-chat-top-veil-blur-3" />
+                <div className="app-chat-top-veil-blur app-chat-top-veil-blur-4" />
+                <div className="app-chat-top-veil-scrim" />
               </div>
 
-              <div className="mx-auto flex min-h-0 w-full max-w-[768px] flex-1 flex-col">
-                {/* Transcript */}
-                <div data-viewport className="relative min-h-0 flex-1 overflow-hidden">
-                  <div data-inner className="flex flex-col gap-3 p-3">
+              {/* Floating top-center agent emblem and name pill */}
+              <div className="pointer-events-none absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
+                <span data-pulse className="flex drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
+                  <LiveHelmet line={VIOLET} lineDark={VIOLET} size={40} />
+                </span>
+                <span className="-mt-1 max-w-[14rem] truncate rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[12px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-md">
+                  Acestes
+                </span>
+              </div>
+
+              {/* Top-right three-dots menu holding conversation actions */}
+              <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1">
+                <span className="grid size-8 place-items-center rounded-xl bg-black/45 text-gray-400 backdrop-blur-sm">
+                  <Icon icon={MoreHorizontalIcon} size={17} strokeWidth={2} />
+                </span>
+              </div>
+
+              {/* Transcript area with full-width fade and left-edge conversation rail */}
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <div data-viewport className="app-chat-top-fade relative min-h-0 flex-1 overflow-hidden">
+                  <div data-inner className="mx-auto flex w-full max-w-[768px] flex-col gap-3 px-3 pt-24 pb-3">
                     <div data-step="user" className="flex justify-end">
                       <div className="max-w-[88%] rounded-2xl rounded-br-md bg-white px-3 py-2 text-[13px] leading-relaxed text-black">
                         The checkout tests started failing after this morning&apos;s merge. Find out why and fix it.
@@ -778,7 +852,7 @@ export function AppMock() {
                       back:
                     </Prose>
                     <ToolRow name="edit" icon={Edit02Icon} label="Edit" chip="discount.js" open>
-                      <div className="border-t border-white/[0.06]">
+                      <div className="mt-0.5 mb-1.5 pl-5">
                         <Diff />
                       </div>
                     </ToolRow>
@@ -786,16 +860,16 @@ export function AppMock() {
                     <ToolRow name="run2" icon={CommandLineIcon} label="Run" detail="npm test" mono />
                     <Prose name="p6">All 4 pass. Writing down what this was, so next time I check it first.</Prose>
 
-                    {/* ToolGroup.jsx: back-to-back calls fold into one row */}
-                    <div data-step="group" className="overflow-hidden rounded-lg bg-white/[0.035]">
-                      <div className="flex h-8 items-center gap-2 px-2.5">
+                    {/* ToolGroup.jsx: back-to-back calls fold into one minimal inline row */}
+                    <div data-step="group" className="-mt-1.5 overflow-hidden">
+                      <div className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md pr-1.5 pl-2 text-neutral-400">
                         <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                        <span className="shrink-0 text-[11px] font-medium text-gray-400">2 tool calls</span>
-                        <span className="text-[11px] text-gray-500">2 others</span>
-                        <span className="ml-auto flex items-center gap-1 text-[11px] text-gray-600">
-                          Show all
-                          <Icon icon={ArrowDown01Icon} size={13} strokeWidth={2} />
+                        <span className="shrink-0 text-[11.5px] font-medium">2 tool calls</span>
+                        <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[11px] text-neutral-500">
+                          <span className="text-neutral-700">·</span>
+                          <span className="truncate">2 others</span>
                         </span>
+                        <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-neutral-600" />
                       </div>
                     </div>
 
@@ -806,47 +880,51 @@ export function AppMock() {
                       why in memory, and a nightly job now runs the suite at 02:00.
                     </Prose>
 
-                    {/* TurnFooter.jsx: what the turn edited, with undo and review */}
-                    <div
-                      data-step="changes"
-                      className="overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025]"
-                    >
-                      <div className="flex items-center gap-3 px-3 py-2.5">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-gray-300">
-                          <Icon icon={PlusMinusSquare01Icon} size={17} strokeWidth={1.75} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-[13px] font-semibold text-white">Edited 1 file</div>
-                          <span className="flex items-center gap-1.5 text-[11px] font-medium tabular-nums">
-                            <span className="text-emerald-400">+1</span>
-                            <span className="text-red-400">-1</span>
+                    {/* TurnFooter.jsx: borderless bubble matching assistant replies */}
+                    <div data-step="changes" className="flex flex-col items-start">
+                      <div className="w-full max-w-[90%] overflow-hidden rounded-[20px] rounded-bl-md bg-white/[0.055]">
+                        <div className="flex items-center gap-2.5 px-3.5 pt-2.5 pb-2">
+                          <span className="shrink-0 text-neutral-400">
+                            <Icon icon={PlusMinusSquare01Icon} size={16} strokeWidth={1.85} />
+                          </span>
+                          <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                            <span className="truncate text-[13px] font-medium text-white">Edited 1 file</span>
+                            <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
+                              <span className="text-emerald-400">+1</span>
+                              <span className="text-red-400">-1</span>
+                            </span>
+                          </div>
+                          <span className="flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium text-neutral-400">
+                            Undo
+                            <Icon icon={Undo02Icon} size={13} strokeWidth={2} />
+                          </span>
+                          <span className="flex h-7 shrink-0 items-center rounded-full bg-white/[0.08] px-3 text-[11.5px] font-medium text-gray-100">
+                            Review
                           </span>
                         </div>
-                        <span className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-gray-300">
-                          Undo
-                          <Icon icon={Undo02Icon} size={14} strokeWidth={2} />
-                        </span>
-                        <span className="flex h-7 shrink-0 items-center rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-medium text-gray-200">
-                          Review
-                        </span>
-                      </div>
-                      <div className="border-t border-white/[0.06]">
-                        <div className="flex h-9 items-center gap-3 px-3">
-                          <span className="flex min-w-0 flex-1 items-baseline text-xs">
-                            <span className="min-w-0 truncate text-gray-500">C:\src\checkout-service\src\</span>
-                            <span className="shrink-0 font-medium text-white">discount.js</span>
-                          </span>
-                          <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
-                            <span className="text-emerald-400">+1</span>
-                            <span className="text-red-400">-1</span>
-                          </span>
-                          <Icon icon={ArrowDown01Icon} size={13} strokeWidth={2} className="shrink-0 text-gray-600" />
+                        <div className="space-y-0.5 px-1.5 pb-1.5">
+                          <div className="flex h-8 items-center gap-2.5 rounded-xl px-2.5">
+                            <span className="flex min-w-0 flex-1 items-baseline text-xs">
+                              <span className="min-w-0 truncate text-neutral-500">C:\src\checkout-service\src\</span>
+                              <span className="shrink-0 font-medium text-gray-100">discount.js</span>
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
+                              <span className="text-emerald-400">+1</span>
+                              <span className="text-red-400">-1</span>
+                            </span>
+                            <Icon
+                              icon={ArrowDown01Icon}
+                              size={12}
+                              strokeWidth={2}
+                              className="shrink-0 text-neutral-500"
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
 
                     {/* TurnActions: copy and branch (speed/cache live in the composer's top bar) */}
-                    <div data-step="actions" className="flex items-center gap-0.5">
+                    <div data-step="actions" className="-mt-1.5 flex items-center gap-0.5 pl-1">
                       {[Copy01Icon, GitBranchIcon].map((i, n) => (
                         <span key={n} className="grid size-7 place-items-center rounded-lg text-gray-500">
                           <Icon icon={i} size={15} strokeWidth={1.75} />
@@ -870,6 +948,22 @@ export function AppMock() {
                   </div>
                 </div>
 
+                {/* ConversationRail.jsx: left-edge turn minimap tick */}
+                <div
+                  data-step="user"
+                  className="pointer-events-none absolute inset-y-0 left-0 z-30 flex items-center select-none"
+                >
+                  <div className="py-3 pr-3 pl-2.5">
+                    <div className="flex flex-col items-start">
+                      <span className="flex h-[11px] w-8 items-center justify-start">
+                        <span className="block h-[2px] w-[14px] rounded-full bg-neutral-300 opacity-[0.66]" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mx-auto flex w-full max-w-[768px] shrink-0 flex-col">
                 {/* Pending approval, pinned above the composer */}
                 <div data-pinned className="shrink-0 overflow-hidden" style={{ height: 0 }}>
                   <div className="space-y-2 border-t border-white/[0.06] px-3 pt-3 pb-1">
@@ -893,7 +987,7 @@ export function AppMock() {
                 </div>
 
                 {/* Composer: outer card with mode tag + live stats strip, compact inner box */}
-                <div className="shrink-0 px-3 pt-1.5 pb-3">
+                <div className="relative z-10 shrink-0 px-3 pt-1.5 pb-3">
                   <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
                     <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5">
                       <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">

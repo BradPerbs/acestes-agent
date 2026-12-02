@@ -12,28 +12,36 @@ import {
 import {
   ArrowDown01Icon,
   ArrowLeft01Icon,
+  ArrowLeft02Icon,
   ArrowRight01Icon,
+  ArrowRight02Icon,
   ArrowUp01Icon,
   Attachment01Icon,
+  BrainIcon,
+  Calendar03Icon,
   CircleArrowUp02Icon,
   Coffee02Icon,
   CpuIcon,
+  File01Icon,
+  FilterHorizontalIcon,
   FlashIcon,
   Home01Icon,
   ImageAdd01Icon,
   Layers01Icon,
   Mic01Icon,
+  MoreHorizontalIcon,
   Notification03Icon,
   OctopusIcon,
-  PlusSignIcon,
+  PencilEdit02Icon,
+  PlugSocketIcon,
   Search01Icon,
   SecurityCheckIcon,
+  ServerStack03Icon,
   Settings01Icon,
   Shield01Icon,
   SidebarLeftIcon,
   SidebarRightIcon,
   Tick02Icon,
-  UnfoldMoreIcon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import type { CrestId, HelmetId } from "@/lib/helmet/renderer";
@@ -447,9 +455,9 @@ function Tab({ agent, title, id }: { agent: Agent; title: string; id?: PanelId }
 
 function ChatRow({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2 rounded-[10px] px-3 text-[13px] text-gray-400">
-      {children}
+    <div className="flex h-8 shrink-0 items-center gap-2 rounded-[10px] px-2.5 text-[13px] text-gray-400">
       <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{title}</span>
+      {children}
     </div>
   );
 }
@@ -827,6 +835,14 @@ export function HomeMock() {
                 <span className="-ml-2 grid size-8 shrink-0 place-items-center rounded-xl text-gray-400">
                   <Icon icon={SidebarLeftIcon} size={16} strokeWidth={1.75} />
                 </span>
+                <span className="-ml-1.5 flex shrink-0 items-center gap-0.5">
+                  <span className="grid size-8 place-items-center rounded-xl text-gray-400 opacity-30">
+                    <Icon icon={ArrowLeft02Icon} size={16} strokeWidth={1.75} />
+                  </span>
+                  <span className="grid size-8 place-items-center rounded-xl text-gray-400 opacity-30">
+                    <Icon icon={ArrowRight02Icon} size={16} strokeWidth={1.75} />
+                  </span>
+                </span>
                 <span
                   className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-white"
                   style={{ background: CONTROL }}
@@ -883,62 +899,95 @@ export function HomeMock() {
 
             {/* ---------------- Body ---------------- */}
             <div className="flex min-h-0 flex-1 gap-1.5">
-              {/* Sidebar: the selected agent, Ace, and its conversations */}
-              <div className="flex w-[220px] shrink-0 flex-col gap-0.5 overflow-hidden">
-                <div className="flex items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-1.5">
-                  <StillHelmet helmet={ACE.helmet} crest={ACE.crest} color={ACE.ink} size={28} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] text-white">
-                      {ACE.name}
+              {/* Two-column sidebar: left icon rail + Ace's conversations column */}
+              <div className="flex w-[268px] shrink-0 flex-row overflow-hidden">
+                <div className="flex w-[46px] shrink-0 flex-col items-center border-r border-white/[0.08] pr-1.5">
+                  <span
+                    className="grid size-9 shrink-0 place-items-center rounded-xl"
+                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                  >
+                    <StillHelmet helmet={ACE.helmet} crest={ACE.crest} color={ACE.ink} size={22} />
+                  </span>
+                  <div className="mt-2 flex flex-col items-center gap-1">
+                    {[Layers01Icon, ServerStack03Icon, Calendar03Icon, PlugSocketIcon].map((ic, idx) => (
+                      <span key={idx} className="grid size-9 place-items-center rounded-xl text-neutral-400">
+                        <Icon icon={ic} size={18} strokeWidth={1.65} />
+                      </span>
+                    ))}
+                    <span className="grid size-9 place-items-center rounded-xl text-neutral-400">
+                      <Icon icon={MoreHorizontalIcon} size={18} strokeWidth={1.8} />
                     </span>
-                    <span className="block truncate text-[11px] leading-4 text-neutral-500">Agent</span>
-                  </span>
-                  <Icon icon={UnfoldMoreIcon} size={14} strokeWidth={2} className="shrink-0 text-neutral-500" />
-                </div>
-                <div className="mt-1.5 flex flex-col gap-0.5">
-                  <div className="flex h-8 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-gray-400">
-                    <Icon icon={Layers01Icon} size={17} strokeWidth={1.6} className="shrink-0 text-neutral-500" />
-                    Inventory
                   </div>
-                </div>
-                <div className="mx-1.5 mt-4 flex h-9 shrink-0 items-center">
-                  <span className="flex-1 py-1.5 pl-1.5 text-[12px] font-medium text-white">Conversations</span>
-                  <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                    <Icon icon={Search01Icon} size={15} strokeWidth={2} />
-                  </span>
-                  <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                    <Icon icon={PlusSignIcon} size={15} strokeWidth={2.5} />
-                  </span>
-                </div>
-                <div
-                  className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pb-4"
-                  style={{ maskImage: LIST_FADE, WebkitMaskImage: LIST_FADE }}
-                >
-                  <ChatRow title={OPEN} />
-                  {CHATS.map((c) => (
-                    <ChatRow key={c} title={c} />
-                  ))}
-                </div>
-                {/* SidebarFooter: Settings and Usage on the left, Update on the right */}
-                <div className="flex shrink-0 items-center justify-between gap-2 px-1.5 pt-2 pb-1">
-                  <div className="flex items-center gap-1">
+                  <div className="my-2 w-5 border-t border-white/[0.08]" />
+                  <div className="flex flex-col items-center gap-1">
+                    {[BrainIcon, File01Icon].map((ic, idx) => (
+                      <span key={idx} className="grid size-9 place-items-center rounded-xl text-neutral-400">
+                        <Icon icon={ic} size={18} strokeWidth={1.65} />
+                      </span>
+                    ))}
+                  </div>
+                  <div className="min-h-2 flex-1" />
+                  <div className="flex shrink-0 flex-col items-center gap-1 pt-2 pb-1">
                     <span className="grid size-8 place-items-center rounded-lg text-gray-400">
                       <Icon icon={Settings01Icon} size={17} strokeWidth={1.75} />
                     </span>
                     <span className="grid size-8 place-items-center rounded-lg text-gray-400">
-                      <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+                      <svg
+                        width={17}
+                        height={17}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                      >
                         <line x1="6.5" y1="19" x2="6.5" y2="14" />
                         <line x1="12" y1="19" x2="12" y2="5.5" />
                         <line x1="17.5" y1="19" x2="17.5" y2="10.5" />
                       </svg>
                     </span>
+                    <span
+                      className="grid size-8 place-items-center rounded-full text-gray-300"
+                      style={{ background: "rgb(20 20 20 / 0.8)" }}
+                    >
+                      <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
+                    </span>
                   </div>
-                  <span
-                    className="grid size-8 place-items-center rounded-full text-gray-300"
-                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                </div>
+
+                <div className="flex min-w-0 flex-1 flex-col pl-2">
+                  <div className="mx-1 flex h-9 shrink-0 items-center gap-0.5">
+                    <div className="min-w-0 flex-1">
+                      <span className="inline-flex h-8 max-w-full items-center gap-1 rounded-lg px-1.5">
+                        <span className="truncate text-[15px] leading-5 font-semibold tracking-[-0.015em] text-white">
+                          {ACE.name}
+                        </span>
+                        <Icon icon={ArrowDown01Icon} size={13} strokeWidth={2} className="shrink-0 text-neutral-500" />
+                      </span>
+                    </div>
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+                      <Icon icon={FilterHorizontalIcon} size={15} strokeWidth={1.85} />
+                    </span>
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+                      <Icon icon={Search01Icon} size={15} strokeWidth={2} />
+                    </span>
+                  </div>
+                  <div className="mt-1 mb-1 flex h-8 w-full shrink-0 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium text-gray-400">
+                    <Icon icon={PencilEdit02Icon} size={15} strokeWidth={1.75} className="shrink-0 text-neutral-400" />
+                    <span className="truncate">New conversation</span>
+                  </div>
+                  <div
+                    className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pb-4"
+                    style={{ maskImage: LIST_FADE, WebkitMaskImage: LIST_FADE }}
                   >
-                    <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
-                  </span>
+                    <div className="mt-1.5 mb-0.5 flex items-center px-2.5 py-1 text-[12px] font-medium text-neutral-500">
+                      Recent
+                    </div>
+                    <ChatRow title={OPEN} />
+                    {CHATS.map((c) => (
+                      <ChatRow key={c} title={c} />
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -1130,19 +1179,6 @@ export function HomeMock() {
                             </span>
                           ))}
                           <div className="ml-auto flex items-center gap-1">
-                            <span className="grid size-7 shrink-0 place-items-center text-gray-400">
-                              <svg width="16" height="16" viewBox="0 0 16 16">
-                                <circle
-                                  cx="8"
-                                  cy="8"
-                                  r="7"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeOpacity="0.22"
-                                  strokeWidth="2"
-                                />
-                              </svg>
-                            </span>
                             {AGENTS.map((a) => (
                               <span
                                 key={a.id}

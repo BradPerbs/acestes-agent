@@ -5,31 +5,38 @@ import {
   AiVoiceIcon,
   Archive01Icon,
   ArrowDown01Icon,
+  ArrowLeft02Icon,
+  ArrowRight02Icon,
   ArrowUp01Icon,
   ArrowUpRight01Icon,
   Attachment01Icon,
+  BrainIcon,
   BubbleChatIcon,
+  Calendar03Icon,
   CircleArrowUp02Icon,
   Coffee02Icon,
   CommandLineIcon,
   ComputerIcon,
   ComputerPhoneSyncIcon,
-  Copy01Icon,
   CpuIcon,
   CursorMagicSelection01Icon,
   EyeIcon,
+  File01Icon,
+  FilterHorizontalIcon,
   Home01Icon,
   ImageAdd01Icon,
   InformationCircleIcon,
   Layers01Icon,
-  LinkSquare02Icon,
   Mic01Icon,
+  MoreHorizontalIcon,
   Notification03Icon,
   PaintBoardIcon,
-  PlusSignIcon,
+  PencilEdit02Icon,
+  PlugSocketIcon,
   RefreshIcon,
   Search01Icon,
   ServerStack01Icon,
+  ServerStack03Icon,
   Settings01Icon,
   Shield01Icon,
   ShieldKeyIcon,
@@ -37,9 +44,7 @@ import {
   SidebarRightIcon,
   SlidersHorizontalIcon,
   SmartPhone01Icon,
-  SplitIcon,
   StopCircleIcon,
-  UnfoldMoreIcon,
   UserShield01Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
@@ -177,15 +182,15 @@ function Phrase({ name, text }: { name: string; text: string }) {
   );
 }
 
-/** A chat at work, or done while you were elsewhere: the spinner, then the dot. */
-function Busy({ name }: { name: string }) {
+/** A chat at work, or done while you were elsewhere: white dot on a tab, blue dot on a sidebar row. */
+function Busy({ name, row = false }: { name: string; row?: boolean }) {
   return (
     <>
       <span data-spin={name} className="grid size-3 shrink-0 place-items-center" style={{ display: "none" }}>
         <Ring />
       </span>
       <span data-dot={name} className="grid size-3 shrink-0 place-items-center" style={{ display: "none" }}>
-        <span className="size-1.5 rounded-full bg-white" />
+        <span className={row ? "size-2 rounded-full bg-blue-400" : "size-1.5 rounded-full bg-white"} />
       </span>
     </>
   );
@@ -211,7 +216,7 @@ function Tab({ name, children, hidden = false }: { name: string; children: React
   );
 }
 
-/** A Sidebar.jsx chat row. */
+/** A Sidebar.jsx chat row: flush-left title, right-side status indicator. */
 function ChatRow({ name, children, hidden = false }: { name?: string; children: ReactNode; hidden?: boolean }) {
   return (
     <div
@@ -221,7 +226,7 @@ function ChatRow({ name, children, hidden = false }: { name?: string; children: 
     >
       <div
         data-face={name ? `row-${name}` : undefined}
-        className="flex h-8 items-center gap-2 rounded-[10px] px-3 text-[13px] text-gray-400"
+        className="flex h-8 items-center gap-2 rounded-[10px] px-2.5 text-[13px] text-gray-400"
       >
         {children}
       </div>
@@ -241,14 +246,16 @@ function Titled({ title }: { title: string }) {
   );
 }
 
-/** Markdown's text: 13px at 1.65. It reveals as it streams in, over a hidden copy that holds the space. */
+/** Markdown's text in a borderless assistant bubble: 13px at 1.65. Reveals as it streams in over a hidden copy. */
 function Prose({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div data-step={name} className="text-[13px] leading-[1.65] text-gray-200">
-      <div className="grid">
-        <div className="invisible col-start-1 row-start-1">{children}</div>
-        <div data-type className="col-start-1 row-start-1">
-          {children}
+    <div data-step={name} className="flex flex-col items-start">
+      <div className="max-w-[90%] min-w-0 rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2 text-[13px] leading-[1.65] text-gray-200">
+        <div className="grid">
+          <div className="invisible col-start-1 row-start-1">{children}</div>
+          <div data-type className="col-start-1 row-start-1">
+            {children}
+          </div>
         </div>
       </div>
     </div>
@@ -266,49 +273,62 @@ function Bubble({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /**
- * ToolCall.jsx's row. A tool tool-bucket gives a verb to gets its icon and the
- * verb (read_screen reads, run_on_device runs); one it does not, like click,
- * gets the status dot and its own title ("Clicked").
+ * ToolCall.jsx's minimal inline step row.
  */
 function ToolRow({ name, icon, label, detail }: { name: string; icon?: IconSvgElement; label: string; detail: string }) {
   return (
-    <div data-step={name} className="overflow-hidden rounded-lg bg-white/[0.035]">
-      <div className="flex h-8 items-center gap-2 px-2.5">
+    <div data-step={name} className="-mt-1.5 overflow-hidden">
+      <div className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md pr-1.5 pl-2 text-neutral-400">
         {icon ? (
-          <Icon icon={icon} size={14} strokeWidth={2} className="shrink-0 text-gray-500" />
+          <Icon icon={icon} size={13} strokeWidth={1.85} className="shrink-0 text-neutral-500" />
         ) : (
           <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
         )}
-        <span className="shrink-0 text-[11px] font-medium text-gray-400">{label}</span>
-        <span className="min-w-0 flex-1 truncate text-[11px] text-gray-500">{detail}</span>
-        <Icon icon={ArrowDown01Icon} size={13} strokeWidth={2} className="ml-auto shrink-0 text-gray-600" />
+        <span className="shrink-0 text-[11.5px] font-medium">{label}</span>
+        <span className="max-w-[26rem] min-w-0 truncate text-[11px] text-neutral-500">{detail}</span>
+        <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-neutral-600" />
       </div>
     </div>
   );
 }
 
-/** The conversation panel's header: the mark, the title, and for a mirror where it runs. */
-function Header({ title, device }: { title: ReactNode; device?: string }) {
+/** Floating conversation chrome: progressive top blur veil, centered agent pill, and top-right menu. */
+function ChatOverlay({ device, gated = false }: { device?: string; gated?: boolean }) {
+  const gateProps = gated ? { "data-chat-chrome": "", style: { display: "none" } } : {};
   return (
-    <div className="flex h-11 shrink-0 items-center gap-3 border-b border-white/[0.06] px-3">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <StillHelmet color={INK} size={18} />
-        <span className="flex min-w-0 truncate text-xs font-semibold text-white">{title}</span>
+    <>
+      <div className="app-chat-top-veil" aria-hidden="true" {...gateProps}>
+        <div className="app-chat-top-veil-blur app-chat-top-veil-blur-1" />
+        <div className="app-chat-top-veil-blur app-chat-top-veil-blur-2" />
+        <div className="app-chat-top-veil-blur app-chat-top-veil-blur-3" />
+        <div className="app-chat-top-veil-blur app-chat-top-veil-blur-4" />
+        <div className="app-chat-top-veil-scrim" />
       </div>
-      {device && (
-        <div className="max-w-[40%] shrink-0">
-          <span className="flex h-8 items-center justify-center gap-1.5 truncate text-xs font-medium text-gray-300">
-            <Icon icon={ComputerIcon} size={14} strokeWidth={1.75} className="shrink-0" />
+
+      <div
+        className="pointer-events-none absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center select-none"
+        {...gateProps}
+      >
+        <span className="flex drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
+          <LiveHelmet line={INK} lineDark={INK} size={40} />
+        </span>
+        <span className="-mt-1 max-w-[14rem] truncate rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[12px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-md">
+          Ace
+        </span>
+        {device && (
+          <span className="mt-0.5 inline-flex max-w-[12rem] items-center gap-1 truncate rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-neutral-400 backdrop-blur-sm">
+            <Icon icon={ComputerIcon} size={10} strokeWidth={1.75} className="shrink-0" />
             <span className="truncate">Runs on {device}</span>
           </span>
-        </div>
-      )}
-      {[Search01Icon, Copy01Icon, CommandLineIcon, SplitIcon, LinkSquare02Icon].map((i, n) => (
-        <span key={n} className="grid size-8 shrink-0 place-items-center rounded-xl text-gray-400">
-          <Icon icon={i} size={16} strokeWidth={1.75} />
+        )}
+      </div>
+
+      <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1">
+        <span className="grid size-8 place-items-center rounded-xl bg-black/45 text-gray-400 backdrop-blur-sm">
+          <Icon icon={MoreHorizontalIcon} size={17} strokeWidth={2} />
         </span>
-      ))}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -615,10 +635,10 @@ export function DevicesMock() {
           const on = f === name;
           set(one(`[data-face="${f}"]`), { backgroundColor: on ? CONTROL : RAISED, color: on ? "#ffffff" : "#9ca3af" });
           const row = q(`[data-face="row-${f}"]`)[0];
-          if (row) set(row, { backgroundColor: on ? "rgb(20 20 20 / 0.8)" : "rgb(20 20 20 / 0)", color: on ? "#ffffff" : "#9ca3af" });
+          if (row) set(row, { backgroundColor: on ? "rgb(20 20 20 / 0.85)" : "rgb(20 20 20 / 0)", color: on ? "#ffffff" : "#9ca3af" });
         }
         const home = name === "home";
-        set(settingsNav, { backgroundColor: home ? "rgb(20 20 20 / 0.8)" : "rgb(20 20 20 / 0)", color: home ? "#ffffff" : "#9ca3af" });
+        set(settingsNav, { backgroundColor: home ? "rgb(20 20 20 / 0.85)" : "rgb(20 20 20 / 0)", color: home ? "#ffffff" : "#9ca3af" });
         set(settingsIcon, { color: home ? INK : "#737373" });
         set(views.settings, { display: home ? "" : "none" });
         set(views.chat, { display: name === "chat" ? "flex" : "none" });
@@ -634,7 +654,7 @@ export function DevicesMock() {
       if (prefersReducedMotion()) {
         front("chat", 0);
         gsap.set([empty, ...all("[data-untitled]")], { display: "none" });
-        gsap.set(all("[data-titled]"), { display: "" });
+        gsap.set([...all("[data-titled]"), ...all("[data-chat-chrome]")], { display: "" });
         gsap.set(all("[data-tab]"), { display: "", width: 150 });
         gsap.set(all("[data-row]"), { display: "", height: 32 });
         gsap.set(all('[data-step]'), { display: "", autoAlpha: 1 });
@@ -720,7 +740,7 @@ export function DevicesMock() {
 
       const titled = (name: string, at: string | number) => {
         const when = moment(at);
-        for (const node of [one(`[data-tab="${name}"]`), one(`[data-row="${name}"]`), views.chat]) {
+        for (const node of [one(`[data-tab="${name}"]`), one(`[data-row="${name}"]`)]) {
           tl.set(node.querySelector("[data-untitled]"), { display: "none" }, when);
           tl.set(node.querySelector("[data-titled]"), { display: "" }, when);
           tl.fromTo(node.querySelector("[data-titled]"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, when);
@@ -770,6 +790,8 @@ export function DevicesMock() {
       tl.to(cursor, { autoAlpha: 0, y: "+=24", duration: 0.4 }, "<0.3");
       tl.set(one('[data-idle="chat"]'), { autoAlpha: 1 }, "<");
       tl.to(empty, { autoAlpha: 0, duration: 0.2 }, "<").set(empty, { display: "none" });
+      tl.set(all("[data-chat-chrome]"), { display: "" }, "<");
+      tl.fromTo(all("[data-chat-chrome]"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, "<");
       busy("chat", true, "<");
       work("chat", "Thinking", "<");
       show("chat", "c-user", "<", undefined);
@@ -877,6 +899,14 @@ export function DevicesMock() {
               <span className="-ml-2 grid size-8 shrink-0 place-items-center rounded-xl text-gray-400">
                 <Icon icon={SidebarLeftIcon} size={16} strokeWidth={1.75} />
               </span>
+              <span className="-ml-1.5 flex shrink-0 items-center gap-0.5">
+                <span className="grid size-8 place-items-center rounded-xl text-gray-400 opacity-30">
+                  <Icon icon={ArrowLeft02Icon} size={16} strokeWidth={1.75} />
+                </span>
+                <span className="grid size-8 place-items-center rounded-xl text-gray-400 opacity-30">
+                  <Icon icon={ArrowRight02Icon} size={16} strokeWidth={1.75} />
+                </span>
+              </span>
               <span
                 data-face="home"
                 className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-white"
@@ -937,81 +967,113 @@ export function DevicesMock() {
 
           {/* ---------------- Body ---------------- */}
           <div className="flex min-h-0 flex-1 gap-1.5">
-            {/* Sidebar */}
-            <div className="flex w-[220px] shrink-0 flex-col gap-0.5 overflow-hidden">
-              <div className="flex items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-1.5">
-                <StillHelmet color={INK} size={28} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] text-white">
-                    Ace
+            {/* Two-column sidebar: left icon rail + conversations column */}
+            <div className="flex w-[268px] shrink-0 flex-row overflow-hidden">
+              <div className="flex w-[46px] shrink-0 flex-col items-center border-r border-white/[0.08] pr-1.5">
+                <span
+                  className="grid size-9 shrink-0 place-items-center rounded-xl"
+                  style={{ background: "rgb(20 20 20 / 0.8)" }}
+                >
+                  <StillHelmet color={INK} size={22} />
+                </span>
+                <div className="mt-2 flex flex-col items-center gap-1">
+                  {[Layers01Icon, ServerStack03Icon, Calendar03Icon, PlugSocketIcon].map((ic, idx) => (
+                    <span key={idx} className="grid size-9 place-items-center rounded-xl text-neutral-400">
+                      <Icon icon={ic} size={18} strokeWidth={1.65} />
+                    </span>
+                  ))}
+                  <span className="grid size-9 place-items-center rounded-xl text-neutral-400">
+                    <Icon icon={MoreHorizontalIcon} size={18} strokeWidth={1.8} />
                   </span>
-                  <span className="block truncate text-[11px] leading-4 text-neutral-500">Agent</span>
-                </span>
-                <Icon icon={UnfoldMoreIcon} size={14} strokeWidth={2} className="shrink-0 text-neutral-500" />
-              </div>
-              <div className="mt-1.5 flex flex-col gap-0.5">
-                <div className="flex h-8 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-gray-400">
-                  <Icon icon={Layers01Icon} size={17} strokeWidth={1.6} className="shrink-0 text-neutral-500" />
-                  Inventory
                 </div>
-              </div>
-
-              <div className="mx-1.5 mt-4 flex h-9 shrink-0 items-center">
-                <span className="flex-1 py-1.5 pl-1.5 text-[12px] font-medium text-white">Conversations</span>
-                <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                  <Icon icon={Search01Icon} size={15} strokeWidth={2} />
-                </span>
-                <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                  <Icon icon={PlusSignIcon} size={15} strokeWidth={2.5} />
-                </span>
-              </div>
-              <div
-                className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pb-4"
-                style={{ maskImage: LIST_FADE, WebkitMaskImage: LIST_FADE }}
-              >
-                <ChatRow name="mirror" hidden>
-                  <Busy name="mirror" />
-                  <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{MIRROR}</span>
-                </ChatRow>
-                <ChatRow name="chat" hidden>
-                  <Busy name="chat" />
-                  <Titled title={TITLE} />
-                </ChatRow>
-                <ChatRow name="other">
-                  <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{OTHER}</span>
-                </ChatRow>
-                {CHATS.map((c) => (
-                  <ChatRow key={c}>
-                    <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{c}</span>
-                  </ChatRow>
-                ))}
-              </div>
-              {/* SidebarFooter: Settings and Usage on the left, Update on the right */}
-              <div className="flex shrink-0 items-center justify-between gap-2 px-1.5 pt-2 pb-1">
-                <div className="flex items-center gap-1">
+                <div className="my-2 w-5 border-t border-white/[0.08]" />
+                <div className="flex flex-col items-center gap-1">
+                  {[BrainIcon, File01Icon].map((ic, idx) => (
+                    <span key={idx} className="grid size-9 place-items-center rounded-xl text-neutral-400">
+                      <Icon icon={ic} size={18} strokeWidth={1.65} />
+                    </span>
+                  ))}
+                </div>
+                <div className="min-h-2 flex-1" />
+                <div className="flex shrink-0 flex-col items-center gap-1 pt-2 pb-1">
                   <span
                     data-nav-settings
                     className="grid size-8 place-items-center rounded-lg text-white"
-                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                    style={{ background: "rgb(20 20 20 / 0.85)" }}
                   >
                     <span data-nav-settings-icon className="flex shrink-0" style={{ color: INK }}>
                       <Icon icon={Settings01Icon} size={17} strokeWidth={1.75} />
                     </span>
                   </span>
                   <span className="grid size-8 place-items-center rounded-lg text-gray-400">
-                    <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+                    <svg
+                      width={17}
+                      height={17}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.8}
+                      strokeLinecap="round"
+                    >
                       <line x1="6.5" y1="19" x2="6.5" y2="14" />
                       <line x1="12" y1="19" x2="12" y2="5.5" />
                       <line x1="17.5" y1="19" x2="17.5" y2="10.5" />
                     </svg>
                   </span>
+                  <span
+                    className="grid size-8 place-items-center rounded-full text-gray-300"
+                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                  >
+                    <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
+                  </span>
                 </div>
-                <span
-                  className="grid size-8 place-items-center rounded-full text-gray-300"
-                  style={{ background: "rgb(20 20 20 / 0.8)" }}
+              </div>
+
+              <div className="flex min-w-0 flex-1 flex-col pl-2">
+                <div className="mx-1 flex h-9 shrink-0 items-center gap-0.5">
+                  <div className="min-w-0 flex-1">
+                    <span className="inline-flex h-8 max-w-full items-center gap-1 rounded-lg px-1.5">
+                      <span className="truncate text-[15px] leading-5 font-semibold tracking-[-0.015em] text-white">
+                        Ace
+                      </span>
+                      <Icon icon={ArrowDown01Icon} size={13} strokeWidth={2} className="shrink-0 text-neutral-500" />
+                    </span>
+                  </div>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+                    <Icon icon={FilterHorizontalIcon} size={15} strokeWidth={1.85} />
+                  </span>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+                    <Icon icon={Search01Icon} size={15} strokeWidth={2} />
+                  </span>
+                </div>
+                <div className="mt-1 mb-1 flex h-8 w-full shrink-0 items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium text-gray-400">
+                  <Icon icon={PencilEdit02Icon} size={15} strokeWidth={1.75} className="shrink-0 text-neutral-400" />
+                  <span className="truncate">New conversation</span>
+                </div>
+                <div
+                  className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pb-4"
+                  style={{ maskImage: LIST_FADE, WebkitMaskImage: LIST_FADE }}
                 >
-                  <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
-                </span>
+                  <div className="mt-1.5 mb-0.5 flex items-center px-2.5 py-1 text-[12px] font-medium text-neutral-500">
+                    Recent
+                  </div>
+                  <ChatRow name="mirror" hidden>
+                    <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{MIRROR}</span>
+                    <Busy name="mirror" row />
+                  </ChatRow>
+                  <ChatRow name="chat" hidden>
+                    <Titled title={TITLE} />
+                    <Busy name="chat" row />
+                  </ChatRow>
+                  <ChatRow name="other">
+                    <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{OTHER}</span>
+                  </ChatRow>
+                  {CHATS.map((c) => (
+                    <ChatRow key={c}>
+                      <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{c}</span>
+                    </ChatRow>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1021,9 +1083,9 @@ export function DevicesMock() {
 
               {/* The chat on this computer */}
               <div data-view="chat" className="absolute inset-0 flex-col" style={{ display: "none" }}>
-                <Header title={<Titled title={TITLE} />} />
-                <div className="mx-auto flex min-h-0 w-full max-w-[768px] flex-1 flex-col">
-                  <div data-viewport="chat" className="relative min-h-0 flex-1 overflow-hidden">
+                <ChatOverlay gated />
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                  <div data-viewport="chat" className="app-chat-top-fade relative min-h-0 flex-1 overflow-hidden">
                     {/* A new chat's unified start screen: centered mark, greeting, and welcome note */}
                     <div
                       data-empty
@@ -1040,37 +1102,37 @@ export function DevicesMock() {
                         learned.
                       </p>
                     </div>
-                    <div data-inner="chat" className="flex flex-col gap-3 p-3">
+                    <div data-inner="chat" className="mx-auto flex w-full max-w-[768px] flex-col gap-3 px-3 pt-24 pb-3">
                       <Bubble name="c-user">{PROMPT}</Bubble>
                       <Prose name="c-p1">
                         That printer is plugged into <strong className="font-semibold">front-desk</strong>, so the
                         work has to happen on that computer. Handing it over.
                       </Prose>
-                      {/* run_on_device: tool-bucket files it under run, so the verb is Run */}
-                      <div data-step="c-hand" className="overflow-hidden rounded-lg bg-white/[0.035]">
+                      {/* run_on_device: minimal inline tool step */}
+                      <div data-step="c-hand" className="-mt-1.5 overflow-hidden">
                         <div className="flex items-center">
-                          <div className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2.5">
+                          <div className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md pr-1.5 pl-2 text-neutral-400">
                             <span data-run-busy className="flex shrink-0 animate-pulse text-blue-500">
-                              <Icon icon={CommandLineIcon} size={14} strokeWidth={2} />
+                              <Icon icon={CommandLineIcon} size={13} strokeWidth={1.85} />
                             </span>
-                            <span data-run-done className="flex shrink-0 text-gray-500" style={{ display: "none" }}>
-                              <Icon icon={CommandLineIcon} size={14} strokeWidth={2} />
+                            <span data-run-done className="flex shrink-0 text-neutral-500" style={{ display: "none" }}>
+                              <Icon icon={CommandLineIcon} size={13} strokeWidth={1.85} />
                             </span>
-                            <span className="shrink-0 text-[11px] font-medium text-gray-400">Run</span>
-                            <span className="min-w-0 flex-1 truncate text-[11px] text-gray-500">
+                            <span className="shrink-0 text-[11.5px] font-medium">Run</span>
+                            <span className="max-w-[26rem] min-w-0 truncate text-[11px] text-neutral-500">
                               front-desk: {MIRROR}
                             </span>
                             <span data-run-done style={{ display: "none" }}>
-                              <Icon icon={ArrowDown01Icon} size={13} strokeWidth={2} className="shrink-0 text-gray-600" />
+                              <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-neutral-600" />
                             </span>
                           </div>
                           <span
                             data-run-done
-                            className="flex h-8 shrink-0 items-center gap-1 px-2.5 text-[11px] font-medium text-gray-400"
+                            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-neutral-500"
                             style={{ display: "none" }}
                           >
                             Open
-                            <Icon icon={ArrowUpRight01Icon} size={12} strokeWidth={2} />
+                            <Icon icon={ArrowUpRight01Icon} size={11} strokeWidth={2} />
                           </span>
                         </div>
                       </div>
@@ -1081,16 +1143,29 @@ export function DevicesMock() {
                       </Prose>
                     </div>
                   </div>
+                  <div
+                    data-chat-chrome=""
+                    className="pointer-events-none absolute inset-y-0 left-0 z-30 flex items-center select-none"
+                    style={{ display: "none" }}
+                  >
+                    <div className="py-3 pr-3 pl-2.5">
+                      <span className="flex h-[11px] w-8 items-center justify-start">
+                        <span className="block h-[2px] w-[14px] rounded-full bg-neutral-300 opacity-[0.66]" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="mx-auto w-full max-w-[768px] shrink-0">
                   <Composer name="chat" typing />
                 </div>
               </div>
 
               {/* front-desk's chat, mirrored here */}
               <div data-view="mirror" className="absolute inset-0 flex-col" style={{ display: "none" }}>
-                <Header title={MIRROR} device="front-desk" />
-                <div className="mx-auto flex min-h-0 w-full max-w-[768px] flex-1 flex-col">
-                  <div data-viewport="mirror" className="relative min-h-0 flex-1 overflow-hidden">
-                    <div data-inner="mirror" className="flex flex-col gap-3 p-3">
+                <ChatOverlay device="front-desk" />
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                  <div data-viewport="mirror" className="app-chat-top-fade relative min-h-0 flex-1 overflow-hidden">
+                    <div data-inner="mirror" className="mx-auto flex w-full max-w-[768px] flex-col gap-3 px-3 pt-24 pb-3">
                       <Bubble name="m-user">{BRIEF}</Bubble>
                       <Prose name="m-p1">Opening the printer&apos;s queue.</Prose>
                       <ToolRow name="m-open" label="Opened" detail="ms-settings:printers" />
@@ -1108,6 +1183,15 @@ export function DevicesMock() {
                       <Working name="mirror" text="Getting the lay of the land" />
                     </div>
                   </div>
+                  <div className="pointer-events-none absolute inset-y-0 left-0 z-30 flex items-center select-none">
+                    <div className="py-3 pr-3 pl-2.5">
+                      <span className="flex h-[11px] w-8 items-center justify-start">
+                        <span className="block h-[2px] w-[14px] rounded-full bg-neutral-300 opacity-[0.66]" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="mx-auto w-full max-w-[768px] shrink-0">
                   <Composer name="mirror" />
                 </div>
               </div>
