@@ -6,10 +6,13 @@ import {
   ArrowDown01Icon,
   Attachment01Icon,
   Cancel01Icon,
+  CircleArrowUp02Icon,
   Coffee02Icon,
   CommandLineIcon,
   Copy01Icon,
   CpuIcon,
+  DashboardSpeed01Icon,
+  Database01Icon,
   Edit02Icon,
   File01Icon,
   GitBranchIcon,
@@ -26,6 +29,7 @@ import {
   Settings01Icon,
   Shield01Icon,
   SidebarLeftIcon,
+  SidebarRightIcon,
   SplitIcon,
   StopCircleIcon,
   Tick02Icon,
@@ -57,12 +61,8 @@ const VIOLET = "#a375f2";
 const RAISED = "#0a0a0a";
 const CONTROL = "#141414";
 
-/** The window's ground, washed with the violet agent's colour (.app-ground in input.css). */
-const GROUND = [
-  "radial-gradient(560px 420px at 0 0, color-mix(in srgb, #7c3aed 9%, transparent), transparent 72%)",
-  "radial-gradient(420px 560px at 0 100%, color-mix(in srgb, #c084fc 4%, transparent), transparent 72%)",
-  "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)",
-].join(", ");
+/** The window's ground (.app-ground in input.css): faint top sheen over flat black. */
+const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
 
 /** The sidebar's list fading out at its foot (.sidebar-list-fade, at its full 72px). */
 const LIST_FADE =
@@ -389,13 +389,14 @@ export function AppMock() {
       const pulse = one("[data-pulse]");
       const meter = one("[data-meter]");
       const meterText = one("[data-meter-text]");
+      const stats = one("[data-stats]");
       const toBottom = () => -Math.max(0, inner.scrollHeight - viewport.clientHeight);
 
       // The finished window: every step in, nothing at work, the other chat done.
       if (prefersReducedMotion()) {
         gsap.set(steps, { display: "", autoAlpha: 1 });
         gsap.set([...busy, ...away, ...fold], { display: "none" });
-        gsap.set([...idle, ...back], { display: "" });
+        gsap.set([...idle, ...back, stats], { display: "", autoAlpha: 1 });
         gsap.set(context, { attr: { "stroke-dasharray": ringFill(31) } });
         gsap.set(inner, { y: toBottom() });
         return;
@@ -517,6 +518,8 @@ export function AppMock() {
       tl.to(fold, { width: 0, marginRight: -8, autoAlpha: 0, duration: 0.35, ease: "power2.inOut" }, "<");
       tl.to(meter, { width: "63%", duration: 0.7, ease: "power2.out" }, "<");
       tl.to(meterText, { textContent: 63, duration: 0.7, snap: { textContent: 1 }, ease: "power2.out" }, "<");
+      tl.set(stats, { display: "" }, "<");
+      tl.fromTo(stats, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, "<");
       show("changes", "<0.1");
       show("actions", "+=0.15");
 
@@ -618,6 +621,9 @@ export function AppMock() {
               </div>
             </div>
             <div className="flex h-full shrink-0 items-center gap-1">
+              <span className="grid size-8 place-items-center rounded-xl text-gray-400">
+                <Icon icon={SidebarRightIcon} size={16} strokeWidth={1.75} />
+              </span>
               <span className="relative mr-1.5 grid size-8 place-items-center rounded-xl text-gray-400">
                 <Icon icon={Notification03Icon} size={16} strokeWidth={2} />
                 <span
@@ -646,7 +652,7 @@ export function AppMock() {
 
           {/* ---------------- Body ---------------- */}
           <div className="flex min-h-0 flex-1 gap-1.5">
-            {/* Sidebar: no surface of its own, the agent's wash on the ground is its background */}
+            {/* Sidebar: stands on the window's ground with Inventory under the agent and app utilities at the foot */}
             <div className="flex w-[220px] shrink-0 flex-col gap-0.5 overflow-hidden">
               <div className="flex items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-1.5">
                 <Helmet size={28} color={VIOLET} />
@@ -659,18 +665,10 @@ export function AppMock() {
                 <Icon icon={UnfoldMoreIcon} size={14} strokeWidth={2} className="shrink-0 text-neutral-500" />
               </div>
               <div className="mt-1.5 flex flex-col gap-0.5">
-                {[
-                  { i: Layers01Icon, t: "Inventory" },
-                  { i: Settings01Icon, t: "Settings" },
-                ].map((x) => (
-                  <div
-                    key={x.t}
-                    className="flex h-8 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-gray-400"
-                  >
-                    <Icon icon={x.i} size={17} strokeWidth={1.6} className="shrink-0 text-neutral-500" />
-                    {x.t}
-                  </div>
-                ))}
+                <div className="flex h-8 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-gray-400">
+                  <Icon icon={Layers01Icon} size={17} strokeWidth={1.6} className="shrink-0 text-neutral-500" />
+                  Inventory
+                </div>
               </div>
 
               <div className="mx-1.5 mt-4 flex h-9 shrink-0 items-center">
@@ -707,6 +705,27 @@ export function AppMock() {
                   <ChatRow key={c} title={c} />
                 ))}
               </div>
+              {/* SidebarFooter: Settings and Usage on the left, Update on the right */}
+              <div className="flex shrink-0 items-center justify-between gap-2 px-1.5 pt-2 pb-1">
+                <div className="flex items-center gap-1">
+                  <span className="grid size-8 place-items-center rounded-lg text-gray-400">
+                    <Icon icon={Settings01Icon} size={17} strokeWidth={1.75} />
+                  </span>
+                  <span className="grid size-8 place-items-center rounded-lg text-gray-400">
+                    <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+                      <line x1="6.5" y1="19" x2="6.5" y2="14" />
+                      <line x1="12" y1="19" x2="12" y2="5.5" />
+                      <line x1="17.5" y1="19" x2="17.5" y2="10.5" />
+                    </svg>
+                  </span>
+                </div>
+                <span
+                  className="grid size-8 place-items-center rounded-full text-gray-300"
+                  style={{ background: "rgb(20 20 20 / 0.8)" }}
+                >
+                  <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
+                </span>
+              </div>
             </div>
 
             {/* Conversation panel */}
@@ -718,12 +737,6 @@ export function AppMock() {
                     <Helmet size={18} color={VIOLET} />
                   </span>
                   <span className="truncate text-xs font-semibold text-white">{TITLE}</span>
-                </div>
-                <div className="w-64 max-w-[40%] shrink-0">
-                  <div className="flex h-8 items-center gap-1.5 rounded-xl pr-2 pl-2.5">
-                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-gray-200">No session open</span>
-                    <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-gray-600" />
-                  </div>
                 </div>
                 {[Search01Icon, Copy01Icon, CommandLineIcon, SplitIcon, LinkSquare02Icon].map((i, n) => (
                   <span key={n} className="grid size-8 shrink-0 place-items-center rounded-xl text-gray-400">
@@ -832,14 +845,13 @@ export function AppMock() {
                       </div>
                     </div>
 
-                    {/* TurnActions: copy, branch, and how fast the turn wrote */}
+                    {/* TurnActions: copy and branch (speed/cache live in the composer's top bar) */}
                     <div data-step="actions" className="flex items-center gap-0.5">
                       {[Copy01Icon, GitBranchIcon].map((i, n) => (
                         <span key={n} className="grid size-7 place-items-center rounded-lg text-gray-500">
                           <Icon icon={i} size={15} strokeWidth={1.75} />
                         </span>
                       ))}
-                      <span className="px-1.5 text-[11px] text-gray-500 tabular-nums">84 tok/sec</span>
                     </div>
 
                     {/* WorkingIndicator.jsx: the spinner and a phrase for the work in hand */}
@@ -880,75 +892,92 @@ export function AppMock() {
                   </div>
                 </div>
 
-                {/* Composer: an outline, no surface of its own */}
-                <div className="shrink-0 p-3">
-                  <div className="rounded-2xl border" style={{ borderColor: CONTROL }}>
-                    <div className="px-3 pt-2.5 pb-1 text-[13px] leading-relaxed text-gray-600">
-                      <span data-idle>Ask about your servers</span>
-                      <span data-busy style={hidden}>
-                        Queue a follow-up…
+                {/* Composer: outer card with mode tag + live stats strip, compact inner box */}
+                <div className="shrink-0 px-3 pt-1.5 pb-3">
+                  <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
+                    <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5">
+                      <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">
+                        Workspace only
                       </span>
-                    </div>
-                    <div className="flex items-center gap-1 px-2 pb-2">
-                      <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-gray-600">
-                        <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
-                        <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
-                      </span>
-                      <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                        /
-                      </span>
-                      <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                        @
-                      </span>
-                      <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                        <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
-                      </span>
-                      <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                        <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
-                      </span>
-                      <div className="ml-auto flex items-center gap-1">
-                        <span className="grid size-7 shrink-0 place-items-center text-gray-400">
-                          <svg width="16" height="16" viewBox="0 0 16 16">
-                            <circle
-                              cx="8"
-                              cy="8"
-                              r="7"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeOpacity="0.22"
-                              strokeWidth="2"
-                            />
-                            <circle
-                              data-context
-                              cx="8"
-                              cy="8"
-                              r="7"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeDasharray={ringFill(0)}
-                              transform="rotate(-90 8 8)"
-                            />
-                          </svg>
+                      <div data-stats className="ml-auto flex min-w-0 items-center gap-2" style={hidden}>
+                        <span className="flex h-5 items-center gap-1 px-1 text-[11px] font-medium text-gray-400 tabular-nums">
+                          <Icon icon={DashboardSpeed01Icon} size={12} strokeWidth={1.75} className="shrink-0" />
+                          84 tok/s
                         </span>
-                        <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
-                          <BrandIcon name="claude" size={13} />
-                          <span className="font-medium">Opus 5.5</span>
-                          <span className="opacity-60">work</span>
-                          <span className="opacity-60">Extra high</span>
+                        <span className="flex h-5 items-center gap-1 px-1 text-[11px] font-medium text-gray-400 tabular-nums">
+                          <Icon icon={Database01Icon} size={12} strokeWidth={1.75} className="shrink-0" />
+                          94% cache
+                        </span>
+                      </div>
+                    </div>
+                    <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
+                      <div className="min-h-[2.75rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-gray-600">
+                        <span data-idle>Ask about your servers</span>
+                        <span data-busy style={hidden}>
+                          Queue a follow-up…
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 px-2 pb-1.5">
+                        <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-gray-600">
+                          <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
                           <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
                         </span>
+                        <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
+                          /
+                        </span>
+                        <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
+                          @
+                        </span>
                         <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                          <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
+                          <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
                         </span>
-                        <span
-                          data-busy
-                          className="grid size-7 place-items-center rounded-full text-gray-300"
-                          style={{ ...hidden, background: CONTROL }}
-                        >
-                          <Icon icon={StopCircleIcon} size={15} strokeWidth={2} />
+                        <span className="grid size-7 place-items-center rounded-full text-gray-400">
+                          <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
                         </span>
+                        <div className="ml-auto flex items-center gap-1">
+                          <span className="grid size-7 shrink-0 place-items-center text-gray-400">
+                            <svg width="16" height="16" viewBox="0 0 16 16">
+                              <circle
+                                cx="8"
+                                cy="8"
+                                r="7"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeOpacity="0.22"
+                                strokeWidth="2"
+                              />
+                              <circle
+                                data-context
+                                cx="8"
+                                cy="8"
+                                r="7"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeDasharray={ringFill(0)}
+                                transform="rotate(-90 8 8)"
+                              />
+                            </svg>
+                          </span>
+                          <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
+                            <BrandIcon name="claude" size={13} />
+                            <span className="font-medium">Opus 5.5</span>
+                            <span className="opacity-60">work</span>
+                            <span className="opacity-60">Extra high</span>
+                            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                          </span>
+                          <span className="grid size-7 place-items-center rounded-full text-gray-400">
+                            <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
+                          </span>
+                          <span
+                            data-busy
+                            className="grid size-7 place-items-center rounded-full text-gray-300"
+                            style={{ ...hidden, background: CONTROL }}
+                          >
+                            <Icon icon={StopCircleIcon} size={15} strokeWidth={2} />
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>

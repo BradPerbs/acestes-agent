@@ -17,9 +17,9 @@
 </p>
 
 <p align="center">
-  <a href="docs/demo.mp4"><img src="docs/demo.gif" alt="Acestes Agent fixing a failing test suite: it checks its memory, runs the tests, finds the commit that broke them, asks before editing the file, remembers the cause and schedules a nightly check" width="960"></a>
+  <img src="docs/preview.png" alt="Acestes Agent fixing a failing test suite: diff view, tool calls, edited file card, live speed and cache stats, and multi-account plan meters" width="960">
   <br>
-  <sub>A sample project and sample inventory. <a href="docs/demo.mp4">Watch it as video</a>.</sub>
+  <sub>A sample project and sample inventory.</sub>
 </p>
 
 ---

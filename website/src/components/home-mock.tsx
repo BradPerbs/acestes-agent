@@ -15,9 +15,7 @@ import {
   ArrowRight01Icon,
   ArrowUp01Icon,
   Attachment01Icon,
-  Clock01Icon,
-  CodeIcon,
-  ComputerIcon,
+  CircleArrowUp02Icon,
   Coffee02Icon,
   CpuIcon,
   FlashIcon,
@@ -30,10 +28,10 @@ import {
   PlusSignIcon,
   Search01Icon,
   SecurityCheckIcon,
-  ServerStack01Icon,
   Settings01Icon,
   Shield01Icon,
   SidebarLeftIcon,
+  SidebarRightIcon,
   Tick02Icon,
   UnfoldMoreIcon,
 } from "@hugeicons/core-free-icons";
@@ -69,12 +67,8 @@ import { StillHelmet } from "./still-helmet";
 const RAISED = "#0a0a0a";
 const CONTROL = "#141414";
 
-/** The window's ground, washed with the selected agent's colour, violet (.app-ground). */
-const GROUND = [
-  "radial-gradient(560px 420px at 0 0, color-mix(in srgb, #7c3aed 9%, transparent), transparent 72%)",
-  "radial-gradient(420px 560px at 0 100%, color-mix(in srgb, #c084fc 4%, transparent), transparent 72%)",
-  "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)",
-].join(", ");
+/** The window's ground (.app-ground in input.css): faint top sheen over flat black. */
+const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
 
 const LIST_FADE =
   "linear-gradient(to bottom, #000 calc(100% - 72px), rgb(0 0 0 / 0.9) calc(100% - 54px), rgb(0 0 0 / 0.6) calc(100% - 36px), rgb(0 0 0 / 0.25) calc(100% - 18px), transparent)";
@@ -210,15 +204,6 @@ const CHATS = [
   "Grafana alert noise",
 ];
 
-/** The starters under Home's composer (STARTERS in AssistantConversation). */
-const STARTERS: { icon: IconSvgElement; label: string }[] = [
-  { icon: ServerStack01Icon, label: "Check my servers" },
-  { icon: SecurityCheckIcon, label: "Security audit" },
-  { icon: ComputerIcon, label: "Use my desktop" },
-  { icon: CodeIcon, label: "Fix code" },
-  { icon: Clock01Icon, label: "Schedule a job" },
-];
-
 const noop = () => () => {};
 
 /** The hour's greeting, as Home picks it. */
@@ -309,7 +294,7 @@ function Cipher({ cardRef, scale }: { cardRef: RefObject<HTMLDivElement | null>;
       const side = Math.max(0, Math.min(width / 2 - 8 - cardHalf, cardHalf * 0.75));
       const half = cardHalf + side;
       const top = card.top - ABOVE;
-      const bottom = card.bottom + BELOW;
+      const bottom = Math.min(height, card.bottom + BELOW);
       const span = bottom - top;
       if (half <= 0 || span <= 0) return;
       context.font = `10px "JetBrains Mono", ui-monospace, Consolas, monospace`;
@@ -863,6 +848,9 @@ export function HomeMock() {
                 </div>
               </div>
               <div className="flex h-full shrink-0 items-center gap-1">
+                <span className="grid size-8 place-items-center rounded-xl text-gray-400">
+                  <Icon icon={SidebarRightIcon} size={16} strokeWidth={1.75} />
+                </span>
                 <span className="relative mr-1.5 grid size-8 place-items-center rounded-xl text-gray-400">
                   <Icon icon={Notification03Icon} size={16} strokeWidth={2} />
                 </span>
@@ -908,18 +896,10 @@ export function HomeMock() {
                   <Icon icon={UnfoldMoreIcon} size={14} strokeWidth={2} className="shrink-0 text-neutral-500" />
                 </div>
                 <div className="mt-1.5 flex flex-col gap-0.5">
-                  {[
-                    { i: Layers01Icon, t: "Inventory" },
-                    { i: Settings01Icon, t: "Settings" },
-                  ].map((x) => (
-                    <div
-                      key={x.t}
-                      className="flex h-8 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-gray-400"
-                    >
-                      <Icon icon={x.i} size={17} strokeWidth={1.6} className="shrink-0 text-neutral-500" />
-                      {x.t}
-                    </div>
-                  ))}
+                  <div className="flex h-8 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-gray-400">
+                    <Icon icon={Layers01Icon} size={17} strokeWidth={1.6} className="shrink-0 text-neutral-500" />
+                    Inventory
+                  </div>
                 </div>
                 <div className="mx-1.5 mt-4 flex h-9 shrink-0 items-center">
                   <span className="flex-1 py-1.5 pl-1.5 text-[12px] font-medium text-white">Conversations</span>
@@ -939,17 +919,38 @@ export function HomeMock() {
                     <ChatRow key={c} title={c} />
                   ))}
                 </div>
+                {/* SidebarFooter: Settings and Usage on the left, Update on the right */}
+                <div className="flex shrink-0 items-center justify-between gap-2 px-1.5 pt-2 pb-1">
+                  <div className="flex items-center gap-1">
+                    <span className="grid size-8 place-items-center rounded-lg text-gray-400">
+                      <Icon icon={Settings01Icon} size={17} strokeWidth={1.75} />
+                    </span>
+                    <span className="grid size-8 place-items-center rounded-lg text-gray-400">
+                      <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+                        <line x1="6.5" y1="19" x2="6.5" y2="14" />
+                        <line x1="12" y1="19" x2="12" y2="5.5" />
+                        <line x1="17.5" y1="19" x2="17.5" y2="10.5" />
+                      </svg>
+                    </span>
+                  </div>
+                  <span
+                    className="grid size-8 place-items-center rounded-full text-gray-300"
+                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                  >
+                    <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
+                  </span>
+                </div>
               </div>
 
-              {/* Main panel: Home */}
+              {/* Main panel: Home (unified start screen, composer anchored at the bottom) */}
               <div
                 className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[16px]"
                 style={{ background: RAISED }}
               >
                 <Cipher cardRef={card} scale={scale} />
-                <div className="relative mx-auto flex w-full max-w-[46rem] flex-1 flex-col justify-center px-6 pt-10 pb-[106px]">
+                <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8">
                   {/* The greeting: the target agent's mark, large and alive */}
-                  <div className="mb-8 flex flex-col items-center text-center">
+                  <div className="flex flex-col items-center text-center">
                     <span className="agent-float relative mb-6 block size-[72px]">
                       {AGENTS.map((a) => (
                         <span key={a.id} data-mark={a.id} {...only(a)} className="absolute inset-0">
@@ -963,11 +964,13 @@ export function HomeMock() {
                       learned.
                     </p>
                   </div>
+                </div>
 
-                  {/* The card: its top edge, then the composer */}
+                {/* The card anchored at the bottom: its top edge, then the compact composer */}
+                <div className="relative z-10 mx-auto w-full max-w-[48rem] shrink-0 px-3 pt-1.5 pb-3">
                   <div ref={card}>
                     <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
-                      <div className="flex items-center px-2.5 pt-1 pb-1.5 leading-5">
+                      <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5">
                         {AGENTS.map((a) => (
                           <span
                             key={a.id}
@@ -1018,10 +1021,10 @@ export function HomeMock() {
                                   className="shrink-0 text-neutral-500"
                                 />
                               </span>
-                              {/* AgentPicker's list, under the chip, its right edge on the chip's */}
+                              {/* AgentPicker's list, opening upward above the chip */}
                               <span
                                 data-menu
-                                className="absolute top-full right-0 z-30 mt-1.5 block min-w-[220px] rounded-xl border p-1 shadow-xl shadow-black/40"
+                                className="absolute right-0 bottom-full z-30 mb-1.5 block min-w-[220px] rounded-xl border p-1 shadow-xl shadow-black/40"
                                 style={{ background: RAISED, borderColor: CONTROL, display: "none" }}
                               >
                                 <span className="block px-2.5 pt-1 pb-1.5 text-[10px] font-medium text-neutral-500">
@@ -1072,8 +1075,8 @@ export function HomeMock() {
 
                       {/* The composer */}
                       <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
-                        <div className="relative min-h-[4.5rem] px-4 pt-3.5 pb-1 text-[13px] leading-relaxed text-white">
-                          <span className="pointer-events-none absolute top-3.5 right-4 left-4 text-gray-600">
+                        <div className="relative min-h-[2.75rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-white">
+                          <span className="pointer-events-none absolute top-2.5 right-3.5 left-3.5 text-gray-600">
                             <span data-ph-off>
                               <span className="app-caret mr-px inline-block h-[1.05em] w-px translate-y-[2px] bg-white" />
                               How can I help you today?
@@ -1094,7 +1097,7 @@ export function HomeMock() {
                             style={{ display: "none" }}
                           />
                         </div>
-                        <div className="flex items-center gap-1 pr-2 pb-2 pl-2">
+                        <div className="flex items-center gap-1 px-2 pb-1.5">
                           {AGENTS.map((a) => {
                             const m = MODES[a.mode];
                             return (
@@ -1168,19 +1171,6 @@ export function HomeMock() {
                         </div>
                       </div>
                     </div>
-                  </div>
-
-                  {/* The starters */}
-                  <div className="mt-16 flex flex-wrap justify-center gap-1.5">
-                    {STARTERS.map((s) => (
-                      <span
-                        key={s.label}
-                        className="flex h-8 max-w-[18rem] items-center gap-1.5 rounded-lg border border-white/[0.08] px-2.5 text-[12px] font-medium text-neutral-300"
-                      >
-                        <Icon icon={s.icon} size={14} strokeWidth={1.75} className="shrink-0 text-neutral-500" />
-                        <span className="truncate">{s.label}</span>
-                      </span>
-                    ))}
                   </div>
                 </div>
               </div>

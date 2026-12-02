@@ -2,12 +2,14 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
+  AiVoiceIcon,
   Archive01Icon,
   ArrowDown01Icon,
   ArrowUp01Icon,
   ArrowUpRight01Icon,
   Attachment01Icon,
   BubbleChatIcon,
+  CircleArrowUp02Icon,
   Coffee02Icon,
   CommandLineIcon,
   ComputerIcon,
@@ -32,6 +34,7 @@ import {
   Shield01Icon,
   ShieldKeyIcon,
   SidebarLeftIcon,
+  SidebarRightIcon,
   SlidersHorizontalIcon,
   SmartPhone01Icon,
   SplitIcon,
@@ -75,11 +78,7 @@ const ACTIVE_STEP = "#2a2a2a";
 /** Ace, the selected agent: agentInk(violet).lineDark. */
 const INK = "#a375f2";
 
-const GROUND = [
-  "radial-gradient(560px 420px at 0 0, color-mix(in srgb, #7c3aed 9%, transparent), transparent 72%)",
-  "radial-gradient(420px 560px at 0 100%, color-mix(in srgb, #c084fc 4%, transparent), transparent 72%)",
-  "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)",
-].join(", ");
+const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
 
 const LIST_FADE =
   "linear-gradient(to bottom, #000 calc(100% - 72px), rgb(0 0 0 / 0.9) calc(100% - 54px), rgb(0 0 0 / 0.6) calc(100% - 36px), rgb(0 0 0 / 0.25) calc(100% - 18px), transparent)";
@@ -112,7 +111,8 @@ const NAV: { id: string; label: string; icon?: IconSvgElement; group: string }[]
   { id: "assistant", label: "AI Agent", group: "agent" },
   { id: "permissions", label: "Permissions", icon: UserShield01Icon, group: "agent" },
   { id: "agentic", label: "Agentic Use", icon: CursorMagicSelection01Icon, group: "agent" },
-  { id: "chat", label: "Chat & Voice", icon: BubbleChatIcon, group: "agent" },
+  { id: "chat", label: "Chat", icon: BubbleChatIcon, group: "agent" },
+  { id: "buddy", label: "Buddy", icon: AiVoiceIcon, group: "agent" },
   { id: "channels", label: "Channels", icon: SmartPhone01Icon, group: "agent" },
   { id: "devices", label: "Devices", icon: ComputerPhoneSyncIcon, group: "agent" },
   { id: "appearance", label: "Appearance", icon: PaintBoardIcon, group: "machine" },
@@ -287,7 +287,7 @@ function ToolRow({ name, icon, label, detail }: { name: string; icon?: IconSvgEl
   );
 }
 
-/** The conversation panel's header: the mark, the title, and the scope, or for a mirror where it runs. */
+/** The conversation panel's header: the mark, the title, and for a mirror where it runs. */
 function Header({ title, device }: { title: ReactNode; device?: string }) {
   return (
     <div className="flex h-11 shrink-0 items-center gap-3 border-b border-white/[0.06] px-3">
@@ -295,19 +295,14 @@ function Header({ title, device }: { title: ReactNode; device?: string }) {
         <StillHelmet color={INK} size={18} />
         <span className="flex min-w-0 truncate text-xs font-semibold text-white">{title}</span>
       </div>
-      <div className="w-64 max-w-[40%] shrink-0">
-        {device ? (
+      {device && (
+        <div className="max-w-[40%] shrink-0">
           <span className="flex h-8 items-center justify-center gap-1.5 truncate text-xs font-medium text-gray-300">
             <Icon icon={ComputerIcon} size={14} strokeWidth={1.75} className="shrink-0" />
             <span className="truncate">Runs on {device}</span>
           </span>
-        ) : (
-          <div className="flex h-8 items-center gap-1.5 rounded-xl pr-2 pl-2.5">
-            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-gray-200">No session open</span>
-            <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-gray-600" />
-          </div>
-        )}
-      </div>
+        </div>
+      )}
       {[Search01Icon, Copy01Icon, CommandLineIcon, SplitIcon, LinkSquare02Icon].map((i, n) => (
         <span key={n} className="grid size-8 shrink-0 place-items-center rounded-xl text-gray-400">
           <Icon icon={i} size={16} strokeWidth={1.75} />
@@ -317,72 +312,79 @@ function Header({ title, device }: { title: ReactNode; device?: string }) {
   );
 }
 
-/** The composer: an outline, no surface of its own. */
+/** The composer: outer card with mode tag strip and compact inner box. */
 function Composer({ name, typing = false }: { name: string; typing?: boolean }) {
   return (
-    <div className="shrink-0 p-3">
-      <div className="rounded-2xl border" style={{ borderColor: CONTROL }}>
-        <div className="relative min-h-[34px] px-3 pt-2.5 pb-1 text-[13px] leading-relaxed text-white">
-          <span className="pointer-events-none absolute top-2.5 right-3 left-3 text-gray-600">
-            <span data-idle={name}>Ask about your servers</span>
-            <span data-busy={name} style={{ display: "none" }}>
-              Queue a follow-up…
-            </span>
+    <div className="shrink-0 px-3 pt-1.5 pb-3">
+      <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
+        <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5">
+          <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">
+            Workspace only
           </span>
-          {typing && (
-            <>
-              <span data-typed className="relative" />
-              <span
-                data-tcaret
-                className="app-caret relative ml-px inline-block h-[1.05em] w-px translate-y-[2px] bg-white"
-                style={{ display: "none" }}
-              />
-            </>
-          )}
         </div>
-        <div className="flex items-center gap-1 px-2 pb-2">
-          <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-gray-600">
-            <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
-            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
-          </span>
-          <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">/</span>
-          <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">@</span>
-          <span className="grid size-7 place-items-center rounded-full text-gray-400">
-            <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
-          </span>
-          <span className="grid size-7 place-items-center rounded-full text-gray-400">
-            <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
-          </span>
-          <div className="ml-auto flex items-center gap-1">
-            <span className="grid size-7 shrink-0 place-items-center text-gray-400">
-              <svg width="16" height="16" viewBox="0 0 16 16">
-                <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2" />
-              </svg>
-            </span>
-            <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
-              <BrandIcon name="claude" size={13} />
-              <span className="font-medium">Opus 5.5</span>
-              <span className="opacity-60">work</span>
-              <span className="opacity-60">Extra high</span>
-              <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
-            </span>
-            <span className="grid size-7 place-items-center rounded-full text-gray-400">
-              <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
+        <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
+          <div className="relative min-h-[2.75rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-white">
+            <span className="pointer-events-none absolute top-2.5 right-3.5 left-3.5 text-gray-600">
+              <span data-idle={name}>Ask about your servers</span>
+              <span data-busy={name} style={{ display: "none" }}>
+                Queue a follow-up…
+              </span>
             </span>
             {typing && (
-              <span data-send-slot className="relative grid size-7 shrink-0 place-items-center">
-                <span data-send className="invisible grid size-7 place-items-center rounded-full bg-white text-black">
-                  <Icon icon={ArrowUp01Icon} size={15} strokeWidth={2.5} />
-                </span>
-              </span>
+              <>
+                <span data-typed className="relative" />
+                <span
+                  data-tcaret
+                  className="app-caret relative ml-px inline-block h-[1.05em] w-px translate-y-[2px] bg-white"
+                  style={{ display: "none" }}
+                />
+              </>
             )}
-            <span
-              data-busy={name}
-              className="grid size-7 place-items-center rounded-full text-gray-300"
-              style={{ display: "none", background: CONTROL }}
-            >
-              <Icon icon={StopCircleIcon} size={15} strokeWidth={2} />
+          </div>
+          <div className="flex items-center gap-1 px-2 pb-1.5">
+            <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-gray-600">
+              <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
+              <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
             </span>
+            <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">/</span>
+            <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">@</span>
+            <span className="grid size-7 place-items-center rounded-full text-gray-400">
+              <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
+            </span>
+            <span className="grid size-7 place-items-center rounded-full text-gray-400">
+              <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
+            </span>
+            <div className="ml-auto flex items-center gap-1">
+              <span className="grid size-7 shrink-0 place-items-center text-gray-400">
+                <svg width="16" height="16" viewBox="0 0 16 16">
+                  <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2" />
+                </svg>
+              </span>
+              <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
+                <BrandIcon name="claude" size={13} />
+                <span className="font-medium">Opus 5.5</span>
+                <span className="opacity-60">work</span>
+                <span className="opacity-60">Extra high</span>
+                <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+              </span>
+              <span className="grid size-7 place-items-center rounded-full text-gray-400">
+                <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
+              </span>
+              {typing && (
+                <span data-send-slot className="relative grid size-7 shrink-0 place-items-center">
+                  <span data-send className="invisible grid size-7 place-items-center rounded-full bg-white text-black">
+                    <Icon icon={ArrowUp01Icon} size={15} strokeWidth={2.5} />
+                  </span>
+                </span>
+              )}
+              <span
+                data-busy={name}
+                className="grid size-7 place-items-center rounded-full text-gray-300"
+                style={{ display: "none", background: CONTROL }}
+              >
+                <Icon icon={StopCircleIcon} size={15} strokeWidth={2} />
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -904,6 +906,9 @@ export function DevicesMock() {
               </div>
             </div>
             <div className="flex h-full shrink-0 items-center gap-1">
+              <span className="grid size-8 place-items-center rounded-xl text-gray-400">
+                <Icon icon={SidebarRightIcon} size={16} strokeWidth={1.75} />
+              </span>
               <span className="relative mr-1.5 grid size-8 place-items-center rounded-xl text-gray-400">
                 <Icon icon={Notification03Icon} size={16} strokeWidth={2} />
                 <span
@@ -949,16 +954,6 @@ export function DevicesMock() {
                   <Icon icon={Layers01Icon} size={17} strokeWidth={1.6} className="shrink-0 text-neutral-500" />
                   Inventory
                 </div>
-                <div
-                  data-nav-settings
-                  className="flex h-8 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium text-white"
-                  style={{ background: "rgb(20 20 20 / 0.8)" }}
-                >
-                  <span data-nav-settings-icon className="flex shrink-0" style={{ color: INK }}>
-                    <Icon icon={Settings01Icon} size={17} strokeWidth={1.6} />
-                  </span>
-                  Settings
-                </div>
               </div>
 
               <div className="mx-1.5 mt-4 flex h-9 shrink-0 items-center">
@@ -991,6 +986,33 @@ export function DevicesMock() {
                   </ChatRow>
                 ))}
               </div>
+              {/* SidebarFooter: Settings and Usage on the left, Update on the right */}
+              <div className="flex shrink-0 items-center justify-between gap-2 px-1.5 pt-2 pb-1">
+                <div className="flex items-center gap-1">
+                  <span
+                    data-nav-settings
+                    className="grid size-8 place-items-center rounded-lg text-white"
+                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                  >
+                    <span data-nav-settings-icon className="flex shrink-0" style={{ color: INK }}>
+                      <Icon icon={Settings01Icon} size={17} strokeWidth={1.75} />
+                    </span>
+                  </span>
+                  <span className="grid size-8 place-items-center rounded-lg text-gray-400">
+                    <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+                      <line x1="6.5" y1="19" x2="6.5" y2="14" />
+                      <line x1="12" y1="19" x2="12" y2="5.5" />
+                      <line x1="17.5" y1="19" x2="17.5" y2="10.5" />
+                    </svg>
+                  </span>
+                </div>
+                <span
+                  className="grid size-8 place-items-center rounded-full text-gray-300"
+                  style={{ background: "rgb(20 20 20 / 0.8)" }}
+                >
+                  <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
+                </span>
+              </div>
             </div>
 
             {/* Main panel */}
@@ -1002,21 +1024,18 @@ export function DevicesMock() {
                 <Header title={<Titled title={TITLE} />} />
                 <div className="mx-auto flex min-h-0 w-full max-w-[768px] flex-1 flex-col">
                   <div data-viewport="chat" className="relative min-h-0 flex-1 overflow-hidden">
-                    {/* A new chat's empty page: the mark, a line of the Aeneid, the note */}
+                    {/* A new chat's unified start screen: centered mark, greeting, and welcome note */}
                     <div
                       data-empty
-                      className="absolute inset-0 mx-auto flex w-full max-w-sm flex-col items-center justify-center px-1 py-6 text-center"
+                      className="absolute inset-0 mx-auto flex w-full max-w-md flex-col items-center justify-center px-6 py-8 text-center"
                     >
-                      <span className="mb-3 block size-20">
-                        <LiveHelmet line={INK} lineDark={INK} size={80} />
+                      <span className="agent-float mb-6 block size-[72px]">
+                        <LiveHelmet line={INK} lineDark={INK} size={72} />
                       </span>
-                      <h2 className="text-sm font-semibold text-white">
-                        No stranger to trouble myself, I have learned to help the troubled.
+                      <h2 className="text-[34px] leading-[1.15] font-medium tracking-[-0.03em] text-white">
+                        Good morning
                       </h2>
-                      <p className="mt-1 text-[11px] text-gray-600 italic">
-                        Non ignara mali, miseris succurrere disco. · Aeneid 1
-                      </p>
-                      <p className="mt-3 text-xs leading-relaxed text-gray-500">
+                      <p className="mt-3 text-[13px] leading-relaxed text-neutral-400">
                         Say what you need. I open the sessions, do the work, check the result, and remember what we
                         learned.
                       </p>
