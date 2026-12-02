@@ -1,5 +1,16 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Cancel01Icon, CommandLineIcon, ComputerIcon, Copy01Icon, Search01Icon, SplitIcon, LinkSquare02Icon, Tick01Icon, Unlink01Icon } from 'hugeicons-react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    Cancel01Icon,
+    CommandLineIcon,
+    ComputerIcon,
+    Copy01Icon,
+    LinkSquare02Icon,
+    MoreHorizontalIcon,
+    Search01Icon,
+    SplitIcon,
+    Tick01Icon,
+    Unlink01Icon,
+} from 'hugeicons-react';
 import AgentMark from './AgentMark';
 import ConversationPaneSwitcher from './ConversationPaneSwitcher';
 import ConversationFind from './ConversationFind';
@@ -9,74 +20,21 @@ import LocalTerminalPanel from './LocalTerminalPanel';
 import SandboxScreenPanel from './SandboxScreenPanel';
 import useLocalTerminals from '../../hooks/useLocalTerminals';
 import useSandboxScreens from '../../hooks/useSandboxScreens';
-import AssistantConversation, { HAIRLINE, HeaderButton } from './AssistantConversation';
-import { PANE_HEADER_HEIGHT } from '../../lib/layout';
+import AssistantConversation, { HAIRLINE } from './AssistantConversation';
+import MenuButton from '../ui/MenuButton';
 import { MODIFIER_KEY } from '../../lib/platform';
 import { useT } from '../../i18n';
 
 /**
  * A conversation as the thing on screen.
  *
- * The chat used to be a column beside the terminal, drawn narrow and shown
- * only while something else was in front. It is a tab of the window now, and
- * this is what that tab shows: a header naming the conversation and the
- * servers it is about, and the conversation itself underneath.
- *
- * The transcript and the composer are held to a reading measure rather than
- * stretched to the window. A reply is prose, and prose at 1600px is one long
- * line; the width that is left over goes to the margins, the way the empty
- * state inside the conversation already caps itself.
- *
- * The header is the pane headers' row: the same height, the same 32px
- * controls. The scope selector sits on the right, at the width the old tab
- * gave it, because it is the one control here that decides what the next
- * message can touch, and the mark and the title on the left are what the tab
- * strip is already saying, repeated where there is room to read it.
+ * No separate header bar: the transcript fills the entire pane from the top,
+ * fading softly underneath the floating agent emblem and name pill centered at
+ * the top edge. Pane actions (find, copy, terminal, sandbox, split, detach)
+ * tuck into a three-dots menu in the top-right corner.
  */
 /** How long the tick stays up after a copy. */
 const CONFIRM_MS = 1400;
-
-/**
- * The whole conversation to the clipboard, as the debugging cut of the
- * export: settings, every tool input, results untruncated. The button is
- * the tick for a moment afterwards, the way the copy on a code block is;
- * a toast for a thing you just did with your own hand is noise.
- */
-function CopyConversationButton({ conversationId }) {
-    const t = useT();
-    const [copied, setCopied] = useState(false);
-    const timer = useRef(0);
-    useEffect(() => () => clearTimeout(timer.current), []);
-
-    const copy = useCallback(async () => {
-        if (!conversationId) return;
-        const text = await window.api.ai.markdown?.(conversationId, { full: true });
-        if (!text) return;
-        try {
-            await navigator.clipboard.writeText(text);
-        } catch {
-            try {
-                await window.api.clipboard?.writeText?.(text);
-            } catch {
-                return;
-            }
-        }
-        setCopied(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), CONFIRM_MS);
-    }, [conversationId]);
-
-    return (
-        <HeaderButton
-            title={copied ? t('assistant.copied') : t('assistant.copyConversation')}
-            hint={copied ? undefined : t('assistant.copyConversationHint')}
-            icon={copied
-                ? <Tick01Icon size={16} strokeWidth={2.25} className="text-emerald-600 dark:text-emerald-400" />
-                : <Copy01Icon size={16} strokeWidth={1.75} />}
-            onClick={copy}
-        />
-    );
-}
 
 /* ------------------------------------------------------------------ *
  * The terminal beside the chat
@@ -431,6 +389,28 @@ function ConversationView({
         }
     }, [sandboxes, terminals]);
 
+    const [copied, setCopied] = useState(false);
+    const copyTimer = useRef(0);
+    useEffect(() => () => clearTimeout(copyTimer.current), []);
+
+    const copyConversation = useCallback(async () => {
+        if (!tab.conversationId) return;
+        const text = await window.api.ai.markdown?.(tab.conversationId, { full: true });
+        if (!text) return;
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            try {
+                await window.api.clipboard?.writeText?.(text);
+            } catch {
+                return;
+            }
+        }
+        setCopied(true);
+        clearTimeout(copyTimer.current);
+        copyTimer.current = setTimeout(() => setCopied(false), CONFIRM_MS);
+    }, [tab.conversationId]);
+
     // Ctrl+T opens a conversation and Ctrl+W closes this one, but only while
     // the focus is inside it: a terminal keeps both chords for its own shell.
     const onKeyDown = useCallback((event) => {
@@ -446,139 +426,96 @@ function ConversationView({
         }
     }, [onClose, onNewTab]);
 
+    const shownAgentLook = octopusActive ? octopus.agentLook : agentLook;
+    const agentName = shownAgentLook?.name || t('agents.agent');
+
+    const menuItems = useMemo(() => {
+        const items = [];
+        if (tab.conversationId) {
+            items.push({
+                label: t('assistant.find'),
+                hint: `${MODIFIER_KEY}+F`,
+                icon: <Search01Icon size={15} strokeWidth={1.75} />,
+                onSelect: () => findRef.current?.open(),
+            });
+            items.push({
+                label: copied ? t('assistant.copied') : t('assistant.copyConversation'),
+                icon: copied
+                    ? <Tick01Icon size={15} strokeWidth={2.25} className="text-emerald-600 dark:text-emerald-400" />
+                    : <Copy01Icon size={15} strokeWidth={1.75} />,
+                onSelect: copyConversation,
+            });
+            items.push({ separator: true });
+        }
+
+        if (sandboxes.items.length > 0) {
+            items.push({
+                label: sandboxes.open
+                    ? t('assistant.sandboxHide')
+                    : t('assistant.sandboxShow', { count: sandboxes.items.length }),
+                icon: <ComputerIcon size={15} strokeWidth={1.75} />,
+                onSelect: toggleSandboxes,
+            });
+        }
+
+        items.push({
+            label: activeDock === 'terminal' ? t('assistant.localTerminalHide') : t('assistant.localTerminalShow'),
+            icon: <CommandLineIcon size={15} strokeWidth={1.75} />,
+            onSelect: toggleTerminals,
+        });
+
+        items.push({ separator: true });
+
+        if (canSplit && onSplit) {
+            items.push({
+                label: t('assistant.splitView'),
+                icon: <SplitIcon size={15} strokeWidth={1.75} />,
+                onSelect: () => onSplit(),
+            });
+        }
+        if (inSplit && onClosePane && paneCount > 1) {
+            items.push({
+                label: t('assistant.closeSplitPane'),
+                icon: <Cancel01Icon size={15} strokeWidth={1.75} />,
+                onSelect: onClosePane,
+            });
+        }
+        if (inSplit && onExitSplit) {
+            items.push({
+                label: t('assistant.exitSplit'),
+                icon: <Unlink01Icon size={15} strokeWidth={1.75} />,
+                onSelect: onExitSplit,
+            });
+        }
+
+        items.push({
+            label: t('assistant.detachOnly'),
+            icon: <LinkSquare02Icon size={15} strokeWidth={1.75} />,
+            onSelect: onDetach,
+        });
+
+        return items;
+    }, [
+        tab.conversationId,
+        copied,
+        copyConversation,
+        sandboxes.items.length,
+        sandboxes.open,
+        toggleSandboxes,
+        activeDock,
+        toggleTerminals,
+        canSplit,
+        onSplit,
+        inSplit,
+        onClosePane,
+        paneCount,
+        onExitSplit,
+        onDetach,
+        t,
+    ]);
+
     return (
         <div className="absolute inset-0 flex flex-col" onKeyDown={onKeyDown}>
-            <div
-                data-pane-header={inSplit ? 'true' : undefined}
-                className={`shrink-0 px-3 flex items-center gap-3 border-b ${HAIRLINE} ${inSplit ? 'conv-pane-header' : ''}`}
-                style={{ height: PANE_HEADER_HEIGHT }}
-            >
-                {inSplit && switchTabs ? (
-                    <ConversationPaneSwitcher
-                        tab={tab}
-                        title={title}
-                        agentLook={octopusActive ? octopus.agentLook : agentLook}
-                        busy={status?.busy}
-                        tabs={switchTabs}
-                        sessionTabs={switchSessions}
-                        onSwitch={onSwitchTab}
-                        onNew={onNewIntoPane}
-                    />
-                ) : (
-                    <div className="min-w-0 flex-1 flex items-center gap-2">
-                        {/* Working, said by the mark: a conversation answering
-                            while you read it should be visibly doing so. */}
-                        <AgentMark size={18} look={octopusActive ? octopus.agentLook : agentLook} className={status?.busy ? 'animate-pulse' : ''} />
-                        <span className="text-xs font-semibold text-gray-900 dark:text-white truncate">
-                            {title}
-                        </span>
-                    </div>
-                )}
-
-                {canChangeAgent && (
-                    <div className="shrink-0 flex items-center">
-                        <AgentPicker
-                            agents={agents}
-                            target={agents.find(agent => agent.id === agentId) || agentLook}
-                            onPick={(id) => { if (id !== agentId) onChangeAgent(id); }}
-                        />
-                    </div>
-                )}
-
-                {device && (
-                    <div className="shrink-0 max-w-[40%]">
-                        <span
-                            className="flex items-center justify-center gap-1.5 h-8 text-xs font-medium text-gray-700 dark:text-gray-300 truncate"
-                            title={t('assistant.runsOnHint', { device })}
-                        >
-                            <ComputerIcon size={14} strokeWidth={1.75} className="shrink-0" />
-                            <span className="truncate">{t('assistant.runsOn', { device })}</span>
-                        </span>
-                    </div>
-                )}
-
-                {tab.conversationId && (
-                    <HeaderButton
-                        title={t('assistant.find')}
-                        hint={`${MODIFIER_KEY}+F`}
-                        icon={<Search01Icon size={16} strokeWidth={1.75} />}
-                        onClick={() => findRef.current?.open()}
-                    />
-                )}
-
-                {tab.conversationId && <CopyConversationButton conversationId={tab.conversationId} />}
-
-                {sandboxes.items.length > 0 && (
-                    <HeaderButton
-                        title={sandboxes.open
-                            ? t('assistant.sandboxHide')
-                            : t('assistant.sandboxShow', { count: sandboxes.items.length })}
-                        hint={sandboxes.open ? undefined : t('assistant.sandboxShowHint')}
-                        icon={(
-                            <span className="relative inline-flex items-center justify-center">
-                                <ComputerIcon
-                                    size={16}
-                                    strokeWidth={1.75}
-                                    className={sandboxes.open ? 'text-gray-900 dark:text-white' : ''}
-                                />
-                                {sandboxes.items.length > 1 ? (
-                                    <span className="absolute -top-1.5 -right-2 min-w-[0.9rem] h-3.5 px-0.5 rounded-full
-                                        text-[9px] leading-[14px] font-semibold text-center
-                                        bg-emerald-500 text-white"
-                                    >
-                                        {sandboxes.items.length}
-                                    </span>
-                                ) : (
-                                    <span
-                                        aria-hidden="true"
-                                        className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-500"
-                                    />
-                                )}
-                            </span>
-                        )}
-                        onClick={toggleSandboxes}
-                    />
-                )}
-
-                <HeaderButton
-                    title={activeDock === 'terminal' ? t('assistant.localTerminalHide') : t('assistant.localTerminalShow')}
-                    hint={activeDock === 'terminal' ? undefined : t('assistant.localTerminalHint')}
-                    icon={<CommandLineIcon size={16} strokeWidth={1.75} className={activeDock === 'terminal' ? 'text-gray-900 dark:text-white' : ''} />}
-                    onClick={toggleTerminals}
-                />
-
-                {canSplit && onSplit && (
-                    <HeaderButton
-                        title={t('assistant.splitView')}
-                        hint={t('assistant.splitViewHint')}
-                        icon={<SplitIcon size={16} strokeWidth={1.75} />}
-                        onClick={() => onSplit()}
-                    />
-                )}
-
-                {inSplit && onClosePane && paneCount > 1 && (
-                    <HeaderButton
-                        title={t('assistant.closeSplitPane')}
-                        icon={<Cancel01Icon size={16} strokeWidth={1.75} />}
-                        onClick={onClosePane}
-                    />
-                )}
-
-                {inSplit && onExitSplit && (
-                    <HeaderButton
-                        title={t('assistant.exitSplit')}
-                        icon={<Unlink01Icon size={16} strokeWidth={1.75} />}
-                        onClick={onExitSplit}
-                    />
-                )}
-
-                <HeaderButton
-                    title={t('assistant.detachOnly')}
-                    icon={<LinkSquare02Icon size={16} strokeWidth={1.75} />}
-                    onClick={onDetach}
-                />
-            </div>
-
             <div ref={bodyRef} className={`flex-1 min-h-0 flex ${direction === 'row' ? 'flex-row' : 'flex-col'}`}>
                 <div
                     ref={chatRef}
@@ -588,7 +525,92 @@ function ConversationView({
                         transition: dock.animating ? `flex-grow ${DOCK_MS}ms ${DOCK_EASE}` : 'none',
                     }}
                 >
-                    <ConversationFind ref={findRef} rootRef={chatRef} active={active} />
+                    {/* Progressive blur and deep top fade underneath the floating agent badge. */}
+                    {!isEmptyTab && (
+                        <div className="chat-top-veil" aria-hidden="true">
+                            <div className="chat-top-veil-blur chat-top-veil-blur-1" />
+                            <div className="chat-top-veil-blur chat-top-veil-blur-2" />
+                            <div className="chat-top-veil-blur chat-top-veil-blur-3" />
+                            <div className="chat-top-veil-blur chat-top-veil-blur-4" />
+                            <div className="chat-top-veil-scrim" />
+                        </div>
+                    )}
+
+                    {/* Split-view drag target across the empty top band of the pane. */}
+                    {inSplit && (
+                        <div
+                            data-pane-header="true"
+                            className="conv-pane-header absolute top-0 left-0 right-0 h-12 z-[15]"
+                        />
+                    )}
+
+                    {/* Split-view pane switcher in the top-left corner. */}
+                    {inSplit && switchTabs && (
+                        <div className="absolute top-2.5 left-3 z-20 max-w-[38%]">
+                            <ConversationPaneSwitcher
+                                tab={tab}
+                                title={title}
+                                agentLook={shownAgentLook}
+                                busy={status?.busy}
+                                tabs={switchTabs}
+                                sessionTabs={switchSessions}
+                                onSwitch={onSwitchTab}
+                                onNew={onNewIntoPane}
+                            />
+                        </div>
+                    )}
+
+                    {/* Floating top-center agent emblem and name pill over the faded transcript top. */}
+                    {!isEmptyTab ? (
+                        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center select-none">
+                            <AgentMark
+                                size={40}
+                                animated
+                                look={shownAgentLook}
+                                className={`drop-shadow-[0_4px_12px_rgba(0,0,0,0.16)] dark:drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] ${status?.busy ? 'animate-pulse' : ''}`}
+                            />
+                            <span
+                                className="-mt-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium leading-4 tracking-[-0.01em]
+                                    bg-gray-200/80 dark:bg-white/[0.08] text-gray-900 dark:text-white
+                                    backdrop-blur-md max-w-[14rem] truncate"
+                            >
+                                {agentName}
+                            </span>
+                            {device && (
+                                <span
+                                    className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium
+                                        bg-gray-200/60 dark:bg-white/[0.06] text-gray-500 dark:text-neutral-400
+                                        backdrop-blur-sm max-w-[12rem] truncate"
+                                    title={t('assistant.runsOnHint', { device })}
+                                >
+                                    <ComputerIcon size={10} strokeWidth={1.75} className="shrink-0" />
+                                    <span className="truncate">{t('assistant.runsOn', { device })}</span>
+                                </span>
+                            )}
+                        </div>
+                    ) : canChangeAgent ? (
+                        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20">
+                            <AgentPicker
+                                agents={agents}
+                                target={agents.find(agent => agent.id === agentId) || agentLook}
+                                onPick={(id) => { if (id !== agentId) onChangeAgent(id); }}
+                            />
+                        </div>
+                    ) : null}
+
+                    {/* Top-right three-dots menu holding all conversation actions. */}
+                    <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1">
+                        <MenuButton
+                            icon={<MoreHorizontalIcon size={17} strokeWidth={2} />}
+                            title={t('jobs.more')}
+                            badge={sandboxes.items.length > 0 && !sandboxes.open ? sandboxes.items.length : 0}
+                            items={menuItems}
+                            align="right"
+                            className="bg-white/55 dark:bg-surface-base/45 backdrop-blur-sm"
+                        />
+                    </div>
+
+                    <ConversationFind ref={findRef} rootRef={chatRef} active={active} top={48} />
                     <AssistantConversation
                         key={octopus.composerKey}
                         home={octopusActive}

@@ -76,6 +76,34 @@ const ENTRANCE = {
 
     /** The connecting splash and the session screen's other faces. */
     connect: { ms: 350, ease: EASE_SOFT, from: { opacity: 0, y: 6 } },
+
+    /** A user chat bubble rising softly from bottom-right. */
+    messageUser: {
+        ms: 300,
+        ease: EASE_SOFT,
+        from: { opacity: 0, y: 14, scale: 0.96, transformOrigin: 'bottom right' },
+    },
+
+    /** An assistant chat bubble rising softly from bottom-left. */
+    messageAgent: {
+        ms: 280,
+        ease: EASE_SOFT,
+        from: { opacity: 0, y: 12, scale: 0.97, transformOrigin: 'bottom left' },
+    },
+
+    /** A minimal tool step, thought, or working indicator gliding into place. */
+    messageStep: {
+        ms: 220,
+        ease: EASE_SOFT,
+        from: { opacity: 0, y: 7 },
+    },
+
+    /** Expanded tool output or grouped steps unfolding softly when clicked. */
+    stepExpand: {
+        ms: 200,
+        ease: EASE_SOFT,
+        from: { opacity: 0, y: -4 },
+    },
 };
 
 /** Where every entrance ends, whatever it started from. */
@@ -99,7 +127,7 @@ export function playEnter(node, kind, from) {
             xPercent: step.from.xPercent ?? 0,
             duration: seconds(step.ms),
             ease: step.ease,
-            clearProps: 'opacity,transform',
+            clearProps: 'opacity,transform,transformOrigin',
             overwrite: 'auto',
         },
     );

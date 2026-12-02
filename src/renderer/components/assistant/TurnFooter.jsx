@@ -9,6 +9,7 @@ import {
 } from 'hugeicons-react';
 import Tooltip from '../ui/Tooltip';
 import DiffView from './DiffView';
+import { useEnterOn } from '../../hooks/useEnter';
 import { useT } from '../../i18n';
 
 /**
@@ -125,125 +126,150 @@ export function TurnChanges({ item, conversationId, onRevert }) {
     const failed = new Map((item.failed || []).map(entry => [entry.path, entry.reason]));
 
     return (
-        <div className="rounded-xl overflow-hidden select-none
-            border border-gray-200 dark:border-white/[0.08]
-            bg-white dark:bg-white/[0.025]">
-            <div className="px-3 py-2.5 flex items-center gap-3">
-                <span className="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg
-                    bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300">
-                    {reverted
-                        ? <Undo02Icon size={17} strokeWidth={1.75} />
-                        : <PlusMinusSquare01Icon size={17} strokeWidth={1.75} />}
-                </span>
-
-                <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-semibold text-gray-900 dark:text-white truncate">
+        <div className="flex flex-col items-start">
+            <div className="w-full max-w-[90%] rounded-[20px] rounded-bl-md overflow-hidden select-none
+                bg-gray-100/85 dark:bg-white/[0.055]">
+                <div className="px-3.5 pt-2.5 pb-2 flex items-center gap-2.5">
+                    <span className="shrink-0 text-gray-500 dark:text-neutral-400">
                         {reverted
-                            ? t('assistant.revertedFiles', { count: files.length })
-                            : t('assistant.editedFiles', { count: files.length })}
-                    </div>
-                    <Counts added={added} removed={removed} className={reverted ? 'opacity-50 line-through' : ''} />
-                </div>
-
-                {!inherited && !reverted && (
-                    <Tooltip label={t('assistant.undoHint')} placement="top">
-                        <button
-                            type="button"
-                            aria-label={t('assistant.undo')}
-                            onClick={undo}
-                            disabled={reverting}
-                            className="h-7 px-2 shrink-0 flex items-center gap-1.5 rounded-lg
-                                text-xs font-medium transition-colors
-                                text-gray-600 dark:text-gray-300
-                                hover:bg-gray-100 hover:text-gray-900
-                                dark:hover:bg-white/[0.06] dark:hover:text-white
-                                disabled:opacity-60 disabled:cursor-default"
-                        >
-                            {reverting ? t('assistant.undoing') : t('assistant.undo')}
-                            <Undo02Icon size={14} strokeWidth={2} />
-                        </button>
-                    </Tooltip>
-                )}
-
-                {reverted && (
-                    <span className="shrink-0 flex items-center gap-1 text-xs font-medium
-                        text-gray-500 dark:text-gray-400">
-                        <Tick01Icon size={14} strokeWidth={2.25} className="text-emerald-600 dark:text-emerald-400" />
-                        {t('assistant.undone')}
+                            ? <Undo02Icon size={16} strokeWidth={1.85} />
+                            : <PlusMinusSquare01Icon size={16} strokeWidth={1.85} />}
                     </span>
-                )}
 
-                <button
-                    type="button"
-                    onClick={review}
-                    className="h-7 px-3 shrink-0 rounded-lg text-xs font-medium transition-colors
-                        border border-gray-200 dark:border-white/[0.1]
-                        bg-gray-50 dark:bg-white/[0.04]
-                        text-gray-700 dark:text-gray-200
-                        hover:bg-gray-100 dark:hover:bg-white/[0.08]"
-                >
-                    {allOpen ? t('assistant.hideReview') : t('assistant.review')}
-                </button>
-            </div>
+                    <div className="min-w-0 flex-1 flex items-baseline gap-2">
+                        <span className="text-[13px] font-medium text-gray-900 dark:text-white truncate">
+                            {reverted
+                                ? t('assistant.revertedFiles', { count: files.length })
+                                : t('assistant.editedFiles', { count: files.length })}
+                        </span>
+                        <Counts added={added} removed={removed} className={reverted ? 'opacity-50 line-through' : ''} />
+                    </div>
 
-            {problem && (
-                <p className="px-3 pb-2 text-[11px] text-red-600 dark:text-red-400">{problem}</p>
-            )}
-
-            <div className="border-t border-black/[0.06] dark:border-white/[0.06]">
-                {files.map((file) => {
-                    const { folder, name } = splitPath(file);
-                    const expanded = open.has(file.path);
-                    const reason = failed.get(file.path);
-                    const change = diffs?.get(file.path);
-                    return (
-                        <div key={`${file.where}:${file.host}:${file.path}`}>
+                    {!inherited && !reverted && (
+                        <Tooltip label={t('assistant.undoHint')} placement="top">
                             <button
                                 type="button"
-                                onClick={() => toggle(file.path)}
-                                title={file.path}
-                                className="w-full h-9 px-3 flex items-center gap-3 text-left transition-colors
-                                    hover:bg-gray-50 dark:hover:bg-white/[0.03]"
+                                aria-label={t('assistant.undo')}
+                                onClick={undo}
+                                disabled={reverting}
+                                className="h-7 px-2.5 shrink-0 flex items-center gap-1 rounded-full
+                                    text-[11.5px] font-medium transition-colors
+                                    text-gray-500 dark:text-neutral-400
+                                    hover:bg-black/[0.05] hover:text-gray-900
+                                    dark:hover:bg-white/[0.08] dark:hover:text-white
+                                    disabled:opacity-60 disabled:cursor-default"
                             >
-                                <span className="min-w-0 flex-1 flex items-baseline text-xs">
-                                    <span className="min-w-0 truncate text-gray-500 dark:text-gray-500">{folder}</span>
-                                    <span className="shrink-0 font-medium text-gray-900 dark:text-white">{name}</span>
-                                </span>
-                                <Counts
-                                    added={file.added || 0}
-                                    removed={file.removed || 0}
-                                    className={reverted ? 'opacity-50 line-through' : ''}
-                                />
-                                <ArrowDown01Icon
-                                    size={13}
-                                    strokeWidth={2}
-                                    className={`shrink-0 text-gray-400 dark:text-gray-600 transition-transform
-                                        ${expanded ? 'rotate-180' : ''}`}
-                                />
+                                {reverting ? t('assistant.undoing') : t('assistant.undo')}
+                                <Undo02Icon size={13} strokeWidth={2} />
                             </button>
-                            {reason && (
-                                <p className="px-3 pb-2 -mt-1 text-[11px] text-amber-700 dark:text-amber-400">
-                                    {t('assistant.notUndone', { reason })}
-                                </p>
-                            )}
-                            {expanded && (
-                                <div className="select-text border-t border-black/[0.06] dark:border-white/[0.06]
-                                    bg-gray-50/60 dark:bg-black/20">
-                                    {change ? (
-                                        <DiffView diff={change} path={file.path} header={false} />
-                                    ) : (
-                                        <p className="px-3 py-2 text-[11px] text-gray-500 dark:text-gray-400">
-                                            {missing || (diffs && !change)
-                                                ? t('assistant.reviewUnavailable')
-                                                : t('assistant.loadingReview')}
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    );
-                })}
+                        </Tooltip>
+                    )}
+
+                    {reverted && (
+                        <span className="shrink-0 flex items-center gap-1 text-[11.5px] font-medium
+                            text-gray-500 dark:text-neutral-400">
+                            <Tick01Icon size={13} strokeWidth={2.25} className="text-emerald-600 dark:text-emerald-400" />
+                            {t('assistant.undone')}
+                        </span>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={review}
+                        className="h-7 px-3 shrink-0 rounded-full text-[11.5px] font-medium transition-colors
+                            bg-black/[0.05] dark:bg-white/[0.08]
+                            text-gray-800 dark:text-gray-100
+                            hover:bg-black/[0.09] dark:hover:bg-white/[0.13]"
+                    >
+                        {allOpen ? t('assistant.hideReview') : t('assistant.review')}
+                    </button>
+                </div>
+
+                {problem && (
+                    <p className="px-3.5 pb-2 text-[11px] text-red-600 dark:text-red-400">{problem}</p>
+                )}
+
+                <div className="px-1.5 pb-1.5 space-y-0.5">
+                    {files.map((file) => {
+                        const { folder, name } = splitPath(file);
+                        const expanded = open.has(file.path);
+                        const reason = failed.get(file.path);
+                        const change = diffs?.get(file.path);
+                        return (
+                            <ChangeFileRow
+                                key={`${file.where}:${file.host}:${file.path}`}
+                                file={file}
+                                folder={folder}
+                                name={name}
+                                expanded={expanded}
+                                reason={reason}
+                                change={change}
+                                reverted={reverted}
+                                missing={missing}
+                                diffsLoaded={Boolean(diffs)}
+                                onToggle={() => toggle(file.path)}
+                            />
+                        );
+                    })}
+                </div>
             </div>
+        </div>
+    );
+}
+
+/** One file line inside the edited-files bubble, unfolding its diff smoothly on click. */
+function ChangeFileRow({ file, folder, name, expanded, reason, change, reverted, missing, diffsLoaded, onToggle }) {
+    const t = useT();
+    const diffRef = useRef(null);
+    useEnterOn(diffRef, expanded && 'stepExpand');
+
+    return (
+        <div>
+            <button
+                type="button"
+                onClick={onToggle}
+                title={file.path}
+                className="w-full h-8 px-2.5 rounded-xl flex items-center gap-2.5 text-left transition-colors
+                    hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
+            >
+                <span className="min-w-0 flex-1 flex items-baseline text-xs">
+                    <span className="min-w-0 truncate text-gray-500 dark:text-neutral-500">{folder}</span>
+                    <span className="shrink-0 font-medium text-gray-800 dark:text-gray-100">{name}</span>
+                </span>
+                <Counts
+                    added={file.added || 0}
+                    removed={file.removed || 0}
+                    className={reverted ? 'opacity-50 line-through' : ''}
+                />
+                <ArrowDown01Icon
+                    size={12}
+                    strokeWidth={2}
+                    className={`shrink-0 text-gray-400 dark:text-neutral-500 transition-transform
+                        ${expanded ? 'rotate-180' : ''}`}
+                />
+            </button>
+            {reason && (
+                <p className="px-2.5 pb-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                    {t('assistant.notUndone', { reason })}
+                </p>
+            )}
+            {expanded && (
+                <div
+                    ref={diffRef}
+                    className="mx-1 mt-0.5 mb-1.5 rounded-xl overflow-hidden select-text
+                        bg-white/75 dark:bg-black/25"
+                >
+                    {change ? (
+                        <DiffView diff={change} path={file.path} header={false} />
+                    ) : (
+                        <p className="px-3 py-2 text-[11px] text-gray-500 dark:text-neutral-400">
+                            {missing || (diffsLoaded && !change)
+                                ? t('assistant.reviewUnavailable')
+                                : t('assistant.loadingReview')}
+                        </p>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

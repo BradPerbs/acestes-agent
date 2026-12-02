@@ -13,6 +13,7 @@ import Tooltip from '../ui/Tooltip';
 import AgentMark from './AgentMark';
 import Markdown from '../../lib/markdown';
 import useAssistant from '../../hooks/useAssistant';
+import useEnter from '../../hooks/useEnter';
 import useTypewriter from '../../hooks/useTypewriter';
 import useMentionables from '../../hooks/useMentionables';
 import useSkills, { matchSkills } from '../../hooks/useSkills';
@@ -21,7 +22,7 @@ import SlashPicker from './SlashPicker';
 import ApprovalRequest from './ApprovalRequest';
 import QuestionRequest from './QuestionRequest';
 import WorkingIndicator from './WorkingIndicator';
-import Transcript, { Notice } from './Transcript';
+import Transcript, { AssistantBubble, Notice } from './Transcript';
 import ConversationRail from './ConversationRail';
 import { Thought } from './ToolGroup';
 import ModelMenu from './ModelMenu';
@@ -177,14 +178,24 @@ function Usage({ account, rateLimit, costUsd, hasStoredKey }) {
  * for a few frames afterwards. So each step says so, and the panel keeps the
  * bottom in view on its own terms.
  */
+function StepEnter({ children }) {
+    const ref = useEnter('messageStep');
+    return <div ref={ref}>{children}</div>;
+}
+
 function StreamingText({ text, onReveal, active = true }) {
     const shown = useTypewriter(text, active);
+    const bubbleRef = useEnter('messageAgent');
 
     useLayoutEffect(() => {
         onReveal();
     }, [shown, onReveal]);
 
-    return <Markdown text={shown} />;
+    return (
+        <AssistantBubble innerRef={bubbleRef}>
+            <Markdown text={shown} />
+        </AssistantBubble>
+    );
 }
 
 /**
@@ -889,6 +900,10 @@ export default function AssistantConversation({
     // Left-edge turn rail: extract turns only when items or busy change, then
     // lightly patch the last turn's preview from the streaming draft if needed.
     const transcriptWrapRef = useRef(null);
+    const streamedTextRef = useRef('');
+    if (assistant.draft.text) {
+        streamedTextRef.current = assistant.draft.text.trim();
+    }
     const [revealTurnId, setRevealTurnId] = useState('');
     const pendingJumpRef = useRef('');
     const baseTurns = useMemo(
@@ -924,7 +939,7 @@ export default function AssistantConversation({
             if (!target.isConnected) return;
             const view = scroller.getBoundingClientRect();
             const box = target.getBoundingClientRect();
-            if (Math.abs(box.top - (view.top + 20)) > 48) {
+            if (Math.abs(box.top - (view.top + 92)) > 48) {
                 target.scrollIntoView({ behavior: 'auto', block: 'start' });
             }
         }, reduced ? 40 : 380);
@@ -1649,9 +1664,9 @@ export default function AssistantConversation({
                     onScroll={onScroll}
                     onWheel={onWheel}
                     onKeyDown={onScrollKey}
-                    className="assistant-prose flex-1 min-h-0 overflow-y-auto"
+                    className="assistant-prose chat-top-fade flex-1 min-h-0 overflow-y-auto"
                 >
-                    <div className="w-full max-w-3xl mx-auto px-3 py-3 flex flex-col gap-3">
+                    <div className="w-full max-w-3xl mx-auto px-3 pt-24 pb-3 flex flex-col gap-3">
                         {assistant.failure && <Notice item={{ tone: 'error', text: assistant.failure }} />}
 
                         <Transcript
@@ -1667,6 +1682,7 @@ export default function AssistantConversation({
                             onLayout={keepAtBottom}
                             groupTools={settings ? settings.groupToolCalls !== false : true}
                             revealTurnId={revealTurnId}
+                            streamedTextRef={streamedTextRef}
                         />
 
                         {/* The turn in progress. Replaced by a finished block the
@@ -1675,7 +1691,9 @@ export default function AssistantConversation({
                             finished block draws it, rather than vanishing when they
                             start and coming back when they end. */}
                         {assistant.busy && assistant.draft.thinking.trim() && (
-                            <Thought item={{ text: '', thinking: assistant.draft.thinking }} live />
+                            <StepEnter>
+                                <Thought item={{ text: '', thinking: assistant.draft.thinking }} live />
+                            </StepEnter>
                         )}
                         {assistant.draft.text && (
                             <StreamingText text={assistant.draft.text} onReveal={keepAtBottom} active={active} />
@@ -1688,7 +1706,9 @@ export default function AssistantConversation({
                             they stop and the turn has not. */}
                         {assistant.busy && (!assistant.draft.text || draftQuiet)
                             && asking.length === 0 && questions.length === 0 && (
-                            <WorkingIndicator items={assistant.items} draft={assistant.draft} />
+                            <StepEnter>
+                                <WorkingIndicator items={assistant.items} draft={assistant.draft} />
+                            </StepEnter>
                         )}
                     </div>
                 </div>

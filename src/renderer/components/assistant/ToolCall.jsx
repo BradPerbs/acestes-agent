@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
     ArrowDown01Icon,
     ArrowUpRight01Icon,
@@ -13,6 +13,7 @@ import CopyButton from '../ui/CopyButton';
 import DiffView from './DiffView';
 import { chipFor, todoProgress, verbFor } from '../../lib/tool-bucket';
 import { translate, useT } from '../../i18n';
+import { useEnterOn } from '../../hooks/useEnter';
 import { channelLabel } from '../../lib/channels';
 
 /** The verb's icon, by the name tool-bucket gives it. Kept here so that file stays free of JSX. */
@@ -458,9 +459,11 @@ export function describeCall(name, input = {}) {
 
 export default function ToolCall({ item, conversationId = '', onOpenConversation, bare = false }) {
     const t = useT();
-    // An edit opens on its own: the change is the point of the row, and
-    // having to click to see what was done to a file is one click too many.
-    const [open, setOpen] = useState(item.status === 'error' || Boolean(item.diff));
+    // Collapsed by default so tool steps stay minimal under the message and
+    // expand cleanly when clicked.
+    const [open, setOpen] = useState(false);
+    const bodyRef = useRef(null);
+    useEnterOn(bodyRef, open && 'stepExpand');
     const summary = describeCall(item.name, item.input);
     // A refusal given in a chat app says so: nobody at the desk said no.
     const refusedIn = item.approval?.status === 'denied' ? channelLabel(item.approval?.by) : '';
@@ -482,9 +485,6 @@ export default function ToolCall({ item, conversationId = '', onOpenConversation
     }, [item, subagent, conversationId, onOpenConversation]);
     const status = callStatus(item);
     const meta = taskStatus(item.task, t);
-    // A verb row when the tool names its kind: an icon and a verb instead
-    // of the status dot and the raw tool name. Unknown tools keep the row
-    // they always had.
     const verb = verbFor(item.name);
     const VerbIcon = verb ? VERB_ICONS[verb.icon] : null;
     const chip = verb ? chipFor(item.name, item.input) : null;
@@ -500,25 +500,24 @@ export default function ToolCall({ item, conversationId = '', onOpenConversation
                 ? 'text-amber-500'
                 : status === 'error'
                     ? 'text-red-500'
-                    : 'text-gray-400 dark:text-gray-500';
+                    : 'text-gray-400 dark:text-neutral-500';
 
     return (
-        <div className={bare ? 'overflow-hidden' : 'rounded-lg bg-gray-50 dark:bg-white/[0.035] overflow-hidden'}>
+        <div className="overflow-hidden">
             <div className="flex items-center">
-                {/* Not selectable, unlike the output it opens: this row is a
-                    control, and dragging across a transcript should pick up what
-                    the server said rather than the label on the toggle. */}
                 <button
                     type="button"
                     onClick={() => setOpen(value => !value)}
                     disabled={!expandable}
-                    className="flex-1 min-w-0 h-8 px-2.5 flex items-center gap-2 text-left select-none
-                        transition-colors
-                        hover:bg-gray-100 dark:hover:bg-white/[0.06] disabled:hover:bg-transparent
-                        disabled:cursor-default"
+                    aria-expanded={expandable ? open : undefined}
+                    className={`group/step max-w-full min-w-0 h-7 ${bare ? 'px-1.5' : 'pl-2 pr-1.5'}
+                        inline-flex items-center gap-1.5 rounded-md text-left select-none
+                        transition-colors text-gray-500 dark:text-neutral-400
+                        enabled:hover:text-gray-900 dark:enabled:hover:text-gray-200
+                        disabled:cursor-default`}
                 >
                     {VerbIcon ? (
-                        <VerbIcon size={14} strokeWidth={2} className={`shrink-0 ${tint}`} aria-hidden="true" />
+                        <VerbIcon size={13} strokeWidth={1.85} className={`shrink-0 ${tint}`} aria-hidden="true" />
                     ) : (
                         <span
                             aria-hidden="true"
@@ -528,23 +527,24 @@ export default function ToolCall({ item, conversationId = '', onOpenConversation
                         />
                     )}
 
-                    <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 shrink-0">
+                    <span className="text-[11.5px] font-medium shrink-0">
                         {verb ? (refused ? t(refused) : t(verb.key)) : title}
                     </span>
 
                     {chip ? (
                         <span
-                            className="min-w-0 max-w-[60%] flex items-center gap-1.5 truncate rounded-md
-                                bg-black/[0.05] dark:bg-white/[0.07] px-1.5 py-0.5
-                                text-[11px] text-gray-600 dark:text-gray-300"
+                            className="min-w-0 max-w-[18rem] inline-flex items-center gap-1 truncate
+                                text-[11px] font-jetbrains text-gray-400 dark:text-neutral-500
+                                group-hover/step:text-gray-600 dark:group-hover/step:text-neutral-300 transition-colors"
                             title={chip.full}
                         >
-                            <File01Icon size={12} strokeWidth={2} className="shrink-0 text-gray-400 dark:text-gray-500" />
-                            <span className="truncate font-jetbrains">{chip.base}</span>
+                            <File01Icon size={11} strokeWidth={1.8} className="shrink-0 opacity-75" />
+                            <span className="truncate">{chip.base}</span>
                         </span>
                     ) : detail ? (
                         <span
-                            className={`min-w-0 flex-1 truncate text-[11px] text-gray-500 dark:text-gray-500 ${
+                            className={`min-w-0 max-w-[26rem] truncate text-[11px] text-gray-400 dark:text-neutral-500
+                                group-hover/step:text-gray-600 dark:group-hover/step:text-neutral-300 transition-colors ${
                                 summary.mono ? 'font-jetbrains' : ''
                             }`}
                             title={summary.text}
@@ -555,8 +555,7 @@ export default function ToolCall({ item, conversationId = '', onOpenConversation
 
                     {meta && (
                         <span
-                            className={`shrink-0 max-w-[45%] truncate text-[11px] text-gray-400 dark:text-gray-600
-                                ${summary.text ? '' : 'flex-1'}`}
+                            className="shrink-0 max-w-[14rem] truncate text-[11px] text-gray-400 dark:text-neutral-600"
                             title={meta}
                         >
                             {meta}
@@ -565,57 +564,52 @@ export default function ToolCall({ item, conversationId = '', onOpenConversation
 
                     {expandable && (
                         <ArrowDown01Icon
-                            size={13}
+                            size={12}
                             strokeWidth={2}
-                            className={`shrink-0 ml-auto text-gray-400 dark:text-gray-600 transition-transform
-                                ${open ? 'rotate-180' : ''}`}
+                            className={`shrink-0 text-gray-400/80 dark:text-neutral-600
+                                group-hover/step:text-gray-700 dark:group-hover/step:text-neutral-300
+                                transition-transform ${open ? 'rotate-180' : ''}`}
                         />
                     )}
                 </button>
 
-                {/* Beside the toggle rather than in it: a button inside a button
-                    is no button at all. */}
                 {started.length > 0 && (
                     <button
                         type="button"
                         onClick={() => started.forEach(id => onOpenConversation(id))}
                         title={t(subagent ? 'assistant.openSubagentHint' : 'assistant.openConversationHint')}
-                        className="shrink-0 h-8 px-2.5 flex items-center gap-1 select-none
+                        className="shrink-0 h-7 px-2 inline-flex items-center gap-1 rounded-md select-none
                             text-[11px] font-medium transition-colors
-                            text-gray-500 dark:text-gray-400
-                            hover:bg-gray-100 dark:hover:bg-white/[0.06]
+                            text-gray-400 dark:text-neutral-500
                             hover:text-gray-900 dark:hover:text-gray-100"
                     >
                         {started.length === 1
                             ? t('assistant.openConversation')
                             : t('assistant.openConversations', { count: started.length })}
-                        <ArrowUpRight01Icon size={12} strokeWidth={2} />
+                        <ArrowUpRight01Icon size={11} strokeWidth={2} />
                     </button>
                 )}
             </div>
 
-            {open && item.diff && (
-                <DiffView
-                    diff={item.diff}
-                    path={item.input?.path || item.input?.Path || item.input?.file_path || item.input?.filePath || item.input?.TargetFile || item.input?.AbsolutePath || ''}
-                    className="border-t border-black/[0.06] dark:border-white/[0.06]"
-                />
-            )}
+            {open && (item.diff || item.result) && (
+                <div ref={bodyRef} className={`${bare ? 'pl-4' : 'pl-5'} mt-0.5 mb-1.5 space-y-1.5`}>
+                    {item.diff && (
+                        <DiffView
+                            diff={item.diff}
+                            path={item.input?.path || item.input?.Path || item.input?.file_path || item.input?.filePath || item.input?.TargetFile || item.input?.AbsolutePath || ''}
+                        />
+                    )}
 
-            {open && item.result && (
-                // The button is a sibling of the scroller rather than a child
-                // of it: inside, it would scroll away with the first screen of
-                // output, which is the one place it must not be.
-                <div className="group relative border-t border-black/[0.06] dark:border-white/[0.06]">
-                    {/* Scrolls in both directions on its own: a wide log line must
-                        not stretch the panel, and a long one must not bury the
-                        reply under it. */}
-                    <pre className="px-2.5 py-2 max-h-64 overflow-auto
-                        font-jetbrains text-[11px] leading-[1.6] whitespace-pre
-                        text-gray-600 dark:text-gray-400">
-                        {item.result}
-                    </pre>
-                    <CopyButton text={item.result} label="Copy output" className="absolute right-1 top-1" />
+                    {item.result && (
+                        <div className="group relative">
+                            <pre className="py-1 pr-7 max-h-64 overflow-auto
+                                font-jetbrains text-[11px] leading-[1.6] whitespace-pre
+                                text-gray-500 dark:text-neutral-400">
+                                {item.result}
+                            </pre>
+                            <CopyButton text={item.result} label="Copy output" className="absolute right-0 top-0" />
+                        </div>
+                    )}
                 </div>
             )}
         </div>

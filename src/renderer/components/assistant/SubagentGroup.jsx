@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowDown01Icon, ArrowUpRight01Icon } from 'hugeicons-react';
 import { DOTS, callStatus, describeCall, subagentConversationId, taskStatus } from './ToolCall';
+import { useEnterOn } from '../../hooks/useEnter';
 import { useT } from '../../i18n';
 
 /**
@@ -49,24 +50,25 @@ function Member({ item, conversationId, onOpenConversation }) {
             onClick={open || undefined}
             disabled={!open}
             title={open ? t('assistant.openSubagentHint') : undefined}
-            className="group/member w-full min-w-0 h-8 pl-6 pr-2.5 flex items-center gap-2 text-left select-none
-                transition-colors
-                hover:bg-gray-100 dark:hover:bg-white/[0.06] disabled:hover:bg-transparent disabled:cursor-default"
+            className="group/member max-w-full min-w-0 h-7 px-1.5 inline-flex items-center gap-1.5
+                rounded-md text-left select-none transition-colors
+                text-gray-500 dark:text-neutral-400
+                enabled:hover:text-gray-900 dark:enabled:hover:text-gray-200 disabled:cursor-default"
         >
             <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${DOTS[callStatus(item)] || DOTS.done}`} />
-            <span className="min-w-0 flex-1 truncate text-[11px] text-gray-600 dark:text-gray-400" title={summary.text}>
+            <span className="min-w-0 max-w-[24rem] truncate text-[11px]" title={summary.text}>
                 {summary.text || t('assistant.didSubagent')}
             </span>
             {meta && (
-                <span className="shrink-0 max-w-[45%] truncate text-[11px] text-gray-400 dark:text-gray-600" title={meta}>
+                <span className="shrink-0 max-w-[14rem] truncate text-[11px] text-gray-400 dark:text-neutral-500" title={meta}>
                     {meta}
                 </span>
             )}
             {open && (
                 <ArrowUpRight01Icon
-                    size={12}
+                    size={11}
                     strokeWidth={2}
-                    className="shrink-0 text-gray-400 dark:text-gray-600
+                    className="shrink-0 text-gray-400 dark:text-neutral-500
                         group-hover/member:text-gray-900 dark:group-hover/member:text-gray-100"
                 />
             )}
@@ -77,6 +79,8 @@ function Member({ item, conversationId, onOpenConversation }) {
 export default function SubagentGroup({ group, conversationId, onOpenConversation }) {
     const t = useT();
     const [open, setOpen] = useState(false);
+    const bodyRef = useRef(null);
+    useEnterOn(bodyRef, open && 'stepExpand');
     const counts = tally(group.items);
     const parts = [];
     if (counts.running > 0) parts.push(t('assistant.subagentsRunning', { count: counts.running }));
@@ -86,31 +90,37 @@ export default function SubagentGroup({ group, conversationId, onOpenConversatio
     if (steps > 0 && counts.running === 0) parts.push(t('assistant.subagentSteps', { count: steps }));
 
     return (
-        <div className="rounded-lg bg-gray-50 dark:bg-white/[0.035] overflow-hidden">
+        <div className="overflow-hidden">
             <button
                 type="button"
                 onClick={() => setOpen(value => !value)}
                 aria-expanded={open}
-                className="w-full min-w-0 h-8 px-2.5 flex items-center gap-2 text-left select-none
-                    transition-colors hover:bg-gray-100 dark:hover:bg-white/[0.06]"
+                className="group/sub max-w-full min-w-0 h-7 pl-2 pr-1.5 inline-flex items-center gap-1.5
+                    rounded-md text-left select-none transition-colors
+                    text-gray-500 dark:text-neutral-400
+                    hover:text-gray-900 dark:hover:text-gray-200"
             >
                 <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${groupDot(counts)}`} />
-                <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 shrink-0">
+                <span className="text-[11.5px] font-medium shrink-0">
                     {t('assistant.subagents', { count: group.items.length })}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[11px] text-gray-500 dark:text-gray-500">
-                    {parts.join(' · ')}
-                </span>
+                {parts.length > 0 && (
+                    <span className="min-w-0 truncate text-[11px] text-gray-400 dark:text-neutral-500
+                        group-hover/sub:text-gray-600 dark:group-hover/sub:text-neutral-300 transition-colors">
+                        · {parts.join(' · ')}
+                    </span>
+                )}
                 <ArrowDown01Icon
-                    size={13}
+                    size={12}
                     strokeWidth={2}
-                    className={`shrink-0 ml-auto text-gray-400 dark:text-gray-600 transition-transform
-                        ${open ? 'rotate-180' : ''}`}
+                    className={`shrink-0 text-gray-400/80 dark:text-neutral-600
+                        group-hover/sub:text-gray-700 dark:group-hover/sub:text-neutral-300
+                        transition-transform ${open ? 'rotate-180' : ''}`}
                 />
             </button>
 
             {open && (
-                <div className="border-t border-black/[0.06] dark:border-white/[0.06] py-0.5">
+                <div ref={bodyRef} className="pl-4 mt-0.5 mb-1 flex flex-col items-start gap-0.5">
                     {group.items.map(item => (
                         <Member
                             key={item.id}

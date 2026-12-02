@@ -11,6 +11,7 @@ import ApprovalRequest from './ApprovalRequest';
 import QuestionRequest from './QuestionRequest';
 import LiveMetric from './LiveMetric';
 import { TurnActions, TurnChanges } from './TurnFooter';
+import useEnter, { useEnterOn } from '../../hooks/useEnter';
 import { useT } from '../../i18n';
 import { channelLabel } from '../../lib/channels';
 
@@ -191,6 +192,24 @@ export function Notice({ item }) {
 }
 
 
+/**
+ * The agent's reply as a left-aligned message bubble, mirroring the user's
+ * bubble on the right. Shared with live streaming text so there is no jump
+ * when a streamed reply settles into the transcript.
+ */
+export function AssistantBubble({ children, innerRef = null }) {
+    return (
+        <div ref={innerRef} className="flex flex-col items-start">
+            <div
+                className="max-w-[90%] min-w-0 px-3.5 py-2 rounded-[20px] rounded-bl-md
+                    bg-gray-100/85 dark:bg-white/[0.055]"
+            >
+                {children}
+            </div>
+        </div>
+    );
+}
+
 /** What one item draws as, or null for one that is shown elsewhere. */
 function RowContent({ item, conversationId, onRespond, onAnswer, onRevert, onOpenConversation }) {
     const t = useT();
@@ -294,17 +313,29 @@ function RowContent({ item, conversationId, onRespond, onAnswer, onRevert, onOpe
         );
     }
     if (item.kind === 'assistant') {
-        // The thinking as an open thought row, the words under it as they
-        // always drew. Thinking with no words is the thought row alone.
+        // The thinking as an open thought row, the words under it inside an
+        // assistant message bubble. Thinking with no words is the thought alone.
         const thinking = String(item.thinking || '').trim();
         if (!String(item.text || '').trim()) {
-            return thinking ? <Thought key={item.id} item={item} /> : <Markdown key={item.id} text={item.text} />;
+            return thinking ? <Thought key={item.id} item={item} /> : (
+                <AssistantBubble key={item.id}>
+                    <Markdown text={item.text} />
+                </AssistantBubble>
+            );
         }
-        if (!thinking) return <Markdown key={item.id} text={item.text} />;
+        if (!thinking) {
+            return (
+                <AssistantBubble key={item.id}>
+                    <Markdown text={item.text} />
+                </AssistantBubble>
+            );
+        }
         return (
             <div key={item.id} className="space-y-1.5">
                 <Thought item={{ id: item.id, thinking: item.thinking }} />
-                <Markdown text={item.text} />
+                <AssistantBubble>
+                    <Markdown text={item.text} />
+                </AssistantBubble>
             </div>
         );
     }
@@ -365,26 +396,50 @@ function Divider({ item }) {
     );
 }
 
+/** Which entrance animation a newly arriving transcript row uses. */
+function enterKindFor(item) {
+    if (item.kind === 'user' || item.kind === 'steer') return 'messageUser';
+    if ((item.kind === 'assistant' && String(item.text || '').trim()) || item.kind === 'changes') return 'messageAgent';
+    if (item.kind === 'tool' || item.kind === 'tools' || item.kind === 'subagents' || item.kind === 'assistant') {
+        return 'messageStep';
+    }
+    return 'fade';
+}
+
 /**
  * One item, and under it the row a finished turn ends on. Its props are all
  * values or stable callbacks, so it is drawn again only when its own item,
  * or the turn ending on it, changes.
  */
 const Row = memo(function Row({
-    item, endTurnId, endText, conversationId, onRespond, onAnswer, onRevert, onBranch, onOpenConversation,
+    item, enter = null, endTurnId, endText, conversationId, onRespond, onAnswer, onRevert, onBranch, onOpenConversation,
 }) {
+    // Capture the entrance once on mount so rapid follow-up messages never cut
+    // short a bubble's arrival mid-flight.
+    const [enterKind] = useState(() => enter);
+    const rowRef = useEnter(enterKind);
+
+    // Fade the Copy/Branch row in when a live turn settles, without replaying
+    // it on historical turns loaded from disk.
+    const ends = endTurnId !== undefined;
+    const initiallyEnded = useRef(ends);
+    const endRef = useRef(null);
+    useEnterOn(endRef, ends && !initiallyEnded.current ? 'fade' : null);
+
     // A question standing is drawn in the dock above the composer instead,
     // and a row with nothing in it would still take a gap in the column.
     const waiting = (item.kind === 'tool' && item.approval?.status === 'pending')
         || ((item.kind === 'approval' || item.kind === 'question') && item.status === 'pending');
-    const ends = endTurnId !== undefined;
     if (waiting && !ends) return null;
+
+    const minimalStep = item.kind === 'tool' || item.kind === 'tools' || item.kind === 'subagents';
 
     return (
         // Never squeezed by the column it sits in: a flex column would
         // otherwise shrink its rows to fit rather than scroll.
         <div
-            className="shrink-0"
+            ref={rowRef}
+            className={`shrink-0 ${minimalStep ? '-mt-1.5' : ''}`}
             style={ROW_STYLE}
             data-turn-id={item.kind === 'user' ? String(item.id) : undefined}
         >
@@ -399,7 +454,7 @@ const Row = memo(function Row({
                 />
             )}
             {ends && (
-                <div className="mt-3">
+                <div ref={endRef} className="mt-1.5 pl-1">
                     <TurnActions
                         text={endText}
                         onBranch={onBranch ? () => onBranch(endTurnId) : null}
@@ -478,7 +533,7 @@ function rowKeys(items) {
  * object as last time and no turn has started or stopped ending in it, which
  * is every segment but the last while a turn is streaming in.
  */
-const Segment = memo(function Segment({ items, keys, ends, from, to, rowProps }) {
+const Segment = memo(function Segment({ items, keys, ends, entering, from, to, rowProps }) {
     const rows = [];
     for (let index = from; index < to; index += 1) {
         const end = ends.get(index);
@@ -486,6 +541,7 @@ const Segment = memo(function Segment({ items, keys, ends, from, to, rowProps })
             <Row
                 key={keys[index]}
                 item={items[index]}
+                enter={entering.get(keys[index]) || null}
                 endTurnId={end ? end.turnId : undefined}
                 endText={end ? end.text : ''}
                 {...rowProps}
@@ -520,6 +576,8 @@ function Transcript({
     groupTools = true,
     /** Ensure a specific user turn id is mounted immediately (for jumping from the rail). */
     revealTurnId = '',
+    /** Ref holding text that already animated in via StreamingText, to skip re-animating on settle. */
+    streamedTextRef = null,
 }) {
     const t = useT();
     const items = useGrouped(allItems, groupTools);
@@ -553,6 +611,45 @@ function Transcript({
     }, [items, from, ends, onLayout]);
 
     const keys = useMemo(() => rowKeys(items), [items]);
+
+    // Distinguish newly arriving live messages from historical rows loaded from
+    // disk so only live arrivals animate in (and settled streamed replies hand
+    // off seamlessly without re-playing the bubble entrance).
+    const knownKeysRef = useRef(null);
+    const entering = new Map();
+    if (knownKeysRef.current === null) {
+        if (keys.length > 0) {
+            const firstLiveSend = items.length === 1 && items[0].kind === 'user';
+            if (firstLiveSend || !conversationId) {
+                knownKeysRef.current = new Set();
+                for (let index = 0; index < keys.length; index += 1) {
+                    entering.set(keys[index], enterKindFor(items[index]));
+                }
+            } else {
+                knownKeysRef.current = new Set(keys);
+            }
+        }
+    } else {
+        for (let index = 0; index < keys.length; index += 1) {
+            const key = keys[index];
+            if (knownKeysRef.current.has(key)) continue;
+            const item = items[index];
+            const streamed = streamedTextRef?.current || '';
+            const trimmed = item.kind === 'assistant' ? String(item.text || '').trim() : '';
+            if (streamed && trimmed && (trimmed.startsWith(streamed) || streamed.startsWith(trimmed))) {
+                streamedTextRef.current = '';
+                continue;
+            }
+            entering.set(key, enterKindFor(item));
+        }
+    }
+
+    useEffect(() => {
+        if (keys.length === 0) return;
+        if (knownKeysRef.current === null) knownKeysRef.current = new Set();
+        for (const key of keys) knownKeysRef.current.add(key);
+    }, [keys]);
+
     // One object for the props every row shares, so a segment can tell they
     // have not changed with one comparison.
     const rowProps = useMemo(
@@ -571,6 +668,7 @@ function Transcript({
                 items={items}
                 keys={keys}
                 ends={ends}
+                entering={entering}
                 from={segmentFrom}
                 to={segmentTo}
                 rowProps={rowProps}

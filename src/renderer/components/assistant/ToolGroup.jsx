@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
     ArrowDown01Icon,
     BrainIcon,
@@ -10,6 +10,7 @@ import {
 import Markdown from '../../lib/markdown';
 import { toolBucket } from '../../lib/tool-bucket';
 import ToolCall, { DOTS, callStatus } from './ToolCall';
+import { useEnterOn } from '../../hooks/useEnter';
 import { useT } from '../../i18n';
 
 /**
@@ -75,7 +76,6 @@ export function Thought({ item, bare = false, live = false }) {
     const preview = previewOf(item);
     const thinking = String(item.thinking || '').trim();
     const text = String(item.text || '').trim();
-    const inset = bare ? 'pl-[10px]' : 'pl-6';
 
     const label = (
         <>
@@ -93,7 +93,7 @@ export function Thought({ item, bare = false, live = false }) {
     return (
         <div className="overflow-hidden" {...(live ? { role: 'status', 'aria-label': t('assistant.thought') } : {})}>
             {live ? (
-                <div className={`w-full min-w-0 h-8 pr-2.5 flex items-center gap-2 select-none ${inset}`}>
+                <div className={`min-w-0 h-7 pr-2 inline-flex items-center gap-1.5 select-none ${bare ? 'pl-1.5' : 'pl-2'}`}>
                     {label}
                 </div>
             ) : (
@@ -101,31 +101,34 @@ export function Thought({ item, bare = false, live = false }) {
                     type="button"
                     onClick={() => setOpen(value => !value)}
                     aria-expanded={open}
-                    className={`w-full min-w-0 h-8 pr-2.5 flex items-center gap-2 text-left select-none
-                        transition-colors hover:bg-gray-100 dark:hover:bg-white/[0.06] ${inset}`}
+                    className={`group/thought max-w-full min-w-0 h-7 pr-2 inline-flex items-center gap-1.5
+                        rounded-md text-left select-none transition-colors
+                        text-gray-500 dark:text-neutral-400
+                        hover:text-gray-900 dark:hover:text-gray-200 ${bare ? 'pl-1.5' : 'pl-2'}`}
                 >
                     {label}
                     {!open && preview && (
                         <span
-                            className="min-w-0 flex-1 truncate text-[11px] text-gray-500 dark:text-gray-500"
+                            className="min-w-0 max-w-[26rem] truncate text-[11px] text-gray-400 dark:text-neutral-500"
                             title={preview}
                         >
                             {preview}
                         </span>
                     )}
                     <ArrowDown01Icon
-                        size={13}
+                        size={12}
                         strokeWidth={2}
-                        className={`shrink-0 ml-auto text-gray-400 dark:text-gray-600 transition-transform
-                            ${open ? 'rotate-180' : ''}`}
+                        className={`shrink-0 text-gray-400/80 dark:text-neutral-600
+                            group-hover/thought:text-gray-700 dark:group-hover/thought:text-neutral-300
+                            transition-transform ${open ? 'rotate-180' : ''}`}
                     />
                 </button>
             )}
 
             {shown && (
-                <div className={`${inset} pr-2.5 pb-2.5 space-y-2`}>
+                <div className={`${bare ? 'pl-4' : 'pl-5'} mt-0.5 pb-1 space-y-2`}>
                     {thinking && (
-                        <div className="rounded-lg px-2.5 py-2 bg-gray-100/70 dark:bg-white/[0.04]">
+                        <div>
                             {/* Named only when words follow it, to tell the two apart. */}
                             {text && (
                                 <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase
@@ -134,13 +137,13 @@ export function Thought({ item, bare = false, live = false }) {
                                     {t('assistant.thoughtThinking')}
                                 </div>
                             )}
-                            <div className="text-[12px] leading-relaxed text-gray-600 dark:text-gray-400">
+                            <div className="text-[12px] leading-relaxed text-gray-500 dark:text-neutral-400">
                                 <Markdown text={thinking} />
                             </div>
                         </div>
                     )}
                     {text && (
-                        <div className="px-2.5 text-[12px] leading-relaxed text-gray-700 dark:text-gray-300">
+                        <div className="text-[12px] leading-relaxed text-gray-700 dark:text-gray-300">
                             <Markdown text={text} />
                         </div>
                     )}
@@ -153,6 +156,8 @@ export function Thought({ item, bare = false, live = false }) {
 export default function ToolGroup({ group, conversationId, onOpenConversation }) {
     const t = useT();
     const [open, setOpen] = useState(false);
+    const bodyRef = useRef(null);
+    useEnterOn(bodyRef, open && 'stepExpand');
     const items = group.items || [];
     const { running, failed } = tally(items);
 
@@ -171,64 +176,58 @@ export default function ToolGroup({ group, conversationId, onOpenConversation })
     if (failed > 0 && running === 0) buckets.push({ icon: null, text: t('assistant.toolGroupFailed', { count: failed }) });
 
     return (
-        <div className="rounded-lg bg-gray-50 dark:bg-white/[0.035] overflow-hidden">
+        <div className="overflow-hidden">
             <button
                 type="button"
                 onClick={() => setOpen(value => !value)}
                 aria-expanded={open}
-                className="w-full min-w-0 h-8 px-2.5 flex items-center gap-2 text-left select-none
-                    transition-colors hover:bg-gray-100 dark:hover:bg-white/[0.06]"
+                className="group/group max-w-full min-w-0 h-7 pl-2 pr-1.5 inline-flex items-center gap-1.5
+                    rounded-md text-left select-none transition-colors
+                    text-gray-500 dark:text-neutral-400
+                    hover:text-gray-900 dark:hover:text-gray-200"
             >
                 <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${groupDot({ running, failed })}`} />
-                <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 shrink-0">
+                <span className="text-[11.5px] font-medium shrink-0">
                     {t('assistant.toolGroup', { count: tools.length })}
                 </span>
-                <span className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden
-                    text-[11px] text-gray-500 dark:text-gray-500">
-                    {buckets.map((part, index) => (
-                        <span key={index} className="shrink-0 flex items-center gap-1 truncate">
-                            {part.icon && (
-                                <span className="shrink-0 text-gray-400 dark:text-gray-600">{part.icon}</span>
-                            )}
-                            <span className="truncate">{part.text}</span>
-                            {index < buckets.length - 1 && (
-                                <span aria-hidden="true" className="ml-2 text-gray-300 dark:text-gray-700">·</span>
-                            )}
-                        </span>
-                    ))}
-                </span>
-                <span className="shrink-0 ml-auto flex items-center gap-1 text-[11px] text-gray-400 dark:text-gray-600">
-                    {open ? t('assistant.toolGroupShowLess') : t('assistant.toolGroupShowAll')}
-                    <ArrowDown01Icon
-                        size={13}
-                        strokeWidth={2}
-                        className={`transition-transform ${open ? 'rotate-180' : ''}`}
-                    />
-                </span>
+                {buckets.length > 0 && (
+                    <span className="min-w-0 flex items-center gap-1.5 overflow-hidden
+                        text-[11px] text-gray-400 dark:text-neutral-500
+                        group-hover/group:text-gray-600 dark:group-hover/group:text-neutral-300 transition-colors">
+                        <span aria-hidden="true" className="text-gray-300 dark:text-neutral-700">·</span>
+                        {buckets.map((part, index) => (
+                            <span key={index} className="shrink-0 flex items-center gap-1 truncate">
+                                {part.icon && (
+                                    <span className="shrink-0 opacity-75">{part.icon}</span>
+                                )}
+                                <span className="truncate">{part.text}</span>
+                                {index < buckets.length - 1 && (
+                                    <span aria-hidden="true" className="ml-1 text-gray-300 dark:text-neutral-700">·</span>
+                                )}
+                            </span>
+                        ))}
+                    </span>
+                )}
+                <ArrowDown01Icon
+                    size={12}
+                    strokeWidth={2}
+                    className={`shrink-0 text-gray-400/80 dark:text-neutral-600
+                        group-hover/group:text-gray-700 dark:group-hover/group:text-neutral-300
+                        transition-transform ${open ? 'rotate-180' : ''}`}
+                />
             </button>
 
             {open && (
-                <div className="border-t border-black/[0.06] dark:border-white/[0.06] py-1">
-                    {/* One rail for the whole burst, with an elbow per row:
-                        the burst reads as a timeline rather than a stack of
-                        boxes. The tick sits at the row's middle (h-8). */}
-                    <div className="ml-3 border-l border-black/10 dark:border-white/10 pl-1 space-y-0.5">
-                        {tools.map(item => (
-                            <div
-                                key={item.id}
-                                className="relative before:absolute before:-left-[5px] before:top-4
-                                    before:w-[5px] before:border-t
-                                    before:border-black/10 dark:before:border-white/10"
-                            >
-                                <ToolCall
-                                    item={item}
-                                    conversationId={conversationId}
-                                    onOpenConversation={onOpenConversation}
-                                    bare
-                                />
-                            </div>
-                        ))}
-                    </div>
+                <div ref={bodyRef} className="pl-4 mt-0.5 mb-1 space-y-0.5">
+                    {tools.map(item => (
+                        <ToolCall
+                            key={item.id}
+                            item={item}
+                            conversationId={conversationId}
+                            onOpenConversation={onOpenConversation}
+                            bare
+                        />
+                    ))}
                 </div>
             )}
         </div>

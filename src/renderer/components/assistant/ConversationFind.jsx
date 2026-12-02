@@ -35,8 +35,8 @@ import {
  * that has its own field.
  */
 
-/** Room left at the top of the view for the bar, so a match never lands under it. */
-const BAR_CLEARANCE = 56;
+/** Room left at the top of the view for the floating agent badge and find bar. */
+const BAR_CLEARANCE = 96;
 
 /** The quickest a streamed reply is searched again. Slower if a pass is costly. */
 const REFRESH_MS = 200;
