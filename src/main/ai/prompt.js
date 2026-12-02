@@ -123,6 +123,22 @@ function hostAddress(host) {
 }
 
 /**
+ * The open sessions this agent may use: its own, and the ones that are
+ * nobody's. The same line the tools hold (see `ownedElsewhere` in tools.js),
+ * drawn here as well so the prompt never names a session on another agent's
+ * server that every tool would then refuse.
+ */
+function visibleSessions({ agentId, sandbox } = {}) {
+    const open = transcript.list();
+    if (!agentId || sandbox?.sessions === 'any') return open;
+    const hosts = store.getHosts();
+    return open.filter((session) => {
+        const owner = transcript.ownerOf(session, hosts);
+        return !owner || owner === agentId;
+    });
+}
+
+/**
  * The set the user pinned, spelled out.
  *
  * Every entry is named with the id the tools take, because the point of the
@@ -130,8 +146,8 @@ function hostAddress(host) {
  * whether or not it is connected: an unopened one is a target with a step in
  * front of it, not a target that is missing.
  */
-function pinned({ sessionIds, hostIds, boundSessionId }) {
-    const open = transcript.list();
+function pinned({ sessionIds, hostIds, boundSessionId, agentId, sandbox }) {
+    const open = visibleSessions({ agentId, sandbox });
     const saved = hostIds.length > 0 ? store.getHosts() : [];
     const total = sessionIds.length + hostIds.length;
     const lines = [];
@@ -192,12 +208,12 @@ function pinned({ sessionIds, hostIds, boundSessionId }) {
  * list either way. A pinned set is the opposite, and says so, because there the
  * user has answered "which servers" on purpose.
  */
-function situation({ scope, boundSessionId, sessionIds = [], hostIds = [], host, commandMode }) {
-    const open = transcript.list();
+function situation({ scope, boundSessionId, sessionIds = [], hostIds = [], host, commandMode, agentId, sandbox }) {
+    const open = visibleSessions({ agentId, sandbox });
     const lines = [];
 
     if (scope === 'targets') {
-        lines.push(...pinned({ sessionIds, hostIds, boundSessionId }));
+        lines.push(...pinned({ sessionIds, hostIds, boundSessionId, agentId, sandbox }));
     } else if (scope === 'session' && boundSessionId) {
         const info = transcript.info(boundSessionId);
         if (info) {
@@ -215,7 +231,8 @@ function situation({ scope, boundSessionId, sessionIds = [], hostIds = [], host,
         }
     } else {
         lines.push(
-            'The panel is not pinned to one session, so every saved host and open session is in scope.',
+            'The panel is not pinned to one session, so every host in your inventory and every open session '
+            + 'listed here is in scope. Other agents keep their own servers, which are not yours to reach.',
             'Name a session id on tool calls, or connect to a host first.'
         );
     }

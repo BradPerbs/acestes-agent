@@ -449,6 +449,42 @@ async function run() {
         assert.strictEqual(tools.sessionInScope(open, 'pane-b'), true);
     });
 
+    await check('a session the user opened goes with the agent whose host it is on', () => {
+        const store = require(path.join(ROOT, 'store'));
+        const prompt = require(path.join(ROOT, 'ai', 'prompt'));
+        const getHosts = store.getHosts;
+        store.getHosts = () => [
+            { id: 'h-prod-a', name: 'prod', agentId: 'agent-a' },
+            { id: 'h-prod-b', name: 'prod', agentId: 'agent-b' },
+        ];
+        transcript.open('pane-hand-a', { hostName: 'prod of a', hostId: 'h-prod-a' });
+        transcript.open('pane-hand-b', { hostName: 'prod of b', hostId: 'h-prod-b' });
+        transcript.open('pane-quick', { hostName: 'quick connection' });
+        try {
+            assert.strictEqual(tools.sessionInScope(ctxA, 'pane-hand-a'), true);
+            assert.strictEqual(tools.sessionInScope(ctxA, 'pane-hand-b'), false, 'on another agent\'s host');
+            assert.strictEqual(tools.sessionInScope(ctxB, 'pane-hand-b'), true);
+            assert.strictEqual(tools.sessionInScope(ctxA, 'pane-quick'), true, 'no saved host, so nobody\'s');
+            assert.ok(/another agent/.test(tools.resolveSession({ session: 'pane-hand-b' }, ctxA).error));
+
+            const open = { ...ctxA, sandbox: sandbox.normalize({ sessions: 'any' }) };
+            assert.strictEqual(tools.sessionInScope(open, 'pane-hand-b'), true);
+
+            // The prompt draws the same line: it does not name what the tools refuse.
+            const said = prompt.situation({ scope: 'global', agentId: 'agent-a', sandbox: ctxA.sandbox });
+            assert.ok(said.includes('pane-hand-a') && said.includes('pane-quick') && said.includes('pane-a'));
+            assert.ok(!said.includes('pane-hand-b'), 'another agent\'s server is not listed');
+            assert.ok(!said.includes('pane-b'), 'nor a session another agent opened');
+            const wide = prompt.situation({ scope: 'global', agentId: 'agent-a', sandbox: open.sandbox });
+            assert.ok(wide.includes('pane-hand-b'));
+        } finally {
+            store.getHosts = getHosts;
+            transcript.close('pane-hand-a');
+            transcript.close('pane-hand-b');
+            transcript.close('pane-quick');
+        }
+    });
+
     await check('a claim sticks: the second agent to ask does not take the session over', () => {
         assert.strictEqual(transcript.claim('pane-a', 'agent-b'), false);
         assert.strictEqual(transcript.info('pane-a').agentId, 'agent-a');

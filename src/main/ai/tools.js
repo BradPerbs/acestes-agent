@@ -93,8 +93,10 @@ function fenced(ctx) {
 /**
  * Whether a session belongs to some other agent.
  *
- * A session the user opened by hand belongs to nobody and every agent may
- * use it. One an agent opened through connect_host is that agent's, and the
+ * One an agent opened through connect_host is that agent's. One the user
+ * opened by hand belongs to the agent whose inventory its host is in, so a
+ * terminal left open on another agent's server is not a way round the
+ * inventory; only a session with no saved host behind it is everyone's. The
  * others are kept off it unless the envelope says `sessions: 'any'`. This is
  * the fence that makes two agents in one window two agents, rather than one
  * agent with two names: it is enforced here, in front of every tool that
@@ -102,8 +104,8 @@ function fenced(ctx) {
  */
 function ownedElsewhere(ctx, sessionId) {
     if (!ctx?.agentId || ctx.sandbox?.sessions === 'any') return false;
-    const info = transcript.info(sessionId);
-    return Boolean(info?.agentId && info.agentId !== ctx.agentId);
+    const owner = transcript.ownerOf(transcript.info(sessionId), store.getHosts());
+    return Boolean(owner && owner !== ctx.agentId);
 }
 
 function sessionInScope(ctx, sessionId) {
@@ -173,7 +175,7 @@ function resolveSession(input, ctx) {
 
     if (ownedElsewhere(ctx, chosen)) {
         return {
-            error: `Session "${chosen}" was opened by another agent and is not yours to use. `
+            error: `Session "${chosen}" belongs to another agent and is not yours to use. `
                 + 'Use list_sessions for the ones you can, or connect_host to open your own.',
         };
     }

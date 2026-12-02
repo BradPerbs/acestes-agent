@@ -232,10 +232,28 @@ function has(paneId) {
     return buffers.has(paneId);
 }
 
+/**
+ * Which agent a session belongs to, or '' when it is anyone's.
+ *
+ * One an agent opened is that agent's. One the user opened by hand is on a
+ * saved host, and every saved host is in one agent's inventory, so the
+ * session goes with it: a terminal on another agent's machine is not a
+ * machine this agent has. Only a session with no saved host behind it (a
+ * quick connection, say) has no owner. `hosts` is the saved hosts, handed in
+ * because the store is not this module's to require.
+ */
+function ownerOf(session, hosts = []) {
+    if (!session) return '';
+    if (session.agentId) return session.agentId;
+    if (!session.hostId) return '';
+    return hosts.find(host => host?.id === session.hostId)?.agentId || '';
+}
+
 module.exports = {
     open,
     close,
     claim,
+    ownerOf,
     record,
     read,
     cursor,

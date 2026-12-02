@@ -2132,6 +2132,8 @@ function startRuntime(conversation, current, lender) {
         const core = current.memory === false ? null : memory.core(conversation.agentId);
         conversation.memoryPinned = core ? core.ids : [];
         return {
+            // Whose prompt this is, so it lists that agent's sessions only.
+            agentId: conversation.agentId,
             scope: conversation.scope,
             boundSessionId: conversation.boundSessionId,
             sessionIds: conversation.sessionIds,
@@ -4808,6 +4810,8 @@ async function send(conversationId, text, attachments = [], tagged = [], attache
             sessionIds: conversation.sessionIds,
             hostIds: conversation.hostIds,
             commandMode: resolved(conversation.agentId).commandMode,
+            agentId: conversation.agentId,
+            sandbox: agents.sandbox(conversation.agentId),
         });
 
         // Context first, then the attached documents, then what the user
