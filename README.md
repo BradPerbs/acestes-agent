@@ -36,7 +36,7 @@
 - Real SSH/SFTP/serial terminals (built on [CloudTerm](https://github.com/BradPerbs/cloudterm)) plus local code editing with inline diffs and one-click undo
 - Native desktop computer use via UI Automation and vision
 - Multi-agent workspaces with Octopus mode for parallel prompts across specialized agents
-- Fleet & Devices over Tailscale or LAN (`run_on_device`), plus Spaceyard cloud sandboxes with live slide-out screens
+- Fleet & Devices over Tailscale or LAN (`run_on_device`), plus [Spaceyard](https://spaceyard.dev/) cloud sandboxes with live slide-out screens
 - Schedules (cron, webhooks, host-down triggers), Telegram/Discord/Slack/Matrix channels, and push-to-talk Buddy voice
 - Any runtime you already use (Claude Code, Codex, Cursor, Antigravity, local models, and more)
 
@@ -102,6 +102,23 @@ Reach your desktop agents from Telegram, Discord, Slack, or Matrix. Approve comm
 </td>
 </tr>
 </table>
+
+---
+
+<p align="center">
+  <a href="https://spaceyard.dev/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/spaceyard-dark.svg">
+      <img src="docs/brand/spaceyard-light.svg" alt="Spaceyard" height="40">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  Acestes has built-in support for <a href="https://spaceyard.dev/"><strong>Spaceyard AI Sandboxes</strong></a>.<br>
+  Start a Linux or Windows cloud desktop from chat and let the agent work there instead of on your own machine, with a live screen you can watch or take over.<br>
+  <a href="https://spaceyard.dev/">spaceyard.dev</a>
+</p>
 
 ---
 
