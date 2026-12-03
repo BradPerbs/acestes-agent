@@ -7,6 +7,7 @@ import {
     readAppColors,
     sanitizeAppColors,
 } from '../lib/app-colors';
+import { applyAmbience, readAmbience } from '../lib/ambience';
 
 /** The theme that is the user's own colours rather than one of ours. */
 export const CUSTOM_THEME = 'custom';
@@ -32,6 +33,11 @@ const readColors = () => {
 export function useTheme() {
     const [theme, setThemeState] = useState(readTheme);
     const [appColors, setAppColorsState] = useState(readColors);
+
+    // The atmosphere layered over the dark themes, as it was left.
+    useLayoutEffect(() => {
+        applyAmbience(readAmbience());
+    }, []);
 
     const applyTheme = useCallback((themeName, colors) => {
         const root = document.documentElement;

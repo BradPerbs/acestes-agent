@@ -124,6 +124,21 @@ const DONE_SOUNDS = new Set([
 ]);
 
 /**
+ * How the buddy's mark beside the cursor may look. Mirrors the ids in the
+ * renderer's lib/buddy-look.js; a colour may also be any '#rrggbb'.
+ */
+const BUDDY_MARK_COLORS = new Set([
+    'violet', 'cyan', 'lime', 'pink', 'gold', 'crimson', 'ice', 'ink',
+    'sunset', 'aurora', 'neon', 'fire', 'ocean', 'rainbow', 'agent',
+]);
+const BUDDY_MARK_SHAPES = new Set([
+    'arrow', 'pointer', 'plane', 'rocket', 'orb', 'ghost', 'star', 'heart', 'crystal', 'cat', 'ufo', 'emoji',
+]);
+const BUDDY_MARK_TRAILS = new Set(['none', 'comet', 'echo', 'sparkles', 'bubbles']);
+const BUDDY_MARK_SIZES = new Set(['s', 'm', 'l', 'xl']);
+const BUDDY_MARK_GLOWS = new Set(['none', 'soft', 'neon']);
+
+/**
  * Where a local model server is listening.
  *
  * LM Studio's default, because it is the one most people arrive with and the
@@ -311,6 +326,16 @@ const DEFAULTS = {
     // edge or a side, or floating. Null for the top middle of the main display. See
     // `cleanNotchPlace`, and `moveNotch` in buddy.js.
     buddyNotchPlace: null,
+    // How the mark beside the cursor looks: a colour (one of BUDDY_MARK_COLORS,
+    // 'agent' for the agent's own, 'rainbow', or a '#rrggbb' of one's own), a
+    // shape, the emoji the 'emoji' shape wears, a trail left as it moves, a
+    // size and a glow. Kept with renderer/lib/buddy-look.js, which draws them.
+    buddyMarkColor: 'violet',
+    buddyMarkShape: 'arrow',
+    buddyMarkEmoji: '\u{1F47E}',
+    buddyMarkTrail: 'none',
+    buddyMarkSize: 'm',
+    buddyMarkGlow: 'soft',
     // Whose voice says the recap: this computer's ('system'), ElevenLabs,
     // with its model and voice, or one of OpenRouter's speech models, with
     // its own model and voice. The keys are in the keychain, as the secrets
@@ -494,6 +519,18 @@ function cleanNotchPlace(raw) {
     };
 }
 
+/**
+ * The emoji the mark wears as the 'emoji' shape: the first few characters of
+ * whatever was typed, without spaces or markup, or the default if that leaves
+ * nothing. Long enough for an emoji built of several code points (a family,
+ * a flag, a skin tone), not for a sentence.
+ */
+function cleanMarkEmoji(raw) {
+    const text = String(raw || '').replace(/[\s<>&"'`]/g, '');
+    const kept = Array.from(text).slice(0, 8).join('');
+    return kept || DEFAULTS.buddyMarkEmoji;
+}
+
 function sanitize(raw) {
     const next = {
         ...DEFAULTS,
@@ -572,6 +609,14 @@ function sanitize(raw) {
         if ('buddySpeak' in raw) next.buddySpeak = Boolean(raw.buddySpeak);
         if ('buddyNotch' in raw) next.buddyNotch = Boolean(raw.buddyNotch);
         if ('buddyNotchPlace' in raw) next.buddyNotchPlace = cleanNotchPlace(raw.buddyNotchPlace);
+        if (BUDDY_MARK_COLORS.has(raw.buddyMarkColor) || /^#[0-9a-f]{6}$/i.test(String(raw.buddyMarkColor || ''))) {
+            next.buddyMarkColor = String(raw.buddyMarkColor).toLowerCase();
+        }
+        if (BUDDY_MARK_SHAPES.has(raw.buddyMarkShape)) next.buddyMarkShape = raw.buddyMarkShape;
+        if (typeof raw.buddyMarkEmoji === 'string') next.buddyMarkEmoji = cleanMarkEmoji(raw.buddyMarkEmoji);
+        if (BUDDY_MARK_TRAILS.has(raw.buddyMarkTrail)) next.buddyMarkTrail = raw.buddyMarkTrail;
+        if (BUDDY_MARK_SIZES.has(raw.buddyMarkSize)) next.buddyMarkSize = raw.buddyMarkSize;
+        if (BUDDY_MARK_GLOWS.has(raw.buddyMarkGlow)) next.buddyMarkGlow = raw.buddyMarkGlow;
         if (['system', 'elevenlabs', 'openrouter'].includes(raw.buddyVoice)) next.buddyVoice = raw.buddyVoice;
         if (typeof raw.buddyOpenRouterModel === 'string' && (!raw.buddyOpenRouterModel || openrouterTts.MODEL_ID.test(raw.buddyOpenRouterModel))) {
             next.buddyOpenRouterModel = raw.buddyOpenRouterModel;

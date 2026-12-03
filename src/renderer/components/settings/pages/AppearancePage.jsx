@@ -4,14 +4,20 @@ import SettingsPage from '../ui/SettingsPage';
 import SettingCard from '../ui/SettingCard';
 import SettingRow, { DIVIDED } from '../ui/SettingRow';
 import AppColorsDialog from '../AppColorsDialog';
+import BuddyLookCard from '../BuddyLookCard';
 import TerminalColorsCard from '../TerminalColorsCard';
+import useAssistantSettings from '../useAssistantSettings';
 import { CUSTOM_THEME } from '../../../hooks/useTheme';
 import {
+    APP_COLOR_GROUPS,
     APP_COLOR_PRESETS,
     DEFAULT_APP_COLORS,
     matchPreset,
+    presetGroup,
+    randomPalette,
     sanitizeAppColors,
 } from '../../../lib/app-colors';
+import { AMBIENCES, useAmbience } from '../../../lib/ambience';
 import { toastOptions } from '../../../lib/toast';
 import { useT } from '../../../i18n';
 
@@ -99,6 +105,52 @@ const labelClass = (selected) => `text-xs text-center leading-tight ${selected
     ? 'font-bold text-gray-900 dark:text-white'
     : 'font-medium text-gray-600 dark:text-gray-400'}`;
 
+/** Each ambience as a small dark window wearing it, drawn in CSS. */
+const AMBIENCE_PREVIEW = {
+    none: {},
+    aurora: {
+        backgroundImage: 'radial-gradient(60% 50% at 25% 25%, rgb(var(--app-muted) / 0.55), transparent 70%), radial-gradient(50% 45% at 80% 30%, rgb(45 212 191 / 0.4), transparent 70%), radial-gradient(55% 50% at 60% 85%, rgb(168 85 247 / 0.4), transparent 70%)',
+    },
+    stars: {
+        backgroundImage: 'radial-gradient(1px 1px at 10px 8px, #fff, transparent), radial-gradient(1px 1px at 40px 20px, #fff, transparent), radial-gradient(1.5px 1.5px at 70px 10px, rgb(var(--app-muted)), transparent), radial-gradient(1px 1px at 25px 38px, #fff, transparent), radial-gradient(1px 1px at 85px 40px, #fff, transparent), radial-gradient(1px 1px at 58px 46px, #fff, transparent)',
+        backgroundSize: '100px 56px',
+    },
+    grain: {
+        backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+    },
+    scanlines: {
+        backgroundImage: 'repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.10) 0 1px, transparent 1px 3px)',
+    },
+    vignette: {
+        backgroundImage: 'radial-gradient(ellipse at center, rgb(255 255 255 / 0.10) 0%, transparent 45%, rgb(0 0 0 / 0.75) 100%)',
+    },
+};
+
+function AmbienceSwatch({ id }) {
+    return (
+        <div className="w-full h-14 rounded-lg overflow-hidden bg-surface-base ring-1 ring-black/10 dark:ring-white/10">
+            <div className="w-full h-full" style={AMBIENCE_PREVIEW[id]} />
+        </div>
+    );
+}
+
+/** The Surprise me tile: a swatch of every hue, shuffled on each click. */
+function SurpriseSwatch() {
+    return (
+        <div
+            className="w-full h-14 rounded-lg overflow-hidden flex items-center justify-center"
+            style={{ background: 'conic-gradient(from 210deg, #3b1d5a, #123a4a, #0f3d2a, #4a3410, #4a1520, #3b1d5a)' }}
+        >
+            <svg className="w-6 h-6 text-white/90 transition-transform duration-300 group-hover:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" />
+                <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" />
+                <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+            </svg>
+        </div>
+    );
+}
+
 export default function AppearancePage({
     theme,
     appColors,
@@ -111,6 +163,9 @@ export default function AppearancePage({
 }) {
     const t = useT();
     const [editorOpen, setEditorOpen] = useState(false);
+    const { ambience, setAmbience } = useAmbience();
+    const { settings: assistantSettings, update: updateAssistant } = useAssistantSettings();
+    const hasBuddy = ['win32', 'darwin'].includes(window.api?.platform);
 
     const colors = sanitizeAppColors(appColors || DEFAULT_APP_COLORS);
     const customSelected = theme === CUSTOM_THEME;
@@ -180,38 +235,94 @@ export default function AppearancePage({
                     description={t('settings.appearance.appColorsDesc')}
                 >
                     <div
-                        className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(104px,1fr))]
-                            max-h-[22rem] overflow-y-auto pr-1 -mr-1"
+                        className="max-h-[26rem] overflow-y-auto pr-1 -mr-1 space-y-4"
                         id="app-palette-selector"
                     >
-                        {APP_COLOR_PRESETS.map((option) => (
+                        {APP_COLOR_GROUPS.map(group => (
+                            <div key={group}>
+                                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                    {t(`settings.appearance.group.${group}`)}
+                                </div>
+                                <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(104px,1fr))]">
+                                    {group === 'vivid' && (
+                                        <button
+                                            className={tileClass(false)}
+                                            data-app-palette="surprise"
+                                            title={t('settings.appearance.surpriseDesc')}
+                                            onClick={() => applyColors(
+                                                randomPalette(),
+                                                t('settings.appearance.surpriseApplied'),
+                                            )}
+                                        >
+                                            <SurpriseSwatch />
+                                            <span className={labelClass(false)}>
+                                                {t('settings.appearance.surprise')}
+                                            </span>
+                                        </button>
+                                    )}
+                                    {APP_COLOR_PRESETS.filter(option => presetGroup(option) === group).map((option) => (
+                                        <button
+                                            key={option.id}
+                                            className={tileClass(activePreset === option.id)}
+                                            data-app-palette={option.id}
+                                            onClick={() => applyColors(
+                                                option.colors,
+                                                t('settings.appearance.appColorsChanged', { palette: option.label }),
+                                            )}
+                                        >
+                                            <PaletteSwatch colors={option.colors} />
+                                            <span className={labelClass(activePreset === option.id)}>
+                                                {option.label}
+                                            </span>
+                                        </button>
+                                    ))}
+
+                                    {/* Where a hand-picked palette shows up, so colours
+                                        that match no preset are still shown as the one
+                                        in use. Nothing to click: it is already on. */}
+                                    {group === 'vivid' && customSelected && !activePreset && (
+                                        <div className={`${tileClass(true)} cursor-default`} data-app-palette="custom">
+                                            <PaletteSwatch colors={colors} />
+                                            <span className={labelClass(true)}>
+                                                {t('settings.appearance.yours')}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </SettingRow>
+
+                {/* Over any dark theme; on Light there is nothing for it to
+                    glow against, so it says so rather than doing nothing. */}
+                <SettingRow
+                    className={DIVIDED}
+                    title={t('settings.appearance.ambience')}
+                    description={theme === 'light'
+                        ? t('settings.appearance.ambienceLight')
+                        : t('settings.appearance.ambienceDesc')}
+                >
+                    <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(104px,1fr))]" id="ambience-selector">
+                        {AMBIENCES.map(id => (
                             <button
-                                key={option.id}
-                                className={tileClass(activePreset === option.id)}
-                                data-app-palette={option.id}
-                                onClick={() => applyColors(
-                                    option.colors,
-                                    t('settings.appearance.appColorsChanged', { palette: option.label }),
-                                )}
+                                key={id}
+                                className={tileClass(ambience === id)}
+                                data-ambience-option={id}
+                                onClick={() => {
+                                    setAmbience(id);
+                                    toast.success(
+                                        t('settings.appearance.ambienceChanged', { ambience: t(`settings.appearance.ambience.${id}`) }),
+                                        toastOptions(),
+                                    );
+                                }}
                             >
-                                <PaletteSwatch colors={option.colors} />
-                                <span className={labelClass(activePreset === option.id)}>
-                                    {option.label}
+                                <AmbienceSwatch id={id} />
+                                <span className={labelClass(ambience === id)}>
+                                    {t(`settings.appearance.ambience.${id}`)}
                                 </span>
                             </button>
                         ))}
-
-                        {/* Where a hand-picked palette shows up, so colours
-                            that match no preset are still shown as the one
-                            in use. Nothing to click: it is already on. */}
-                        {customSelected && !activePreset && (
-                            <div className={`${tileClass(true)} cursor-default`} data-app-palette="custom">
-                                <PaletteSwatch colors={colors} />
-                                <span className={labelClass(true)}>
-                                    {t('settings.appearance.yours')}
-                                </span>
-                            </div>
-                        )}
                     </div>
                 </SettingRow>
 
@@ -234,6 +345,10 @@ export default function AppearancePage({
                     />
                 )}
             </SettingCard>
+
+            {hasBuddy && assistantSettings && (
+                <BuddyLookCard settings={assistantSettings} update={updateAssistant} />
+            )}
 
             <TerminalColorsCard
                 terminalTheme={terminalTheme}

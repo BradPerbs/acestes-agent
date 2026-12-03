@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { INITIAL_THEME, applyAppColors, clearAppColors, readAppColors } from '../lib/app-colors';
+import { applyAmbience, readAmbience } from '../lib/ambience';
 
 const THEMES = new Set(['light', 'dark', 'system', 'custom']);
 
@@ -16,6 +17,7 @@ export function applyStoredTheme() {
         'dark',
         theme === 'dark' || theme === 'custom' || (theme === 'system' && prefersDark),
     );
+    applyAmbience(readAmbience());
     if (theme !== 'custom') {
         clearAppColors();
         return;
@@ -36,7 +38,7 @@ export function applyStoredTheme() {
 export default function useFollowTheme() {
     useEffect(() => {
         const onStorage = (event) => {
-            if (event.key === null || event.key === 'theme' || event.key === 'appColors') applyStoredTheme();
+            if (event.key === null || event.key === 'theme' || event.key === 'appColors' || event.key === 'ambience') applyStoredTheme();
         };
         const media = window.matchMedia('(prefers-color-scheme: dark)');
         const onSystem = () => applyStoredTheme();

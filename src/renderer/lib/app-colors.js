@@ -213,7 +213,53 @@ export const APP_COLOR_PRESETS = [
         label: 'Wine',
         colors: { base: '#1a0f14', raised: '#22141b', control: '#321e28', hover: '#402734', active: '#523243', muted: '#9a6b82' },
     },
+
+    // The vivid ones: still the same six-step ramp, but with a strong cast all
+    // the way up and a muted step that carries the colour, so the whole shell
+    // reads as that theme rather than as a grey with a hint of it.
+    ...[
+        { id: 'cyberpunk', label: 'Cyberpunk', colors: { base: '#0d0221', raised: '#140433', control: '#22084b', hover: '#300e63', active: '#43177e', muted: '#c86bfa' } },
+        { id: 'matrix', label: 'Matrix', colors: { base: '#000a03', raised: '#02120a', control: '#062012', hover: '#0b2e1a', active: '#123d23', muted: '#3fbf6a' } },
+        { id: 'vaporwave', label: 'Vaporwave', colors: { base: '#1a0b2e', raised: '#231040', control: '#321957', hover: '#41236e', active: '#542e88', muted: '#ff7ad9' } },
+        { id: 'abyss', label: 'Abyss', colors: { base: '#020d14', raised: '#04161f', control: '#08242f', hover: '#0d3240', active: '#134252', muted: '#4fb0c6' } },
+        { id: 'aurora', label: 'Aurora', colors: { base: '#061316', raised: '#0a1d21', control: '#102c30', hover: '#173a3d', active: '#204a4a', muted: '#6fd1b0' } },
+        { id: 'nebula', label: 'Nebula', colors: { base: '#0b0a1f', raised: '#12102e', control: '#1d1a45', hover: '#29245c', active: '#362f75', muted: '#9d8cff' } },
+        { id: 'synth-sunset', label: 'Synth Sunset', colors: { base: '#1a0d1f', raised: '#24112b', control: '#35183d', hover: '#47204f', active: '#5b2a63', muted: '#ff9a76' } },
+        { id: 'inferno', label: 'Inferno', colors: { base: '#140604', raised: '#1f0a06', control: '#31120b', hover: '#421a10', active: '#572416', muted: '#e0784f' } },
+        { id: 'blood-moon', label: 'Blood Moon', colors: { base: '#0f0507', raised: '#19080c', control: '#290e14', hover: '#38131c', active: '#4a1a25', muted: '#d0576f' } },
+        { id: 'amber-crt', label: 'Amber CRT', colors: { base: '#0f0a00', raised: '#171000', control: '#261a02', hover: '#342405', active: '#443008', muted: '#e0a52e' } },
+        { id: 'toxic', label: 'Toxic', colors: { base: '#0a0f03', raised: '#111a05', control: '#1b2909', hover: '#25380d', active: '#314912', muted: '#a6e22e' } },
+        { id: 'glacier', label: 'Glacier', colors: { base: '#0a121a', raised: '#0f1a24', control: '#182836', hover: '#213547', active: '#2c445a', muted: '#9cc6e4' } },
+        { id: 'sakura', label: 'Sakura', colors: { base: '#1c1016', raised: '#26151d', control: '#36202a', hover: '#452a37', active: '#573646', muted: '#f0a3c4' } },
+        { id: 'bubblegum', label: 'Bubblegum', colors: { base: '#1a0d18', raised: '#261223', control: '#381b33', hover: '#4a2444', active: '#5e2f57', muted: '#ff8fd8' } },
+        { id: 'mint', label: 'Mint', colors: { base: '#07130f', raised: '#0b1c16', control: '#122a21', hover: '#19382c', active: '#224838', muted: '#7ddcb4' } },
+        { id: 'royal', label: 'Royal', colors: { base: '#0a0c1f', raised: '#10132e', control: '#1a1f47', hover: '#242b5e', active: '#303878', muted: '#d8b450' } },
+        { id: 'espresso', label: 'Espresso', colors: { base: '#120c09', raised: '#1b130f', control: '#2a1f19', hover: '#382a22', active: '#48372d', muted: '#b8957a' } },
+        { id: 'copper', label: 'Copper', colors: { base: '#120d0a', raised: '#1c1410', control: '#2c1f18', hover: '#3b2a20', active: '#4d372a', muted: '#e0925a' } },
+        { id: 'deep-space', label: 'Deep Space', colors: { base: '#000000', raised: '#05070d', control: '#0c111c', hover: '#141b2b', active: '#1e283d', muted: '#6f8fd0' } },
+        { id: 'hologram', label: 'Hologram', colors: { base: '#06101a', raised: '#0a1826', control: '#112538', hover: '#1a334b', active: '#244360', muted: '#5ef0ff' } },
+    ].map(preset => ({ ...preset, group: 'vivid' })),
 ];
+
+/** The groups the presets are shown in, in order. Unmarked presets are classics. */
+export const APP_COLOR_GROUPS = ['vivid', 'classic'];
+
+export const presetGroup = preset => preset.group || 'classic';
+
+/**
+ * A whole palette from a random hue, for the Surprise me tile: dark enough to
+ * work as the app's ground, with enough colour in it to be worth the click.
+ * `random` is there so a test can pin it.
+ */
+export function randomPalette(random = Math.random) {
+    const hue = Math.floor(random() * 360);
+    const saturation = 30 + random() * 35;
+    const lightness = 4 + random() * 5;
+    const colors = derivePalette(hslToHex(hue, saturation, lightness));
+    // The muted step is text: lifted and saturated so it reads, in the same hue.
+    colors.muted = hslToHex(hue, Math.min(85, saturation + 25), 62);
+    return colors;
+}
 
 /**
  * How much lighter each step is than the window behind it, in HSL lightness

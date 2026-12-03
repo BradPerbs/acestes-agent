@@ -128,5 +128,48 @@ check('where the notch was dragged is kept across a restart, and put back with n
     assert.strictEqual(start().get().buddyNotchPlace, null, 'put back');
 });
 
+check('buddy cursor look settings are kept across restarts and sanitized on the way in', () => {
+    profile(null);
+    const initial = start().get();
+    assert.strictEqual(initial.buddyMarkColor, 'violet');
+    assert.strictEqual(initial.buddyMarkShape, 'arrow');
+    assert.strictEqual(initial.buddyMarkTrail, 'none');
+    assert.strictEqual(initial.buddyMarkSize, 'm');
+    assert.strictEqual(initial.buddyMarkGlow, 'soft');
+
+    start().set({
+        buddyMarkColor: 'rainbow',
+        buddyMarkShape: 'ufo',
+        buddyMarkTrail: 'sparkles',
+        buddyMarkSize: 'xl',
+        buddyMarkGlow: 'neon',
+        buddyMarkEmoji: '\u{1F680}',
+    });
+    const saved = start().get();
+    assert.strictEqual(saved.buddyMarkColor, 'rainbow');
+    assert.strictEqual(saved.buddyMarkShape, 'ufo');
+    assert.strictEqual(saved.buddyMarkTrail, 'sparkles');
+    assert.strictEqual(saved.buddyMarkSize, 'xl');
+    assert.strictEqual(saved.buddyMarkGlow, 'neon');
+    assert.strictEqual(saved.buddyMarkEmoji, '\u{1F680}');
+
+    // Custom hex colors are lowercased and kept; invalid values fall back to defaults.
+    start().set({
+        buddyMarkColor: '#FF44AA',
+        buddyMarkShape: 'nonexistent',
+        buddyMarkTrail: 'invalid',
+        buddyMarkSize: 'huge',
+        buddyMarkGlow: 'blinding',
+        buddyMarkEmoji: '  <script>  ',
+    });
+    const cleaned = start().get();
+    assert.strictEqual(cleaned.buddyMarkColor, '#ff44aa');
+    assert.strictEqual(cleaned.buddyMarkShape, 'arrow');
+    assert.strictEqual(cleaned.buddyMarkTrail, 'none');
+    assert.strictEqual(cleaned.buddyMarkSize, 'm');
+    assert.strictEqual(cleaned.buddyMarkGlow, 'soft');
+    assert.ok(!/[<>\s]/.test(cleaned.buddyMarkEmoji));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

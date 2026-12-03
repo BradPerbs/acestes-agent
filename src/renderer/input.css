@@ -897,6 +897,7 @@ input[type="color"]::-webkit-color-swatch {
     position: absolute;
     left: 0;
     top: 0;
+    min-height: 22px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -908,12 +909,112 @@ input[type="color"]::-webkit-color-swatch {
     opacity: 0 !important;
 }
 
+.buddy-trail-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.buddy-trail-dot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 9999px;
+    background: radial-gradient(circle, #ffffff 0%, var(--buddy-from, #a78bfa) 45%, var(--buddy-to, #a78bfa) 100%);
+    box-shadow: 0 0 8px var(--buddy-glow-a, rgb(139 92 246 / 0.8));
+    will-change: transform, opacity;
+}
+
+.buddy-trail-echo {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(22px * var(--mark-size, 1));
+    height: calc(22px * var(--mark-size, 1));
+    margin-left: calc(-11px * var(--mark-size, 1));
+    margin-top: calc(-11px * var(--mark-size, 1));
+    will-change: transform, opacity;
+}
+
+.buddy-trail-echo .buddy-face {
+    opacity: 1;
+    transform: scale(1);
+    transition: none;
+}
+
+.buddy-spark {
+    position: absolute;
+    background: var(--buddy-from, #a78bfa);
+    clip-path: polygon(50% 0%, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0% 50%, 37% 37%);
+    filter: drop-shadow(0 0 4px var(--buddy-glow, #8b5cf6));
+    animation: buddy-spark 560ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+.buddy-spark[data-tint="0"] {
+    background: #ffffff;
+}
+
+.buddy-spark[data-tint="2"] {
+    background: var(--buddy-to, #a78bfa);
+}
+
+@keyframes buddy-spark {
+    0% {
+        opacity: 0.95;
+        transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+    }
+    30% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--dx) * 0.45), calc(-50% + var(--dy) * 0.45)) scale(1.15) rotate(calc(var(--spin) * 0.5));
+    }
+    100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0) rotate(var(--spin));
+    }
+}
+
+.buddy-bubble-dot {
+    position: absolute;
+    border-radius: 9999px;
+    border: 1.5px solid var(--buddy-from, #a78bfa);
+    background: radial-gradient(circle at 30% 30%, rgb(255 255 255 / 0.7), var(--buddy-glow-faint, rgb(139 92 246 / 0.14)) 65%, transparent 100%);
+    box-shadow: 0 0 6px var(--buddy-glow-a, rgb(139 92 246 / 0.5));
+    animation: buddy-bubble-rise 720ms ease-out forwards;
+    will-change: transform, opacity;
+}
+
+.buddy-bubble-dot[data-tint="2"] {
+    border-color: var(--buddy-to, #a78bfa);
+}
+
+@keyframes buddy-bubble-rise {
+    0% {
+        opacity: 0.85;
+        transform: translate(-50%, -50%) scale(0.45);
+    }
+    70% {
+        opacity: 0.7;
+        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) * 0.8)) scale(1.05);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.3);
+    }
+}
+
 .buddy-glyph {
     position: relative;
-    width: 22px;
-    height: 22px;
+    width: calc(22px * var(--mark-size, 1));
+    height: calc(22px * var(--mark-size, 1));
     flex: none;
     transform: scale(var(--grow, 1));
+}
+
+[data-rainbow="true"] .buddy-glyph-arrow,
+[data-rainbow="true"] .buddy-trail-layer {
+    filter: hue-rotate(var(--buddy-hue, 0deg));
 }
 
 .buddy-face {
@@ -936,23 +1037,61 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .buddy-face-arrow {
-    color: rgb(167 139 250);
-    filter: drop-shadow(0 0 5px rgb(139 92 246 / 0.8)) drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.45));
+    color: var(--buddy-from, rgb(167 139 250));
+    filter: drop-shadow(0 0 5px var(--buddy-glow-a, rgb(139 92 246 / 0.8))) drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.45));
+}
+
+[data-glow="none"] .buddy-face-arrow {
+    filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.45));
+}
+
+[data-glow="neon"] .buddy-face-arrow {
+    filter:
+        drop-shadow(0 0 3px var(--buddy-from, #a78bfa))
+        drop-shadow(0 0 10px var(--buddy-glow, #8b5cf6))
+        drop-shadow(0 0 18px var(--buddy-glow-a, rgb(139 92 246 / 0.8)));
 }
 
 .buddy-arrow {
-    width: 15px;
-    height: 15px;
-    transform: rotate(var(--turn, -35deg));
+    width: calc(17px * var(--mark-size, 1));
+    height: calc(17px * var(--mark-size, 1));
+    overflow: visible;
+    transform: rotate(calc(var(--turn, -35deg) + var(--turn-offset, 0deg)));
+}
+
+.buddy-arrow[data-turn="still"] {
+    transform: none;
+}
+
+.buddy-emoji {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(15px * var(--mark-size, 1));
+    line-height: 1;
+}
+
+.buddy-accent-text {
+    color: var(--buddy-from, rgb(196 181 253));
 }
 
 .buddy-speaking .buddy-arrow {
     animation: buddy-speak 520ms ease-in-out infinite alternate;
 }
 
+.buddy-speaking .buddy-arrow[data-turn="still"] {
+    animation-name: buddy-speak-still;
+}
+
 @keyframes buddy-speak {
     to {
-        transform: rotate(var(--turn, -35deg)) scale(1.22);
+        transform: rotate(calc(var(--turn, -35deg) + var(--turn-offset, 0deg))) scale(1.22);
+    }
+}
+
+@keyframes buddy-speak-still {
+    to {
+        transform: scale(1.22);
     }
 }
 
@@ -1029,7 +1168,7 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .buddy-tone-acting {
-    color: rgb(221 214 254);
+    color: var(--buddy-soft, rgb(221 214 254));
 }
 
 .buddy-tone-waiting {
@@ -1042,8 +1181,8 @@ input[type="color"]::-webkit-color-swatch {
 
 .buddy-bubble-point {
     color: #fff;
-    background: rgb(124 58 237);
-    box-shadow: 0 0 14px rgb(139 92 246 / 0.65), 0 6px 16px -6px rgb(0 0 0 / 0.5);
+    background: var(--buddy-deep, rgb(124 58 237));
+    box-shadow: 0 0 14px var(--buddy-glow-a, rgb(139 92 246 / 0.65)), 0 6px 16px -6px rgb(0 0 0 / 0.5);
     animation: buddy-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
@@ -1551,7 +1690,7 @@ input[type="color"]::-webkit-color-swatch {
 
 .buddy-stroke {
     fill: none;
-    stroke: rgb(139 92 246);
+    stroke: var(--buddy-glow, rgb(139 92 246));
     stroke-width: 3.2;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -1570,7 +1709,7 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .buddy-fill {
-    fill: rgb(139 92 246 / 0.14);
+    fill: var(--buddy-glow-faint, rgb(139 92 246 / 0.14));
     transform-box: fill-box;
     transform-origin: left center;
     transform: scaleX(0);
@@ -1634,6 +1773,11 @@ input[type="color"]::-webkit-color-swatch {
     .buddy-wave>span,
     .activity-bar>span {
         animation: none;
+    }
+
+    .buddy-spark,
+    .buddy-bubble-dot {
+        display: none;
     }
 }
 
@@ -2409,6 +2553,114 @@ body.tab-dragging .session-tab {
 
 .dark .app-ground {
     background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px);
+}
+
+/* Ambience (lib/ambience.js): atmosphere over the dark themes, never Light.
+
+   Aurora and stars live on the window's ground, under everything standing on
+   it: a layer of the ground's own, kept below its children by the ground being
+   a stacking context of its own. Only what is moved is a transform or an
+   opacity, so it is the compositor's work rather than a repaint a frame.
+
+   Grain, scanlines and vignette are a texture over the whole window, which
+   nothing can click. They hold still: a texture that moved would repaint the
+   window for as long as it was open. */
+html.dark[data-ambience="aurora"] .app-ground,
+html.dark[data-ambience="stars"] .app-ground {
+    position: relative;
+    isolation: isolate;
+}
+
+html.dark[data-ambience="aurora"] .app-ground::before,
+html.dark[data-ambience="stars"] .app-ground::before,
+html.dark[data-ambience="stars"] .app-ground::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+}
+
+html.dark[data-ambience="aurora"] .app-ground::before {
+    inset: -40%;
+    background:
+        radial-gradient(38% 30% at 22% 18%, rgb(var(--app-muted) / 0.22), transparent 70%),
+        radial-gradient(30% 26% at 78% 12%, rgb(45 212 191 / 0.13), transparent 70%),
+        radial-gradient(34% 30% at 60% 70%, rgb(168 85 247 / 0.12), transparent 70%),
+        radial-gradient(26% 22% at 18% 82%, rgb(56 189 248 / 0.10), transparent 70%);
+    filter: blur(24px);
+    will-change: transform;
+    animation: ambience-aurora 38s ease-in-out infinite alternate;
+}
+
+@keyframes ambience-aurora {
+    0% { transform: translate3d(-4%, -2%, 0) rotate(0deg) scale(1); }
+    50% { transform: translate3d(5%, 3%, 0) rotate(8deg) scale(1.08); }
+    100% { transform: translate3d(-2%, 5%, 0) rotate(-6deg) scale(1.02); }
+}
+
+html.dark[data-ambience="stars"] .app-ground::before,
+html.dark[data-ambience="stars"] .app-ground::after {
+    inset: 0;
+    background-repeat: repeat;
+}
+
+html.dark[data-ambience="stars"] .app-ground::before {
+    background-image:
+        radial-gradient(1px 1px at 23px 41px, rgb(255 255 255 / 0.55), transparent),
+        radial-gradient(1px 1px at 131px 97px, rgb(255 255 255 / 0.4), transparent),
+        radial-gradient(1.4px 1.4px at 187px 23px, rgb(var(--app-muted) / 0.9), transparent),
+        radial-gradient(1px 1px at 71px 163px, rgb(255 255 255 / 0.35), transparent),
+        radial-gradient(1px 1px at 211px 181px, rgb(255 255 255 / 0.5), transparent);
+    background-size: 240px 220px;
+}
+
+/* A second, sparser field that breathes, so the sky twinkles. */
+html.dark[data-ambience="stars"] .app-ground::after {
+    background-image:
+        radial-gradient(1.6px 1.6px at 61px 29px, rgb(255 255 255 / 0.8), transparent),
+        radial-gradient(1.2px 1.2px at 293px 151px, rgb(var(--app-muted)), transparent),
+        radial-gradient(1.6px 1.6px at 167px 263px, rgb(255 255 255 / 0.7), transparent);
+    background-size: 380px 340px;
+    will-change: opacity;
+    animation: ambience-twinkle 5s ease-in-out infinite alternate;
+}
+
+@keyframes ambience-twinkle {
+    from { opacity: 0.15; }
+    to { opacity: 1; }
+}
+
+html.dark[data-ambience="grain"] body::after,
+html.dark[data-ambience="scanlines"] body::after,
+html.dark[data-ambience="vignette"] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2147483000;
+}
+
+html.dark[data-ambience="grain"] body::after {
+    opacity: 0.09;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+html.dark[data-ambience="scanlines"] body::after {
+    background:
+        repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.22) 0 1px, transparent 1px 3px),
+        radial-gradient(ellipse at center, transparent 62%, rgb(0 0 0 / 0.35) 100%);
+}
+
+html.dark[data-ambience="vignette"] body::after {
+    background: radial-gradient(ellipse 85% 80% at center, transparent 55%, rgb(0 0 0 / 0.5) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.dark[data-ambience] .app-ground::before,
+    html.dark[data-ambience] .app-ground::after {
+        animation: none;
+    }
 }
 
 /* The agent's colour as the sidebar's accent, on the lit page's icon.

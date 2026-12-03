@@ -166,7 +166,7 @@ let enabled = false;
 let present = false;
 // The app is quitting: nothing comes up again.
 let final = false;
-let config = { notch: true, place: null, speak: true, agentId: '', voice: 'system', voiceModel: '', voiceId: '', orModel: '', orVoice: '', tone: tones.toneOf({}) };
+let config = { notch: true, place: null, speak: true, agentId: '', voice: 'system', voiceModel: '', voiceId: '', orModel: '', orVoice: '', tone: tones.toneOf({}), look: lookOf({}) };
 /** Whose voice says it: this computer's, ElevenLabs', or one of OpenRouter's speech models. */
 const VOICE_ENGINES = ['system', 'elevenlabs', 'openrouter'];
 const engineOf = value => (VOICE_ENGINES.includes(value) ? value : 'system');
@@ -297,6 +297,22 @@ function owns(id) {
     return Boolean(id) && mine.has(id);
 }
 
+/**
+ * How the mark beside the cursor looks, as the overlay draws it (see
+ * renderer/lib/buddy-look.js, which knows each name; anything it does not is
+ * drawn as the default). Settings has checked the values on the way in.
+ */
+function lookOf(current) {
+    return {
+        color: String(current.buddyMarkColor || 'violet'),
+        shape: String(current.buddyMarkShape || 'arrow'),
+        emoji: String(current.buddyMarkEmoji || ''),
+        trail: String(current.buddyMarkTrail || 'none'),
+        size: String(current.buddyMarkSize || 'm'),
+        glow: String(current.buddyMarkGlow || 'soft'),
+    };
+}
+
 /** The settings as they are now: switch on, off, or follow a change. */
 async function sync() {
     let current = {};
@@ -317,6 +333,7 @@ async function sync() {
         orModel: String(current.buddyOpenRouterModel || ''),
         orVoice: String(current.buddyOpenRouterVoice || ''),
         tone: tones.toneOf(current),
+        look: lookOf(current),
     };
     const wanted = Boolean(current.buddy) && supported();
     if (wanted && !enabled) await start();
@@ -325,7 +342,7 @@ async function sync() {
         const now = roster();
         // Pointed at another agent in Settings: the next hold talks to it.
         if (enabled && before && now.agentId !== before) freshNext = true;
-        push({ notch: config.notch, place: placeOf(), ...now });
+        push({ notch: config.notch, place: placeOf(), look: config.look, ...now });
     }
     return { enabled };
 }
@@ -366,7 +383,7 @@ async function start() {
     if (typeof BrowserWindow !== 'function' || final) return;
     enabled = true;
     appear();
-    push({ talk: 'hold', notch: config.notch, ...roster() });
+    push({ talk: 'hold', notch: config.notch, look: config.look, ...roster() });
     const armed = await deps.computer?.pushToTalk(CHORD, { next: SWITCH_KEY });
     if (armed && !armed.ok) notice(`Ctrl+Alt is not being watched: ${armed.error || 'the desktop helper did not start'}.`);
     deps.changed(true);
@@ -397,7 +414,7 @@ function appear() {
     const { BrowserWindow, screen } = electron;
     if (typeof BrowserWindow !== 'function' || !canShow()) return;
     present = true;
-    state = { ...fresh(), notch: config.notch, place: placeOf(), talk: enabled ? 'hold' : 'press', ...roster() };
+    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk: enabled ? 'hold' : 'press', ...roster() };
     const url = deps.urlOf?.();
     if (url) baseUrl = url;
     layout();

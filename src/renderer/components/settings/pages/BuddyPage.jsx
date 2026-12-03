@@ -1,6 +1,7 @@
 import SettingsPage from '../ui/SettingsPage';
 import LoadingCard from '../ui/LoadingCard';
 import BuddyCard from '../BuddyCard';
+import BuddyLookCard from '../BuddyLookCard';
 import SpokenVoiceCard from '../SpokenVoiceCard';
 import VoiceCard from '../VoiceCard';
 import useAssistantSettings, { FIELD_CLASS } from '../useAssistantSettings';
@@ -24,6 +25,7 @@ export default function BuddyPage() {
             {settings ? (
                 <>
                     {desktop && <BuddyCard settings={settings} update={update} />}
+                    {desktop && <BuddyLookCard settings={settings} update={update} />}
                     <SpokenVoiceCard settings={settings} update={update} />
                     <VoiceCard settings={settings} update={update} fieldClass={FIELD_CLASS} />
                 </>

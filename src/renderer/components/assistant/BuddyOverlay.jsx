@@ -5,6 +5,9 @@ import useDictation from '../../hooks/useDictation';
 import { createPcmPlayer } from '../../lib/pcm-player';
 import { speakSystem } from '../../lib/system-voice';
 import { agentColor } from '../../lib/agent-colors';
+import { cleanLook, lookAttributes, scaleOf } from '../../lib/buddy-look';
+import { createTrail } from '../../lib/buddy-trail';
+import BuddyMarkFace from './BuddyMarkFace';
 import { centreOf, moved, sketchOf } from '../../lib/sketch';
 import { DESKTOP_VERBS as DOING } from '../../lib/working-activity';
 import { getLanguage, useT } from '../../i18n';
@@ -110,14 +113,8 @@ function useCursor(hello) {
 
 const smooth = p => p * p * (3 - 2 * p);
 
-function Arrow() {
-    return (
-        <svg viewBox="0 0 20 20" className="buddy-arrow" aria-hidden="true">
-            {/* Slim and notched, so turned like a cursor it reads as pointing, not as a play button. */}
-            <path d="M10 1.4 L16 18 L10 14 L4 18 Z" fill="currentColor" strokeLinejoin="round" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
-    );
-}
+/** The glyph's box at the default size, in CSS pixels, as .buddy-glyph draws it. */
+const GLYPH = 22;
 
 /** The few bars that stand in for a voice beside the cursor, following the microphone's level. */
 function Wave() {
@@ -192,6 +189,17 @@ function heldLabel(t, code) {
 
 function Mark({ state, cursor }) {
     const node = useRef(null);
+    const layer = useRef(null);
+    const face = useRef(null);
+    const trail = useRef(null);
+    // How it looks (Settings, Buddy): the shape and trail are read here, the
+    // colours and size are variables on the root.
+    const look = useMemo(() => cleanLook(state?.look), [state?.look]);
+    const scale = scaleOf(look.size);
+    const rainbow = look.color === 'rainbow';
+    const lookRef = useRef({ scale, rainbow, hue: 0, at: null });
+    lookRef.current.scale = scale;
+    lookRef.current.rainbow = rainbow;
     // Where the mark is and how fast it is going; `turn` is the arrowhead's
     // heading (tilted like a cursor at rest, along the arc in flight).
     const sim = useRef({
@@ -222,9 +230,29 @@ function Mark({ state, cursor }) {
             apply(value);
         };
         write('at', `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0)`, (value) => { el.style.transform = value; });
-        write('turn', `${s.turn.toFixed(1)}deg`, value => el.style.setProperty('--turn', value));
+        write('turn', `${s.turn.toFixed(1)}deg`, (value) => {
+            el.style.setProperty('--turn', value);
+            layer.current?.style.setProperty('--turn', value);
+        });
         write('grow', (s.grow ?? 1).toFixed(3), value => el.style.setProperty('--grow', value));
         write('shown', s.here || s.flight || s.rest ? '1' : '0', (value) => { el.style.opacity = value; });
+
+        // Where the middle of the glyph is, for what it leaves behind.
+        const looks = lookRef.current;
+        const size = GLYPH * looks.scale;
+        const centre = { x: s.x + size / 2, y: s.y + Math.max(size, GLYPH) / 2 };
+        const shown = last.shown === '1' && !el.classList.contains('buddy-mark-away');
+        trail.current?.move(centre.x, centre.y, shown);
+        // A rainbow turns through the hues by how far it has gone, so it
+        // changes as it moves and holds still, costing nothing, at rest.
+        if (looks.rainbow) {
+            if (looks.at) looks.hue = (looks.hue + Math.hypot(centre.x - looks.at.x, centre.y - looks.at.y) * 0.45) % 360;
+            looks.at = centre;
+            write('hue', `${looks.hue.toFixed(0)}deg`, (value) => {
+                el.style.setProperty('--buddy-hue', value);
+                layer.current?.style.setProperty('--buddy-hue', value);
+            });
+        }
     }, []);
 
     /*
@@ -311,6 +339,8 @@ function Mark({ state, cursor }) {
             }
         }
         draw();
+        // A tail still catching up keeps the frames coming until it has.
+        if (!moving && trail.current?.busy()) moving = true;
         s.raf = moving ? requestAnimationFrame(tick) : 0;
     }, [draw, target, ask]);
 
@@ -335,6 +365,8 @@ function Mark({ state, cursor }) {
             s.y = point.y - bounds.y + OFFSET.y;
             s.vx = 0;
             s.vy = 0;
+            const size = GLYPH * lookRef.current.scale;
+            trail.current?.reset(s.x + size / 2, s.y + Math.max(size, GLYPH) / 2);
         }
         s.here = here;
         if (here) kick();
@@ -428,17 +460,40 @@ function Mark({ state, cursor }) {
         sim.current.raf = 0;
     }, []);
 
+    // The trail, made again whenever what it is made of changes: an echo is
+    // copies of the shape, so a new shape is new copies.
+    useEffect(() => {
+        const host = layer.current;
+        if (!host || look.trail === 'none') {
+            trail.current = null;
+            return undefined;
+        }
+        const made = createTrail(host, look.trail, { source: face.current, scale });
+        const s = sim.current;
+        const size = GLYPH * scale;
+        made.reset(s.x + size / 2, s.y + Math.max(size, GLYPH) / 2);
+        trail.current = made;
+        return () => {
+            made.destroy();
+            if (trail.current === made) trail.current = null;
+        };
+    }, [look.trail, look.shape, look.emoji, look.color, scale]);
+
     const listening = phase === 'listening';
     const busy = ['hearing', 'looking', 'thinking', 'acting'].includes(phase) && !state?.held;
     const shape = pointing ? 'arrow' : listening ? 'wave' : busy ? 'ring' : phase === 'waiting' ? 'ask' : 'arrow';
 
     return (
+        <>
+        <div ref={layer} className="buddy-trail-layer" aria-hidden="true" />
         <div ref={node} className={`buddy-mark ${elsewhere ? 'buddy-mark-away' : ''}`} data-phase={phase} style={{ opacity: 0 }}>
             <div className={`buddy-glyph buddy-glyph-${shape} ${phase === 'speaking' ? 'buddy-speaking' : ''}`}>
-                <span className="buddy-face buddy-face-arrow"><Arrow /></span>
+                <span ref={face} className="buddy-face buddy-face-arrow">
+                    <BuddyMarkFace shape={look.shape} emoji={look.emoji} />
+                </span>
                 <span className="buddy-face buddy-face-wave"><Wave /></span>
                 <span className="buddy-face buddy-face-ring">
-                    <Ring className={phase === 'acting' ? 'text-violet-300' : 'text-white/80'} />
+                    <Ring className={phase === 'acting' ? 'buddy-accent-text' : 'text-white/80'} />
                 </span>
                 <span className="buddy-face buddy-face-ask"><span className="buddy-ask-dot" /></span>
             </div>
@@ -451,6 +506,7 @@ function Mark({ state, cursor }) {
                 </span>
             )}
         </div>
+        </>
     );
 }
 
@@ -607,7 +663,7 @@ function NotchBody({ state, peek, download, heardHere }) {
                 <>
                     {who}
                     {line(
-                        <Ring className={tool ? 'text-violet-300' : 'text-white/70'} />,
+                        <Ring className={tool ? 'buddy-accent-text' : 'text-white/70'} />,
                         named ? action(t, tool) : phrase,
                         { cue: named ? `act:${tool.seq}` : phrase },
                     )}
@@ -1352,11 +1408,15 @@ export default function BuddyOverlay() {
     const notchHere = state.place ? String(state.place.display) === String(hello.displayId) : hello.primary;
 
     // The voice's level is set on the root each frame (useDictation), so the
-    // mark and the notch both read it.
+    // mark and the notch both read it. How the mark looks is set there too,
+    // as variables, so the trail and the drawings wear its colour.
+    const looks = lookAttributes(state.look, agentOf(state)?.color);
     return (
         <div
             ref={meterRef}
-            style={{ '--level': 0 }}
+            style={{ '--level': 0, ...looks.style }}
+            data-glow={looks['data-glow']}
+            data-rainbow={looks['data-rainbow']}
             className="buddy-root font-inter select-none pointer-events-none"
             lang={getLanguage()}
         >

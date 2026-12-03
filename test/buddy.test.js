@@ -1288,6 +1288,67 @@ async function main() {
         );
     });
 
+    console.log('buddy cursor look & theme palettes');
+    const buddyLook = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'src', 'renderer', 'lib', 'buddy-look.js')).href);
+    const appColors = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'src', 'renderer', 'lib', 'app-colors.js')).href);
+
+    await test('buddy look settings resolve shapes, colors, custom hex, agent color, and rainbow attributes', () => {
+        const clean = buddyLook.cleanLook({ color: 'neon', shape: 'rocket', trail: 'comet', size: 'l', glow: 'neon' });
+        assert.deepStrictEqual(clean, {
+            color: 'neon', shape: 'rocket', emoji: buddyLook.DEFAULT_EMOJI, trail: 'comet', size: 'l', glow: 'neon',
+        });
+        assert.strictEqual(buddyLook.cleanLook({ color: 'bad', shape: 'bad' }).color, 'violet');
+        assert.strictEqual(buddyLook.cleanLook({ color: '#12abef' }).color, '#12abef');
+
+        const rainbowAttrs = buddyLook.lookAttributes({ color: 'rainbow', glow: 'neon', size: 'xl' });
+        assert.strictEqual(rainbowAttrs['data-rainbow'], 'true');
+        assert.strictEqual(rainbowAttrs['data-glow'], 'neon');
+        assert.strictEqual(rainbowAttrs.style['--mark-size'], '1.65');
+
+        const agentAttrs = buddyLook.lookAttributes({ color: 'agent' }, 'emerald');
+        assert.strictEqual(agentAttrs.style['--buddy-to'], '#059669');
+        assert.strictEqual(agentAttrs['data-rainbow'], undefined);
+    });
+
+    await test('buddy.sync() forwards cursor look changes to overlay state', async () => {
+        settingsNow = {
+            ...settingsNow,
+            buddy: true,
+            buddyMarkColor: 'aurora',
+            buddyMarkShape: 'cat',
+            buddyMarkTrail: 'bubbles',
+            buddyMarkSize: 'l',
+            buddyMarkGlow: 'neon',
+            buddyMarkEmoji: '\u{1F431}',
+        };
+        await buddy.sync();
+        assert.deepStrictEqual(state().look, {
+            color: 'aurora',
+            shape: 'cat',
+            emoji: '\u{1F431}',
+            trail: 'bubbles',
+            size: 'l',
+            glow: 'neon',
+        });
+    });
+
+    await test('theme presets have unique ids, valid hex ramps, vivid/classic groups, and randomPalette works', () => {
+        const ids = appColors.APP_COLOR_PRESETS.map(p => p.id);
+        assert.strictEqual(new Set(ids).size, ids.length, 'unique preset ids');
+        assert.ok(ids.length >= 45, `expected expanded presets, got ${ids.length}`);
+        const groups = new Set(appColors.APP_COLOR_PRESETS.map(appColors.presetGroup));
+        assert.ok(groups.has('vivid') && groups.has('classic'));
+        for (const preset of appColors.APP_COLOR_PRESETS) {
+            for (const field of appColors.APP_COLOR_FIELDS) {
+                assert.match(preset.colors[field.key], /^#[0-9a-f]{6}$/i, `${preset.id}.${field.key}`);
+            }
+        }
+        const rolled = appColors.randomPalette(() => 0.42);
+        for (const field of appColors.APP_COLOR_FIELDS) {
+            assert.match(rolled[field.key], /^#[0-9a-f]{6}$/i, `random.${field.key}`);
+        }
+    });
+
     buddy.shutdown();
 
     if (failures > 0) {
