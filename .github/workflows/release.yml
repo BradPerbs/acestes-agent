@@ -64,10 +64,20 @@ jobs:
           - name: windows-x64
             os: windows-latest
             args: --win --x64
-          # Both macOS builds run on Apple silicon. macos-13 was the last Intel
-          # runner and queues forever now that it is being retired, so the
-          # Intel dmg is cross-built. Packaging never executes the app, it only
-          # copies binaries, so the host architecture does not matter there.
+          # Both macOS architectures are built by one job on one Apple silicon
+          # runner. They used to be two jobs, and GitHub's macOS arm64 pool
+          # kept acquiring only one of them: the other sat queued until it was
+          # cancelled with "The job was not acquired by Runner of type hosted
+          # even after multiple attempts" (v2.5.9 lost x64, v3.0.0 lost arm64).
+          # One job needs one runner, so the release cannot lose half of macOS.
+          # electron-builder packages the archs one after the other, rebuilding
+          # native modules for each, and writes a single latest-mac.yml that
+          # lists both zips.
+          #
+          # macos-13 was the last Intel runner and queues forever now that it is
+          # being retired, so the Intel half is cross-built. Packaging never
+          # executes the app, it only copies binaries, so the host architecture
+          # does not matter there.
           #
           # It matters to npm, though: the install has to be native or the
           # renderer cannot build, because rollup loads a binary for the
@@ -77,12 +87,9 @@ jobs:
           # built too. Squirrel updates a mac app from a zip and will not touch
           # a dmg, so the dmg is what a person downloads and the zip is what the
           # app downloads.
-          - name: macos-x64
+          - name: macos
             os: macos-latest
-            args: --mac --x64
-          - name: macos-arm64
-            os: macos-latest
-            args: --mac --arm64
+            args: --mac --x64 --arm64
           - name: linux-x64
             os: ubuntu-latest
             args: --linux AppImage --x64
@@ -196,7 +203,7 @@ jobs:
           set -e
           case "${{ matrix.name }}" in
             windows-*) manifest=latest.yml ;;
-            macos-*)   manifest=latest-mac.yml ;;
+            macos*)    manifest=latest-mac.yml ;;
             linux-*)   manifest=latest-linux.yml ;;
           esac
 
@@ -208,6 +215,18 @@ jobs:
           fi
 
           cat "dist/$manifest"
+
+          # One mac job builds both architectures, so its manifest has to name
+          # both zips. Missing one means an Intel or Apple silicon Mac would be
+          # handed the other's build by the updater.
+          if [ "$manifest" = latest-mac.yml ]; then
+            for arch in x64 arm64; do
+              if ! grep -q "url: .*-${arch}\.zip" "dist/$manifest"; then
+                echo "dist/$manifest does not list the ${arch} zip."
+                exit 1
+              fi
+            done
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -262,11 +281,12 @@ jobs:
           # One runner each, so these move like the binaries do.
           find artifacts \( -name 'latest.yml' -o -name 'latest-linux.yml' \) -exec mv {} . \;
 
-          # macOS is the exception. Two runners each wrote a latest-mac.yml
-          # describing only its own architecture, and moving them both here
-          # would leave whichever landed second. Merged instead, because an
-          # Intel Mac reading an arm64-only manifest does not fail: it quietly
-          # downloads the arm64 build.
+          # macOS now builds both architectures in one job, so this is one
+          # manifest that already lists both. Still passed through the merge,
+          # which is a no-op on one file, so that splitting the mac build
+          # across runners again cannot leave whichever manifest landed second:
+          # an Intel Mac reading an arm64-only manifest does not fail, it
+          # quietly downloads the arm64 build.
           node scripts/merge-update-manifests.js latest-mac.yml \
             $(find artifacts -name 'latest-mac.yml' | sort)
 
