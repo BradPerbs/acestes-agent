@@ -648,6 +648,161 @@ async function readLimits({ settings = {} } = {}) {
     };
 }
 
+/**
+ * Where a title is asked from: an empty folder of its own, neither the
+ * user's project nor the conversation workspace, so no AGENTS.md or project
+ * `.pi` folder is read for a question that needs none of them.
+ */
+function titleDirectory() {
+    const directory = path.join(os.tmpdir(), 'acestes-pi-title');
+    try { fs.mkdirSync(directory, { recursive: true }); } catch { /* the spawn says so */ }
+    return directory;
+}
+
+/** How long a naming run may take before it is put down: titles.js gives up sooner. */
+const TITLE_TIMEOUT = 90 * 1000;
+/** Pi saying the model's provider has no credentials, which no wait will fix. */
+const TITLE_AUTH = /credentials_not_configured|no api key|not logged in|unauthori[sz]ed|\/login/i;
+/** Pi turning a flag down before any turn starts (an older build, a model with no levels). */
+const TITLE_REFUSED = /unknown (?:option|flag|argument)|unrecognized|invalid (?:thinking|level)|thinking level/i;
+
+/**
+ * The arguments of a naming run. `strict` is everything off that Pi lets us
+ * switch off: tools, skills, prompt templates, context files. Without it,
+ * only the flags `launch` already relies on, for a Pi that refuses the rest.
+ */
+function titleArguments({ model = '', thinking = '', strict = false } = {}) {
+    return [
+        '--mode', 'rpc',
+        '--no-themes',
+        '--no-session',
+        '--no-extensions',
+        ...(strict ? ['--no-tools', '--no-skills', '--no-prompt-templates', '--no-context-files'] : ['--no-builtin-tools']),
+        ...(model ? ['--model', model] : []),
+        ...(thinking ? ['--thinking', thinking] : []),
+    ];
+}
+
+/**
+ * One `prompt` over RPC, the way a turn sends its text (so a long, multi-line
+ * question never rides on a command line), then the process is put down.
+ * Resolves `{ text, started, stderr }`, or null when it could not run or was
+ * aborted.
+ */
+function askOnce(args, text, settings, signal) {
+    const command = commandFor(args);
+    if (!command || signal?.aborted) return Promise.resolve(null);
+    return new Promise((resolve) => {
+        let child = null;
+        let timer = null;
+        let settled = false;
+        let stderr = '';
+        let reply = '';
+        let started = false;
+        let failed = false;
+        const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', stop);
+            acp.stopProcess(child);
+            resolve(value);
+        };
+        const stop = () => finish(null);
+        const fail = () => finish({ text: '', started, stderr });
+
+        // The chat's account, with nothing of ours: no extension is loaded
+        // and no tool server is handed over, even one left in this process.
+        const env = { ...process.env, ...(settings.accountEnv || {}) };
+        delete env.ACESTES_MCP_URL;
+        try {
+            child = spawn(command.command, command.args, {
+                cwd: titleDirectory(),
+                env,
+                stdio: ['pipe', 'pipe', 'pipe'],
+                windowsHide: true,
+            });
+        } catch {
+            resolve(null);
+            return;
+        }
+        signal?.addEventListener('abort', stop, { once: true });
+        timer = setTimeout(stop, TITLE_TIMEOUT);
+        timer.unref?.();
+
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (chunk) => {
+            stderr = (stderr + chunk).slice(-4000);
+            if (TITLE_AUTH.test(stderr)) fail();
+        });
+        child.on('error', () => finish(null));
+        child.on('close', fail);
+        child.stdin.on('error', () => {});
+
+        const rpc = connect(child, {
+            onEvent: (message) => {
+                switch (message.type) {
+                    case 'extension_ui_request':
+                        // Nobody to ask, and nothing here may run: every dialog is a no.
+                        if (message.method === 'confirm') rpc.write({ type: 'extension_ui_response', id: message.id, confirmed: false });
+                        else if (['select', 'input', 'editor'].includes(message.method)) rpc.write({ type: 'extension_ui_response', id: message.id, cancelled: true });
+                        return;
+                    case 'agent_start':
+                    case 'message_update':
+                        started = true;
+                        return;
+                    case 'message_end': {
+                        const done = message.message || {};
+                        if (done.role !== 'assistant') return;
+                        started = true;
+                        if (done.stopReason === 'error' || done.stopReason === 'aborted') failed = true;
+                        const said = (done.content || []).filter(block => block?.type === 'text').map(block => block.text).join('');
+                        if (said.trim()) reply = said;
+                        return;
+                    }
+                    case 'agent_settled':
+                        finish({ text: failed ? '' : reply, started: true, stderr });
+                        return;
+                    default:
+                }
+            },
+        });
+        rpc.send('prompt', { message: text }, { timeout: START_TIMEOUT }).catch((error) => {
+            stderr = `${stderr}\n${error?.message || ''}`;
+            fail();
+        });
+    });
+}
+
+/**
+ * A name for a conversation, from a one-shot `pi --mode rpc` with nothing to
+ * do.
+ *
+ * Same binary, account (`accountEnv`, so the same PI_CODING_AGENT_DIR) and
+ * model as the chat, at the low thinking level, which Pi clamps to what the
+ * model has. Not the chat's launch: no extension of ours, so no app tools and
+ * no tool server (mcp-host is never acquired), none of the user's extensions,
+ * skills, prompt templates or context files, and no tools of Pi's own, in an
+ * empty folder. A Pi that turns one of those flags down before the turn
+ * starts is asked again with only the flags `launch` already uses and no
+ * thinking level. `--no-session` keeps the question out of the user's Pi
+ * history, so there is nothing to clean up afterwards. Resolves '' on any
+ * failure, a missing binary, missing credentials or an abort. See titles.js.
+ */
+async function title({ settings = {}, instruction, prompt, signal } = {}) {
+    try {
+        const text = `${instruction}\n\n${prompt}`;
+        const model = String(settings.model || '');
+        let answer = await askOnce(titleArguments({ model, thinking: THINKING.low, strict: true }), text, settings, signal);
+        if (answer && !answer.started && !answer.text && !signal?.aborted && TITLE_REFUSED.test(answer.stderr)) {
+            answer = await askOnce(titleArguments({ model }), text, settings, signal);
+        }
+        return signal?.aborted ? '' : String(answer?.text || '');
+    } catch {
+        return '';
+    }
+}
+
 function detect() {
     const found = findPi();
     return { ok: Boolean(found), reason: found ? '' : 'notFound' };
@@ -657,8 +812,9 @@ module.exports = {
     start,
     listModels,
     readLimits,
+    title,
     detect,
     findPi,
     supportsImages: true,
-    _test: { describeModels, formatContextWindow, extensionPath, workingDirectory, useCommand: (command) => { override = command; } },
+    _test: { describeModels, formatContextWindow, extensionPath, workingDirectory, titleDirectory, titleArguments, useCommand: (command) => { override = command; } },
 };

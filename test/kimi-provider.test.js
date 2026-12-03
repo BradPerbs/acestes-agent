@@ -4,6 +4,7 @@ const os = require('os');
 const path = require('path');
 
 const provider = require('../src/main/ai/providers/kimi');
+const titles = require('../src/main/ai/titles');
 
 /**
  * The Kimi Code provider: where its CLI is found, where the user's own login
@@ -534,6 +535,90 @@ async function run() {
         }
     } finally {
         fs.rmSync(login, { recursive: true, force: true });
+    }
+
+    /* ---------------- Conversation naming (title) ---------------- */
+
+    const fakeKimi = path.join(__dirname, 'fixtures', 'fake-kimi.js');
+    const titleRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-test-kimi-title-'));
+    provider._test.useTitleCommand(args => ({ command: process.execPath, args: [fakeKimi, ...args] }));
+    try {
+        const userKimiHome = path.join(titleRoot, 'user-home');
+        fs.mkdirSync(path.join(userKimiHome, 'credentials'), { recursive: true });
+        fs.writeFileSync(path.join(userKimiHome, 'config.toml'), THEIRS, 'utf8');
+        fs.writeFileSync(path.join(userKimiHome, 'credentials', 'kimi-code.json'), '{"token":"live"}', 'utf8');
+
+        const log1 = path.join(titleRoot, 'log-1.json');
+        const named = await titles.generate(provider, {
+            settings: {
+                model: 'kimi-code/k3',
+                accountEnv: { KIMI_CODE_HOME: userKimiHome, FAKE_KIMI_LOG: log1 },
+            },
+            messages: ['can you help me set up nightly postgres backups on db-01'],
+        });
+        assert.strictEqual(named, 'Set up nightly Postgres backups');
+        const run1 = JSON.parse(fs.readFileSync(log1, 'utf8'));
+        assert.notStrictEqual(run1.home, userKimiHome, 'naming runs in its own ephemeral KIMI_CODE_HOME');
+        assert.ok(!fs.existsSync(run1.home), 'ephemeral KIMI_CODE_HOME is removed after answering');
+        assert.strictEqual(run1.credentialsLinked, true, 'credentials are linked rather than copied');
+        assert.strictEqual(
+            fs.readFileSync(path.join(userKimiHome, 'credentials', 'kimi-code.json'), 'utf8'),
+            '{"token":"live"}',
+            'unlinking the ephemeral home never touches the user\'s credentials'
+        );
+        assert.strictEqual(run1.model, 'kimi-code/k3');
+        assert.match(run1.configToml, /max_steps_per_turn = 1/);
+        assert.match(run1.configToml, /\[thinking\]\nenabled = true\neffort = "low"/);
+        assert.ok(run1.configToml.includes('pattern = "WebSearch"'));
+        assert.ok(run1.configToml.includes('pattern = "FetchURL"'));
+        assert.ok(run1.configToml.includes('pattern = "Bash"'));
+        assert.deepStrictEqual(JSON.parse(run1.mcpJson), { mcpServers: {} });
+        assert.match(run1.tuiToml, /auto_install = false/);
+
+        // Model with no declared effort scale gets no injected [thinking] override.
+        const log2 = path.join(titleRoot, 'log-2.json');
+        const plain = await titles.generate(provider, {
+            settings: {
+                model: 'kimi-code/kimi-for-coding',
+                accountEnv: { KIMI_CODE_HOME: userKimiHome, FAKE_KIMI_LOG: log2 },
+            },
+            messages: ['set up nightly postgres backups on db-01'],
+        });
+        assert.strictEqual(plain, 'Set up nightly Postgres backups');
+        const run2 = JSON.parse(fs.readFileSync(log2, 'utf8'));
+        assert.strictEqual(run2.model, 'kimi-code/kimi-for-coding');
+        assert.ok(!fs.existsSync(run2.home));
+
+        // Unsigned-in home resolves '' without launching the CLI.
+        const emptyHome = path.join(titleRoot, 'empty-home');
+        fs.mkdirSync(emptyHome, { recursive: true });
+        assert.strictEqual(await provider.title({
+            settings: { accountEnv: { KIMI_CODE_HOME: emptyHome } },
+            instruction: 'Name this.',
+            prompt: 'Hello',
+        }), '');
+
+        // Mid-flight abort resolves '' cleanly.
+        const mid = new AbortController();
+        const pending = provider.title({
+            settings: { model: 'kimi-code/k3', accountEnv: { KIMI_CODE_HOME: userKimiHome } },
+            instruction: 'Name this.',
+            prompt: 'HANG_FOREVER',
+            signal: mid.signal,
+        });
+        setTimeout(() => mid.abort(), 250);
+        assert.strictEqual(await pending, '');
+
+        // No CLI installed resolves ''.
+        provider._test.useTitleCommand(false);
+        assert.strictEqual(await provider.title({
+            settings: { accountEnv: { KIMI_CODE_HOME: userKimiHome } },
+            instruction: 'Name this.',
+            prompt: 'Hello',
+        }), '');
+    } finally {
+        provider._test.useTitleCommand(null);
+        fs.rmSync(titleRoot, { recursive: true, force: true });
     }
 
     console.log('kimi provider tests passed');

@@ -1370,6 +1370,232 @@ async function listModels({ settings: current = {} } = {}) {
     return grokOnly.map(row => ({ ...row, effort: [] }));
 }
 
+/* ------------------------------------------------------------------ *
+ * Naming a conversation
+ * ------------------------------------------------------------------ */
+
+/** How long a naming run gets before it is given up on. */
+const TITLE_TIMEOUT = 60 * 1000;
+
+/** Set by a test, to point a naming run at a fake CLI (or `false` for no CLI). */
+let titleCommandOverride = null;
+
+/**
+ * Where a title is asked from: an empty folder of its own, so no project
+ * instructions or repo files are read for a few-word summary.
+ */
+function titleDirectory() {
+    const directory = path.join(os.tmpdir(), 'acestes-grok-title');
+    try { fs.mkdirSync(directory, { recursive: true }); } catch { /* the spawn says so */ }
+    return directory;
+}
+
+/** How to start `grok <args>` for a naming run, or null when no CLI is present. */
+function titleLauncher() {
+    if (titleCommandOverride === false) return null;
+    if (typeof titleCommandOverride === 'function') return titleCommandOverride;
+    const binary = findGrok();
+    return binary ? (args => ({ command: binary, args })) : null;
+}
+
+/**
+ * The arguments for one headless naming run: single turn, every built-in tool
+ * disallowed (web tools included), our own session UUID so it can be deleted
+ * straight after, and low effort when requested.
+ */
+function titleArguments({ model = '', effort = '', sessionId, directory, prompt }) {
+    const args = [
+        '-p', prompt,
+        '--output-format', 'streaming-json',
+        '--cwd', directory,
+        '--max-turns', '1',
+        '--no-auto-update',
+        '--session-id', sessionId,
+        '--disallowed-tools', [...LOCAL_TOOLS, 'WebFetch', 'WebSearch'].join(','),
+    ];
+    if (model) args.push('--model', model);
+    if (effort) args.push('--effort', effort);
+    return args;
+}
+
+/** Whether the cached model list says this model takes `low` effort. */
+function titleEffortFor(model, source = grokHome()) {
+    const rows = cachedModels({ source });
+    if (!rows?.length) return 'low';
+    const row = (model ? rows.find(item => item.value === model || item.resolved === model) : null)
+        || rows.find(item => item.preferred);
+    if (!row) return 'low';
+    return row.effort.includes('low') ? 'low' : '';
+}
+
+/** One headless naming run, resolving `{ ok, text, error, stderr, sessionId }` or null. */
+function askTitleOnce({ launcher, args, directory, env, signal }) {
+    const command = launcher(args);
+    if (!command) return Promise.resolve(null);
+    return new Promise((resolve) => {
+        let child;
+        let buffer = '';
+        let text = '';
+        let error = '';
+        let stderr = '';
+        let sessionId = '';
+        let settled = false;
+
+        const finish = (outcome) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', stop);
+            resolve(outcome);
+        };
+        const stop = () => {
+            stopProcess(child);
+            finish(null);
+        };
+        const timer = setTimeout(stop, TITLE_TIMEOUT);
+        timer.unref?.();
+
+        if (signal?.aborted) { finish(null); return; }
+        signal?.addEventListener('abort', stop, { once: true });
+
+        try {
+            child = spawn(command.command, command.args, {
+                cwd: directory,
+                env,
+                stdio: ['ignore', 'pipe', 'pipe'],
+                windowsHide: true,
+            });
+        } catch {
+            finish(null);
+            return;
+        }
+
+        const readLine = (line) => {
+            if (!line || line[0] !== '{') return;
+            let payload;
+            try { payload = JSON.parse(line); } catch { return; }
+            if (payload?.type === 'text') {
+                text += firstString(payload, 'data', 'text', 'content', 'delta', 'message');
+            } else if (payload?.type === 'error') {
+                error = firstString(payload, 'message', 'error', 'text') || error;
+            } else if (payload?.type === 'end') {
+                const reported = payload.sessionId || payload.session_id;
+                if (reported) sessionId = String(reported);
+            }
+        };
+
+        child.stdout.setEncoding('utf8');
+        child.stdout.on('data', (chunk) => {
+            buffer += chunk;
+            let index = buffer.indexOf('\n');
+            while (index >= 0) {
+                const line = buffer.slice(0, index).trim();
+                buffer = buffer.slice(index + 1);
+                index = buffer.indexOf('\n');
+                readLine(line);
+            }
+        });
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (chunk) => {
+            stderr = `${stderr}${chunk}`.slice(-4000);
+        });
+        child.once('error', () => finish(null));
+        child.once('close', (code) => {
+            if (buffer.trim()) readLine(buffer.trim());
+            finish({ ok: code === 0 && !error, text, error, stderr, sessionId });
+        });
+    });
+}
+
+/** Delete a throwaway naming session from Grok's history, best-effort. */
+function deleteTitleSession(launcher, id, env) {
+    if (!id || !/^[\w-]+$/.test(id)) return;
+    const command = launcher(['sessions', 'delete', id]);
+    if (!command) return;
+    try {
+        const child = spawn(command.command, command.args, {
+            cwd: titleDirectory(),
+            env,
+            stdio: 'ignore',
+            windowsHide: true,
+        });
+        const timer = setTimeout(() => stopProcess(child), 15000);
+        timer.unref?.();
+        child.once('error', () => clearTimeout(timer));
+        child.once('close', () => clearTimeout(timer));
+    } catch {
+        // Older builds without `sessions delete`, or already gone.
+    }
+}
+
+/**
+ * A name for a conversation, from a one-shot `grok` run (or the xAI API
+ * fallback when no CLI is installed and a key is stored).
+ *
+ * Runs in an empty folder with all built-in tools disallowed, max 1 turn, no
+ * MCP registration of ours, and low reasoning effort when the model accepts
+ * it. If the CLI rejects `--effort`, it is asked once more without it. Grok
+ * Build has no `--ephemeral` flag, so the throwaway session is deleted via
+ * `grok sessions delete <id>` straight after. Never rejects. See titles.js.
+ */
+async function title({ settings: current = {}, instruction, prompt, signal } = {}) {
+    if (signal?.aborted) return '';
+    const launcher = titleLauncher();
+    if (!launcher) {
+        if (!current.apiKey) return '';
+        try {
+            return await engine.ask({
+                endpoint: { baseUrl: API_URL, apiKey: current.apiKey, label: LABEL },
+                model: current.model || 'grok-build-0.1',
+                instruction,
+                prompt,
+                signal,
+            });
+        } catch {
+            return '';
+        }
+    }
+
+    const directory = titleDirectory();
+    const env = { ...process.env, ...(current.accountEnv || {}) };
+    if (current.apiKey) env.XAI_API_KEY = current.apiKey;
+    const text = `${instruction}\n\n${prompt}`;
+    const effort = titleEffortFor(current.model || '', grokHome({ env }));
+    const created = [];
+
+    const attempt = async (level) => {
+        const sessionId = crypto.randomUUID();
+        created.push(sessionId);
+        const answer = await askTitleOnce({
+            launcher,
+            args: titleArguments({ model: current.model || '', effort: level, sessionId, directory, prompt: text }),
+            directory,
+            env,
+            signal,
+        });
+        if (answer?.sessionId && !created.includes(answer.sessionId)) created.push(answer.sessionId);
+        return answer;
+    };
+
+    try {
+        let answer = await attempt(effort);
+        const refused = `${answer?.stderr || ''}\n${answer?.error || ''}`;
+        if (
+            effort
+            && answer
+            && !answer.ok
+            && !answer.text.trim()
+            && !signal?.aborted
+            && /effort|reasoning|unexpected argument|unknown (flag|option)|unrecognized/i.test(refused)
+        ) {
+            answer = await attempt('');
+        }
+        return answer?.ok ? String(answer.text || '').trim() : '';
+    } finally {
+        for (const id of created) deleteTitleSession(launcher, id, env);
+    }
+}
+
 /** A failure, in words that say what to do about it. */
 function describeFailure(message) {
     const text = String(message || 'Unknown error');
@@ -1409,6 +1635,7 @@ function detect() {
 
 module.exports = {
     start,
+    title,
     listModels,
     detect,
     readLimits,
@@ -1438,5 +1665,15 @@ module.exports = {
     API_URL,
     // Pictures go in as files on the turn's prompt: see `promptWithImages`.
     supportsImages: true,
-    _test: { runTurn, stopProcess, workspace, directoryFor, mcpFragment },
+    _test: {
+        runTurn,
+        stopProcess,
+        workspace,
+        directoryFor,
+        mcpFragment,
+        titleArguments,
+        titleDirectory,
+        titleEffortFor,
+        useTitleCommand: (fn) => { titleCommandOverride = fn; },
+    },
 };

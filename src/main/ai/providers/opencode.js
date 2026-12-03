@@ -338,8 +338,11 @@ function reservePort() {
     });
 }
 
-/** Spawn one private OpenCode server and wait until it publishes its URL. */
-async function launchServer(launch, config, directory) {
+/**
+ * Spawn one private OpenCode server and wait until it publishes its URL.
+ * `env` is laid over the inherited environment, for an account's variables.
+ */
+async function launchServer(launch, config, directory, env = {}) {
     // A bare path is the CLI, for the callers and tests that pass one.
     const spec = typeof launch === 'string'
         ? { command: launch, args: (port) => ['serve', '--hostname=127.0.0.1', `--port=${port}`], env: {} }
@@ -374,6 +377,7 @@ async function launchServer(launch, config, directory) {
                 stdio: ['ignore', 'pipe', 'pipe'],
                 env: {
                     ...process.env,
+                    ...(env || {}),
                     ...(spec.env || {}),
                     OPENCODE_CONFIG_CONTENT: JSON.stringify(config),
                 },
@@ -1072,6 +1076,222 @@ async function listModels() {
     }
 }
 
+/* ------------------------------------------------------------------ *
+ * Naming a conversation
+ * ------------------------------------------------------------------ */
+
+/** How long a naming run gets in all, server start included, before it is given up. */
+const TITLE_TIMEOUT = 90 * 1000;
+
+/** The agent a naming run is asked as, which has no tools at all. */
+const TITLE_AGENT = 'acestes-title';
+
+/** Set by a test, to point a naming run at a fake server. */
+let titleLaunchOverride = null;
+
+/**
+ * Where a title is asked from: an empty folder of its own. Not the user's
+ * project and not the conversation's workspace, so no AGENTS.md or project
+ * config of theirs is read for a question that needs none of it, and the
+ * throwaway session is not filed under their project.
+ */
+function titleDirectory() {
+    const directory = path.join(os.tmpdir(), 'acestes-opencode-title');
+    try { fs.mkdirSync(directory, { recursive: true }); } catch { /* the spawn says so */ }
+    return directory;
+}
+
+/**
+ * The server config of a naming run. Everything is denied and every tool is
+ * off, `question` included, since it would park the session waiting for a
+ * person nobody will show it to. There is no MCP block of ours and the agent
+ * gets one step, so all the model can do is answer in words. It travels in
+ * OPENCODE_CONFIG_CONTENT like a chat's config does, so nothing is written
+ * into the user's own config. The agent's prompt stands in for OpenCode's
+ * long coding prompt, which is no use for a few words.
+ */
+function titleConfig() {
+    const permission = { '*': 'deny', question: 'deny' };
+    const tools = { '*': false, question: false };
+    return {
+        share: 'disabled',
+        autoupdate: false,
+        instructions: [],
+        plugin: [],
+        permission,
+        tools,
+        agent: {
+            [TITLE_AGENT]: {
+                description: 'Names a conversation in a few words. Has no tools.',
+                mode: 'primary',
+                prompt: 'You give conversations short titles. You have no tools. Reply with the title only.',
+                maxSteps: 1,
+                permission,
+                tools,
+            },
+        },
+    };
+}
+
+/** The words of a reply: its text parts, without reasoning or synthetic ones. */
+function replyText(parts) {
+    return (Array.isArray(parts) ? parts : [])
+        .filter(part => part?.type === 'text' && !part.synthetic && !part.ignored)
+        .map(part => String(part.text || ''))
+        .join('')
+        .trim();
+}
+
+/** Wait for a promise, but never longer than `ms` and never with a throw. */
+function settleWithin(promise, ms) {
+    return new Promise((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        timer.unref?.();
+        Promise.resolve(promise).catch(() => {}).then(() => {
+            clearTimeout(timer);
+            resolve();
+        });
+    });
+}
+
+/**
+ * A name for a conversation, from a one-shot session on a private server.
+ *
+ * It is the protocol a chat uses (start a server, create a session, prompt
+ * it) on the same model, with the account's variables when it has any, and
+ * nothing else of a chat's: no mcp-host and so none of the app's tools, an
+ * agent with every tool off and a single step, and an empty folder of its
+ * own. The question rides in the request body, never on a command line, so
+ * a .cmd shim cannot mangle it. Low effort is asked for only when the model
+ * names a `low` variant, as a chat only sends a variant the model names, and
+ * a server that turns the request down is asked once more without one.
+ *
+ * OpenCode has no ephemeral session, so this one is created under a title of
+ * its own (which also spares OpenCode a second model call to name it) and
+ * deleted again once answered, before the server is shut. A run stopped part
+ * way, by the signal or the timeout, kills the server at once instead, and
+ * that session may stay behind in OpenCode's list. A server with no login
+ * for the model fails the prompt rather than waiting on anyone, and that
+ * resolves '' like every other failure. Never rejects. See titles.js.
+ */
+async function title({ settings = {}, instruction, prompt, signal } = {}) {
+    if (signal?.aborted) return '';
+    const launch = titleLaunchOverride || findOpenCodeLaunch();
+    if (!launch) return '';
+    const text = `${instruction}\n\n${prompt}`;
+
+    return new Promise((resolve) => {
+        let server = null;
+        let settled = false;
+        let stopped = false;
+        let timer = null;
+        const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', stop);
+            resolve(value);
+        };
+        const stop = () => {
+            stopped = true;
+            if (server) closeProcess(server.child);
+            finish('');
+        };
+        timer = setTimeout(stop, TITLE_TIMEOUT);
+        timer.unref?.();
+        signal?.addEventListener('abort', stop, { once: true });
+
+        (async () => {
+            const directory = titleDirectory();
+            let client = null;
+            let session = null;
+            try {
+                server = await launchServer(launch, titleConfig(), directory, settings.accountEnv || {});
+                if (stopped) return;
+                const sdk = await loadSdk();
+                client = sdk.createOpencodeClient({
+                    baseUrl: server.url,
+                    directory,
+                    throwOnError: true,
+                    fetch: loopbackFetch,
+                });
+                session = dataOf(await client.session.create({ body: { title: 'Acestes conversation title' } }));
+                if (!session?.id || stopped) return;
+
+                // The model the chat runs on, read the way a turn reads it, and
+                // its lowest level only if it names one.
+                const model = parseModel(settings.model);
+                let variant = '';
+                if (model) {
+                    try {
+                        const catalogue = dataOf(await client.config.providers());
+                        const entry = (catalogue?.providers || []).find(item => item?.id === model.providerID);
+                        const found = Object.values(entry?.models || {}).find(item => item?.id === model.modelID);
+                        variant = nearestVariant(variantsOf(found), 'low');
+                    } catch {
+                        // No catalogue, no variant: the runtime picks its own level.
+                    }
+                }
+
+                const ask = async (level) => {
+                    if (level) {
+                        // Said on the session route as well as on the prompt, as a
+                        // turn says it: see `turn` in start().
+                        try {
+                            const url = `${server.url}/api/session/${encodeURIComponent(session.id)}/model`
+                                + `?directory=${encodeURIComponent(directory)}`;
+                            const response = await loopbackFetch(new Request(url, {
+                                method: 'POST',
+                                headers: { 'content-type': 'application/json' },
+                                body: JSON.stringify({ model: { id: model.modelID, providerID: model.providerID, variant: level } }),
+                            }));
+                            await response.text().catch(() => {});
+                        } catch {
+                            // An older build has no such route. The prompt still carries it.
+                        }
+                    }
+                    return dataOf(await client.session.prompt({
+                        path: { id: session.id },
+                        body: {
+                            agent: TITLE_AGENT,
+                            ...(model ? { model: { ...model, ...(level ? { variant: level } : {}) } } : {}),
+                            parts: [{ type: 'text', text }],
+                        },
+                    }));
+                };
+
+                let answer;
+                try {
+                    answer = await ask(variant);
+                } catch (error) {
+                    if (!variant || stopped) throw error;
+                    answer = await ask('');
+                }
+                if (stopped || answer?.info?.error) return;
+
+                let reply = replyText(answer?.parts);
+                if (!reply) {
+                    // A build that answers the prompt without its parts: read
+                    // the session back instead.
+                    const messages = dataOf(await client.session.messages({ path: { id: session.id } }));
+                    const last = (Array.isArray(messages) ? messages : [])
+                        .filter(message => message?.info?.role === 'assistant')
+                        .pop();
+                    if (!last?.info?.error) reply = replyText(last?.parts);
+                }
+                finish(reply);
+            } finally {
+                // Answered first, tidied after: the name does not wait on this.
+                finish('');
+                if (client && session?.id && !stopped) {
+                    await settleWithin(client.session.delete({ path: { id: session.id } }), 5000);
+                }
+                if (server) closeProcess(server.child);
+            }
+        })().catch(() => finish(''));
+    });
+}
+
 function describeFailure(error) {
     const message = error?.data?.message || error?.message || String(error || 'Unknown error');
     if (/auth|credential|api[_ -]?key|unauthor|401|provider.*not found/i.test(message)) {
@@ -1093,6 +1313,7 @@ module.exports = {
     start,
     listModels,
     detect,
+    title,
     findOpenCode,
     findOpenCodeDesktop,
     findOpenCodeLaunch,
@@ -1105,5 +1326,12 @@ module.exports = {
     serverConfig,
     createTranslator,
     SERVER_NAME,
-    _test: { launchServer, closeProcess, loopbackFetch },
+    _test: {
+        launchServer,
+        closeProcess,
+        loopbackFetch,
+        titleConfig,
+        titleDirectory,
+        useTitleLaunch: (launch) => { titleLaunchOverride = launch; },
+    },
 };

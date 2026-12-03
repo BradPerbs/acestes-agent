@@ -21,6 +21,7 @@ Module._load = function patched(request, ...rest) {
 };
 
 const muse = require('../src/main/ai/providers/muse');
+const titles = require('../src/main/ai/titles');
 
 process.env.ELECTRON_RUN_AS_NODE = '1';
 muse._test.useCommand({ command: process.execPath, args: [path.join(__dirname, 'fixtures', 'fake-muse-serve.js')] });
@@ -89,6 +90,54 @@ function harness(overrides = {}) {
         assert.strictEqual(answer.identity.email, 'someone@example.com');
         assert.strictEqual(answer.identity.plan, 'everyday');
         assert.deepStrictEqual(answer.windows.map(window => [window.id, window.used]), [['five_hour', 20], ['seven_day', 55]]);
+    });
+
+    const sameDirectory = (a, b) => fs.realpathSync.native(a).toLowerCase() === fs.realpathSync.native(b).toLowerCase();
+    const namingLog = path.join(userData, 'naming.json');
+
+    await test('a conversation is named by a one-shot turn with nothing to do, on the same account and model', async () => {
+        const settings = {
+            model: 'muse-spark-1.3-contributor',
+            effort: 'max',
+            accountEnv: { FAKE_MUSE_LOG: namingLog },
+            // The agent's own servers are left out of a naming run too.
+            mcpServers: [{ name: 'files', command: 'files-server', args: [] }],
+        };
+        const name = await titles.generate(muse, { settings, messages: ['check disk on db-02 please'] });
+        assert.strictEqual(name, 'Disk space check on db-02');
+
+        const run = JSON.parse(fs.readFileSync(namingLog, 'utf8'));
+        assert.strictEqual(run.startModel, 'muse-spark-1.3-contributor');
+        assert.strictEqual(run.effort, 'low');
+        // Outside the conversation workspace, in an empty folder of its own.
+        assert.ok(sameDirectory(run.cwd, muse._test.titleDirectory()), run.cwd);
+        assert.ok(sameDirectory(run.workspaceRoot, muse._test.titleDirectory()), run.workspaceRoot);
+        assert.ok(!sameDirectory(run.cwd, muse._test.cwdFor(settings)), run.cwd);
+        // No app tools, no servers of ours, and the agent's shell refused.
+        assert.deepStrictEqual(run.servers, {});
+        assert.strictEqual(run.shell, 'deny');
+        assert.ok(run.text.startsWith(titles._test.INSTRUCTION), run.text);
+        assert.ok(run.text.includes('User: check disk on db-02 please'), run.text);
+    });
+
+    await test('a model that refuses an effort is asked again with none', async () => {
+        fs.rmSync(namingLog, { force: true });
+        const settings = { model: 'muse-no-tiers', accountEnv: { FAKE_MUSE_LOG: namingLog } };
+        const name = await titles.generate(muse, { settings, messages: ['check disk on db-02 please'] });
+        assert.strictEqual(name, 'Disk space check on db-02');
+        const run = JSON.parse(fs.readFileSync(namingLog, 'utf8'));
+        assert.strictEqual(run.startModel, 'muse-no-tiers');
+        assert.strictEqual(run.effort, '');
+    });
+
+    await test('a naming run that is aborted stops and answers nothing', async () => {
+        const abort = new AbortController();
+        const started = Date.now();
+        const pending = muse.title({ settings: {}, instruction: 'Name it.', prompt: 'wait here', signal: abort.signal });
+        setTimeout(() => abort.abort(), 500);
+        assert.strictEqual(await pending, '');
+        assert.ok(Date.now() - started < 5000);
+        assert.strictEqual(await muse.title({ settings: {}, instruction: 'x', prompt: 'y', signal: abort.signal }), '');
     });
 
     const h = harness();

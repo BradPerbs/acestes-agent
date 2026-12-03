@@ -230,6 +230,33 @@ async function test(name, fn) {
         await again.close();
     });
 
+    await test('a conversation is named by a session of its own that can only answer', async () => {
+        const titles = require('../src/main/ai/titles');
+        const log = path.join(userData, 'fake-acp-title.log');
+        process.env.FAKE_ACP_LOG = log;
+        try {
+            const name = await titles.generate(provider, {
+                settings: { ...baseSettings, model: 'fake-small', mcpServers: [{ name: 'theirs', command: 'x' }] },
+                messages: ['check disk on db-02 please'],
+            });
+            assert.strictEqual(name, 'Disk space on db-02');
+            const ran = JSON.parse(fs.readFileSync(log, 'utf8').trim().split('\n').pop());
+            assert.strictEqual(ran.model, 'fake-small');
+            assert.strictEqual(ran.effort, 'low');
+            assert.strictEqual(ran.servers, 0, 'no MCP servers, ours or the agent\'s');
+            assert.strictEqual(ran.permission, 'no', 'the agent\'s own tools are turned down');
+            assert.ok(!ran.cwd.startsWith(userData) && !ran.processCwd.startsWith(userData), 'not in the conversation workspace');
+            // Signal already aborted, or an agent that is not there: no name, no throw.
+            const aborted = new AbortController();
+            aborted.abort();
+            assert.strictEqual(await provider.title({ settings: baseSettings, instruction: 'x', prompt: 'Name this conversation.', signal: aborted.signal }), '');
+            const missing = createAcpProvider({ id: 'none', label: 'None', find: () => '' });
+            assert.strictEqual(await titles.generate(missing, { settings: {}, messages: ['check disk on db-02 please'] }), '');
+        } finally {
+            delete process.env.FAKE_ACP_LOG;
+        }
+    });
+
     console.log(`${passed} passed, 0 failed`);
     fs.rmSync(userData, { recursive: true, force: true });
     process.exit(0);

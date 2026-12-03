@@ -1105,6 +1105,163 @@ async function listModels() {
     return modelsFrom(readUserConfig(source));
 }
 
+/* ------------------------------------------------------------------ *
+ * Naming a conversation
+ * ------------------------------------------------------------------ */
+
+/** How long a naming run gets before it is given up on. */
+const TITLE_TIMEOUT = 60 * 1000;
+
+/** Set by a test, to point a naming run at a fake CLI (or `false` for no CLI). */
+let titleCommandOverride = null;
+
+/** How to start `kimi <args>` for a naming run, or null when no CLI is present. */
+function titleLauncher() {
+    if (titleCommandOverride === false) return null;
+    if (typeof titleCommandOverride === 'function') return titleCommandOverride;
+    const binary = findKimi();
+    return binary ? (args => ({ command: binary, args })) : null;
+}
+
+/**
+ * The configuration of one throwaway naming run: the user's providers and
+ * models carried across, max 1 step, every built-in tool denied (web tools
+ * included), no MCP servers, and low effort only when the model declares it.
+ */
+function writeTitleConfig({ home, base = '', effort = '' }) {
+    const denied = [...ALWAYS_DENIED, ...LOCAL_TOOLS, 'WebSearch', 'FetchURL'];
+    const carried = withoutTables(base, ['loop_control', 'permission', ...(effort ? ['thinking'] : [])]);
+    const toml = [
+        carried,
+        '',
+        '[loop_control]',
+        'max_steps_per_turn = 1',
+        '',
+        ...denied.map(name => rule('deny', name)),
+        ...(effort ? ['[thinking]', 'enabled = true', `effort = "${effort}"`, ''] : []),
+    ].join('\n');
+
+    fs.writeFileSync(path.join(home, 'config.toml'), toml, 'utf8');
+    fs.writeFileSync(path.join(home, 'mcp.json'), JSON.stringify({ mcpServers: {} }, null, 2), 'utf8');
+    fs.writeFileSync(path.join(home, 'tui.toml'), '[upgrade]\nauto_install = false\n', 'utf8');
+}
+
+/** Remove an ephemeral naming home without ever traversing into the linked credentials directory. */
+function removeTitleHome(home) {
+    if (!home) return;
+    const linked = path.join(home, 'credentials');
+    try {
+        if (fs.lstatSync(linked).isSymbolicLink()) fs.rmSync(linked, { force: true });
+    } catch { /* absent or already removed */ }
+    try { fs.rmSync(home, { recursive: true, force: true }); } catch { /* best-effort */ }
+}
+
+/**
+ * A name for a conversation, from a one-shot `kimi` run in an ephemeral home.
+ *
+ * Each call gets its own temporary `KIMI_CODE_HOME` (so a concurrent chat's
+ * config is never overwritten and the throwaway session vanishes when the
+ * temp directory is removed), linking the user's `credentials` directory so
+ * rotating tokens stay shared. Every tool is denied, no MCP servers are
+ * configured, max steps is 1, and low thinking effort is requested only if
+ * the selected model declares it. Never rejects. See titles.js.
+ */
+async function title({ settings: current = {}, instruction, prompt, signal } = {}) {
+    if (signal?.aborted) return '';
+    const launcher = titleLauncher();
+    if (!launcher) return '';
+
+    const baseEnv = { ...process.env, ...(current.accountEnv || {}) };
+    const source = userHome({ env: baseEnv });
+    if (!signedIn({ source })) return '';
+
+    let tempHome = '';
+    try {
+        tempHome = fs.mkdtempSync(path.join(os.tmpdir(), 'acestes-kimi-title-'));
+        const work = path.join(tempHome, 'workspace');
+        fs.mkdirSync(work, { recursive: true });
+        borrowLogin({ home: tempHome, source });
+
+        const base = readUserConfig(source);
+        const rows = modelsFrom(base) || [];
+        const model = current.model || '';
+        const row = (model ? rows.find(item => item.value === model || item.resolved === model) : null)
+            || rows.find(item => item.preferred);
+        const effort = row?.effort?.includes('low') ? 'low' : '';
+        writeTitleConfig({ home: tempHome, base, effort });
+
+        const text = `${instruction}\n\n${prompt}`;
+        const command = launcher(runArguments({ sessionId: '', prompt: text, model }));
+        if (!command) return '';
+
+        return await new Promise((resolve) => {
+            let child;
+            let buffer = '';
+            let reply = '';
+            let settled = false;
+
+            const finish = (value) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                signal?.removeEventListener('abort', stop);
+                resolve(value);
+            };
+            const stop = () => {
+                stopProcess(child);
+                finish('');
+            };
+            const timer = setTimeout(stop, TITLE_TIMEOUT);
+            timer.unref?.();
+
+            if (signal?.aborted) { finish(''); return; }
+            signal?.addEventListener('abort', stop, { once: true });
+
+            try {
+                child = spawn(command.command, command.args, {
+                    cwd: work,
+                    env: { ...baseEnv, KIMI_CODE_HOME: tempHome },
+                    stdio: ['ignore', 'pipe', 'ignore'],
+                    windowsHide: true,
+                });
+            } catch {
+                finish('');
+                return;
+            }
+
+            const readLine = (line) => {
+                if (!line || line[0] !== '{') return;
+                let payload;
+                try { payload = JSON.parse(line); } catch { return; }
+                if (payload?.role === 'assistant' && typeof payload.content === 'string' && payload.content.trim()) {
+                    reply = payload.content.trim();
+                }
+            };
+
+            child.stdout.setEncoding('utf8');
+            child.stdout.on('data', (chunk) => {
+                buffer += chunk;
+                let index = buffer.indexOf('\n');
+                while (index >= 0) {
+                    const line = buffer.slice(0, index).trim();
+                    buffer = buffer.slice(index + 1);
+                    index = buffer.indexOf('\n');
+                    readLine(line);
+                }
+            });
+            child.once('error', () => finish(''));
+            child.once('close', (code) => {
+                if (buffer.trim()) readLine(buffer.trim());
+                finish(code === 0 ? reply : '');
+            });
+        });
+    } catch {
+        return '';
+    } finally {
+        removeTitleHome(tempHome);
+    }
+}
+
 /** A failure, in words that say what to do about it. */
 function describeFailure(message) {
     const text = String(message || 'Unknown error');
@@ -1151,6 +1308,7 @@ function detect() {
 
 module.exports = {
     start,
+    title,
     listModels,
     detect,
     findKimi,
@@ -1169,5 +1327,13 @@ module.exports = {
     LOCAL_TOOLS,
     ALWAYS_DENIED,
     SERVER_NAME,
-    _test: { runTurn, stopProcess, directories, borrowLogin, readUserConfig },
+    _test: {
+        runTurn,
+        stopProcess,
+        directories,
+        borrowLogin,
+        readUserConfig,
+        writeTitleConfig,
+        useTitleCommand: (fn) => { titleCommandOverride = fn; },
+    },
 };

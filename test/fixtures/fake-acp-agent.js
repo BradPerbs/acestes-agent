@@ -48,6 +48,23 @@ async function prompt(id, params) {
     const text = (params.prompt || []).filter(block => block.type === 'text').map(block => block.text).join('');
     state.cancelled = false;
 
+    // A naming question: tries a tool (which must be turned down), then
+    // answers with a title, and notes what it ran with for the test.
+    if (text.includes('Name this conversation')) {
+        const verdict = await ask('session/request_permission', {
+            sessionId: sid,
+            toolCall: { toolCallId: 'n1', title: 'Run df -h', kind: 'execute', rawInput: { command: 'df -h' } },
+            options: [{ optionId: 'yes', name: 'Allow', kind: 'allow_once' }, { optionId: 'no', name: 'Reject', kind: 'reject_once' }],
+        });
+        if (process.env.FAKE_ACP_LOG) {
+            require('fs').appendFileSync(process.env.FAKE_ACP_LOG, `${JSON.stringify({ model: state.model, effort: state.effort, servers: state.servers.length, cwd: state.cwd, processCwd: process.cwd(), permission: verdict?.outcome?.optionId || verdict?.outcome?.outcome })}\n`);
+        }
+        update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: text.includes('disk on db-02') ? '"Disk space ' : 'Untitled' } });
+        update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: text.includes('disk on db-02') ? 'on db-02."\n' : '' } });
+        send({ jsonrpc: '2.0', id, result: { stopReason: 'end_turn' } });
+        return;
+    }
+
     if (text.includes('wait')) {
         update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'waiting' } });
         const timer = setInterval(() => {
@@ -109,6 +126,7 @@ function handle(message) {
             return;
         case 'session/new':
             state.servers = params.mcpServers || [];
+            state.cwd = params.cwd || '';
             send({ jsonrpc: '2.0', id, result: session() });
             return;
         case 'session/load':

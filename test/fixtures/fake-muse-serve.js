@@ -36,11 +36,46 @@ function approval(turnId, itemId, approvalId, toolName, rawArgs) {
     return new Promise(resolve => state.pending.set(approvalId, resolve));
 }
 
+/**
+ * A naming run (titles.js): the agent reaches for its shell, which should be
+ * denied, and answers with a title dressed the way models dress them. What it
+ * was asked under goes to the file named by FAKE_MUSE_LOG, which the test
+ * passes through the account env.
+ */
+async function naming(turnId, params, text) {
+    notify('item/started', { item: { itemId: 'n-t1', kind: 'toolCall', turnId, status: 'inProgress', tool: 'shell', args: JSON.stringify({ command: 'df -h' }), approvalId: `n-a1-${turnId}` } });
+    const shell = await approval(turnId, 'n-t1', `n-a1-${turnId}`, 'shell', JSON.stringify({ command: 'df -h' }));
+    notify('item/completed', { item: { itemId: 'n-t1', kind: 'toolCall', turnId, status: shell === 'deny' ? 'failed' : 'completed', tool: 'shell', args: JSON.stringify({ command: 'df -h' }), visibleOutput: `decided:${shell}` } });
+
+    if (process.env.FAKE_MUSE_LOG) {
+        require('fs').writeFileSync(process.env.FAKE_MUSE_LOG, JSON.stringify({
+            cwd: process.cwd(),
+            workspaceRoot: state.workspaceRoot,
+            model: state.model,
+            startModel: state.startModel || '',
+            effort: params.reasoningEffort || '',
+            servers: state.servers,
+            shell,
+            text,
+        }));
+    }
+
+    const reply = 'Title: "Disk space check on db-02."';
+    notify('item/started', { item: { itemId: 'n-m1', kind: 'agentMessage', turnId, status: 'inProgress', text: '' } });
+    notify('item/delta', { itemId: 'n-m1', field: 'text', delta: reply });
+    notify('item/completed', { item: { itemId: 'n-m1', kind: 'agentMessage', turnId, status: 'completed', text: reply } });
+    notify('turn/completed', { turnId, terminal: 'completed', durationMs: 300, usage: { inputTokens: 120, outputTokens: 8 } });
+}
+
 async function turn(id, params) {
     const turnId = params.commandId;
     const text = (params.input || []).filter(part => part.type === 'text').map(part => part.text).join('');
     send({ jsonrpc: '2.0', id, result: { commandId: turnId, status: 'accepted', turnId, startedNewTurn: true, disposition: 'started' } });
     notify('turn/started', { turnId, commandId: turnId });
+    if (text.includes('Name this conversation')) {
+        await naming(turnId, params, text);
+        return;
+    }
     if (params.reasoningEffort) state.effort = params.reasoningEffort;
 
     if (text.includes('wait')) {
@@ -90,6 +125,8 @@ function handle(message) {
                 return;
             }
             state.servers = params.config?.mcpServers || {};
+            state.workspaceRoot = params.workspaceRoot;
+            state.startModel = params.modelId || '';
             if (params.modelId) state.model = params.modelId;
             send({ jsonrpc: '2.0', id, result: { session: session(), viewCursor: 'v:1' } });
             return;
@@ -119,6 +156,11 @@ function handle(message) {
             send({ jsonrpc: '2.0', id, result: { commandId: params.commandId, status: 'accepted' } });
             return;
         case 'turn/start':
+            // A model with no reasoning tiers refuses a turn that names one.
+            if (params.reasoningEffort && state.model === 'muse-no-tiers') {
+                send({ jsonrpc: '2.0', id, error: { code: -32602, message: 'reasoningEffort is not supported by this model' } });
+                return;
+            }
             turn(id, params);
             return;
         case 'turn/cancel':

@@ -76,6 +76,74 @@ function harness(overrides = {}) {
         assert.ok(fs.existsSync(pi._test.extensionPath()));
     });
 
+    await test('a conversation is named by a one-shot run with no tools, no session and not in the workspace', async () => {
+        const titles = require('../src/main/ai/titles');
+        const log = path.join(userData, 'fake-pi-title.log');
+        const piHome = path.join(userData, 'pi-account');
+        process.env.FAKE_PI_LOG = log;
+        // A tool server left in this process is never handed to the namer.
+        process.env.ACESTES_MCP_URL = 'http://127.0.0.1:1/stale';
+        try {
+            const name = await titles.generate(pi, {
+                settings: { model: 'openai-codex/gpt-5.6', effort: 'high', accountEnv: { PI_CODING_AGENT_DIR: piHome } },
+                messages: ['check disk on db-02 please'],
+            });
+            assert.strictEqual(name, 'Disk space check on db-02');
+            const runs = fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+            assert.strictEqual(runs.length, 1);
+            const [run] = runs;
+            assert.strictEqual(run.model, 'openai-codex/gpt-5.6', 'the chat\'s model');
+            assert.strictEqual(run.thinking, 'low', 'low thinking, not the chat\'s high');
+            assert.strictEqual(run.home, piHome, 'the chat\'s account');
+            assert.ok(run.args.includes('--no-session') && run.sessionId === 'none', 'nothing in the Pi history');
+            assert.strictEqual(run.extension, false, 'no extension, so no app tools');
+            assert.strictEqual(run.mcp, false, 'no tool server');
+            assert.strictEqual(run.builtins, false, 'none of Pi\'s own tools');
+            assert.ok(run.args.includes('--no-extensions') && run.args.includes('--no-tools'));
+            assert.strictEqual(fs.realpathSync(run.cwd), fs.realpathSync(pi._test.titleDirectory()));
+            assert.ok(!fs.realpathSync(run.cwd).startsWith(fs.realpathSync(userData)), 'not the conversation workspace');
+            assert.ok(run.message.startsWith(titles._test.INSTRUCTION) && run.message.includes('User: check disk on db-02 please'), 'the question went over RPC');
+            assert.ok(!run.args.some(arg => arg.includes('db-02')), 'not on the command line');
+        } finally {
+            delete process.env.FAKE_PI_LOG;
+            delete process.env.ACESTES_MCP_URL;
+        }
+    });
+
+    await test('a naming run falls back on an older Pi, and resolves empty on failure, abort or no binary', async () => {
+        const log = path.join(userData, 'fake-pi-title-fallback.log');
+        process.env.FAKE_PI_LOG = log;
+        process.env.FAKE_PI_REFUSE_FLAG = '--no-context-files';
+        try {
+            const reply = await pi.title({ settings: { model: 'anthropic/claude-sonnet-5' }, instruction: 'Name it.', prompt: 'Name this conversation.' });
+            assert.strictEqual(reply, '"Disk space check on db-02."', 'the raw reply, for titles.js to clean');
+            const [run] = fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+            assert.strictEqual(run.thinking, 'none', 'asked again with no thinking level');
+            assert.ok(run.args.includes('--no-builtin-tools') && run.args.includes('--no-session') && run.args.includes('--no-extensions'));
+        } finally {
+            delete process.env.FAKE_PI_LOG;
+            delete process.env.FAKE_PI_REFUSE_FLAG;
+        }
+
+        assert.strictEqual(await pi.title({ settings: {}, instruction: 'Name it.', prompt: 'no-credentials' }), '');
+
+        const abort = new AbortController();
+        const started = Date.now();
+        setTimeout(() => abort.abort(), 300);
+        assert.strictEqual(await pi.title({ settings: {}, instruction: 'Name it.', prompt: 'wait', signal: abort.signal }), '');
+        assert.ok(Date.now() - started < 5000, 'an abort stops the run');
+        const aborted = new AbortController();
+        aborted.abort();
+        assert.strictEqual(await pi.title({ settings: {}, instruction: 'Name it.', prompt: 'Name this conversation.', signal: aborted.signal }), '');
+
+        pi._test.useCommand({ command: path.join(userData, 'no-such-pi.exe'), args: [] });
+        try {
+            assert.strictEqual(await pi.title({ settings: {}, instruction: 'Name it.', prompt: 'Name this conversation.' }), '');
+        } finally {
+            pi._test.useCommand({ command: process.execPath, args: [path.join(__dirname, 'fixtures', 'fake-pi-rpc.js')] });
+        }
+    });
+
     const h = harness();
     const session = await pi.start(h.options);
 

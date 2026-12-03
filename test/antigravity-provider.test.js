@@ -72,6 +72,28 @@ async function test(name, fn) {
         assert.ok(!agy._test.runArguments({ model: 'gemini-3.8-flash' }).includes('--effort'));
     });
 
+    await test('a conversation is named by a one-shot run, which is then cleaned away', async () => {
+        const titles = require('../src/main/ai/titles');
+        const log = path.join(userData, 'fake-agy-title.log');
+        process.env.FAKE_AGY_LOG = log;
+        try {
+            // Named like Claude and Codex conversations, not the first message cut short.
+            const name = await titles.generate(agy, { settings: { model: 'gemini-3.8-flash-high' }, messages: ['check disk on db-02 please'] });
+            assert.strictEqual(name, 'Disk space on db-02');
+            // A model with no tiers refuses --effort, and is asked again without it.
+            assert.strictEqual(await titles.generate(agy, { settings: { model: 'gemini-pro-orchestrator' }, messages: ['check disk on db-02 please'] }), 'Disk space on db-02');
+            await until(() => fs.existsSync(log) && fs.readFileSync(log, 'utf8').split('clean').length - 1 >= 2, 'both naming runs cleaned');
+            const lines = fs.readFileSync(log, 'utf8').trim().split('\n');
+            const asked = lines.filter(line => line.startsWith('title '));
+            assert.match(asked[0], /model=gemini-3\.8-flash effort=low/);
+            assert.ok(!asked[0].includes(path.join(userData, 'agent-workspaces')), 'not in the workspace, so no MCP servers start');
+            assert.match(asked[1], /model=gemini-pro-orchestrator effort=none/);
+            assert.ok(lines.filter(line => line.startsWith('clean ')).every(line => line === 'clean --yes title-conv-1'));
+        } finally {
+            delete process.env.FAKE_AGY_LOG;
+        }
+    });
+
     await test('/usage becomes a five-hour and a weekly window, without a turn', async () => {
         const answer = await agy.readLimits();
         assert.strictEqual(answer.identity.email, 'me@example.com');

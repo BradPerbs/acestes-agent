@@ -441,7 +441,7 @@ function createAcpProvider(spec) {
         ...(spec.env ? spec.env(settings || {}) : {}),
     });
 
-    const launch = (settings) => {
+    const launch = (settings, cwd = '') => {
         // A spec can name the whole command (Cursor runs its own bundled
         // node on Windows) or just the binary and its arguments.
         const command = spec.command
@@ -449,7 +449,7 @@ function createAcpProvider(spec) {
             : (spec.find() ? { command: spec.find(), args: spec.args ? spec.args(settings || {}) : [] } : null);
         if (!command) throw new Error(spec.notInstalled || `${spec.label} is not installed on this machine.`);
         const child = spawn(command.command, command.args, {
-            cwd: cwdFor(spec, settings),
+            cwd: cwd || cwdFor(spec, settings),
             env: envFor(settings),
             stdio: ['pipe', 'pipe', 'pipe'],
             windowsHide: true,
@@ -935,6 +935,84 @@ function createAcpProvider(spec) {
     }
 
     /**
+     * A name for a conversation, from a session of its own with nothing to
+     * do. See titles.js.
+     *
+     * Same agent, same account, same model as the chat, at the lowest
+     * reasoning level it offers down to low. The session is rooted in an
+     * empty folder with no MCP servers, ours or the agent's, and any tool the
+     * agent asks to run is turned down, so all it can do is answer. It never
+     * signs in; an agent that is signed out leaves the draft. ACP has no
+     * ephemeral session and no way to delete one, so an agent that keeps a
+     * history may list it, the same as the throwaway `listModels` opens.
+     */
+    async function title({ settings = {}, instruction, prompt, signal } = {}) {
+        if (!spec.command && !spec.find()) return '';
+        const directory = path.join(os.tmpdir(), `acestes-${spec.id}-title`);
+        try { fs.mkdirSync(directory, { recursive: true }); } catch { /* the spawn says so */ }
+        let proc;
+        try {
+            proc = launch(settings, directory);
+        } catch {
+            return '';
+        }
+        let sessionId = '';
+        let text = '';
+        const rpc = connect(proc.child, {
+            onNotification: (method, params) => {
+                if (method !== 'session/update' || (sessionId && params.sessionId && params.sessionId !== sessionId)) return;
+                const update = params.update || {};
+                if (update.sessionUpdate === 'agent_message_chunk' && update.content?.type === 'text') text += update.content.text || '';
+            },
+            onRequest: (method, params) => {
+                if (method !== 'session/request_permission') {
+                    const error = new Error(`${method} is not supported by this client.`);
+                    error.code = -32601;
+                    throw error;
+                }
+                const options = Array.isArray(params.options) ? params.options : [];
+                const no = options.find(option => option.kind === 'reject_once') || options.find(option => option.kind === 'reject_always');
+                return no ? { outcome: { outcome: 'selected', optionId: no.optionId } } : { outcome: { outcome: 'cancelled' } };
+            },
+        });
+        const stop = () => stopProcess(proc.child);
+        const timer = setTimeout(stop, 90 * 1000);
+        timer.unref?.();
+        signal?.addEventListener('abort', stop, { once: true });
+        try {
+            if (signal?.aborted) return '';
+            await handshake(rpc);
+            // Never signs in: a sign-in started to name a chat would be a
+            // browser window nobody asked for. Signed out keeps the draft.
+            const created = await rpc.request('session/new', { cwd: directory, mcpServers: [] }, { timeout: START_TIMEOUT });
+            sessionId = created.sessionId;
+            const state = readSession(created);
+            const model = settings.model;
+            if (model && model !== state.models.current) {
+                try {
+                    if (state.models.configId) await rpc.request('session/set_config_option', { sessionId, configId: state.models.configId, value: model });
+                    else await rpc.request('session/set_model', { sessionId, modelId: model });
+                } catch { /* asked on the agent's default instead */ }
+            }
+            const effort = state.effort ? agentEffortFor(state.effort.options, 'low') : '';
+            if (effort && effort !== state.effort.current) {
+                try {
+                    await rpc.request('session/set_config_option', { sessionId, configId: state.effort.configId, value: effort });
+                } catch { /* as above */ }
+            }
+            const response = await rpc.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: `${instruction}\n\n${prompt}` }] });
+            const reason = response?.stopReason || 'end_turn';
+            return signal?.aborted || reason !== 'end_turn' ? '' : text;
+        } catch {
+            return '';
+        } finally {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', stop);
+            stop();
+        }
+    }
+
+    /**
      * Bring the agent up, run `fn(rpc, init)` against it, and put it down,
      * for the questions that need no conversation: sign-in state, the
      * account, signing in.
@@ -963,6 +1041,7 @@ function createAcpProvider(spec) {
         start,
         listModels,
         detect,
+        title,
         withAgent,
         supportsImages: Boolean(spec.supportsImages),
         SERVER_NAME,

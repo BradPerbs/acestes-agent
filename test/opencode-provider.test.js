@@ -1,6 +1,10 @@
 const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const provider = require('../src/main/ai/providers/opencode');
+const titles = require('../src/main/ai/titles');
 
 async function run() {
     const windowsCandidates = provider.openCodeCandidates({
@@ -284,6 +288,102 @@ async function run() {
     }, async () => {}, (request, v2) => { asked.push({ id: request.id, v2 }); });
 
     assert.deepStrictEqual(asked, [{ id: 'q-1', v2: false }, { id: 'q-2', v2: true }]);
+
+    /* ---------------- Conversation naming (title) ---------------- */
+
+    const fixture = path.join(__dirname, 'fixtures', 'fake-opencode-serve.js');
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-test-opencode-title-'));
+    const waitFor = async (predicate, ms = 4000) => {
+        const deadline = Date.now() + ms;
+        while (Date.now() < deadline) {
+            if (predicate()) return;
+            await new Promise(resolve => setTimeout(resolve, 40));
+        }
+    };
+    const readLog = (file) => {
+        try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+    };
+
+    provider._test.useTitleLaunch({
+        kind: 'cli',
+        label: fixture,
+        command: process.execPath,
+        args: port => [fixture, '--hostname=127.0.0.1', `--port=${port}`],
+        env: {},
+    });
+
+    try {
+        const log1 = path.join(temp, 'log-1.json');
+        const named = await titles.generate(provider, {
+            settings: {
+                model: 'anthropic/claude-sonnet-4',
+                accountEnv: { FAKE_OPENCODE_LOG: log1, FAKE_ACCOUNT_MARKER: 'acct-a' },
+            },
+            messages: ['hey can you check why web-01 is returning 502 errors'],
+        });
+        assert.strictEqual(named, 'Fix 502 errors on web-01');
+        // Deletion happens right after the answer resolves; wait briefly for it to land.
+        await waitFor(() => (readLog(log1)?.deleted?.length || 0) > 0);
+        const firstRun = readLog(log1);
+        assert.ok(firstRun, 'fake server logged the first naming run');
+        assert.strictEqual(firstRun.accountMarker, 'acct-a', 'account env is forwarded');
+        assert.strictEqual(firstRun.cwd, provider._test.titleDirectory(), 'runs in the dedicated empty title folder');
+        assert.deepStrictEqual(firstRun.config.permission, { '*': 'deny', question: 'deny' });
+        assert.deepStrictEqual(firstRun.config.tools, { '*': false, question: false });
+        assert.strictEqual(firstRun.config.mcp, undefined, 'no MCP servers configured for naming');
+        assert.strictEqual(firstRun.prompts.length, 1);
+        assert.strictEqual(firstRun.prompts[0].agent, 'acestes-title');
+        assert.deepStrictEqual(firstRun.prompts[0].model, {
+            providerID: 'anthropic',
+            modelID: 'claude-sonnet-4',
+            variant: 'low',
+        });
+        assert.strictEqual(firstRun.modelCalls.length, 1);
+        assert.strictEqual(firstRun.modelCalls[0].model.variant, 'low');
+        assert.deepStrictEqual(firstRun.deleted, ['ses-1'], 'throwaway session is deleted after answering');
+
+        // Variant rejected -> retries once without variant, and reads back messages if prompt returns empty parts.
+        const log2 = path.join(temp, 'log-2.json');
+        const retried = await titles.generate(provider, {
+            settings: {
+                model: 'openai/gpt-retry',
+                accountEnv: { FAKE_OPENCODE_LOG: log2 },
+            },
+            messages: ['rotate the tls certificates on ingress'],
+        });
+        assert.strictEqual(retried, 'Fallback readback title');
+        await waitFor(() => (readLog(log2)?.deleted?.length || 0) > 0);
+        const secondRun = readLog(log2);
+        assert.strictEqual(secondRun.prompts.length, 2, 'retried once without the rejected variant');
+        assert.strictEqual(secondRun.prompts[0].model.variant, 'low');
+        assert.strictEqual(secondRun.prompts[1].model.variant, undefined);
+        assert.strictEqual(secondRun.readbacks, 1, 'fell back to session.messages readback');
+        assert.deepStrictEqual(secondRun.deleted, ['ses-1']);
+
+        // Already-aborted signal returns '' immediately without launching a server.
+        const aborted = new AbortController();
+        aborted.abort();
+        assert.strictEqual(await provider.title({
+            settings: { model: 'anthropic/claude-sonnet-4' },
+            instruction: 'Name this.',
+            prompt: 'Hello',
+            signal: aborted.signal,
+        }), '');
+
+        // Aborting mid-flight resolves '' cleanly and stops the server.
+        const mid = new AbortController();
+        const pending = provider.title({
+            settings: { model: 'anthropic/claude-plain' },
+            instruction: 'Name this.',
+            prompt: 'HANG_FOREVER',
+            signal: mid.signal,
+        });
+        setTimeout(() => mid.abort(), 300);
+        assert.strictEqual(await pending, '');
+    } finally {
+        provider._test.useTitleLaunch(null);
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
 
     console.log('opencode-provider tests passed');
 }

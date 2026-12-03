@@ -1486,6 +1486,118 @@ async function logout({ settings = {} } = {}) {
     return { ok: Boolean(answer && answer.status !== 'ERROR' && !answer.error) };
 }
 
+/**
+ * Where a title is asked from: an empty folder of its own, so the workspace's
+ * `.agents/mcp_config.json` (our tools, the agent's servers) is not started
+ * for a question that needs none of them.
+ */
+function titleDirectory() {
+    const directory = path.join(os.tmpdir(), 'acestes-agy-title');
+    try { fs.mkdirSync(directory, { recursive: true }); } catch { /* the spawn says so */ }
+    return directory;
+}
+
+/** The arguments of a one-shot naming run. */
+function titleArguments({ model, effort } = {}) {
+    const base = baseModelOf(model);
+    return [
+        '--input-format', 'stream-json',
+        '--output-format', 'stream-json',
+        '--disable-slash-commands',
+        '--print-timeout', '90s',
+        ...(base ? ['--model', base] : []),
+        ...(effort ? ['--effort', effort] : []),
+    ];
+}
+
+/**
+ * One print run with the question on stdin, the way a turn takes its prompt
+ * (so a long, multi-line prompt never rides on a command line), resolving
+ * `{ result, stderr }` or null when it could not run.
+ */
+function askOnce(args, text, settings, signal) {
+    const command = commandFor(args);
+    if (!command) return Promise.resolve(null);
+    return new Promise((resolve) => {
+        let child;
+        let stderr = '';
+        let result = null;
+        let settled = false;
+        const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            signal?.removeEventListener('abort', stop);
+            resolve(value);
+        };
+        const stop = () => { acp.stopProcess(child); finish(null); };
+        try {
+            child = spawn(command.command, command.args, {
+                cwd: titleDirectory(),
+                env: { ...process.env, ...(settings.accountEnv || {}) },
+                stdio: ['pipe', 'pipe', 'pipe'],
+                windowsHide: true,
+            });
+        } catch {
+            resolve(null);
+            return;
+        }
+        if (signal?.aborted) { stop(); return; }
+        signal?.addEventListener('abort', stop, { once: true });
+
+        let buffer = '';
+        child.stdout.setEncoding('utf8');
+        child.stdout.on('data', (chunk) => {
+            buffer += chunk;
+            let index = buffer.indexOf('\n');
+            while (index >= 0) {
+                const line = buffer.slice(0, index).trim();
+                buffer = buffer.slice(index + 1);
+                index = buffer.indexOf('\n');
+                if (!line || line[0] !== '{') continue;
+                try {
+                    const message = JSON.parse(line);
+                    if (message?.event === 'result' && message.result) result = message.result;
+                } catch { /* a stray line */ }
+            }
+        });
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (chunk) => {
+            stderr = (stderr + chunk).slice(-4000);
+            // Not signed in: the run would wait a minute for a pasted code.
+            if (AUTH_PROMPT_PATTERN.test(stderr)) stop();
+        });
+        child.on('error', () => finish(null));
+        child.on('close', () => finish({ result, stderr }));
+        child.stdin.on('error', () => {});
+        child.stdin.end(`${JSON.stringify({ event: 'user', message: { content: text } })}\n`);
+    });
+}
+
+/**
+ * A name for a conversation, from a one-shot `agy` run with nothing to do.
+ *
+ * Same account and model as the chat, low effort, slash commands off, nothing
+ * pre-approved, in an empty folder. A model with no tiers (the Orchestrators)
+ * refuses `--effort` before any turn starts, and is asked again without it.
+ * agy has no `--ephemeral`, so the question lands in the user's Antigravity
+ * history like any print run; it is deleted again with `agy conversations
+ * clean` once answered. See titles.js.
+ */
+async function title({ settings = {}, instruction, prompt, signal } = {}) {
+    const text = `${instruction}\n\n${prompt}`;
+    let answer = await askOnce(titleArguments({ model: settings.model, effort: 'low' }), text, settings, signal);
+    const refused = `${answer?.stderr || ''}\n${answer?.result?.error?.message || answer?.result?.error || ''}`;
+    if (answer && !signal?.aborted && answer.result?.status !== 'SUCCESS' && /--effort is not supported/i.test(refused)) {
+        answer = await askOnce(titleArguments({ model: settings.model }), text, settings, signal);
+    }
+    const result = answer?.result;
+    const id = String(result?.conversation_id || '');
+    if (/^[\w-]+$/.test(id)) {
+        runText(['conversations', 'clean', '--yes', id], settings, 30000).catch(() => {});
+    }
+    return result?.status === 'SUCCESS' ? String(result.response || '') : '';
+}
+
 function detect(options) {
     const probing = Boolean(options && (options.home || options.platform || options.env || options.accessSync || options.statSync));
     if ((!probing && override) || findAgy(options)) return { ok: true, reason: '' };
@@ -1511,6 +1623,7 @@ module.exports = {
     login,
     logout,
     detect,
+    title,
     findAgy,
     findAntigravityDesktop,
     desktopCandidates,
@@ -1526,6 +1639,7 @@ module.exports = {
         unwrapTool,
         usageOf,
         runArguments,
+        titleArguments,
         baseModelOf,
         deniedNotice,
         windowsFrom,

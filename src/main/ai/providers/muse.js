@@ -675,6 +675,152 @@ async function readLimits({ settings = {} } = {}) {
     }
 }
 
+/** The safety net on a naming run, on top of the caller's own signal. */
+const TITLE_TIMEOUT = 90 * 1000;
+
+/** What `muse serve` writes to stderr when there is no login to run on. */
+const TITLE_AUTH_PATTERN = /not (?:signed|logged) in|muse login|authRequired|device code/i;
+
+/**
+ * Where a title is asked from: an empty folder of its own, so the question
+ * is rooted nowhere near the user's project or the conversation workspace,
+ * and the agent's own tools have nothing there to act on.
+ */
+function titleDirectory() {
+    const directory = path.join(os.tmpdir(), 'acestes-muse-title');
+    try { fs.mkdirSync(directory, { recursive: true }); } catch { /* the spawn says so */ }
+    return directory;
+}
+
+/**
+ * A name for a conversation, from a `muse serve` brought up for one turn.
+ *
+ * The same protocol calls a conversation makes (`initialize`,
+ * `session/start`, `turn/start`), under the same account env and model as
+ * the chat, but with nothing to do: mcp-host is not acquired and the session
+ * is started with no MCP servers, it is rooted in an empty temp folder, any
+ * approval the agent asks for its own tools is denied, and the text goes in
+ * as the turn's input over stdio rather than on a command line. The turn asks
+ * for `low` effort, MSP's lowest tier; if the host refuses the turn with it,
+ * it is asked once more with none.
+ *
+ * MSP as this file drives it has no ephemeral session and no call that
+ * deletes one, so the throwaway session stays in Muse's own session list
+ * (rooted in the temp folder, which makes it easy to tell apart) until
+ * Muse's retention prunes it. Resolves '' on any failure, a missing install,
+ * no login, an abort or the timeout; never rejects. See titles.js.
+ */
+function title({ settings = {}, instruction, prompt, signal } = {}) {
+    if (signal?.aborted || !commandFor([])) return Promise.resolve('');
+    return new Promise((resolve) => {
+        let proc;
+        try { proc = launch(settings, titleDirectory()); } catch { resolve(''); return; }
+        const { child } = proc;
+
+        let sessionId = '';
+        let turnId = '';
+        let reply = '';
+        let settled = false;
+        const texts = new Map();
+        const denied = new Set();
+        let finishTurn = () => {};
+        const finished = new Promise((done) => { finishTurn = done; });
+
+        let timer = null;
+        const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', stop);
+            acp.stopProcess(child);
+            resolve(value);
+        };
+        const stop = () => finish('');
+        timer = setTimeout(stop, TITLE_TIMEOUT);
+        timer.unref?.();
+        signal?.addEventListener('abort', stop, { once: true });
+        child.on('error', stop);
+        child.on('exit', stop);
+        // Not signed in: nothing will come of waiting.
+        child.stderr?.on('data', () => { if (TITLE_AUTH_PATTERN.test(proc.stderr())) stop(); });
+
+        const rpc = acp.connect(child, {
+            onRequest: (method, params) => {
+                if (method === 'approval/request') deny(params);
+                return {};
+            },
+            onNotification: (method, params) => {
+                if (params?.sessionId && sessionId && params.sessionId !== sessionId) return;
+                if (method === 'approval/requested') {
+                    deny(params);
+                    return;
+                }
+                if (method === 'turn/completed') {
+                    if (!turnId || params.turnId === turnId) finishTurn(params);
+                    return;
+                }
+                if (method === 'item/delta') {
+                    if (texts.has(params.itemId) && params.field === 'text') texts.set(params.itemId, texts.get(params.itemId) + (params.delta || ''));
+                    return;
+                }
+                const item = params?.item;
+                if (!item || item.kind !== 'agentMessage' || (turnId && item.turnId && item.turnId !== turnId)) return;
+                if (method === 'item/started') texts.set(item.itemId, item.text || '');
+                if (method === 'item/completed') {
+                    const text = item.text || texts.get(item.itemId) || '';
+                    texts.delete(item.itemId);
+                    if (text.trim()) reply = text;
+                }
+            },
+        });
+
+        /** Every approval of a naming run is refused: it has nothing to do. */
+        function deny(params) {
+            const requirement = params?.currentRequirementId;
+            const key = `${params?.approvalId}:${requirement?.sourceIndex ?? ''}`;
+            if (!params?.approvalId || denied.has(key)) return;
+            denied.add(key);
+            const choices = Array.isArray(params.availableChoices) ? params.availableChoices : [];
+            const choice = choices.find(entry => entry.decision === 'denied')
+                || choices.find(entry => /^denied/.test(entry.decision));
+            if (!choice) return;
+            rpc.request('approval/decide', {
+                sessionId,
+                commandId: uuid7(),
+                approvalId: params.approvalId,
+                requirementId: requirement,
+                choiceId: choice.choiceId,
+            }).catch(() => {});
+        }
+
+        (async () => {
+            await handshake(rpc);
+            const started = await rpc.request('session/start', {
+                commandId: uuid7(),
+                workspaceRoot: titleDirectory(),
+                ...(settings.model ? { modelId: settings.model } : {}),
+                config: { mcpServers: {} },
+            }, { timeout: START_TIMEOUT });
+            sessionId = started?.session?.sessionId || '';
+            if (!sessionId) return '';
+
+            const input = [{ type: 'text', text: `${instruction}\n\n${prompt}` }];
+            let accepted;
+            try {
+                accepted = await rpc.request('turn/start', { sessionId, commandId: uuid7(), input, reasoningEffort: 'low' }, { timeout: START_TIMEOUT });
+            } catch (error) {
+                // A model without tiers: asked again with none.
+                if (settled || rpc.closed) throw error;
+                accepted = await rpc.request('turn/start', { sessionId, commandId: uuid7(), input }, { timeout: START_TIMEOUT });
+            }
+            turnId = accepted?.turnId || '';
+            const done = await finished;
+            const terminal = done?.terminal || 'completed';
+            return terminal === 'completed' ? reply : '';
+        })().then(finish, stop);
+    });
+}
+
 /**
  * Sign in with `muse login`, a device-code flow: it prints an address and a
  * code, and finishes when the browser has been through it.
@@ -742,6 +888,7 @@ module.exports = {
     login,
     logout,
     detect,
+    title,
     findMuse,
     supportsImages: true,
     SERVER_NAME,
@@ -752,6 +899,7 @@ module.exports = {
         usageOf,
         sessionServers,
         cwdFor,
+        titleDirectory,
         useCommand: (command) => { override = command; },
     },
 };

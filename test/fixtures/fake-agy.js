@@ -91,6 +91,35 @@ if (args[0] === '-p' && args[1] === '/logout') {
     process.exit(0);
 }
 
+if (args[0] === 'conversations' && args[1] === 'clean') {
+    // Which naming runs were cleaned up, for the title test to read back.
+    if (process.env.FAKE_AGY_LOG) fs.appendFileSync(process.env.FAKE_AGY_LOG, `clean ${args.slice(2).join(' ')}\n`);
+    process.stdout.write('Deleted 1 conversation(s).\n');
+    process.exit(0);
+}
+
+// A naming run (slash commands off): a model with no tiers refuses --effort
+// before any turn, the way the real CLI does for the Orchestrators.
+if (args.includes('--disable-slash-commands')) {
+    if (flag('--model').includes('orchestrator') && args.includes('--effort')) {
+        process.stderr.write(`error: invalid model selection: --effort is not supported for model "${flag('--model')}"\n`);
+        out({ event: 'result', result: { conversation_id: '', status: 'ERROR', error: `--effort is not supported for model "${flag('--model')}"` } });
+        process.exit(1);
+    }
+    let asked = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => { asked += chunk; });
+    process.stdin.on('end', () => {
+        const text = JSON.parse(asked.trim()).message.content;
+        if (process.env.FAKE_AGY_LOG) fs.appendFileSync(process.env.FAKE_AGY_LOG, `title model=${flag('--model')} effort=${flag('--effort') || 'none'} cwd=${process.cwd()}\n`);
+        const response = text.includes('disk on db-02') ? '"Disk space on db-02."\n' : 'Untitled';
+        out({ event: 'init', conversation_id: 'title-conv-1', init: { cwd: process.cwd() } });
+        out({ event: 'result', result: { conversation_id: 'title-conv-1', status: 'SUCCESS', response } });
+        process.exit(0);
+    });
+    return;
+}
+
 let input = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk) => { input += chunk; });

@@ -16,6 +16,7 @@ Module._load = function patched(request, ...rest) {
 
 const provider = require('../src/main/ai/providers/grok');
 const mcpHost = require('../src/main/ai/mcp-host');
+const titles = require('../src/main/ai/titles');
 
 /**
  * The Grok Build provider: where its CLI is found, how one headless run is
@@ -793,6 +794,121 @@ async function run() {
         assert.strictEqual(rows[1].preferred, false);
     } finally {
         fs.rmSync(grokHome, { recursive: true, force: true });
+    }
+
+    /* ---------------- Conversation naming (title) ---------------- */
+
+    const titleArgs = provider._test.titleArguments({
+        model: 'grok-4.6',
+        effort: 'low',
+        sessionId: 'sid-1',
+        directory: '/tmp/title',
+        prompt: 'Name this',
+    });
+    assert.strictEqual(titleArgs[titleArgs.indexOf('--max-turns') + 1], '1');
+    assert.strictEqual(titleArgs[titleArgs.indexOf('--effort') + 1], 'low');
+    assert.strictEqual(titleArgs[titleArgs.indexOf('--session-id') + 1], 'sid-1');
+    assert.ok(!titleArgs.includes('--always-approve'), 'naming never auto-approves tools');
+    assert.ok(titleArgs[titleArgs.indexOf('--disallowed-tools') + 1].includes('WebFetch'));
+    assert.ok(titleArgs[titleArgs.indexOf('--disallowed-tools') + 1].includes('WebSearch'));
+
+    const fakeGrok = path.join(__dirname, 'fixtures', 'fake-grok.js');
+    const titleTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-test-grok-title-'));
+    const readEntries = (file) => {
+        try {
+            return fs.readFileSync(file, 'utf8')
+                .split(/\r?\n/)
+                .filter(Boolean)
+                .map(line => JSON.parse(line));
+        } catch {
+            return [];
+        }
+    };
+    const waitFor = async (predicate, ms = 4000) => {
+        const deadline = Date.now() + ms;
+        while (Date.now() < deadline) {
+            if (predicate()) return;
+            await new Promise(resolve => setTimeout(resolve, 40));
+        }
+    };
+
+    provider._test.useTitleCommand(args => ({ command: process.execPath, args: [fakeGrok, ...args] }));
+    try {
+        const fakeHome = path.join(titleTemp, 'grok-home');
+        fs.mkdirSync(fakeHome, { recursive: true });
+        fs.writeFileSync(path.join(fakeHome, 'models_cache.json'), JSON.stringify({
+            models: {
+                'grok-4.6': {
+                    info: {
+                        id: 'grok-4.6',
+                        supports_reasoning_effort: true,
+                        reasoning_efforts: [{ value: 'low' }, { value: 'high' }],
+                    },
+                },
+                'grok-plain': { info: { id: 'grok-plain', supports_reasoning_effort: false } },
+            },
+        }), 'utf8');
+        assert.strictEqual(provider._test.titleEffortFor('grok-4.6', fakeHome), 'low');
+        assert.strictEqual(provider._test.titleEffortFor('grok-plain', fakeHome), '');
+
+        // Tiered model: asks at low effort, reads streamed `data` chunks, deletes throwaway session.
+        const log1 = path.join(titleTemp, 'log-1.jsonl');
+        const named = await titles.generate(provider, {
+            settings: {
+                model: 'grok-4.6',
+                accountEnv: { GROK_HOME: fakeHome, FAKE_GROK_LOG: log1, FAKE_ACCOUNT_MARKER: 'acct-1' },
+            },
+            messages: ['please rotate the ssh keys on staging'],
+        });
+        assert.strictEqual(named, 'Rotate SSH keys on staging');
+        await waitFor(() => readEntries(log1).some(entry => entry.kind === 'delete'));
+        const entries1 = readEntries(log1);
+        const prompts1 = entries1.filter(entry => entry.kind === 'prompt');
+        const deletes1 = entries1.filter(entry => entry.kind === 'delete');
+        assert.strictEqual(prompts1.length, 1);
+        assert.strictEqual(prompts1[0].effort, 'low');
+        assert.strictEqual(prompts1[0].maxTurns, '1');
+        assert.strictEqual(prompts1[0].alwaysApprove, false);
+        assert.strictEqual(prompts1[0].cwd, provider._test.titleDirectory());
+        assert.strictEqual(prompts1[0].accountMarker, 'acct-1');
+        assert.deepStrictEqual(deletes1.map(entry => entry.id), [prompts1[0].sessionId]);
+
+        // Uncached model that rejects --effort: retries once without it and cleans up both session IDs.
+        const log2 = path.join(titleTemp, 'log-2.jsonl');
+        const retried = await titles.generate(provider, {
+            settings: {
+                model: 'grok-no-effort',
+                accountEnv: { GROK_HOME: fakeHome, FAKE_GROK_LOG: log2 },
+            },
+            messages: ['rotate the ssh keys on staging'],
+        });
+        assert.strictEqual(retried, 'Rotate SSH keys on staging');
+        await waitFor(() => readEntries(log2).filter(entry => entry.kind === 'delete').length === 2);
+        const entries2 = readEntries(log2);
+        const prompts2 = entries2.filter(entry => entry.kind === 'prompt');
+        const deletes2 = entries2.filter(entry => entry.kind === 'delete');
+        assert.strictEqual(prompts2.length, 2, 'retried once without --effort');
+        assert.strictEqual(prompts2[0].effort, 'low');
+        assert.strictEqual(prompts2[1].effort, '');
+        assert.strictEqual(deletes2.length, 2);
+
+        // Aborting mid-flight resolves '' cleanly.
+        const mid = new AbortController();
+        const pending = provider.title({
+            settings: { model: 'grok-4.6', accountEnv: { GROK_HOME: fakeHome } },
+            instruction: 'Name this.',
+            prompt: 'HANG_FOREVER',
+            signal: mid.signal,
+        });
+        setTimeout(() => mid.abort(), 250);
+        assert.strictEqual(await pending, '');
+
+        // No CLI and no API key resolves ''.
+        provider._test.useTitleCommand(false);
+        assert.strictEqual(await provider.title({ settings: {}, instruction: 'Name this.', prompt: 'Hi' }), '');
+    } finally {
+        provider._test.useTitleCommand(null);
+        fs.rmSync(titleTemp, { recursive: true, force: true });
     }
 
     console.log('grok provider tests passed');

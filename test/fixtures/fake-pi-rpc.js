@@ -13,11 +13,17 @@ const state = {
     model: flag('--model') || 'anthropic/claude-sonnet-5',
     thinking: flag('--thinking') || 'medium',
     sessionId: flag('--session-id') || 'none',
-    builtins: !args.includes('--no-builtin-tools'),
+    builtins: !args.includes('--no-builtin-tools') && !args.includes('--no-tools'),
     extension: flag('-e'),
     waiting: new Map(),
     aborted: false,
 };
+
+// An older Pi, for the naming run's fallback: refuses a flag it does not know.
+if (process.env.FAKE_PI_REFUSE_FLAG && args.includes(process.env.FAKE_PI_REFUSE_FLAG)) {
+    process.stderr.write(`Error: Unknown option: ${process.env.FAKE_PI_REFUSE_FLAG}\n`);
+    process.exit(1);
+}
 
 let buffer = '';
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -28,9 +34,41 @@ const confirm = (tool, input) => new Promise((resolve) => {
     send({ type: 'extension_ui_request', id, method: 'confirm', title: 'acestes:approve', message: JSON.stringify({ tool, input }) });
 });
 
+/** A naming run (titles.js): one line of title, and what it ran with, logged. */
+function name(message) {
+    if (process.env.FAKE_PI_LOG) {
+        require('fs').appendFileSync(process.env.FAKE_PI_LOG, `${JSON.stringify({
+            args,
+            cwd: process.cwd(),
+            model: state.model,
+            thinking: args.includes('--thinking') ? state.thinking : 'none',
+            sessionId: state.sessionId,
+            builtins: state.builtins,
+            extension: Boolean(state.extension),
+            mcp: Boolean(process.env.ACESTES_MCP_URL),
+            home: process.env.PI_CODING_AGENT_DIR || '',
+            message,
+        })}\n`);
+    }
+    const text = '"Disk space check on db-02."';
+    send({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: text } });
+    send({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text }], stopReason: 'stop', usage: { input: 90, output: 8, cacheRead: 0, cost: { total: 0.0001 } } } });
+    send({ type: 'agent_end', messages: [] });
+    send({ type: 'agent_settled' });
+}
+
 async function prompt(message) {
     state.aborted = false;
     send({ type: 'agent_start' });
+    if (message.includes('Name this conversation')) {
+        name(message);
+        return;
+    }
+    if (message.includes('no-credentials')) {
+        send({ type: 'message_end', message: { role: 'assistant', content: [], stopReason: 'error', errorMessage: 'No API key found for anthropic' } });
+        send({ type: 'agent_settled' });
+        return;
+    }
     if (message.includes('wait')) {
         send({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: 'waiting' } });
         const timer = setInterval(() => {
