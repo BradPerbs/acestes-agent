@@ -7586,35 +7586,44 @@ body.tab-dragging .session-tab {
   }
 }
 
-/* Conversation left-edge turn rail (ConversationRail.jsx). */
+/* Subtle thin scrollbar shared by the conversation transcript and the sidebar
+   conversations list. */
 
-[data-transcript]::-webkit-scrollbar {
+[data-transcript]::-webkit-scrollbar,
+.sidebar-list-fade::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 
-[data-transcript]::-webkit-scrollbar-track {
+[data-transcript]::-webkit-scrollbar-track,
+.sidebar-list-fade::-webkit-scrollbar-track {
   background: transparent;
 }
 
-[data-transcript]::-webkit-scrollbar-thumb {
+[data-transcript]::-webkit-scrollbar-thumb,
+.sidebar-list-fade::-webkit-scrollbar-thumb {
   border-radius: 9999px;
   border: 1px solid transparent;
   background-clip: content-box;
   background-color: rgb(0 0 0 / 0.16);
 }
 
-[data-transcript]::-webkit-scrollbar-thumb:hover {
+[data-transcript]::-webkit-scrollbar-thumb:hover,
+.sidebar-list-fade::-webkit-scrollbar-thumb:hover {
   background-color: rgb(0 0 0 / 0.32);
 }
 
-.dark [data-transcript]::-webkit-scrollbar-thumb {
+.dark [data-transcript]::-webkit-scrollbar-thumb,
+.dark .sidebar-list-fade::-webkit-scrollbar-thumb {
   background-color: rgb(255 255 255 / 0.14);
 }
 
-.dark [data-transcript]::-webkit-scrollbar-thumb:hover {
+.dark [data-transcript]::-webkit-scrollbar-thumb:hover,
+.dark .sidebar-list-fade::-webkit-scrollbar-thumb:hover {
   background-color: rgb(255 255 255 / 0.28);
 }
+
+/* Conversation left-edge turn rail (ConversationRail.jsx). */
 
 [data-turn-id] {
   scroll-margin-top: 20px;
