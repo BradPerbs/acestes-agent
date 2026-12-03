@@ -49,6 +49,36 @@ const IDENTITY_MIN = 124;
 
 const nextFrame = () => new Promise(requestAnimationFrame);
 
+let canvasFontPatched = false;
+
+/**
+ * Trim leading whitespace from 2D canvas `.font` assignments before WebGL
+ * builds its glyph atlas.
+ *
+ * `@xterm/addon-webgl` 0.18 formats non-italic atlas font strings with a
+ * leading space (`" 400 14px ..."`). Chromium 150 (Electron 43.8.10) tightened
+ * `CSSParser::ParseFont()` to reject leading whitespace on `ctx.font`, so the
+ * atlas silently falls back to `10px sans-serif` inside full-sized monospace
+ * cells (xterm.js#6297).
+ */
+function ensureCanvasFontTrimsLeadingSpace() {
+    if (canvasFontPatched || typeof window === 'undefined') return;
+    canvasFontPatched = true;
+    for (const Ctor of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) {
+        const proto = Ctor?.prototype;
+        if (!proto) continue;
+        const descriptor = Object.getOwnPropertyDescriptor(proto, 'font');
+        if (!descriptor?.set || !descriptor?.configurable) continue;
+        const originalSet = descriptor.set;
+        Object.defineProperty(proto, 'font', {
+            ...descriptor,
+            set(value) {
+                originalSet.call(this, typeof value === 'string' ? value.trimStart() : value);
+            },
+        });
+    }
+}
+
 /**
  * Resolve once the terminal font is actually usable. Browsers only fetch a
  * webfont when something needs it, so without this the first terminal measures
@@ -443,6 +473,7 @@ function TerminalView({
     const attachRenderer = useCallback((term) => {
         if (!term || webglRef.current) return;
         try {
+            ensureCanvasFontTrimsLeadingSpace();
             const addon = new WebglAddon();
             // The context can be lost for reasons that have nothing to do with
             // us (a driver reset, the GPU process restarting). Dropping the
