@@ -893,8 +893,11 @@ export default function AssistantConversation({
     const keepAtBottom = useCallback(() => {
         const node = scrollRef.current;
         if (!node || !stickToBottom.current) return;
-        node.scrollTop = node.scrollHeight;
-        lastTop.current = node.scrollTop;
+        const targetTop = Math.max(0, node.scrollHeight - node.clientHeight);
+        if (targetTop - node.scrollTop > 0.5) {
+            node.scrollTop = targetTop;
+            lastTop.current = node.scrollTop;
+        }
     }, []);
 
     // Left-edge turn rail: extract turns only when items or busy change, then
@@ -1556,7 +1559,7 @@ export default function AssistantConversation({
     // what the agent does, centred in the space above the composer.
     const hero = startView ? (
         <div className="flex flex-col items-center text-center select-none">
-            <AgentMark size={72} animated aura look={agentLook} className="mb-6" />
+            <AgentMark size={72} animated aura active={active} look={agentLook} className="mb-6" />
             <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.03em]
                 text-gray-900 dark:text-white">
                 {t(greetingKey())}

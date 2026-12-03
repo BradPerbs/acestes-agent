@@ -110,6 +110,7 @@ function HomeView({
 
             {activeNav === 'overview' && (
                 <InventoryOverview
+                    isActive={isActive}
                     hosts={allHosts}
                     keys={keys}
                     agentId={agentId}

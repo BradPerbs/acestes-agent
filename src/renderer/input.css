@@ -1972,13 +1972,12 @@ body.conv-pane-dragging * {
     border-color: rgba(255, 255, 255, 0.12);
 }
 
-/* Glassmorphic Cards */
+/* Surface Cards (sit over the flat #main-content ground, so a per-card
+   backdrop-filter would allocate dozens of GPU blur passes for no visible effect). */
 .glass-card {
     background: rgba(0, 0, 0, 0.03);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border: none;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
 }
 
 .glass-card:hover {
@@ -2002,8 +2001,6 @@ body.conv-pane-dragging * {
    it can be picked up and dropped on. */
 .org-card {
     background: rgba(0, 0, 0, 0.03);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border: none;
     outline: none;
     transition: background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
@@ -2454,10 +2451,10 @@ body.tab-dragging .session-tab {
 }
 
 /* The conversation transcript fading out deeply at its top edge underneath the
-   floating agent emblem and name. Combines a smooth 144px alpha mask on the
-   scroller with a layered progressive backdrop blur and multi-stop surface veil
-   (.chat-top-veil) so scrolling messages dissolve out of focus with real depth
-   on light mode, dark mode, and custom app themes. */
+   floating agent emblem and name. Uses a contained top veil (.chat-top-veil)
+   with two progressive backdrop-blur layers and a combined surface scrim instead
+   of a full-scroller mask-image, avoiding a full-viewport offscreen render
+   surface on every scroll, streaming, or bubble animation frame. */
 :root {
     --chat-fade-surface: 250 250 250;
 }
@@ -2467,30 +2464,7 @@ body.tab-dragging .session-tab {
 }
 
 .chat-top-fade {
-    --chat-top-fade: 108px;
     scroll-padding-top: 92px;
-    -webkit-mask-image: linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 12px,
-        rgb(0 0 0 / 0.04) 26px,
-        rgb(0 0 0 / 0.14) 42px,
-        rgb(0 0 0 / 0.34) 60px,
-        rgb(0 0 0 / 0.62) 78px,
-        rgb(0 0 0 / 0.86) 94px,
-        #000 var(--chat-top-fade)
-    );
-    mask-image: linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 12px,
-        rgb(0 0 0 / 0.04) 26px,
-        rgb(0 0 0 / 0.14) 42px,
-        rgb(0 0 0 / 0.34) 60px,
-        rgb(0 0 0 / 0.62) 78px,
-        rgb(0 0 0 / 0.86) 94px,
-        #000 var(--chat-top-fade)
-    );
 }
 
 .chat-top-veil {
@@ -2502,6 +2476,7 @@ body.tab-dragging .session-tab {
     pointer-events: none;
     z-index: 10;
     overflow: hidden;
+    contain: strict;
 }
 
 .chat-top-veil-blur {
@@ -2510,31 +2485,17 @@ body.tab-dragging .session-tab {
 }
 
 .chat-top-veil-blur-1 {
-    -webkit-backdrop-filter: blur(1.5px);
-    backdrop-filter: blur(1.5px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+    -webkit-backdrop-filter: blur(2.5px);
+    backdrop-filter: blur(2.5px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%);
 }
 
 .chat-top-veil-blur-2 {
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 78%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 78%);
-}
-
-.chat-top-veil-blur-3 {
-    -webkit-backdrop-filter: blur(9px);
-    backdrop-filter: blur(9px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 24%, transparent 56%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 24%, transparent 56%);
-}
-
-.chat-top-veil-blur-4 {
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 34%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 34%);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 28%, transparent 66%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 28%, transparent 66%);
 }
 
 .chat-top-veil-scrim {
@@ -2542,13 +2503,15 @@ body.tab-dragging .session-tab {
     inset: 0;
     background: linear-gradient(
         to bottom,
-        rgb(var(--chat-fade-surface) / 0.98) 0%,
-        rgb(var(--chat-fade-surface) / 0.92) 18%,
-        rgb(var(--chat-fade-surface) / 0.74) 36%,
-        rgb(var(--chat-fade-surface) / 0.48) 54%,
-        rgb(var(--chat-fade-surface) / 0.24) 72%,
-        rgb(var(--chat-fade-surface) / 0.08) 87%,
-        rgb(var(--chat-fade-surface) / 0) 100%
+        rgb(var(--chat-fade-surface) / 1) 0px,
+        rgb(var(--chat-fade-surface) / 1) 14px,
+        rgb(var(--chat-fade-surface) / 0.99) 26px,
+        rgb(var(--chat-fade-surface) / 0.96) 42px,
+        rgb(var(--chat-fade-surface) / 0.85) 60px,
+        rgb(var(--chat-fade-surface) / 0.60) 78px,
+        rgb(var(--chat-fade-surface) / 0.31) 94px,
+        rgb(var(--chat-fade-surface) / 0.08) 108px,
+        rgb(var(--chat-fade-surface) / 0) 124px
     );
 }
 

@@ -31,6 +31,11 @@ const CATCH_UP = 5;
  *  at an ever slower rate, which is the tail every naive easing function has. */
 const MIN_STEP = 2;
 
+/** Minimum gap between text-reveal commits (ms): paces 120-165Hz displays to
+ *  ~60 steps/sec so Markdown re-renders and scrollHeight checks never starve
+ *  entrance animations or scrolling. */
+const MIN_INTERVAL = 14;
+
 export default function useTypewriter(text = '', enabled = true) {
     const [shown, setShown] = useState('');
 
@@ -40,6 +45,7 @@ export default function useTypewriter(text = '', enabled = true) {
     const shownRef = useRef('');
     const targetRef = useRef('');
     const frameRef = useRef(0);
+    const lastRef = useRef(0);
 
     useEffect(() => {
         targetRef.current = text;
@@ -50,6 +56,7 @@ export default function useTypewriter(text = '', enabled = true) {
         if (still || !enabled || !text.startsWith(shownRef.current)) {
             cancelAnimationFrame(frameRef.current);
             frameRef.current = 0;
+            lastRef.current = 0;
             shownRef.current = text;
             setShown(text);
             return;
@@ -59,13 +66,18 @@ export default function useTypewriter(text = '', enabled = true) {
         // new text is picked up by the frame that is already scheduled.
         if (frameRef.current || shownRef.current.length === text.length) return;
 
-        const step = () => {
+        const step = (now) => {
             const target = targetRef.current;
             const behind = target.length - shownRef.current.length;
             if (behind <= 0) {
                 frameRef.current = 0;
                 return;
             }
+            if (lastRef.current && now - lastRef.current < MIN_INTERVAL) {
+                frameRef.current = requestAnimationFrame(step);
+                return;
+            }
+            lastRef.current = now;
             const jump = Math.max(MIN_STEP, Math.ceil(behind / CATCH_UP));
             shownRef.current = target.slice(0, shownRef.current.length + jump);
             setShown(shownRef.current);
@@ -81,6 +93,7 @@ export default function useTypewriter(text = '', enabled = true) {
     useEffect(() => () => {
         cancelAnimationFrame(frameRef.current);
         frameRef.current = 0;
+        lastRef.current = 0;
     }, []);
 
     return enabled ? shown : text;

@@ -1,51 +1,33 @@
 import { gsap } from 'gsap';
-import { cubicBezier, seconds } from './motion';
+import { cubicBezier, prefersReducedMotion, seconds } from './motion';
 
 /**
  * The small self-contained movements: everything in the app that arrives on
  * screen and plays its way in, plus the two that answer an action rather than
  * an arrival, the press ripple and a section folding open.
  *
- * These were a class each in input.css, `animate-dialog-in` and the rest, which
- * is a pleasant way to write them and a poor way to control them. A CSS
- * animation cannot be told to stop halfway, cannot report that it finished
- * without a name-checked event listener, and replays in full any time React
- * rebuilds the element for a reason of its own. Every one of them is a tween
- * now, and `useEnter` is how a component asks for one.
- *
- * ## Why `fromTo` and not `from`
- *
- * Both ends are written out. `gsap.from` reads the element as it stands to work
- * out where the movement should finish, which is correct exactly once: play it
- * twice over the same element, as StrictMode does on every mount, and the
- * second reads the first one's opening frame as the state it should be aiming
- * for. An entrance always ends in the same place, fully on and untransformed,
- * so there is nothing to be gained by asking.
- *
- * ## Why they clear up after themselves
- *
- * An entrance is over once it is over. `clearProps` hands the transform and the
- * opacity back to the stylesheet at the end, so nothing is left holding an
- * inline value that a later hover or a Tailwind class then has to fight. It is
- * also what lets the selection bar keep being centred by `-translate-x-1/2`
- * once it has risen into place.
+ * Entrances run through the Web Animations API (`element.animate`) so opacity
+ * and transform interpolate on Chromium's compositor thread at full display
+ * refresh rate (120-165Hz) without competing with React commits, Markdown
+ * parsing, or layout reads on the main thread. When an animation finishes or is
+ * cancelled, `fill: 'none'` hands transform and opacity straight back to the
+ * stylesheet with no inline residue left behind.
  */
 
 /** CSS's own `ease-out`, which several of these were written against. */
-const EASE_OUT = cubicBezier(0, 0, 0.58, 1);
+const EASE_OUT = 'cubic-bezier(0, 0, 0.58, 1)';
 
 /** The app's house curve, on everything that should settle rather than stop. */
-const EASE_SOFT = cubicBezier(0.16, 1, 0.3, 1);
+const EASE_SOFT = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 /** A shade firmer, for the things that travel further. */
-const EASE_LIFT = cubicBezier(0.22, 1, 0.36, 1);
+const EASE_LIFT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+/** Active entrance animation per node, so a second call replaces the first. */
+const activeEnters = new WeakMap();
 
 /**
  * Where each kind of thing comes from, and how long it takes.
- *
- * `scale` and `y` are GSAP's own shorthands rather than a transform string, so
- * two of them can be interpolated separately and neither has to know the
- * other's units.
  */
 const ENTRANCE = {
     /** Backdrops, popovers and anything that should simply be there. */
@@ -106,8 +88,13 @@ const ENTRANCE = {
     },
 };
 
-/** Where every entrance ends, whatever it started from. */
-const ARRIVED = { opacity: 1, scale: 1, x: 0, y: 0 };
+function buildTransform({ x = 0, y = 0, xPercent = 0, scale = 1 }) {
+    const parts = [];
+    if (xPercent) parts.push(`translateX(${xPercent}%)`);
+    if (x || y || !xPercent) parts.push(`translate3d(${x}px, ${y}px, 0)`);
+    if (scale !== 1) parts.push(`scale(${scale})`);
+    return parts.join(' ');
+}
 
 /**
  * Play a thing in. `from` takes anything the caller has to work out for itself,
@@ -117,35 +104,115 @@ export function playEnter(node, kind, from) {
     const step = ENTRANCE[kind];
     if (!node || !step) return null;
 
-    return gsap.fromTo(
-        node,
-        { ...step.from, ...from },
-        {
-            ...ARRIVED,
-            // Held rather than animated away: it is what centres the element,
-            // not part of the movement.
-            xPercent: step.from.xPercent ?? 0,
-            duration: seconds(step.ms),
-            ease: step.ease,
-            clearProps: 'opacity,transform,transformOrigin',
-            overwrite: 'auto',
-        },
+    const previous = activeEnters.get(node);
+    if (previous) previous.finish();
+
+    if (prefersReducedMotion()) return null;
+
+    const start = { ...step.from, ...from };
+    const hasTransform = Boolean(
+        start.x || start.y || start.xPercent || (start.scale !== undefined && start.scale !== 1),
     );
+
+    // Fallback for environments without Web Animations API (e.g. headless DOM tests).
+    if (typeof node.animate !== 'function') {
+        const gsapEase = step.ease === EASE_OUT
+            ? cubicBezier(0, 0, 0.58, 1)
+            : step.ease === EASE_LIFT
+                ? cubicBezier(0.22, 1, 0.36, 1)
+                : cubicBezier(0.16, 1, 0.3, 1);
+        return gsap.fromTo(
+            node,
+            start,
+            {
+                opacity: 1,
+                scale: 1,
+                x: 0,
+                y: 0,
+                xPercent: start.xPercent ?? 0,
+                duration: seconds(step.ms),
+                ease: gsapEase,
+                clearProps: 'opacity,transform,transformOrigin',
+                overwrite: 'auto',
+            },
+        );
+    }
+
+    const hasScale = start.scale !== undefined && start.scale !== 1;
+    const fromFrame = { opacity: start.opacity ?? 1 };
+    const toFrame = { opacity: 1 };
+    if (hasTransform) {
+        fromFrame.transform = buildTransform(start);
+        const endParts = [];
+        if (start.xPercent) endParts.push(`translateX(${start.xPercent}%)`);
+        if (start.x || start.y || !start.xPercent) endParts.push('translate3d(0, 0, 0)');
+        if (hasScale) endParts.push('scale(1)');
+        toFrame.transform = endParts.join(' ');
+    }
+
+    const hadOrigin = start.transformOrigin !== undefined;
+    const prevOrigin = hadOrigin ? node.style.transformOrigin : '';
+    const prevWillChange = node.style.willChange;
+    const pausedContentVisibility = node.style.contentVisibility === 'auto';
+
+    if (hadOrigin) node.style.transformOrigin = start.transformOrigin;
+    // Promote cleanly for the short entrance, then release the layer on finish
+    // so settled bubbles never hold onto GPU memory.
+    node.style.willChange = hasTransform ? 'transform, opacity' : 'opacity';
+    // `content-visibility: auto` turns on paint/relevance checks while the row
+    // is still offset below the scrollport on frame 1; restore it once landed.
+    if (pausedContentVisibility) node.style.contentVisibility = 'visible';
+
+    const animation = node.animate([fromFrame, toFrame], {
+        duration: step.ms,
+        easing: step.ease,
+    });
+
+    let cleaned = false;
+    const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        if (activeEnters.get(node) === handle) activeEnters.delete(node);
+        node.style.willChange = prevWillChange;
+        if (hadOrigin) node.style.transformOrigin = prevOrigin;
+        if (pausedContentVisibility && node.style.contentVisibility === 'visible') {
+            node.style.contentVisibility = 'auto';
+        }
+    };
+
+    const handle = {
+        finish() {
+            cleanup();
+            try {
+                animation.cancel();
+            } catch {
+                // Already finished or torn down.
+            }
+        },
+    };
+
+    activeEnters.set(node, handle);
+    animation.onfinish = cleanup;
+    animation.oncancel = cleanup;
+    return handle;
 }
 
 /**
  * Land an entrance at once.
  *
  * StrictMode mounts, unmounts and remounts, so the cleanup has to leave the
- * element where the entrance would have left it. Merely killing the tween would
- * strand it at whatever frame it had reached, and since these run `clearProps`
- * at the end, being stranded means keeping an inline opacity of nearly zero
- * over an element that is meant to be on screen.
+ * element where the entrance would have left it. With WAAPI (`fill: 'none'`),
+ * cancelling drops the effect immediately so the element returns to its resting
+ * stylesheet state (full opacity, no inline transform).
  */
-export function finishEnter(tween) {
-    if (!tween) return;
-    tween.progress(1);
-    tween.kill();
+export function finishEnter(handle) {
+    if (!handle) return;
+    if (typeof handle.finish === 'function') {
+        handle.finish();
+        return;
+    }
+    handle.progress?.(1);
+    handle.kill?.();
 }
 
 /**

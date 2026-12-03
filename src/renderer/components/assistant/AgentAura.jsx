@@ -233,7 +233,7 @@ function makeEffect(kind, { s, cx, cy, width }) {
     return null;
 }
 
-export default function AgentAura({ kind, size, compact = false, tint = '' }) {
+export default function AgentAura({ kind, size, compact = false, active = true, tint = '' }) {
     const canvasRef = useRef(null);
     const frame = FRAME[compact ? 'compact' : 'full'];
     const width = size * frame.width;
@@ -333,7 +333,7 @@ export default function AgentAura({ kind, size, compact = false, tint = '' }) {
         // motes already falling rather than starting from nothing.
         for (let t = 0; t < WARM; t += 1 / 30) effect.step(1 / 30);
         draw();
-        if (still) return undefined;
+        if (still || !active) return undefined;
 
         let raf = 0;
         let last = performance.now();
@@ -341,9 +341,24 @@ export default function AgentAura({ kind, size, compact = false, tint = '' }) {
         let onScreen = true;
         let alive = true;
 
+        const canRun = () => alive && active && onScreen && !document.hidden;
+
+        const stop = () => {
+            if (raf) {
+                cancelAnimationFrame(raf);
+                raf = 0;
+            }
+        };
+
+        const start = () => {
+            if (!canRun() || raf) return;
+            last = performance.now();
+            raf = requestAnimationFrame(tick);
+        };
+
         const tick = (now) => {
             raf = 0;
-            if (!alive || !onScreen) return;
+            if (!canRun()) return;
             raf = requestAnimationFrame(tick);
             if (now - shown < 1000 / FPS - 2) return;
             shown = now;
@@ -352,12 +367,15 @@ export default function AgentAura({ kind, size, compact = false, tint = '' }) {
             draw();
         };
 
+        const onDocumentVisibility = () => {
+            if (canRun()) start();
+            else stop();
+        };
+
         const visibility = new IntersectionObserver(([entry]) => {
             onScreen = entry.isIntersecting;
-            if (onScreen && !raf) {
-                last = performance.now();
-                raf = requestAnimationFrame(tick);
-            }
+            if (canRun()) start();
+            else stop();
         });
         visibility.observe(canvas);
 
@@ -367,16 +385,18 @@ export default function AgentAura({ kind, size, compact = false, tint = '' }) {
             dark = document.documentElement.classList.contains('dark');
         });
         theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+        document.addEventListener('visibilitychange', onDocumentVisibility);
 
-        raf = requestAnimationFrame(tick);
+        start();
         return () => {
             alive = false;
-            cancelAnimationFrame(raf);
+            stop();
             visibility.disconnect();
             theme.disconnect();
+            document.removeEventListener('visibilitychange', onDocumentVisibility);
         };
         // `tint` is here for the colour, read from CSS, which changes with the agent's.
-    }, [kind, size, width, height, frame.below, tint]);
+    }, [kind, size, width, height, frame.below, tint, active]);
 
     if (!AURAS.includes(kind) || kind === 'none') return null;
     return (

@@ -167,7 +167,7 @@ const RANGE = (() => {
     return angles;
 })();
 
-function LiveMark({ size, helmet, crest, paper, ratio, tint, wrapperProps, children }) {
+function LiveMark({ size, helmet, crest, paper, ratio, tint, active = true, wrapperProps, children }) {
     const wrapper = useRef(null);
     const canvas = useRef(null);
     // A canvas bigger than the mark, so the helmet can turn without running
@@ -190,9 +190,24 @@ function LiveMark({ size, helmet, crest, paper, ratio, tint, wrapperProps, child
         // report can arrive after it is disconnected. That frame does nothing.
         let alive = true;
 
+        const canRun = () => alive && active && onScreen && !document.hidden;
+
+        const stop = () => {
+            if (frame) {
+                cancelAnimationFrame(frame);
+                frame = 0;
+            }
+        };
+
+        const start = () => {
+            if (!canRun() || frame) return;
+            last = performance.now();
+            frame = requestAnimationFrame(tick);
+        };
+
         const tick = (now) => {
             frame = 0;
-            if (!alive || !onScreen || !wrapper.current) return;
+            if (!canRun() || !wrapper.current) return;
             frame = requestAnimationFrame(tick);
             // Still turning to (or back from) the pointer counts as looking.
             const fps = pointer.inside || moving ? FPS.looking : FPS.drifting;
@@ -215,29 +230,42 @@ function LiveMark({ size, helmet, crest, paper, ratio, tint, wrapperProps, child
             drawHelmet(node, { helmet, crest, size, canvasSize, yaw, pitch, range: RANGE, line: colour, paper });
         };
 
-        // Only while it can be seen: a mark in a tab that is not showing
-        // has no reason to spend a frame.
+        // Paint the resting frame once so a background tab is already drawn the
+        // instant it comes to the front, without keeping a loop running behind it.
+        drawHelmet(node, { helmet, crest, size, canvasSize, yaw, pitch, range: RANGE, line: colour, paper });
+
+        const onDocumentVisibility = () => {
+            if (canRun()) start();
+            else stop();
+        };
+
+        // Only while it can be seen: a mark in a tab that is not showing or a
+        // window hidden to the tray has no reason to spend a frame.
         const visibility = new IntersectionObserver(([entry]) => {
             onScreen = entry.isIntersecting;
-            if (onScreen && !frame) {
-                last = performance.now();
-                frame = requestAnimationFrame(tick);
-            }
+            if (canRun()) start();
+            else stop();
         });
         visibility.observe(node);
-        const stopFollowing = followPointer();
-        const stopTheme = onThemeChange(() => { if (wrapper.current) colour = getComputedStyle(wrapper.current).color; });
-        frame = requestAnimationFrame(tick);
+        const stopFollowing = active ? followPointer() : null;
+        const stopTheme = onThemeChange(() => {
+            if (!wrapper.current) return;
+            colour = getComputedStyle(wrapper.current).color;
+            if (!active) drawHelmet(node, { helmet, crest, size, canvasSize, yaw, pitch, range: RANGE, line: colour, paper });
+        });
+        document.addEventListener('visibilitychange', onDocumentVisibility);
+        start();
         return () => {
             alive = false;
-            cancelAnimationFrame(frame);
+            stop();
             visibility.disconnect();
-            stopFollowing();
+            stopFollowing?.();
             stopTheme();
+            document.removeEventListener('visibilitychange', onDocumentVisibility);
         };
         // `tint` is here for the colour: it is read from the element's style,
         // which changes when the agent's colour does as well as the theme.
-    }, [helmet, crest, size, canvasSize, paper, pixels, tint]);
+    }, [helmet, crest, size, canvasSize, paper, pixels, tint, active]);
 
     return (
         <span ref={wrapper} {...wrapperProps}>
@@ -301,7 +329,7 @@ function DrawnMark({ helmet, crest, paper, wrapperProps, children }) {
     );
 }
 
-export default function AgentMark({ size = 18, animated = false, mono = false, aura = false, look = null, className = '' }) {
+export default function AgentMark({ size = 18, animated = false, active = true, mono = false, aura = false, look = null, className = '' }) {
     const { color, helmet, crest, finish, aura: effect } = agentLook(look);
     const ink = agentInk(color, finish);
     const paper = mono ? null : ink.paper;
@@ -313,7 +341,7 @@ export default function AgentMark({ size = 18, animated = false, mono = false, a
 
     const wrapperProps = {
         'aria-hidden': 'true',
-        className: `agent-mark ${mono ? '' : 'agent-mark-ink'} ${animated ? 'agent-float' : ''} ${className}`,
+        className: `agent-mark ${mono ? '' : 'agent-mark-ink'} ${animated && active ? 'agent-float' : ''} ${className}`,
         style: {
             width: size,
             height: size,
@@ -325,12 +353,12 @@ export default function AgentMark({ size = 18, animated = false, mono = false, a
     };
 
     const behind = specks ? (
-        <AgentAura kind={effect} size={size} compact={aura === 'compact'} tint={`${specks.line}/${specks.lineDark}`} />
+        <AgentAura kind={effect} size={size} compact={aura === 'compact'} active={active} tint={`${specks.line}/${specks.lineDark}`} />
     ) : null;
 
     // While the model loads, an empty box of the right size, so nothing moves when it arrives.
     if (canDraw === null) return <span {...wrapperProps}>{behind}</span>;
     if (canDraw === false) return <DrawnMark helmet={helmet} crest={crest} paper={paper} wrapperProps={wrapperProps}>{behind}</DrawnMark>;
-    if (live) return <LiveMark size={size} helmet={helmet} crest={crest} paper={paper} ratio={ratio} tint={mono ? 'mono' : `${ink.line}/${ink.lineDark}`} wrapperProps={wrapperProps}>{behind}</LiveMark>;
+    if (live) return <LiveMark size={size} helmet={helmet} crest={crest} paper={paper} ratio={ratio} tint={mono ? 'mono' : `${ink.line}/${ink.lineDark}`} active={active} wrapperProps={wrapperProps}>{behind}</LiveMark>;
     return <StillMark size={size} helmet={helmet} crest={crest} paper={paper} pixels={pixels} wrapperProps={wrapperProps}>{behind}</StillMark>;
 }

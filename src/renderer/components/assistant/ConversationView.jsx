@@ -428,6 +428,10 @@ function ConversationView({
 
     const shownAgentLook = octopusActive ? octopus.agentLook : agentLook;
     const agentName = shownAgentLook?.name || t('agents.agent');
+    // A pane in a split stays on screen even when unfocused; background tabs
+    // sit behind `visibility: hidden` and should not hold backdrop-filter GPU
+    // surfaces or spin WebGL helmet loops.
+    const visible = active || inSplit;
 
     const menuItems = useMemo(() => {
         const items = [];
@@ -526,12 +530,10 @@ function ConversationView({
                     }}
                 >
                     {/* Progressive blur and deep top fade underneath the floating agent badge. */}
-                    {!isEmptyTab && (
+                    {visible && !isEmptyTab && (
                         <div className="chat-top-veil" aria-hidden="true">
                             <div className="chat-top-veil-blur chat-top-veil-blur-1" />
                             <div className="chat-top-veil-blur chat-top-veil-blur-2" />
-                            <div className="chat-top-veil-blur chat-top-veil-blur-3" />
-                            <div className="chat-top-veil-blur chat-top-veil-blur-4" />
                             <div className="chat-top-veil-scrim" />
                         </div>
                     )}
@@ -566,21 +568,22 @@ function ConversationView({
                             <AgentMark
                                 size={40}
                                 animated
+                                active={visible}
                                 look={shownAgentLook}
-                                className={`drop-shadow-[0_4px_12px_rgba(0,0,0,0.16)] dark:drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] ${status?.busy ? 'animate-pulse' : ''}`}
+                                className={`drop-shadow-[0_4px_12px_rgba(0,0,0,0.16)] dark:drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] ${status?.busy && visible ? 'animate-pulse' : ''}`}
                             />
                             <span
-                                className="-mt-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium leading-4 tracking-[-0.01em]
+                                className={`-mt-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium leading-4 tracking-[-0.01em]
                                     bg-gray-200/80 dark:bg-white/[0.08] text-gray-900 dark:text-white
-                                    backdrop-blur-md max-w-[14rem] truncate"
+                                    ${visible ? 'backdrop-blur-md' : ''} max-w-[14rem] truncate`}
                             >
                                 {agentName}
                             </span>
                             {device && (
                                 <span
-                                    className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium
+                                    className={`mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium
                                         bg-gray-200/60 dark:bg-white/[0.06] text-gray-500 dark:text-neutral-400
-                                        backdrop-blur-sm max-w-[12rem] truncate"
+                                        ${visible ? 'backdrop-blur-sm' : ''} max-w-[12rem] truncate`}
                                     title={t('assistant.runsOnHint', { device })}
                                 >
                                     <ComputerIcon size={10} strokeWidth={1.75} className="shrink-0" />
@@ -606,7 +609,7 @@ function ConversationView({
                             badge={sandboxes.items.length > 0 && !sandboxes.open ? sandboxes.items.length : 0}
                             items={menuItems}
                             align="right"
-                            className="bg-white/55 dark:bg-surface-base/45 backdrop-blur-sm"
+                            className={`bg-white/55 dark:bg-surface-base/45 ${visible ? 'backdrop-blur-sm' : ''}`}
                         />
                     </div>
 

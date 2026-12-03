@@ -171,13 +171,13 @@ function Shelf({ shelf, onOpen, t }) {
 }
 
 /** The agent's own card: who carries all this, and how much of each class there is. */
-function AgentCard({ agent, shelves, total, onOpen, t }) {
+function AgentCard({ agent, active = true, shelves, total, onOpen, t }) {
     return (
         // Two rows of the page tall, so the bags beside it stay the height of
         // what is in them rather than stretching to match it.
         <section className={`${CARD} sm:row-span-2`}>
             <div className="flex items-center gap-3 px-4 pt-4 pb-3">
-                <AgentMark size={40} animated look={agent} />
+                <AgentMark size={40} animated active={active} look={agent} />
                 <div className="min-w-0">
                     <div className="text-[15px] font-semibold text-gray-900 dark:text-white truncate">
                         {agent?.name || t('agents.agent')}
@@ -213,7 +213,7 @@ function AgentCard({ agent, shelves, total, onOpen, t }) {
     );
 }
 
-function InventoryOverview({ hosts = [], keys = [], agentId = '', activeAgent = null, onOpen }) {
+function InventoryOverview({ isActive = true, hosts = [], keys = [], agentId = '', activeAgent = null, onOpen }) {
     const t = useT();
     const { proxies: allProxies } = useProxies();
     const { snippets: allSnippets } = useSnippets();
@@ -398,7 +398,7 @@ function InventoryOverview({ hosts = [], keys = [], agentId = '', activeAgent = 
             // fill in around them.
             className="grid gap-3 pb-2 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 [grid-auto-flow:dense]"
         >
-            <AgentCard agent={activeAgent} shelves={shelves} total={total} onOpen={onOpen} t={t} />
+            <AgentCard agent={activeAgent} active={isActive} shelves={shelves} total={total} onOpen={onOpen} t={t} />
             {shelves.map(shelf => (
                 <Shelf key={shelf.page} shelf={shelf} onOpen={onOpen} t={t} />
             ))}
