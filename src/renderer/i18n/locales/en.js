@@ -3082,6 +3082,7 @@ export default {
     'assistant.stats.cacheHit': 'Cache hit {rate}%',
     'assistant.stats.input': 'Input tokens',
     'assistant.stats.cacheHint': 'Latest request: input tokens served from the prompt cache.',
+    'assistant.stats.usageHint': 'Click to refresh.',
     'assistant.questionParked': 'The agent has moved on. Your answer is sent as a message.',
     'assistant.secretParked': 'The agent has moved on. Ask it to request the key again; it must not go in a message.',
     'assistant.secretPlaceholder': 'Stored as {name}',

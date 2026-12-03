@@ -27,6 +27,7 @@ import ConversationRail from './ConversationRail';
 import { Thought } from './ToolGroup';
 import ModelMenu from './ModelMenu';
 import ChatStats from './ChatStats';
+import ModelUsage from './ModelUsage';
 import ContextRing from './ContextRing';
 import ApprovalMenu, { effectiveApprovalMode } from './ApprovalMenu';
 import DictationButton from './DictationButton';
@@ -99,57 +100,19 @@ export function HeaderButton({ title, hint, icon, onClick, placement = 'bottom',
 }
 
 
-const WINDOWS = {
-    five_hour: '5h',
-    seven_day: '7d',
-    seven_day_opus: '7d Opus',
-    seven_day_sonnet: '7d Sonnet',
-    seven_day_overage_included: '7d',
-    overage: 'overage',
-};
-
 /**
- * What this conversation is costing, in the currency the user actually pays in.
+ * What this conversation is costing on metered API billing.
  *
- * Three states, and the third one matters most: confirmed subscription,
- * confirmed metered billing, and not known. Nothing is shown in the third.
- *
- * The runtime always reports a `total_cost_usd`, but on a plan it is the price
- * those tokens *would* have cost on the API, not a bill anyone is sending. The
- * absence of a subscription is not evidence of an API key either: the account
- * lookup has not answered yet during the first turn, and an older Claude Code
- * cannot answer it at all. Treating "no subscription found" as "billed to your
- * API key" tells someone with no key that they are paying per token, which is
- * both wrong and alarming.
- *
- * So a dollar figure appears only where we can name the thing paying it: a key
- * this app was given, or a key the runtime says it is using.
+ * Subscription plans show their own window meters in ModelUsage on the
+ * composer's top bar, and their reported `total_cost_usd` is only the API
+ * equivalent, not a bill. A dollar figure appears only where we can name the
+ * API key paying it: a key this app was given, or a key the runtime says it
+ * is using.
  */
-function Usage({ account, rateLimit, costUsd, hasStoredKey }) {
+function Usage({ account, costUsd, hasStoredKey }) {
     const t = useT();
 
-    if (account?.subscriptionType) {
-        if (rateLimit?.utilization === null || rateLimit?.utilization === undefined) return null;
-
-        const percent = Math.round(rateLimit.utilization);
-        const window = WINDOWS[rateLimit.window] || 'plan';
-        const tone = rateLimit.status === 'rejected'
-            ? 'text-red-500 dark:text-red-400'
-            : rateLimit.status === 'allowed_warning'
-                ? 'text-amber-500 dark:text-amber-400'
-                : 'text-gray-400 dark:text-gray-600';
-
-        return (
-            <Tooltip
-                label={`${percent}% of your ${account.subscriptionType} plan's ${window} limit used`}
-                placement="top"
-            >
-                <span className={`px-1 text-[10px] tabular-nums ${tone}`}>
-                    {window} {percent}%
-                </span>
-            </Tooltip>
-        );
-    }
+    if (account?.subscriptionType) return null;
 
     const metered = hasStoredKey
         || Boolean(account?.apiKeySource && account.apiKeySource !== 'none');
@@ -1589,13 +1552,13 @@ export default function AssistantConversation({
     ) : null;
 
     // The top edge of the composer's outer card: the mode as a tag, amber
-    // when nothing stops, as on the chip. Octopus controls sit on the right
-    // on the start screen; live speed and cache stats sit there once a chat
-    // is underway.
+    // when nothing stops, as on the chip. On the right: live speed and cache
+    // stats once a chat is underway, the selected model's plan usage, and
+    // octopus controls on the start screen.
     const mode = effectiveApprovalMode(shownSettings?.approval, assistant.runPolicy);
     const loudMode = mode === 'never' || mode === 'full';
     const strip = (
-        <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5 select-none">
+        <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5 select-none">
             <span className={`shrink-0 px-1.5 rounded-md text-[11px] font-medium
                 ${loudMode
                     ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
@@ -1603,14 +1566,22 @@ export default function AssistantConversation({
             >
                 {t(MODE_LABELS[mode] || MODE_LABELS.writes)}
             </span>
-            {homeAside}
-            {!startView && (
-                <ChatStats
-                    turnRates={assistant.turnRates}
-                    context={assistant.context}
-                    provider={shownSettings?.provider}
-                />
-            )}
+            <div className="ml-auto flex items-center gap-2 min-w-0">
+                {!startView && (
+                    <ChatStats
+                        turnRates={assistant.turnRates}
+                        context={assistant.context}
+                        provider={shownSettings?.provider}
+                    />
+                )}
+                {shownSettings && (
+                    <ModelUsage
+                        settings={shownSettings}
+                        active={active}
+                    />
+                )}
+                {homeAside}
+            </div>
         </div>
     );
 
@@ -2136,7 +2107,6 @@ export default function AssistantConversation({
 
                             <Usage
                                 account={assistant.account}
-                                rateLimit={assistant.rateLimit}
                                 costUsd={assistant.costUsd}
                                 hasStoredKey={Boolean(settings?.hasApiKey)}
                             />

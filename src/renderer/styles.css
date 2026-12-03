@@ -994,11 +994,6 @@ video {
   margin-right: 0.5rem;
 }
 
-.mx-2\.5 {
-  margin-left: 0.625rem;
-  margin-right: 0.625rem;
-}
-
 .mx-3 {
   margin-left: 0.75rem;
   margin-right: 0.75rem;
@@ -1118,10 +1113,6 @@ video {
 
 .ml-2 {
   margin-left: 0.5rem;
-}
-
-.ml-2\.5 {
-  margin-left: 0.625rem;
 }
 
 .ml-3 {
@@ -1795,10 +1786,6 @@ video {
 
 .min-w-5 {
   min-width: 1.25rem;
-}
-
-.min-w-\[1\.9em\] {
-  min-width: 1.9em;
 }
 
 .min-w-\[10rem\] {
@@ -3604,6 +3591,10 @@ video {
   padding-bottom: 0px;
 }
 
+.pb-0\.5 {
+  padding-bottom: 0.125rem;
+}
+
 .pb-1 {
   padding-bottom: 0.25rem;
 }
@@ -4619,6 +4610,12 @@ video {
   transition-duration: 150ms;
 }
 
+.transition-\[background-color\2c opacity\] {
+  transition-property: background-color,opacity;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
 .transition-\[filter\] {
   transition-property: filter;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -4639,12 +4636,6 @@ video {
 
 .transition-\[outline\] {
   transition-property: outline;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
-}
-
-.transition-\[padding\2c opacity\] {
-  transition-property: padding,opacity;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   transition-duration: 150ms;
 }

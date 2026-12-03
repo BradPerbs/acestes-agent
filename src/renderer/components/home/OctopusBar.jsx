@@ -146,7 +146,7 @@ export default function OctopusBar({ on, agents, target, sentTo, onToggle, onPic
     const several = agents.length > 1;
 
     return (
-        <div className="ml-auto flex items-center gap-0.5 min-w-0">
+        <div className="flex items-center gap-0.5 min-w-0">
             {on && sentTo && (
                 <span
                     key={sentTo.at}

@@ -42,6 +42,7 @@ import {
     stepNavHistory,
 } from './lib/nav-history';
 import StatusBar from './components/StatusBar';
+import { useKeepLimitsFresh } from './hooks/useUsageLimits';
 import { hostOs } from './lib/os-icons';
 import { tagCounts } from './lib/tags';
 import {
@@ -353,6 +354,7 @@ function App() {
         save: saveAgent,
         remove: removeAgent,
     } = useAgents();
+    useKeepLimitsFresh(activeAgentId);
     // The whole history, for the Conversations page, read only while it is
     // open; the sidebar has its own recent list, with older ones on demand.
     const { conversations, refresh: refreshConversationPage } = useConversationList(activeAgentId, {
@@ -2864,17 +2866,9 @@ function App() {
                 )}
             </div>
 
-            {/* The plan limits of the agents in use and what the app itself
-                holds, along the bottom edge. Gone in fullscreen with the rest
-                of the frame. */}
-            {!fullscreenTabId && (
-                <StatusBar
-                    agentId={activeAgentId}
-                    agentName={activeAgent?.name || ''}
-                    tabs={tabCounts}
-                    onOpenSettings={handleOpenAssistantSettings}
-                />
-            )}
+            {/* What the app itself holds, along the bottom edge. Gone in
+                fullscreen with the rest of the frame. */}
+            {!fullscreenTabId && <StatusBar tabs={tabCounts} />}
 
             {confirming && <ConfirmDialog {...confirming} onCancel={() => setConfirming(null)} />}
 

@@ -363,6 +363,69 @@ const play = accounts.add({ provider: 'claude-code', label: 'Play' }).account;
         assert.strictEqual(assistant.startPick(agentId).account, 'default', 'the machine\'s own is in use when none is chosen');
     });
 
+    await check('composer plan windows follow the selected model and quota group', () => {
+        // Antigravity splits Gemini and Claude/GPT into two quota groups.
+        const agyWindows = [
+            { id: 'five_hour', label: '', minutes: 300, used: 12 },
+            { id: 'seven_day', label: '', minutes: 10080, used: 84 },
+            { id: 'other:five_hour', label: 'Claude & GPT', minutes: 300, used: 33 },
+            { id: 'other:seven_day', label: 'Claude & GPT', minutes: 10080, used: 16 },
+        ];
+        assert.deepStrictEqual(
+            usage.modelBarWindows(agyWindows, { provider: 'antigravity', model: 'gemini-4-neon' }).map(window => [window.id, window.used]),
+            [['five_hour', 12], ['seven_day', 84]],
+            'Gemini picks its own group and surfaces a tight 7d window',
+        );
+        assert.deepStrictEqual(
+            usage.modelBarWindows(agyWindows, { provider: 'antigravity', model: 'claude-opus-4.6' }).map(window => [window.id, window.used]),
+            [['other:five_hour', 33]],
+            'Non-Gemini models on Antigravity pick the Claude & GPT group',
+        );
+
+        // Codex picks a matching secondary bucket (e.g. Spark) when selected.
+        const codexWindows = [
+            { id: 'five_hour', label: '', minutes: 300, used: 20 },
+            { id: 'seven_day', label: '', minutes: 10080, used: 10 },
+            { id: 'codex_bengalfox:five_hour', label: 'GPT-5.3-Codex-Spark', minutes: 300, used: 65 },
+            { id: 'codex_bengalfox:seven_day', label: 'GPT-5.3-Codex-Spark', minutes: 10080, used: 40 },
+        ];
+        assert.deepStrictEqual(
+            usage.modelBarWindows(codexWindows, { provider: 'codex', model: 'gpt-5.3-codex' }).map(window => window.id),
+            ['five_hour'],
+        );
+        assert.deepStrictEqual(
+            usage.modelBarWindows(codexWindows, { provider: 'codex', model: 'gpt-5.3-codex-spark' }).map(window => window.id),
+            ['codex_bengalfox:five_hour'],
+        );
+
+        // Claude keeps plan-wide windows plus only the matching per-model weekly window.
+        const claudeWindows = [
+            { id: 'five_hour', label: '', minutes: 300, used: 25 },
+            { id: 'seven_day', label: '', minutes: 10080, used: 40 },
+            { id: 'seven_day_opus', label: '', minutes: 10080, used: 88 },
+            { id: 'seven_day_sonnet', label: '', minutes: 10080, used: 90 },
+            { id: 'model:fable', label: 'Fable', minutes: 10080, used: 92 },
+        ];
+        assert.deepStrictEqual(
+            usage.selectModelWindows(claudeWindows, { provider: 'claude-code', model: 'claude-opus-4-6' }).map(window => window.id),
+            ['five_hour', 'seven_day', 'seven_day_opus'],
+        );
+        assert.deepStrictEqual(
+            usage.modelBarWindows(claudeWindows, { provider: 'claude-code', model: 'claude-opus-4-6' }).map(window => window.id),
+            ['five_hour', 'seven_day_opus'],
+        );
+        assert.deepStrictEqual(
+            usage.modelBarWindows(claudeWindows, { provider: 'claude-code', model: 'fable' }).map(window => window.id),
+            ['five_hour', 'model:fable'],
+        );
+
+        // Weekly-only plans (such as Grok) still show their weekly meter.
+        assert.deepStrictEqual(
+            usage.modelBarWindows([{ id: 'seven_day', label: '', minutes: 10080, used: 18 }], { provider: 'grok', model: 'grok-4' }).map(window => window.id),
+            ['seven_day'],
+        );
+    });
+
     console.log(`\n${passed} passed, ${failed} failed`);
     // Best effort: on Windows the archive can still be holding the folder.
     for (const folder of [userData, machineClaude]) {

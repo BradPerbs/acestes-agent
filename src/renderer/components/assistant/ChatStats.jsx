@@ -85,7 +85,7 @@ function ChatStats({ turnRates, context, provider }) {
     if (!speed && hitRate === null) return null;
 
     return (
-        <div className="ml-auto flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
             {speed && (
                 <Tooltip label={speedLabel} placement="top">
                     <span className={ITEM}>

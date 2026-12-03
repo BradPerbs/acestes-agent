@@ -156,6 +156,94 @@ export function barGroups(windows) {
     return out.sort((a, b) => (a.key ? 1 : 0) - (b.key ? 1 : 0));
 }
 
+/**
+ * The plan windows that apply to one selected model of one runtime.
+ *
+ * Antigravity splits its plan into two quota groups (Gemini unprefixed,
+ * Claude & GPT under `other:`). Codex can carry a secondary bucket for a
+ * model family (such as Spark) alongside the main unprefixed bucket. Claude
+ * has plan-wide windows plus optional per-model weekly windows (`seven_day_opus`,
+ * `seven_day_sonnet`, `model:*`): the plan-wide windows always apply, along
+ * with whichever per-model window matches the chosen model.
+ */
+export function selectModelWindows(windows, { provider = '', model = '' } = {}) {
+    const list = sortWindows(windows).filter(window => window.used !== null && window.used !== undefined);
+    if (list.length === 0) return [];
+
+    const name = String(model || '').toLowerCase();
+    const prefixOf = (window) => (window.id.includes(':') && !window.id.startsWith('model:')
+        ? window.id.slice(0, window.id.lastIndexOf(':'))
+        : '');
+
+    if (provider === 'antigravity') {
+        const wantsOther = Boolean(name) && !name.includes('gemini');
+        const main = list.filter(window => !prefixOf(window));
+        const other = list.filter(window => prefixOf(window) === 'other');
+        if (wantsOther && other.length > 0) return other;
+        if (main.length > 0) return main;
+        return other.length > 0 ? other : list;
+    }
+
+    if (provider === 'codex') {
+        const groups = new Map();
+        for (const window of list) {
+            const key = prefixOf(window);
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(window);
+        }
+        if (name) {
+            for (const [key, members] of groups) {
+                if (!key) continue;
+                const label = (members.find(window => window.label)?.label || '').toLowerCase();
+                const tokens = `${key} ${label}`.toLowerCase()
+                    .split(/[^a-z0-9]+/)
+                    .filter(token => token.length >= 4 && !['codex', 'model', 'models', 'limit', 'openai'].includes(token));
+                if (name.includes(key.toLowerCase()) || (label && name.includes(label)) || tokens.some(token => name.includes(token))) {
+                    return members;
+                }
+            }
+        }
+        return groups.get('') || list;
+    }
+
+    if (provider === 'claude-code' || provider === 'claude-desktop') {
+        return list.filter((window) => {
+            if (window.id === 'seven_day_opus') return !name || name.includes('opus');
+            if (window.id === 'seven_day_sonnet') return !name || name.includes('sonnet');
+            if (window.id.startsWith('model:')) {
+                const target = (window.label || window.id.slice('model:'.length)).toLowerCase();
+                return Boolean(name) && Boolean(target) && name.includes(target);
+            }
+            return true;
+        });
+    }
+
+    const main = list.filter(window => !prefixOf(window));
+    return main.length > 0 ? main : list;
+}
+
+/**
+ * The compact windows to show inline in the chat composer for the currently
+ * selected model: the five-hour window, plus the weekly window (or a matching
+ * per-model weekly window) once it is close or spent, or the weekly window
+ * alone on plans that have no five-hour window.
+ */
+export function modelBarWindows(windows, target = {}) {
+    const relevant = selectModelWindows(windows, target);
+    const bar = barWindows(relevant);
+    if (!bar.length) return [];
+
+    if (target?.provider === 'claude-code' || target?.provider === 'claude-desktop') {
+        const modelScoped = relevant.find(window => (
+            window.id === 'seven_day_opus'
+            || window.id === 'seven_day_sonnet'
+            || window.id.startsWith('model:')
+        ) && toneOf(window) !== 'ok');
+        if (modelScoped && !bar.includes(modelScoped)) return [...bar, modelScoped];
+    }
+    return bar;
+}
+
 /** How loud a window is: over, close, or fine. */
 export function toneOf(window) {
     if (!window) return 'ok';
