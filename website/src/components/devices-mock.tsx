@@ -49,7 +49,6 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { gsap, prefersReducedMotion, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
-import { sound } from "@/lib/sound";
 import { AppVersion } from "./app-version";
 import { useGlint, useSpin } from "./motion-fx";
 import { BrandIcon, Icon } from "./icon";
@@ -681,18 +680,16 @@ export function DevicesMock() {
         tl.to(cursor, { x: () => p().x, y: () => p().y, duration, ease: "power3.inOut" }, at);
       };
       const press = (node: HTMLElement, at: string | number = ">") => {
-        tl.call(() => sound.play("press"), [], at);
-        tl.to(node, { scale: 0.94, duration: 0.07, ease: "power2.in" }, "<").to(node, { scale: 1, duration: 0.14 });
+        tl.to(node, { scale: 0.94, duration: 0.07, ease: "power2.in" }, at).to(node, { scale: 1, duration: 0.14 });
       };
 
       const follow = (name: string, at: string | number = "<") => tl.to(inner(name), { y: toBottom(name), duration: 0.5 }, at);
 
-      const show = (view: string, step: string, at: string | number = "+=0.45", cue?: "step" | "blip") => {
+      const show = (view: string, step: string, at: string | number = "+=0.45") => {
         const node = one(`[data-step="${step}"]`);
         tl.set(node, { display: "" }, at);
         follow(view);
         tl.fromTo(node, { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0 }, "<");
-        if (cue) tl.call(() => sound.play(cue), [], "<");
       };
 
       // Prose streams in word by word, the way a reply arrives.
@@ -764,26 +761,16 @@ export function DevicesMock() {
       tl.set(tcaret, { display: "" }, "<0.3");
       tl.set(one('[data-idle="chat"]'), { autoAlpha: 0 }, "<");
       tl.fromTo(send, { scale: 0, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.18 }, "<0.05");
-      let shown = 0;
       tl.to(
         typed,
         {
           text: PROMPT,
           duration: PROMPT.length * 0.03,
           ease: "none",
-          onStart: () => {
-            shown = 0;
-          },
-          onUpdate: () => {
-            const n = typed.textContent?.length ?? 0;
-            if (n > shown) sound.play("type");
-            shown = n;
-          },
         },
         "<",
       );
       press(send, "+=0.25");
-      tl.call(() => sound.play("send"), [], "<");
       tl.set(typed, { text: "" }, ">");
       tl.set(tcaret, { display: "none" }, "<");
       tl.to(send, { scale: 0, autoAlpha: 0, duration: 0.15 }, "<");
@@ -794,13 +781,13 @@ export function DevicesMock() {
       tl.fromTo(all("[data-chat-chrome]"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, "<");
       busy("chat", true, "<");
       work("chat", "Thinking", "<");
-      show("chat", "c-user", "<", undefined);
+      show("chat", "c-user", "<");
       titled("chat", "+=0.9");
 
       // 4. It belongs to front-desk: the hand-off, and its tab opens here.
       say("chat", "c-p1", "<0.2");
       work("chat", "Plotting the route", "+=0.2");
-      show("chat", "c-hand", "+=0.3", "blip");
+      show("chat", "c-hand", "+=0.3");
       open("mirror", "+=0.35");
       busy("mirror", true, "<");
       tl.set(count, { textContent: "3 tabs" }, "<");
@@ -814,18 +801,17 @@ export function DevicesMock() {
       work("mirror", "Getting the lay of the land", "<");
       tl.to(cursor, { autoAlpha: 0, y: "+=24", duration: 0.4 }, "+=0.3");
       say("mirror", "m-p1", "+=0.1");
-      show("mirror", "m-open", "+=0.35", "step");
-      show("mirror", "m-read1", "+=0.5", "step");
-      show("mirror", "m-click1", "+=0.5", "step");
-      show("mirror", "m-read2", "+=0.5", "step");
+      show("mirror", "m-open", "+=0.35");
+      show("mirror", "m-read1", "+=0.5");
+      show("mirror", "m-click1", "+=0.5");
+      show("mirror", "m-read2", "+=0.5");
       say("mirror", "m-p2", "+=0.4");
       work("mirror", "Untangling the spaghetti", "<");
-      show("mirror", "m-click2", "+=0.4", "step");
-      show("mirror", "m-click3", "+=0.5", "step");
-      show("mirror", "m-read3", "+=0.5", "step");
+      show("mirror", "m-click2", "+=0.4");
+      show("mirror", "m-click3", "+=0.5");
+      show("mirror", "m-read3", "+=0.5");
       say("mirror", "m-p3", "+=0.4");
       busy("mirror", false, "+=0.2");
-      tl.call(() => sound.play("chime"), [], "<");
 
       // 6. The answer comes back to the chat that asked: done while elsewhere.
       const back = "+=0.6";
@@ -837,7 +823,6 @@ export function DevicesMock() {
       tl.fromTo(all('[data-dot="chat"]'), { scale: 0 }, { scale: 1, duration: 0.3, ease: "back.out(3)" }, "<");
       tl.set(bell, { display: "" }, "<");
       tl.fromTo(bell, { scale: 0 }, { scale: 1, duration: 0.3, ease: "back.out(3)" }, "<");
-      tl.call(() => sound.play("blip"), [], "<");
 
       tl.fromTo(cursor, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, "+=0.5");
       move('[data-tab="chat"]', "<", 0.8);

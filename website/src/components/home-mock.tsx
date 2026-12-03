@@ -47,7 +47,6 @@ import type { IconSvgElement } from "@hugeicons/react";
 import type { CrestId, HelmetId } from "@/lib/helmet/renderer";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import type { BrandName } from "@/lib/brand-paths";
-import { sound } from "@/lib/sound";
 import { closeJob, H, playJob, primeWork, Ring, settleWork, SH, SIDE, SW, W, Work, type PanelId } from "./home-work";
 import { BrandIcon, Icon } from "./icon";
 import { LiveHelmet } from "./live-helmet";
@@ -576,7 +575,6 @@ export function HomeMock() {
           return at + duration;
         };
         const press = (node: HTMLElement, at: number) => {
-          tl.call(() => sound.play("press"), [], at);
           tl.to(node, { scale: 0.9, duration: 0.07, ease: "power2.in" }, at);
           tl.to(node, { scale: 1, duration: 0.14 }, at + 0.07);
           return at + 0.21;
@@ -667,7 +665,6 @@ export function HomeMock() {
         };
         // Typed into the box, a key at a time; the send button arrives with the first.
         const type = (text: string, at: number) => {
-          let shown = 0;
           loop.set(phOn, { autoAlpha: 0 }, at);
           loop.set(tcaret, { display: "" }, at);
           loop.fromTo(
@@ -682,14 +679,6 @@ export function HomeMock() {
               text,
               duration: text.length * 0.03,
               ease: "none",
-              onStart: () => {
-                shown = 0;
-              },
-              onUpdate: () => {
-                const n = typed.textContent?.length ?? 0;
-                if (n > shown) sound.play("type");
-                shown = n;
-              },
             },
             at + 0.05,
           );
@@ -701,7 +690,6 @@ export function HomeMock() {
           const tab = tabOf(job);
           const status = one(`[data-sent="${job.agent.id}"]`);
           const landed = press(send, at);
-          loop.call(() => sound.play("send"), [], at);
           loop.set(typed, { text: "" }, landed);
           loop.set(tcaret, { display: "none" }, landed);
           loop.to(send, { scale: 0, autoAlpha: 0, duration: 0.15 }, landed);
@@ -731,7 +719,6 @@ export function HomeMock() {
           loop.set(tab.querySelector("[data-spin]"), { display: "none" }, at);
           loop.set(dot, { display: "" }, at);
           loop.fromTo(dot, { scale: 0 }, { scale: 1, duration: 0.3, ease: "back.out(3)", immediateRender: false }, at);
-          loop.call(() => sound.play("blip"), [], at);
         };
         // Seen and closed.
         const close = (job: Job, at: number) => {

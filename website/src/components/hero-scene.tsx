@@ -2,7 +2,6 @@
 
 import { useRef } from "react";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { sound } from "@/lib/sound";
 
 /*
  * The hero's landscape: night over a range of mountains, an eclipse rising
@@ -530,7 +529,6 @@ export function HeroScene({ className = "" }: { className?: string }) {
         const speed = first ? 1.35 : gsap.utils.random(1.4, 1.9);
         const duration = dist / speed;
         gsap.killTweensOf(meteor);
-        sound.whoosh(duration, ltr ? -0.85 : 0.85, ltr ? 0.85 : -0.85);
         gsap
           .timeline()
           .set(meteor, { x: sx, y: sy, heading, strength: 0, tail: 0 })
@@ -540,7 +538,7 @@ export function HeroScene({ className = "" }: { className?: string }) {
           .to(meteor, { strength: 0, duration: 0.25, ease: "power1.in" }, duration - 0.25);
       };
       tl.call(() => shoot(true), [], 2.3);
-      // Only over a hero someone can see (and hear).
+      // Only over a hero someone can see.
       let stars = gsap.delayedCall(10, function fall() {
         if (running) shoot();
         stars = gsap.delayedCall(gsap.utils.random(7, 13), fall);

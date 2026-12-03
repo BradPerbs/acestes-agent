@@ -8,7 +8,7 @@ const subscribe = (fn: () => void) => {
   return () => void off();
 };
 
-/** Whether the site's sound is on. Off on the server and until the visitor turns it on. */
+/** Whether the site's background music is on. Off on the server and until the visitor turns it on. */
 export function useSoundOn() {
   return useSyncExternalStore(
     subscribe,
@@ -17,7 +17,7 @@ export function useSoundOn() {
   );
 }
 
-/** Four bars that dance while the sound is on and lie flat while it is off. */
+/** Four bars that dance while the music is on and lie flat while it is off. */
 function Bars({ on }: { on: boolean }) {
   return (
     <span aria-hidden="true" data-on={on ? "" : undefined} className="sound-bars flex h-3.5 items-end gap-[2px]">
@@ -30,12 +30,12 @@ function Bars({ on }: { on: boolean }) {
 }
 
 /**
- * Sound on and off. `icon` is the header's round button; `label` is the
+ * Music on and off. `icon` is the header's round button; `label` is the
  * mono caption the hero carries in its corner.
  */
 export function SoundToggle({ variant = "icon", className = "" }: { variant?: "icon" | "label"; className?: string }) {
   const on = useSoundOn();
-  const label = on ? "Turn sound off" : "Turn sound on";
+  const label = on ? "Turn music off" : "Turn music on";
 
   if (variant === "label") {
     return (
@@ -48,7 +48,7 @@ export function SoundToggle({ variant = "icon", className = "" }: { variant?: "i
         className={`flex items-center gap-2 transition-colors hover:text-white ${className}`}
       >
         <Bars on={on} />
-        <span>sound {on ? "on" : "off"}</span>
+        <span>music {on ? "on" : "off"}</span>
       </button>
     );
   }

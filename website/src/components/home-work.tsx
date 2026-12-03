@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { ComputerTerminal01Icon, ServerStack01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import type { CrestId, HelmetId } from "@/lib/helmet/renderer";
 import { gsap } from "@/lib/gsap";
-import { sound } from "@/lib/sound";
 import { useSpin } from "./motion-fx";
 import { Icon } from "./icon";
 import { OSIcon } from "./os-icons";
@@ -967,7 +966,6 @@ export function playJob(tl: gsap.core.Timeline, stage: HTMLElement, id: PanelId,
     { autoAlpha: 1, y: 0, scale: 1, duration: 0.55, ease: "power3.out", immediateRender: false },
     start,
   );
-  tl.call(() => sound.play("tick"), [], start);
 
   let done: number;
   if (id === "ssh-web" || id === "ssh-nginx") done = shell(tl, panel, SHELLS[id].lines, start);
@@ -1030,7 +1028,6 @@ function hands(tl: gsap.core.Timeline, panel: HTMLElement, stage: HTMLElement) {
       tl.to(pointer, { x: () => p().x, y: () => p().y, duration, ease: "power3.inOut" }, at);
     },
     click: (at: number) => {
-      tl.call(() => sound.play("press"), [], at);
       tl.to(pointer, { scale: 0.85, duration: 0.07, ease: "power2.in" }, at);
       tl.to(pointer, { scale: 1, duration: 0.14 }, at + 0.07);
     },
@@ -1126,7 +1123,6 @@ function fleet(tl: gsap.core.Timeline, panel: HTMLElement, check: Check, t: numb
       at,
     );
     tl.set(checked, { textContent: String(n + 1) }, at);
-    if (n % 3 === 0) tl.call(() => sound.play("tick"), [], at);
   });
   const end = t + 0.5 + check.order.length * 0.12;
   tl.fromTo(one("[data-clean]"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25, immediateRender: false }, end + 0.1);
