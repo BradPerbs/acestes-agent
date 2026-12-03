@@ -20,6 +20,7 @@ export const site = {
   // Where the Succession "Get in touch" button sends people.
   succession: "mailto:bradperbs@gmail.com?subject=Acestes%20Succession",
   cloudterm: "https://github.com/BradPerbs/cloudterm",
+  spaceyard: "https://spaceyard.dev/",
 } as const;
 
 export const siteUrl = (() => {

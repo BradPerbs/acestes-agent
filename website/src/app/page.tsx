@@ -18,6 +18,7 @@ import { Principles } from "@/components/sections/principles";
 import { Quote } from "@/components/sections/quote";
 import { Runtimes } from "@/components/sections/runtimes";
 import { Security } from "@/components/sections/security";
+import { Spaceyard } from "@/components/sections/spaceyard";
 import { Team } from "@/components/sections/team";
 import { Toolkit } from "@/components/sections/toolkit";
 import { Voice } from "@/components/sections/voice";
@@ -58,6 +59,8 @@ export default function Home() {
           <Voice />
           <Gap />
           <Devices />
+          <Gap />
+          <Spaceyard />
           <Gap />
           <Advanced />
           <Gap />
