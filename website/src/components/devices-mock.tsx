@@ -10,6 +10,7 @@ import {
   ArrowUp01Icon,
   ArrowUpRight01Icon,
   Attachment01Icon,
+  BotIcon,
   BrainIcon,
   BubbleChatIcon,
   Calendar03Icon,
@@ -22,7 +23,6 @@ import {
   CursorMagicSelection01Icon,
   EyeIcon,
   File01Icon,
-  FilterHorizontalIcon,
   Home01Icon,
   ImageAdd01Icon,
   InformationCircleIcon,
@@ -336,9 +336,16 @@ function Composer({ name, typing = false }: { name: string; typing?: boolean }) 
   return (
     <div className="shrink-0 px-3 pt-1.5 pb-3">
       <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
-        <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5">
+        <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5">
           <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">
             Workspace only
+          </span>
+          <span className="ml-auto flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
+            <span className="text-neutral-500">5h</span>
+            <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
+              <span className="absolute inset-y-0 left-0 w-[34%] rounded-full bg-neutral-300/80" />
+            </span>
+            <span className="min-w-[1.9em] text-gray-400">34%</span>
           </span>
         </div>
         <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
@@ -1025,7 +1032,7 @@ export function DevicesMock() {
                     </span>
                   </div>
                   <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
-                    <Icon icon={FilterHorizontalIcon} size={15} strokeWidth={1.85} />
+                    <Icon icon={BotIcon} size={15} strokeWidth={1.85} />
                   </span>
                   <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
                     <Icon icon={Search01Icon} size={15} strokeWidth={2} />
@@ -1185,24 +1192,9 @@ export function DevicesMock() {
 
           {/* ---------------- Status bar ---------------- */}
           <div
-            className="flex h-5 shrink-0 items-center justify-between gap-4 text-[10.5px] leading-none font-medium tabular-nums"
+            className="flex h-5 shrink-0 items-center justify-end gap-4 text-[10.5px] leading-none font-medium tabular-nums"
             style={{ margin: "-6px 0 -8px" }}
           >
-            <span className="-ml-1.5 flex h-5 items-center px-1.5">
-              <span className="text-neutral-400">
-                <BrandIcon name="claude" size={11} />
-              </span>
-              <span className="flex shrink-0 items-center pl-2">
-                <span className="shrink-0 pr-1.5 text-neutral-400">work</span>
-                <span className="flex items-center gap-1.5">
-                  <span className="text-neutral-500">5h</span>
-                  <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
-                    <span className="absolute inset-y-0 left-0 w-[34%] rounded-full bg-neutral-300/80" />
-                  </span>
-                  <span className="min-w-[1.9em] text-gray-300">34%</span>
-                </span>
-              </span>
-            </span>
             <span className="-mr-1.5 flex items-center gap-0.5">
               <span className="flex h-5 items-center gap-2 px-1.5 text-neutral-400">
                 <span className="flex items-center gap-1.5">

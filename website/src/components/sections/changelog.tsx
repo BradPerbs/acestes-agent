@@ -5,14 +5,14 @@ import { Icon } from "../icon";
 import { Reveal } from "../reveal";
 import { Eyebrow } from "../ui";
 
-// From 2.0 and 2.1: push to talk.
+// From 3.3 and 3.4: 3D studio abstract faces, main-card creator, and Bots mode.
 const entries = [
-  { kind: "feat", text: "Hold Ctrl+Alt in any app to talk to the agent" },
-  { kind: "feat", text: "It sees the screen under your pointer" },
-  { kind: "feat", text: "A notch with each step, and Stop" },
-  { kind: "feat", text: "Questions asked aloud, answered by voice" },
-  { kind: "feat", text: "A spoken recap, in a system or ElevenLabs voice" },
-  { kind: "feat", text: "Ctrl+Alt+Space moves to the next agent" },
+  { kind: "feat", text: "Bots mode in the sidebar: one ongoing chat per agent with arrival sound" },
+  { kind: "feat", text: "Messages-only chat view in Bots mode without inline tool noise" },
+  { kind: "feat", text: "Procedural 3D studio abstract faces with 10 shapes, 3 finishes and live reactions" },
+  { kind: "feat", text: "Minimal main-card agent creator with live 3D preview and greeting handoff" },
+  { kind: "feat", text: "Contextual Home greeting shaped by each agent's memory and recent chats" },
+  { kind: "feat", text: "Selected model plan usage moved into the chat composer bar" },
 ] as const;
 
 const released = new Date(`${site.released}T12:00:00Z`).toLocaleDateString("en-GB", {

@@ -7,6 +7,7 @@ import {
   ArrowLeft02Icon,
   ArrowRight02Icon,
   Attachment01Icon,
+  BotIcon,
   BrainIcon,
   Calendar03Icon,
   Cancel01Icon,
@@ -19,7 +20,6 @@ import {
   Database01Icon,
   Edit02Icon,
   File01Icon,
-  FilterHorizontalIcon,
   GitBranchIcon,
   Home01Icon,
   ImageAdd01Icon,
@@ -339,23 +339,20 @@ function ChatRow({ title, active, children }: { title: string; active?: boolean;
   );
 }
 
-/** One account's five-hour window in the status bar: `work 5h ▬ 61%`. */
-function Meter({ account, used, lead, live }: { account?: string; used: number; lead: string; live?: boolean }) {
+/** ModelUsage.jsx: the selected model's 5h plan meter inside the composer top bar. */
+function PlanMeter({ used }: { used: number }) {
   return (
-    <span className={`flex shrink-0 items-center ${lead}`}>
-      {account && <span className="shrink-0 pr-1.5 text-neutral-400">{account}</span>}
-      <span className="flex items-center gap-1.5">
-        <span className="text-neutral-500">5h</span>
-        <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
-          <span
-            data-meter={live ? "" : undefined}
-            className="absolute inset-y-0 left-0 rounded-full bg-neutral-300/80"
-            style={{ width: `${used}%` }}
-          />
-        </span>
-        <span className="min-w-[1.9em] text-gray-300">
-          <span data-meter-text={live ? "" : undefined}>{used}</span>%
-        </span>
+    <span className="flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
+      <span className="text-neutral-500">5h</span>
+      <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
+        <span
+          data-meter=""
+          className="absolute inset-y-0 left-0 rounded-full bg-neutral-300/80"
+          style={{ width: `${used}%` }}
+        />
+      </span>
+      <span className="min-w-[1.9em] text-gray-400">
+        <span data-meter-text="">{used}</span>%
       </span>
     </span>
   );
@@ -745,7 +742,7 @@ export function AppMock() {
                     </span>
                   </div>
                   <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
-                    <Icon icon={FilterHorizontalIcon} size={15} strokeWidth={1.85} />
+                    <Icon icon={BotIcon} size={15} strokeWidth={1.85} />
                   </span>
                   <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
                     <Icon icon={Search01Icon} size={15} strokeWidth={2} />
@@ -989,19 +986,22 @@ export function AppMock() {
                 {/* Composer: outer card with mode tag + live stats strip, compact inner box */}
                 <div className="relative z-10 shrink-0 px-3 pt-1.5 pb-3">
                   <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
-                    <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5">
+                    <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5">
                       <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">
                         Workspace only
                       </span>
-                      <div data-stats className="ml-auto flex min-w-0 items-center gap-2" style={hidden}>
-                        <span className="flex h-5 items-center gap-1 px-1 text-[11px] font-medium text-gray-400 tabular-nums">
-                          <Icon icon={DashboardSpeed01Icon} size={12} strokeWidth={1.75} className="shrink-0" />
-                          84 tok/s
-                        </span>
-                        <span className="flex h-5 items-center gap-1 px-1 text-[11px] font-medium text-gray-400 tabular-nums">
-                          <Icon icon={Database01Icon} size={12} strokeWidth={1.75} className="shrink-0" />
-                          94% cache
-                        </span>
+                      <div className="ml-auto flex min-w-0 items-center gap-2">
+                        <div data-stats className="flex min-w-0 items-center gap-2" style={hidden}>
+                          <span className="flex h-5 items-center gap-1 px-1 text-[11px] font-medium text-gray-400 tabular-nums">
+                            <Icon icon={DashboardSpeed01Icon} size={12} strokeWidth={1.75} className="shrink-0" />
+                            84 tok/s
+                          </span>
+                          <span className="flex h-5 items-center gap-1 px-1 text-[11px] font-medium text-gray-400 tabular-nums">
+                            <Icon icon={Database01Icon} size={12} strokeWidth={1.75} className="shrink-0" />
+                            94% cache
+                          </span>
+                        </div>
+                        <PlanMeter used={61} />
                       </div>
                     </div>
                     <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
@@ -1082,21 +1082,9 @@ export function AppMock() {
 
           {/* ---------------- Status bar ---------------- */}
           <div
-            className="flex h-5 shrink-0 items-center justify-between gap-4 text-[10.5px] leading-none font-medium tabular-nums"
+            className="flex h-5 shrink-0 items-center justify-end gap-4 text-[10.5px] leading-none font-medium tabular-nums"
             style={{ margin: "-6px 0 -8px" }}
           >
-            <span className="-ml-1.5 flex h-5 items-center px-1.5">
-              <span className="text-neutral-400">
-                <BrandIcon name="claude" size={11} />
-              </span>
-              <Meter account="brad" used={23} lead="pl-2" />
-              <Meter account="work" used={61} lead="pl-3" live />
-              <span className="mx-2.5 h-2.5 w-px shrink-0 bg-white/10" />
-              <span className="text-neutral-400">
-                <BrandIcon name="openai" size={11} />
-              </span>
-              <Meter used={12} lead="pl-2" />
-            </span>
             <span className="-mr-1.5 flex items-center gap-0.5">
               <span className="flex h-5 items-center gap-2 px-1.5 text-neutral-400">
                 <span className="flex items-center gap-1.5">

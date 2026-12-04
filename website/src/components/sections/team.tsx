@@ -66,7 +66,7 @@ export function Team() {
       <SectionHeader
         eyebrow="a team of them."
         title="One for incidents. One for the homelab. One that only reads."
-        sub="Each has its own name, face, colour, memory, inventory and rules, and runs on whichever model you give it."
+        sub="Each has its own name, 3D face, colour, memory, inventory and rules. Switch between Coding mode for threaded work and Bots mode for one ongoing chat per agent."
         className="border-b border-line"
       />
       <Reveal className="grid gap-px bg-line md:grid-cols-3" stagger={0.1} y={24}>

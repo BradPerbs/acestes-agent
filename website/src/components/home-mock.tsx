@@ -17,13 +17,13 @@ import {
   ArrowRight02Icon,
   ArrowUp01Icon,
   Attachment01Icon,
+  BotIcon,
   BrainIcon,
   Calendar03Icon,
   CircleArrowUp02Icon,
   Coffee02Icon,
   CpuIcon,
   File01Icon,
-  FilterHorizontalIcon,
   FlashIcon,
   Home01Icon,
   ImageAdd01Icon,
@@ -103,6 +103,8 @@ type Agent = {
   mode: Mode;
   /** Whether its runtime reads pictures, so the composer offers to attach one. */
   images: boolean;
+  /** Optional 5h subscription plan utilization shown in the composer top bar. */
+  planUsed?: number;
 };
 
 /** The three agents from the Team section, with what each is sent. */
@@ -119,6 +121,7 @@ const AGENTS: Agent[] = [
     effort: "Extra high",
     mode: "writes",
     images: true,
+    planUsed: 61,
   },
   {
     id: "palinurus",
@@ -131,6 +134,7 @@ const AGENTS: Agent[] = [
     effort: "High",
     mode: "never",
     images: true,
+    planUsed: 12,
   },
   {
     id: "achates",
@@ -461,17 +465,14 @@ function ChatRow({ title, children }: { title: string; children?: ReactNode }) {
   );
 }
 
-function Meter({ account, used, lead }: { account?: string; used: number; lead: string }) {
+function PlanMeter({ used }: { used: number }) {
   return (
-    <span className={`flex shrink-0 items-center ${lead}`}>
-      {account && <span className="shrink-0 pr-1.5 text-neutral-400">{account}</span>}
-      <span className="flex items-center gap-1.5">
-        <span className="text-neutral-500">5h</span>
-        <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
-          <span className="absolute inset-y-0 left-0 rounded-full bg-neutral-300/80" style={{ width: `${used}%` }} />
-        </span>
-        <span className="min-w-[1.9em] text-gray-300">{used}%</span>
+    <span className="flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
+      <span className="text-neutral-500">5h</span>
+      <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
+        <span className="absolute inset-y-0 left-0 rounded-full bg-neutral-300/80" style={{ width: `${used}%` }} />
       </span>
+      <span className="min-w-[1.9em] text-gray-400">{used}%</span>
     </span>
   );
 }
@@ -953,7 +954,7 @@ export function HomeMock() {
                       </span>
                     </div>
                     <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
-                      <Icon icon={FilterHorizontalIcon} size={15} strokeWidth={1.85} />
+                      <Icon icon={BotIcon} size={15} strokeWidth={1.85} />
                     </span>
                     <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
                       <Icon icon={Search01Icon} size={15} strokeWidth={2} />
@@ -1019,8 +1020,13 @@ export function HomeMock() {
                           </span>
                         ))}
 
-                        {/* OctopusBar.jsx */}
-                        <div className="ml-auto flex min-w-0 items-center gap-0.5">
+                        {/* ModelUsage + OctopusBar.jsx */}
+                        <div className="ml-auto flex min-w-0 items-center gap-1">
+                          {AGENTS.filter((a) => a.planUsed !== undefined).map((a) => (
+                            <span key={a.id} {...only(a)}>
+                              <PlanMeter used={a.planUsed!} />
+                            </span>
+                          ))}
                           {AGENTS.map((a) => (
                             <span
                               key={a.id}
@@ -1201,21 +1207,9 @@ export function HomeMock() {
 
             {/* ---------------- Status bar ---------------- */}
             <div
-              className="flex h-5 shrink-0 items-center justify-between gap-4 text-[10.5px] leading-none font-medium tabular-nums"
+              className="flex h-5 shrink-0 items-center justify-end gap-4 text-[10.5px] leading-none font-medium tabular-nums"
               style={{ margin: "-6px 0 -8px" }}
             >
-              <span className="-ml-1.5 flex h-5 items-center px-1.5">
-                <span className="text-neutral-400">
-                  <BrandIcon name="claude" size={11} />
-                </span>
-                <Meter account="brad" used={23} lead="pl-2" />
-                <Meter account="work" used={61} lead="pl-3" />
-                <span className="mx-2.5 h-2.5 w-px shrink-0 bg-white/10" />
-                <span className="text-neutral-400">
-                  <BrandIcon name="openai" size={11} />
-                </span>
-                <Meter used={12} lead="pl-2" />
-              </span>
               <span className="-mr-1.5 flex items-center gap-0.5">
                 <span className="flex h-5 items-center gap-2 px-1.5 text-neutral-400">
                   <span className="flex items-center gap-1.5">
