@@ -12,8 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // The app's helmet renderer, copied in by scripts/sync-helmets.mjs.
-    "src/lib/helmet/**",
+    // The app's 3D face renderer, copied in by scripts/sync-faces.mjs.
+    "src/lib/face/**",
   ]),
 ]);
 

@@ -31,11 +31,10 @@ root directory to `website`.
 - `src/components/reveal.tsx` fades in any `[data-r]` child on scroll, so most sections stay server components.
 - `src/lib/gsap.ts` registers ScrollTrigger, SplitText, TextPlugin and DrawSVG once. Every animation checks
   `prefers-reduced-motion` and shows its final state instead.
-- `public/brand` holds alpha masks cut from `acestes.png`, `acestesicon.png` and the splash helmet; CSS paints them
+- `public/brand` holds alpha masks cut from `acestes.png` and `acestesicon.png`; CSS paints them
   in the current text colour, so they follow the theme.
 - `src/lib/brand-paths.ts` holds runtime marks from simple-icons (CC0) plus the Grok mark from `docs/logos`.
-- The team cards draw the app's own helmets live (`src/components/live-helmet.tsx`). `npm run dev` and
-  `npm run build` first run `scripts/sync-helmets.mjs`, which copies the app's WebGL renderer and meshes from
-  `src/renderer/components/assistant/helmet/` into `src/lib/helmet/` (git-ignored), so the site always matches the
-  app. Each mesh loads only as its card nears the screen. The models' licences are in the repo's
-  `THIRD-PARTY-NOTICES.md`.
+- The team cards draw the app's own 3D abstract faces live (`src/components/live-face.tsx`). `npm run dev` and
+  `npm run build` first run `scripts/sync-faces.mjs`, which copies the app's WebGL2 SDF renderer from
+  `src/renderer/components/assistant/face/` into `src/lib/face/` (git-ignored), so the site always matches the
+  app.

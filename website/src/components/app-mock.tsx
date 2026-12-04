@@ -44,9 +44,9 @@ import {
 import type { IconSvgElement } from "@hugeicons/react";
 import { gsap, prefersReducedMotion, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
 import { useGlint, useSpin } from "./motion-fx";
-import { Helmet } from "./brand";
+import { StillFace } from "./still-face";
 import { BrandIcon, Icon } from "./icon";
-import { LiveHelmet } from "./live-helmet";
+import { LiveFace } from "./live-face";
 
 /*
  * A replica of the Acestes window on its Black theme, drawn at the app's own
@@ -318,7 +318,7 @@ function Tab({ title, active, children }: { title: string; active?: boolean; chi
       style={{ background: active ? CONTROL : RAISED }}
     >
       <span className="relative size-4 shrink-0">
-        <Helmet size={20} color={VIOLET} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+        <StillFace from={VIOLET} to="#C084FC" size={18} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
       </span>
       <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{title}</span>
       {children}
@@ -684,7 +684,7 @@ export function AppMock() {
                   className="grid size-9 shrink-0 place-items-center rounded-xl"
                   style={{ background: "rgb(20 20 20 / 0.8)" }}
                 >
-                  <Helmet size={22} color={VIOLET} />
+                  <StillFace from={VIOLET} to="#C084FC" size={22} />
                 </span>
                 <div className="mt-2 flex flex-col items-center gap-1">
                   {[Layers01Icon, ServerStack03Icon, Calendar03Icon, PlugSocketIcon].map((ic, idx) => (
@@ -805,7 +805,7 @@ export function AppMock() {
               {/* Floating top-center agent emblem and name pill */}
               <div className="pointer-events-none absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
                 <span data-pulse className="flex drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
-                  <LiveHelmet line={VIOLET} lineDark={VIOLET} size={40} />
+                  <LiveFace from={VIOLET} to="#C084FC" size={40} />
                 </span>
                 <span className="-mt-1 max-w-[14rem] truncate rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[12px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-md">
                   Acestes

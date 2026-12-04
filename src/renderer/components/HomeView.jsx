@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import ConversationsPanel from './ConversationsPanel';
 import HomeStart from './HomeStart';
 import InventoryTabs, { INVENTORY_PAGES } from './InventoryTabs';
@@ -15,6 +15,111 @@ import RunsPanel from './RunsPanel';
 import JobsPanel from './JobsPanel';
 import SettingsPanel from './settings/SettingsPanel';
 import UsagePage from './usage/UsagePage';
+import AgentEditorView from './AgentEditorView';
+import AgentMark from './assistant/AgentMark';
+
+/**
+ * Shared-element cinematic glide: carries a newly created agent's live 3D face
+ * smoothly from its greeting position right into its resting spot on Home.
+ */
+function AgentIntroGlide({ intro, onDone }) {
+    const flyerRef = useRef(null);
+
+    useLayoutEffect(() => {
+        const flyer = flyerRef.current;
+        if (!intro || !flyer) return undefined;
+
+        let cancelled = false;
+        let anim = null;
+        let homeAnim = null;
+        let rafId = 0;
+        let hiddenTarget = null;
+
+        const run = (attempt = 0) => {
+            if (cancelled) return;
+            const target = document.querySelector('#home-start [data-home-agent-mark]');
+            const homeRoot = document.getElementById('home-start');
+            if (!target || target.getBoundingClientRect().width === 0) {
+                if (attempt < 8) {
+                    rafId = requestAnimationFrame(() => run(attempt + 1));
+                } else {
+                    onDone?.();
+                }
+                return;
+            }
+
+            const to = target.getBoundingClientRect();
+            const from = intro.rect;
+
+            // Hide Home's static-mounted mark until the flying face lands directly on it
+            hiddenTarget = target;
+            target.style.opacity = '0';
+
+            // Softly rise Home's greeting text & composer into view underneath
+            if (homeRoot) {
+                homeAnim = homeRoot.animate(
+                    [
+                        { opacity: 0, transform: 'translateY(12px)' },
+                        { opacity: 1, transform: 'translateY(0)' },
+                    ],
+                    { duration: 540, delay: 90, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' },
+                );
+            }
+
+            const fromCx = from.left + from.width / 2;
+            const fromCy = from.top + from.height / 2;
+            const toCx = to.left + to.width / 2;
+            const toCy = to.top + to.height / 2;
+            const dx = toCx - fromCx;
+            const dy = toCy - fromCy;
+            const endScale = to.width / from.width;
+
+            anim = flyer.animate(
+                [
+                    { transform: 'translate3d(0, 0, 0) scale(1)' },
+                    { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${endScale})` },
+                ],
+                { duration: 640, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+            );
+
+            anim.finished.then(() => {
+                if (cancelled) return;
+                if (hiddenTarget) hiddenTarget.style.opacity = '';
+                onDone?.();
+            }, () => {
+                if (hiddenTarget) hiddenTarget.style.opacity = '';
+            });
+        };
+
+        run();
+
+        return () => {
+            cancelled = true;
+            if (rafId) cancelAnimationFrame(rafId);
+            anim?.cancel();
+            homeAnim?.cancel();
+            if (hiddenTarget) hiddenTarget.style.opacity = '';
+        };
+    }, [intro, onDone]);
+
+    if (!intro) return null;
+
+    return (
+        <div
+            ref={flyerRef}
+            aria-hidden="true"
+            className="fixed z-40 pointer-events-none flex items-center justify-center"
+            style={{
+                left: intro.rect.left,
+                top: intro.rect.top,
+                width: intro.rect.width,
+                height: intro.rect.height,
+            }}
+        >
+            <AgentMark size={Math.round(intro.rect.width)} look={intro.look} animated active />
+        </div>
+    );
+}
 
 function HomeView({
     activeNav,
@@ -87,7 +192,27 @@ function HomeView({
     onSaveKey,
     onDeleteKey,
     onGenerateKey,
+    // Agent creation / edit view rendered directly in the main card
+    agentEditor = null,
+    suggestedAgentLook = null,
+    onCloseAgentEditor,
+    onSaveAgentEditor,
+    agentIntro = null,
+    onClearAgentIntro,
 }) {
+    if (agentEditor) {
+        return (
+            <AgentEditorView
+                key={agentEditor.agent?.id || 'new'}
+                agent={agentEditor.agent}
+                suggestedLook={suggestedAgentLook}
+                isActive={isActive}
+                onClose={onCloseAgentEditor}
+                onSave={onSaveAgentEditor}
+            />
+        );
+    }
+
     // Usage takes the whole of the main area, header and all, and scrolls
     // its own body, so it skips the padded scroller the other pages share.
     if (activeNav === 'usage') {
@@ -130,17 +255,20 @@ function HomeView({
             {/* Home: where a conversation begins. The list of them is the
                 sidebar's; the page that searches them is the next one. */}
             {activeNav === 'home' && (
-                <HomeStart
-                    isActive={isActive}
-                    agentId={agentId}
-                    agentLook={agentLook}
-                    agents={agents}
-                    sessions={sessions}
-                    hosts={chatHosts || allHosts}
-                    activeSessionId={activeSessionId}
-                    onLaunch={onLaunchConversation}
-                    onOpenSettings={onOpenAssistantSettings}
-                />
+                <>
+                    <HomeStart
+                        isActive={isActive}
+                        agentId={agentId}
+                        agentLook={agentLook}
+                        agents={agents}
+                        sessions={sessions}
+                        hosts={chatHosts || allHosts}
+                        activeSessionId={activeSessionId}
+                        onLaunch={onLaunchConversation}
+                        onOpenSettings={onOpenAssistantSettings}
+                    />
+                    {agentIntro && <AgentIntroGlide intro={agentIntro} onDone={onClearAgentIntro} />}
+                </>
             )}
 
             {activeNav === 'conversations' && (

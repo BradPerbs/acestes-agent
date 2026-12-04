@@ -1,5 +1,6 @@
+import type { ShapeId } from "@/lib/face/renderer";
 import { site } from "@/lib/site";
-import { Helmet } from "../brand";
+import { StillFace } from "../still-face";
 import { BlockGrid, type Block } from "../block-grid";
 import { DownloadButton } from "../download-button";
 import { Container } from "../frame";
@@ -26,7 +27,13 @@ const blocks: Block[] = [
   { col: 9, row: 7, span: 2, angle: 270 },
 ];
 
-const crew = ["#8b7cf6", "#22c39a", "#f2a33a", "#ef6b73", "#4fb3f6"];
+const crew: { from: string; to: string; shape: ShapeId }[] = [
+  { from: "#7C3AED", to: "#C084FC", shape: "squircle" },
+  { from: "#059669", to: "#34D399", shape: "triangle" },
+  { from: "#D97706", to: "#FBBF24", shape: "halo" },
+  { from: "#E11D48", to: "#FB7185", shape: "orb" },
+  { from: "#307AF0", to: "#38D2F2", shape: "spark" },
+];
 
 export function Cta() {
   return (
@@ -39,11 +46,11 @@ export function Cta() {
               <div data-r className="flex items-center">
                 {crew.map((c, i) => (
                   <span
-                    key={c}
+                    key={c.from}
                     className="-ml-2.5 grid size-10 place-items-center rounded-full border-2 border-bg bg-panel-2 first:ml-0"
                     style={{ zIndex: crew.length - i }}
                   >
-                    <Helmet size={24} color={c} />
+                    <StillFace shape={c.shape} from={c.from} to={c.to} size={24} />
                   </span>
                 ))}
                 <span className="-ml-2.5 grid h-10 place-items-center rounded-full border-2 border-bg bg-panel-2 px-3 font-mono text-[12px] text-muted">

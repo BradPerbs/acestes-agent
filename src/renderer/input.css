@@ -281,18 +281,14 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 /* The boot splash -----------------------------------------------------------
-   The window's first face, from index.html, while the bundle loads: the
-   Corinthian at rest, rising into place, with light running along its lines.
-   Everything that moves is a transform or an opacity, which the compositor
-   runs on its own; the page's main thread is busy parsing the bundle for as
-   long as this is up, and anything that needed it would stand still. The way
-   out is lib/boot-splash.js, once the app has drawn. Only the main window
-   shows it: boot.js sets `booting`.
+   The window's first face, from index.html, while the bundle loads: the 3D
+   sky squircle face at rest, rising into place and gently floating. Everything
+   that moves is a transform or an opacity, which the compositor runs on its
+   own. The way out is lib/boot-splash.js, once the app has drawn. Only the
+   main window shows it: boot.js sets `booting`.
 
-   The helmet is cut from assets/splash-helmet.png: the live mark at rest at
-   128px, drawn by helmet/renderer.js at three times that and saved, so the
-   live one takes over from it without a line moving. Draw it again if the
-   helmet, its crest or the size here changes. */
+   `assets/splash-face.png` is rendered directly by `face/renderer.js` at rest
+   at 384px (3x of 128px) so the live WebGL2 face takes over seamlessly. */
 .boot-splash {
     display: none;
 }
@@ -368,43 +364,20 @@ input[type="color"]::-webkit-color-swatch {
     }
 }
 
-.boot-splash-helmet {
+.boot-splash-face {
     position: absolute;
     inset: 0;
-    overflow: hidden;
-    background-color: currentColor;
-    -webkit-mask: url('./assets/splash-helmet.png') center / contain no-repeat;
-    mask: url('./assets/splash-helmet.png') center / contain no-repeat;
+    background: url('./assets/splash-face.png') center / contain no-repeat;
 }
 
-/* A band of light, cut to the helmet's lines by the mask above it. */
-.boot-splash-glint {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(100deg, transparent 28%, var(--boot-glint) 50%, transparent 72%);
-    transform: translateX(-100%);
-    animation: boot-splash-glint 2.6s cubic-bezier(0.45, 0, 0.25, 1) 0.7s infinite;
-}
-
-@keyframes boot-splash-glint {
-    0% {
-        transform: translateX(-100%);
-    }
-
-    55%,
-    100% {
-        transform: translateX(100%);
-    }
-}
-
-/* The live helmet, for the way out; boot-splash.js sizes and places it. */
+/* The live 3D face, for the way out; boot-splash.js sizes and places it. */
 .boot-splash-canvas {
     position: absolute;
     display: block;
     pointer-events: none;
 }
 
-/* Only for a slow start: it fades in once the helmet has been up a while, so a
+/* Only for a slow start: it fades in once the mark has been up a while, so a
    quick one never shows it. */
 .boot-splash-track {
     position: absolute;
@@ -444,12 +417,10 @@ input[type="color"]::-webkit-color-swatch {
         animation-name: boot-splash-fade;
     }
 
-    .boot-splash-float,
-    .boot-splash-glint {
+    .boot-splash-float {
         animation: none;
     }
 
-    .boot-splash-glint,
     .boot-splash-track {
         display: none;
     }
@@ -620,14 +591,24 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 /* The agent mark -----------------------------------------------------------
-   The helmet AgentMark.jsx draws. A still mark is two layers masked by the
-   helmet's picture, the paper under the ink, so its colour is plain CSS and
-   follows the theme and the text around it; a live one is a canvas. */
+   The 3D abstract face AgentMark.jsx draws. Still colored marks use a cached
+   PNG image, monochrome chrome marks use a CSS mask tinted by currentColor,
+   and live marks draw on a canvas. */
 .agent-mark {
     position: relative;
     display: inline-block;
     flex: none;
     vertical-align: middle;
+}
+
+.agent-mark-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    user-select: none;
 }
 
 .agent-mark-layer {
@@ -643,31 +624,15 @@ input[type="color"]::-webkit-color-swatch {
     background-color: currentColor;
 }
 
-/* Bigger than the mark and centred on it, so the helmet has room to turn;
-   AgentMark.jsx sets the size and the place. */
+/* Slightly bigger than the mark and centred on it so rotating 3D forms
+   (like the halo ring) have room to turn without clipping. */
 .agent-mark-canvas {
     position: absolute;
     display: block;
     pointer-events: none;
 }
 
-/* The specks behind a large mark (AgentAura.jsx), under the helmet: the mark
-   that carries one isolates itself, so -1 is behind the helmet and not behind
-   the page. In the agent's colour as an outline would draw it, per theme. */
-.agent-aura {
-    position: absolute;
-    display: block;
-    pointer-events: none;
-    z-index: -1;
-    color: var(--agent-aura);
-}
-
-.dark .agent-aura {
-    color: var(--agent-aura-dark, var(--agent-aura));
-}
-
-/* The ink. AgentMark.jsx hands over the colour for each theme and this picks,
-   since a helmet drawn in the colour itself disappears into a dark window. */
+/* Accent ink passed to AgentMark for monochrome tinting per theme. */
 .agent-mark-ink {
     color: var(--agent-ink);
 }
@@ -680,6 +645,23 @@ input[type="color"]::-webkit-color-swatch {
    tilt is under a degree, enough to keep it from sitting flat. */
 .agent-float {
     animation: agent-float 6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Soft speech bubble entrance when a newly created agent says hello. */
+.agent-intro-bubble {
+    animation: agent-intro-bubble 420ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+}
+
+@keyframes agent-intro-bubble {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(10px) scale(0.94);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+    }
 }
 
 @keyframes agent-float {

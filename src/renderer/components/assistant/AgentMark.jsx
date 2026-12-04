@@ -1,74 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { agentAuraInk, agentInk } from '../../lib/agent-colors';
+import { agentInk, agentPalette } from '../../lib/agent-colors';
 import { agentLook } from '../../lib/agent-look';
-import { REST, drawHelmet, framing, helmetMask, whenHelmetReady } from './helmet/renderer';
-import AgentAura from './AgentAura';
+import { REST, drawFace, faceSnapshot, isFaceReady } from './face/renderer';
+import FallbackFace from './face/fallback';
 
 /**
- * An agent's mark: a helmet in ink, turned three quarters on. A Corinthian
- * unless the agent picked another.
+ * An agent's mark: a sculptural 3D colored abstract face drawn live in WebGL2
+ * (`face/renderer.js`).
  *
- * Acestes was a king in the Aeneid, so the face is a warrior's. It is drawn
- * from a real model (see `helmet/renderer.js`, and `scripts/helmets` for
- * where the models come from), live, so it can be turned. `look` is which
- * helmet it is, which crest it wears, in which of the agent colours (or one
- * of the agent's own) and whether it is filled; it takes an agent, a
- * `{ color, helmet, crest, finish }` or a bare colour id.
- *
- * Two ways of showing it:
- *
- * - Still, which is almost every mark on screen: tab icons, list rows, the
- *   switcher. The helmet is drawn once per size into a mask image and the
- *   colour is the element's own, from CSS, so it follows the theme and the
- *   text around it without being drawn again, and a row of tabs shares one
- *   picture.
- * - `animated`, where the mark is large and is the thing being looked at:
- *   it turns to look at the pointer, a beat behind it (straight at you when
- *   the pointer is over it, to either side as it moves off), and sways a
- *   little on its own, so it looks alive rather than printed. With no
- *   pointer in the window it rests three quarters on, like a still mark.
- *   Drawn every frame while it is on screen; it is cheap, a fraction of a
- *   millisecond.
- *
- * `mono` is the same helmet in the surrounding text colour, for when the
- * mark is a control rather than the subject.
- *
- * `aura` draws the agent's effect behind it (`AgentAura`), if it has one:
- * true, or `'compact'` where there is little room above the mark. Asked for
- * only where the mark is large and alone; a row of small marks each with
- * specks around it would be a row of noise.
- *
- * Where there is no WebGL2 to draw with, it falls back to one drawing of the
- * helmet in its resting pose (`helmet/still.js`), and does not turn.
+ * - Still marks (tabs, list rows, switcher, picker tiles) render once per
+ *   look and size into a cached PNG data URL, or into a CSS mask when `mono`.
+ * - Animated marks (Home, empty conversation, AgentEditorView, Inventory) follow
+ *   the pointer in 3D with eye-gaze lead, animate organic idle expressions
+ *   (blinks, winks, curious tilts, happy smiles, subtle glances), and react
+ *   playfully when hovered or clicked.
  */
 
-/** Per helmet: whether it can be drawn, once its mesh has loaded. */
-const ready = new Map();
-// The Corinthian is the one almost every mark wears, so it starts loading at once.
-whenHelmetReady().then((ok) => { ready.set('corinthian', ok); });
-
-/** Whether `helmet` can be drawn: null while it loads, then true or false. */
-function useHelmetReady(helmet) {
-    const known = ready.has(helmet) ? ready.get(helmet) : null;
-    const [state, setState] = useState({ helmet, ok: known });
-    useEffect(() => {
-        if (ready.has(helmet)) {
-            setState({ helmet, ok: ready.get(helmet) });
-            return undefined;
-        }
-        let current = true;
-        setState({ helmet, ok: null });
-        whenHelmetReady(helmet).then((ok) => {
-            ready.set(helmet, ok);
-            if (current) setState({ helmet, ok });
-        });
-        return () => { current = false; };
-    }, [helmet]);
-    // the state is a render behind when the helmet changes; what is known now wins
-    return state.helmet === helmet ? state.ok : known;
-}
-
-/** The device pixel ratio, kept up to date when the window moves to another screen. */
 function usePixelRatio() {
     const [ratio, setRatio] = useState(() => window.devicePixelRatio || 1);
     useEffect(() => {
@@ -90,7 +37,7 @@ function usePixelRatio() {
 
 const stillMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/* ---- The pointer, shared by every mark that follows it -------------------- */
+/* ---- Shared pointer tracker ----------------------------------------------- */
 
 const pointer = { x: 0, y: 0, inside: false };
 let following = 0;
@@ -115,17 +62,11 @@ function followPointer() {
     };
 }
 
-/* ---- The theme, which the live marks have to hear about ------------------- */
+/* ---- Theme observer for monochrome live marks ----------------------------- */
 
 const themeListeners = new Set();
 let themeObserver = null;
 
-/**
- * Called when the theme changes: the class on the root that turns dark mode
- * on, or the custom palette written into its style. A still mark's colour
- * comes from CSS and needs none of this; a live one paints its colour into a
- * canvas and has to be told.
- */
 function onThemeChange(listener) {
     themeListeners.add(listener);
     if (!themeObserver) {
@@ -135,60 +76,84 @@ function onThemeChange(listener) {
     return () => themeListeners.delete(listener);
 }
 
-/* ---- How a live mark moves -------------------------------------------------- */
+/* ---- Motion & dynamic expression parameters ------------------------------- */
 
-/**
- * How it looks at the pointer: the face turned up to `yaw` degrees either
- * side, and tilted `pitch` either way about `level`, reaching most of that
- * once the pointer is `reachX` or `reachY` pixels off.
- */
-const LOOK = { yaw: 60, pitch: 12, level: 8, reachX: 420, reachY: 320 };
-/** The drift it has of its own, in degrees. */
-const SWAY = { yaw: 2.5, pitch: 1.2 };
-/** How long it takes to catch up with where it is looking, in seconds. */
-const LAG = 0.25;
-/**
- * Frames a second: enough to follow the pointer smoothly, and fewer for the
- * slow drift alone. Without it a mark redraws at the display's own rate, 120
- * or 144 times a second on some, for as long as it is on screen.
- */
-const FPS = { looking: 60, drifting: 30 };
-/** Every angle a live mark can reach, sampled, which its frame is sized to hold. */
-const RANGE = (() => {
-    const angles = [[REST.yaw, REST.pitch]];
-    const yaw = LOOK.yaw + SWAY.yaw;
-    const low = LOOK.level - LOOK.pitch - SWAY.pitch;
-    const high = LOOK.level + LOOK.pitch + SWAY.pitch;
-    for (let y = -yaw; y <= yaw + 0.01; y += yaw / 5) {
-        for (let p = low; p <= high + 0.01; p += (high - low) / 3) {
-            angles.push([Math.round(y * 10) / 10, Math.round(p * 10) / 10]);
-        }
-    }
-    return angles;
-})();
+const LOOK = { yaw: 28, pitch: 15, level: 3, reachX: 380, reachY: 300 };
+const SWAY = { yaw: 2.6, pitch: 1.3 };
+const LAG = 0.20;
+const FPS = { active: 60, drifting: 30 };
+const GROW = 1.12;
 
-function LiveMark({ size, helmet, crest, paper, ratio, tint, active = true, wrapperProps, children }) {
+const CLICK_REACTIONS = ['winkR', 'happy', 'curious', 'twirl', 'winkL'];
+const IDLE_MOODS = ['winkR', 'winkL', 'curiousL', 'curiousR', 'happy', 'glance'];
+
+function smoothWindow(t, total, edge = 0.2) {
+    const u = Math.max(0, Math.min(1, t / total));
+    const fadeIn = Math.min(1, u / edge);
+    const fadeOut = Math.min(1, (1 - u) / edge);
+    const s = Math.min(fadeIn, fadeOut);
+    return s * s * (3 - 2 * s);
+}
+
+function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = true, greet = false, wrapperProps }) {
     const wrapper = useRef(null);
     const canvas = useRef(null);
-    // A canvas bigger than the mark, so the helmet can turn without running
-    // off it, placed so that at rest it sits exactly where a still one would.
-    const place = useMemo(() => framing(helmet, crest, RANGE), [helmet, crest]);
-    const canvasSize = size * place.grow;
-    const pixels = Math.max(1, Math.round(canvasSize * ratio));
+    const reactionRef = useRef(null);
+    const hoveredRef = useRef(false);
+    const clickIndexRef = useRef(0);
+    const canvasSize = size * GROW;
+    const pixels = Math.max(12, Math.round(canvasSize * ratio));
+
+    // Trigger bespoke joyful greeting animation when a new agent is born
+    useEffect(() => {
+        if (!greet || !active) return;
+        reactionRef.current = {
+            kind: 'greet',
+            start: performance.now(),
+            duration: 1500,
+            bounce: 1,
+        };
+    }, [greet, active]);
+
+    const triggerClickReaction = () => {
+        if (!active) return;
+        const kind = CLICK_REACTIONS[clickIndexRef.current % CLICK_REACTIONS.length];
+        clickIndexRef.current += 1;
+        reactionRef.current = {
+            kind,
+            start: performance.now(),
+            duration: kind === 'twirl' ? 920 : kind === 'curious' ? 1350 : 1050,
+            bounce: 1,
+        };
+    };
 
     useEffect(() => {
         const node = canvas.current;
         if (!node) return undefined;
         let colour = getComputedStyle(wrapper.current).color;
-        let yaw = REST.yaw, pitch = REST.pitch;
+        let yaw = REST.yaw;
+        let pitch = REST.pitch;
+        let roll = 0;
+        let gazeX = 0.012;
+        let gazeY = 0;
+        let happy = 0;
+        let curiosity = 0;
+        let smile = 0;
+        let squish = 0;
         let last = performance.now();
         let moving = false;
         let frame = 0;
         let onScreen = true;
-        // A frame can still come once the mark is gone: React lets go of the
-        // element before it runs this effect's cleanup, and an observer's
-        // report can arrive after it is disconnected. That frame does nothing.
         let alive = true;
+
+        // Autonomous blink & organic idle mood timers
+        let nextBlink = last + 2200 + Math.random() * 2600;
+        let blinkStart = -1;
+        const BLINK_MS = 180;
+
+        let nextMood = last + 4800 + Math.random() * 4500;
+        let idleMood = null;
+        let glanceDir = { yaw: 0, pitch: 0, gx: 0, gy: 0 };
 
         const canRun = () => alive && active && onScreen && !document.hidden;
 
@@ -205,42 +170,212 @@ function LiveMark({ size, helmet, crest, paper, ratio, tint, active = true, wrap
             frame = requestAnimationFrame(tick);
         };
 
+        const paint = (blinkL, blinkR, spinYaw = 0) => {
+            drawFace(node, {
+                shape,
+                finish,
+                yaw: yaw + spinYaw,
+                pitch,
+                roll,
+                gazeX,
+                gazeY,
+                blinkL,
+                blinkR,
+                happy,
+                curiosity,
+                smile,
+                squish,
+                ...palette,
+                mono,
+                line: colour,
+                size,
+            });
+        };
+
         const tick = (now) => {
             frame = 0;
             if (!canRun() || !wrapper.current) return;
             frame = requestAnimationFrame(tick);
-            // Still turning to (or back from) the pointer counts as looking.
-            const fps = pointer.inside || moving ? FPS.looking : FPS.drifting;
+
+            // Check click reaction lifecycle
+            let react = reactionRef.current;
+            if (react && now - react.start >= react.duration) {
+                reactionRef.current = null;
+                react = null;
+            }
+
+            // Trigger autonomous idle mood when not reacting to a click
+            if (!react && !idleMood && now >= nextMood) {
+                const kind = IDLE_MOODS[Math.floor(Math.random() * IDLE_MOODS.length)];
+                idleMood = {
+                    kind,
+                    start: now,
+                    duration: kind.startsWith('wink') ? 760 : kind === 'happy' ? 1250 : 1750,
+                };
+                if (kind === 'glance') {
+                    const side = Math.random() < 0.5 ? -1 : 1;
+                    glanceDir = {
+                        yaw: side * (16 + Math.random() * 10),
+                        pitch: (Math.random() - 0.4) * 10,
+                        gx: side * 0.045,
+                        gy: (Math.random() - 0.5) * 0.025,
+                    };
+                }
+            }
+            if (idleMood && (react || now - idleMood.start >= idleMood.duration)) {
+                idleMood = null;
+                nextMood = now + 5200 + Math.random() * 5200;
+            }
+
+            // Natural blinking
+            let blinkBase = 0;
+            if (!react && (!idleMood || idleMood.kind === 'glance')) {
+                if (blinkStart < 0 && now >= nextBlink) blinkStart = now;
+                if (blinkStart >= 0) {
+                    const elapsed = now - blinkStart;
+                    if (elapsed >= BLINK_MS) {
+                        blinkStart = -1;
+                        const quick = Math.random() < 0.18;
+                        nextBlink = now + (quick ? 220 : 2800 + Math.random() * 3200);
+                    } else {
+                        blinkBase = Math.sin((elapsed / BLINK_MS) * Math.PI);
+                    }
+                }
+            }
+
+            const lively = pointer.inside || moving || hoveredRef.current || Boolean(react) || Boolean(idleMood) || blinkBase > 0.01;
+            const fps = lively ? FPS.active : FPS.drifting;
             if (now - last < 1000 / fps - 2) return;
             const dt = Math.min(0.1, (now - last) / 1000);
             last = now;
-            let targetYaw = REST.yaw, targetPitch = REST.pitch;
+
+            let targetYaw = REST.yaw;
+            let targetPitch = REST.pitch;
+            let targetRoll = 0;
+            let targetGazeX = 0.012;
+            let targetGazeY = 0;
+            let targetHappy = hoveredRef.current ? 0.25 : 0;
+            let targetCuriosity = 0;
+            let targetSmile = hoveredRef.current ? 0.35 : 0;
+            let targetSquish = 0;
+            let blinkL = blinkBase;
+            let blinkR = blinkBase;
+            let spinYaw = 0;
+
             if (pointer.inside) {
                 const box = wrapper.current.getBoundingClientRect();
-                targetYaw = LOOK.yaw * Math.tanh((pointer.x - (box.left + box.width / 2)) / LOOK.reachX);
-                targetPitch = LOOK.level + LOOK.pitch * Math.tanh((pointer.y - (box.top + box.height / 2)) / LOOK.reachY);
+                const nx = Math.tanh((pointer.x - (box.left + box.width / 2)) / LOOK.reachX);
+                const ny = Math.tanh((pointer.y - (box.top + box.height / 2)) / LOOK.reachY);
+                targetYaw = LOOK.yaw * nx;
+                targetPitch = LOOK.level + LOOK.pitch * ny;
+                targetGazeX = nx * 0.05;
+                targetGazeY = -ny * 0.032;
             }
+
+            // Apply organic idle expression
+            if (idleMood) {
+                const elapsed = now - idleMood.start;
+                const w = smoothWindow(elapsed, idleMood.duration, 0.24);
+                if (idleMood.kind === 'winkR') {
+                    blinkR = Math.max(blinkR, w);
+                    targetRoll += 6.5 * w;
+                    targetSmile = Math.max(targetSmile, 0.65 * w);
+                } else if (idleMood.kind === 'winkL') {
+                    blinkL = Math.max(blinkL, w);
+                    targetRoll -= 6.5 * w;
+                    targetSmile = Math.max(targetSmile, 0.65 * w);
+                } else if (idleMood.kind === 'curiousL') {
+                    targetCuriosity = 0.85 * w;
+                    targetRoll += 7.5 * w;
+                } else if (idleMood.kind === 'curiousR') {
+                    targetCuriosity = -0.85 * w;
+                    targetRoll -= 7.5 * w;
+                } else if (idleMood.kind === 'happy') {
+                    targetHappy = Math.max(targetHappy, 0.92 * w);
+                    targetSmile = Math.max(targetSmile, 0.72 * w);
+                    targetPitch -= 3 * w;
+                } else if (idleMood.kind === 'glance' && !pointer.inside) {
+                    targetYaw = REST.yaw + glanceDir.yaw * w;
+                    targetPitch = REST.pitch + glanceDir.pitch * w;
+                    targetGazeX = glanceDir.gx * w;
+                    targetGazeY = glanceDir.gy * w;
+                }
+            }
+
+            // Apply interactive click reaction (with damped spring bounce)
+            if (react) {
+                const elapsed = now - react.start;
+                const u = Math.min(1, elapsed / react.duration);
+                const w = smoothWindow(elapsed, react.duration, 0.16);
+                // Crisp tactile spring squish on impact
+                const sT = elapsed / 1000;
+                targetSquish = Math.exp(-sT * 9.5) * Math.sin(sT * 26.0) * 0.11;
+
+                if (react.kind === 'greet') {
+                    // Two-beat welcome: playful wink & tilt, then warm joyful happy arcs
+                    const winkPhase = smoothWindow(elapsed, 720, 0.25);
+                    const happyPhase = elapsed > 460 ? smoothWindow(elapsed - 460, react.duration - 460, 0.28) : 0;
+                    blinkR = Math.max(blinkR, winkPhase);
+                    targetHappy = Math.max(targetHappy, happyPhase * 0.96);
+                    targetSmile = Math.max(targetSmile, Math.max(winkPhase, happyPhase) * 0.92);
+                    targetRoll = 7.5 * winkPhase - 2.5 * happyPhase;
+                    targetPitch -= 4 * happyPhase;
+                } else if (react.kind === 'winkR') {
+                    blinkR = Math.max(blinkR, w);
+                    targetRoll = 9 * w;
+                    targetSmile = Math.max(targetSmile, 0.88 * w);
+                } else if (react.kind === 'winkL') {
+                    blinkL = Math.max(blinkL, w);
+                    targetRoll = -9 * w;
+                    targetSmile = Math.max(targetSmile, 0.88 * w);
+                } else if (react.kind === 'happy') {
+                    targetHappy = Math.max(targetHappy, 1.0 * w);
+                    targetSmile = Math.max(targetSmile, 0.92 * w);
+                    targetPitch -= 5 * w;
+                } else if (react.kind === 'curious') {
+                    targetCuriosity = 0.95 * w;
+                    targetRoll = -10 * w;
+                    targetYaw += 10 * w;
+                } else if (react.kind === 'twirl') {
+                    const ease = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+                    spinYaw = ease * 360;
+                    targetHappy = Math.max(targetHappy, 0.85 * w);
+                    targetSmile = Math.max(targetSmile, 0.8 * w);
+                }
+            }
+
             const t = now / 1000;
-            targetYaw += SWAY.yaw * Math.sin(t * 0.8);
-            targetPitch += SWAY.pitch * Math.sin(t * 0.63 + 1.3);
+            targetYaw += SWAY.yaw * Math.sin(t * 0.85);
+            targetPitch += SWAY.pitch * Math.sin(t * 0.65 + 1.2);
+
             const k = 1 - Math.exp(-dt / LAG);
+            const kFast = 1 - Math.exp(-dt / 0.08);
             yaw += (targetYaw - yaw) * k;
             pitch += (targetPitch - pitch) * k;
-            moving = Math.abs(targetYaw - yaw) > 1 || Math.abs(targetPitch - pitch) > 1;
-            drawHelmet(node, { helmet, crest, size, canvasSize, yaw, pitch, range: RANGE, line: colour, paper });
+            roll += (targetRoll - roll) * k;
+            gazeX += (targetGazeX - gazeX) * Math.min(1, k * 1.35);
+            gazeY += (targetGazeY - gazeY) * Math.min(1, k * 1.35);
+            happy += (targetHappy - happy) * kFast;
+            curiosity += (targetCuriosity - curiosity) * kFast;
+            smile += (targetSmile - smile) * kFast;
+            squish += (targetSquish - squish) * Math.min(1, kFast * 1.5);
+
+            moving = Math.abs(targetYaw - yaw) > 0.4
+                || Math.abs(targetPitch - pitch) > 0.4
+                || Math.abs(targetRoll - roll) > 0.3
+                || Math.abs(targetHappy - happy) > 0.02
+                || Math.abs(squish) > 0.003;
+
+            paint(blinkL, blinkR, spinYaw);
         };
 
-        // Paint the resting frame once so a background tab is already drawn the
-        // instant it comes to the front, without keeping a loop running behind it.
-        drawHelmet(node, { helmet, crest, size, canvasSize, yaw, pitch, range: RANGE, line: colour, paper });
+        paint(0, 0, 0);
 
         const onDocumentVisibility = () => {
             if (canRun()) start();
             else stop();
         };
 
-        // Only while it can be seen: a mark in a tab that is not showing or a
-        // window hidden to the tray has no reason to spend a frame.
         const visibility = new IntersectionObserver(([entry]) => {
             onScreen = entry.isIntersecting;
             if (canRun()) start();
@@ -248,28 +383,35 @@ function LiveMark({ size, helmet, crest, paper, ratio, tint, active = true, wrap
         });
         visibility.observe(node);
         const stopFollowing = active ? followPointer() : null;
-        const stopTheme = onThemeChange(() => {
+        const stopTheme = mono ? onThemeChange(() => {
             if (!wrapper.current) return;
             colour = getComputedStyle(wrapper.current).color;
-            if (!active) drawHelmet(node, { helmet, crest, size, canvasSize, yaw, pitch, range: RANGE, line: colour, paper });
-        });
+            if (!active) paint(0, 0, 0);
+        }) : null;
         document.addEventListener('visibilitychange', onDocumentVisibility);
         start();
+
         return () => {
             alive = false;
             stop();
             visibility.disconnect();
             stopFollowing?.();
-            stopTheme();
+            stopTheme?.();
             document.removeEventListener('visibilitychange', onDocumentVisibility);
         };
-        // `tint` is here for the colour: it is read from the element's style,
-        // which changes when the agent's colour does as well as the theme.
-    }, [helmet, crest, size, canvasSize, paper, pixels, tint, active]);
+    }, [shape, finish, palette.from, palette.to, palette.deep, palette.eye, mono, size, canvasSize, pixels, tint, active]);
+
+    const interactiveProps = active
+        ? {
+            onClick: triggerClickReaction,
+            onPointerEnter: () => { hoveredRef.current = true; },
+            onPointerLeave: () => { hoveredRef.current = false; },
+            style: { ...wrapperProps.style, cursor: 'pointer' },
+        }
+        : {};
 
     return (
-        <span ref={wrapper} {...wrapperProps}>
-            {children}
+        <span ref={wrapper} {...wrapperProps} {...interactiveProps}>
             <canvas
                 ref={canvas}
                 width={pixels}
@@ -278,66 +420,55 @@ function LiveMark({ size, helmet, crest, paper, ratio, tint, active = true, wrap
                 style={{
                     width: canvasSize,
                     height: canvasSize,
-                    left: (size - canvasSize) / 2 + place.dx * size,
-                    top: (size - canvasSize) / 2 + place.dy * size,
+                    left: (size - canvasSize) / 2,
+                    top: (size - canvasSize) / 2,
                 }}
             />
         </span>
     );
 }
 
-function StillMark({ size, helmet, crest, paper, pixels, wrapperProps, children }) {
-    const [ink, ground] = useMemo(() => [
-        helmetMask({ helmet, crest, size, pixels, layer: 'ink' }),
-        paper ? helmetMask({ helmet, crest, size, pixels, layer: 'paper' }) : null,
-    ], [helmet, crest, size, pixels, paper]);
-    const layer = (url) => ({ WebkitMaskImage: `url(${url})`, maskImage: `url(${url})` });
+function StillMark({ size, shape, finish, palette, mono, pixels, wrapperProps }) {
+    const url = useMemo(() => faceSnapshot({
+        shape,
+        finish,
+        ...palette,
+        mono,
+        size,
+        pixels,
+    }), [shape, finish, palette.from, palette.to, palette.deep, palette.eye, mono, size, pixels]);
+
+    if (mono) {
+        const mask = url ? { WebkitMaskImage: `url(${url})`, maskImage: `url(${url})` } : undefined;
+        return (
+            <span {...wrapperProps}>
+                {url && <span className="agent-mark-layer agent-mark-lines" style={mask} />}
+            </span>
+        );
+    }
 
     return (
         <span {...wrapperProps}>
-            {children}
-            {ground && <span className="agent-mark-layer" style={{ ...layer(ground), backgroundColor: paper }} />}
-            {ink && <span className="agent-mark-layer agent-mark-lines" style={layer(ink)} />}
-        </span>
-    );
-}
-
-/** The one drawing, for where the helmet cannot be drawn live. */
-function DrawnMark({ helmet, crest, paper, wrapperProps, children }) {
-    const [drawing, setDrawing] = useState(null);
-    useEffect(() => {
-        let current = true;
-        import('./helmet/still').then(({ default: still }) => {
-            const drawings = still[helmet] || still.corinthian;
-            if (current) setDrawing(drawings[crest] || drawings.none || drawings.plume);
-        });
-        return () => { current = false; };
-    }, [helmet, crest]);
-
-    return (
-        <span {...wrapperProps}>
-            {children}
-            {drawing && (
-                <svg viewBox="0 0 240 240" width="100%" height="100%" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-                    {paper && <path d={drawing.outline} fill={paper} stroke="none" />}
-                    <path d={drawing.inside} fill="currentColor" stroke="none" />
-                    {drawing.lines.map((d, index) => <path key={index} d={d} strokeWidth="0.8" vectorEffect="non-scaling-stroke" />)}
-                    <path d={drawing.outline} strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
-                </svg>
+            {url && (
+                <img
+                    src={url}
+                    alt=""
+                    draggable={false}
+                    className="agent-mark-img"
+                />
             )}
         </span>
     );
 }
 
-export default function AgentMark({ size = 18, animated = false, active = true, mono = false, aura = false, look = null, className = '' }) {
-    const { color, helmet, crest, finish, aura: effect } = agentLook(look);
-    const ink = agentInk(color, finish);
-    const paper = mono ? null : ink.paper;
-    const canDraw = useHelmetReady(helmet);
+export default function AgentMark({ size = 18, animated = false, active = true, mono = false, greet = false, look = null, className = '' }) {
+    const { color, shape, finish } = agentLook(look);
+    const palette = useMemo(() => agentPalette(color), [color]);
+    const ink = agentInk(color);
+    const canDraw = isFaceReady();
     const ratio = usePixelRatio();
-    const pixels = Math.max(1, Math.round(size * ratio));
+    const pixels = Math.max(12, Math.round(size * ratio));
     const live = animated && !stillMotion();
-    const specks = aura && !mono && effect !== 'none' ? agentAuraInk(color) : null;
 
     const wrapperProps = {
         'aria-hidden': 'true',
@@ -346,19 +477,43 @@ export default function AgentMark({ size = 18, animated = false, active = true, 
             width: size,
             height: size,
             ...(mono ? null : { '--agent-ink': ink.line, '--agent-ink-dark': ink.lineDark }),
-            // Its own stacking context, so the specks at -1 sit behind the
-            // helmet but in front of whatever the mark is on.
-            ...(specks ? { '--agent-aura': specks.line, '--agent-aura-dark': specks.lineDark, isolation: 'isolate' } : null),
         },
     };
 
-    const behind = specks ? (
-        <AgentAura kind={effect} size={size} compact={aura === 'compact'} active={active} tint={`${specks.line}/${specks.lineDark}`} />
-    ) : null;
+    if (!canDraw) {
+        return (
+            <span {...wrapperProps}>
+                <FallbackFace shape={shape} finish={finish} {...palette} mono={mono} />
+            </span>
+        );
+    }
 
-    // While the model loads, an empty box of the right size, so nothing moves when it arrives.
-    if (canDraw === null) return <span {...wrapperProps}>{behind}</span>;
-    if (canDraw === false) return <DrawnMark helmet={helmet} crest={crest} paper={paper} wrapperProps={wrapperProps}>{behind}</DrawnMark>;
-    if (live) return <LiveMark size={size} helmet={helmet} crest={crest} paper={paper} ratio={ratio} tint={mono ? 'mono' : `${ink.line}/${ink.lineDark}`} active={active} wrapperProps={wrapperProps}>{behind}</LiveMark>;
-    return <StillMark size={size} helmet={helmet} crest={crest} paper={paper} pixels={pixels} wrapperProps={wrapperProps}>{behind}</StillMark>;
+    if (live) {
+        return (
+            <LiveMark
+                size={size}
+                shape={shape}
+                finish={finish}
+                palette={palette}
+                mono={mono}
+                ratio={ratio}
+                tint={mono ? 'mono' : `${palette.from}/${palette.to}`}
+                active={active}
+                greet={greet}
+                wrapperProps={wrapperProps}
+            />
+        );
+    }
+
+    return (
+        <StillMark
+            size={size}
+            shape={shape}
+            finish={finish}
+            palette={palette}
+            mono={mono}
+            pixels={pixels}
+            wrapperProps={wrapperProps}
+        />
+    );
 }

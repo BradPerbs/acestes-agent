@@ -40,5 +40,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# helmet renderer and meshes, copied from the app by scripts/sync-helmets.mjs
-/src/lib/helmet/
+# 3D abstract face renderer, copied from the app by scripts/sync-faces.mjs
+/src/lib/face/

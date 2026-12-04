@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react";
 import { ComputerTerminal01Icon, ServerStack01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
-import type { CrestId, HelmetId } from "@/lib/helmet/renderer";
+import type { ShapeId } from "@/lib/face/renderer";
 import { gsap } from "@/lib/gsap";
 import { useSpin } from "./motion-fx";
 import { Icon } from "./icon";
 import { OSIcon } from "./os-icons";
-import { StillHelmet } from "./still-helmet";
+import { StillFace } from "./still-face";
 
 /*
  * The work Home sends out, drawn beside the window: as each prompt goes, a
@@ -28,7 +28,7 @@ export const SH = H + FOOT;
 
 export type PanelId = "ssh-web" | "ssh-nginx" | "rdp-desk" | "rdp-dc" | "fleet-audit" | "fleet-tls";
 
-export type Who = { id: string; name: string; helmet: HelmetId; crest: CrestId; ink: string };
+export type Who = { id: string; name: string; shape: ShapeId; from: string; to: string };
 
 const VIOLET = "#7c3aed";
 const PANEL = "#0b0b0c";
@@ -89,7 +89,7 @@ function Panel({
         <span className="font-medium text-gray-100">{place}</span>
         <span className="truncate text-neutral-500">{detail}</span>
         <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 text-neutral-400">
-          <StillHelmet helmet={who.helmet} crest={who.crest} color={who.ink} size={14} />
+          <StillFace shape={who.shape} from={who.from} to={who.to} size={14} />
           <span>{who.name}</span>
           <span className="ml-1 grid size-3.5 place-items-center">
             <span data-sat-busy className="col-start-1 row-start-1 grid place-items-center text-neutral-400">

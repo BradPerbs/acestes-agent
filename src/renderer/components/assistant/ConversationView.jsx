@@ -430,7 +430,7 @@ function ConversationView({
     const agentName = shownAgentLook?.name || t('agents.agent');
     // A pane in a split stays on screen even when unfocused; background tabs
     // sit behind `visibility: hidden` and should not hold backdrop-filter GPU
-    // surfaces or spin WebGL helmet loops.
+    // surfaces or spin WebGL 3D face loops.
     const visible = active || inSplit;
 
     const menuItems = useMemo(() => {
@@ -570,7 +570,7 @@ function ConversationView({
                                 animated
                                 active={visible}
                                 look={shownAgentLook}
-                                className={`drop-shadow-[0_4px_12px_rgba(0,0,0,0.16)] dark:drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] ${status?.busy && visible ? 'animate-pulse' : ''}`}
+                                className={`pointer-events-auto drop-shadow-[0_4px_12px_rgba(0,0,0,0.16)] dark:drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] ${status?.busy && visible ? 'animate-pulse' : ''}`}
                             />
                             <span
                                 className={`-mt-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium leading-4 tracking-[-0.01em]

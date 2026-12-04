@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { gsap, prefersReducedMotion, SplitText, useGSAP } from "@/lib/gsap";
-import { Helmet } from "../brand";
+import { StillFace } from "../still-face";
 import { Callout, Section } from "../frame";
 import { Eyebrow } from "../ui";
 
@@ -57,7 +57,7 @@ export function Quote() {
             </blockquote>
             <figcaption className="mt-10 flex items-center gap-4">
               <span className="grid size-12 place-items-center rounded-full border border-line bg-panel">
-                <Helmet size={30} className="text-accent" />
+                <StillFace shape="squircle" from="#7C3AED" to="#C084FC" size={30} />
               </span>
               <span className="flex flex-col">
                 <span className="text-[15px] font-medium">Acestes, king of Sicily</span>

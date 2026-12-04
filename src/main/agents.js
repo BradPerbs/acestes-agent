@@ -80,36 +80,48 @@ function colorOf(value) {
 }
 
 /**
- * How the helmet is drawn: in lines only, over whatever is behind it, or
- * filled with its colour. White and black are filled whatever this says.
+ * The 3D material finish of the agent's face (`satin`, `gloss`, `glass`).
  */
-const FINISHES = ['outline', 'solid'];
-
-/**
- * What moves behind the mark where it is large: nothing unless asked for.
- * Drawn by the renderer (`components/assistant/AgentAura.jsx`), whose list
- * this has to agree with.
- */
-const AURAS = ['none', 'embers', 'stars', 'orbit', 'drift'];
+const FINISHES = ['satin', 'gloss', 'glass'];
 
 /** The line under an agent's name, as long as fits there. */
 const MAX_DESCRIPTION = 60;
 
 /**
- * What the helmet on the mark wears on top, by id, the same way: the helmet
- * is drawn in the renderer (`components/assistant/helmet`), and this list
- * only has to agree with it. An agent saved before there was a choice wears
- * the first, the plume.
+ * Which 3D abstract shape the mark is, by id. Must agree with
+ * `src/renderer/lib/agent-look.js` and `components/assistant/face/renderer.js`.
  */
-const CRESTS = ['plume', 'transverse', 'horns', 'crown', 'feathers', 'none'];
+const SHAPES = ['squircle', 'orb', 'triangle', 'pebble', 'arch', 'hex', 'diamond', 'clover', 'spark', 'halo'];
 
-/**
- * Which helmet the mark is, by id, the same way again. An agent saved before
- * there was a choice wears the first, the Corinthian. Which crests a helmet
- * can wear is the renderer's to say (`lib/agent-look.js`): one it cannot
- * wear gives way to one it can, whatever is stored.
- */
-const HELMETS = ['corinthian', 'trojan', 'attic', 'galea', 'viking', 'greathelm', 'barbute', 'morion', 'kabuto'];
+/** Legacy helmet/finish mapping for agents saved before 3D abstract shapes. */
+const LEGACY_SHAPES = {
+    corinthian: 'squircle',
+    trojan: 'orb',
+    attic: 'pebble',
+    galea: 'arch',
+    viking: 'hex',
+    greathelm: 'diamond',
+    barbute: 'clover',
+    morion: 'spark',
+    kabuto: 'halo',
+};
+
+const LEGACY_FINISHES = {
+    outline: 'satin',
+    solid: 'gloss',
+};
+
+function shapeOf(shape, legacyHelmet) {
+    if (SHAPES.includes(shape)) return shape;
+    if (LEGACY_SHAPES[legacyHelmet]) return LEGACY_SHAPES[legacyHelmet];
+    return SHAPES[0];
+}
+
+function finishOf(finish) {
+    if (FINISHES.includes(finish)) return finish;
+    if (LEGACY_FINISHES[finish]) return LEGACY_FINISHES[finish];
+    return FINISHES[0];
+}
 
 const filePath = () => path.join(app.getPath('userData'), 'agents.json');
 
@@ -283,10 +295,8 @@ function normalizeAgent(raw) {
         name: clean(raw.name) || DEFAULT_NAME,
         description: clean(raw.description, MAX_DESCRIPTION),
         color: colorOf(raw.color) || COLORS[0],
-        helmet: HELMETS.includes(raw.helmet) ? raw.helmet : HELMETS[0],
-        crest: CRESTS.includes(raw.crest) ? raw.crest : CRESTS[0],
-        finish: FINISHES.includes(raw.finish) ? raw.finish : FINISHES[0],
-        aura: AURAS.includes(raw.aura) ? raw.aura : AURAS[0],
+        shape: shapeOf(raw.shape, raw.helmet),
+        finish: finishOf(raw.finish),
         createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
         // The assistant settings this agent overrides. Validated by the
         // settings module on the way in and again on the way out; this only
@@ -303,16 +313,14 @@ function normalizeAgent(raw) {
     };
 }
 
-function fresh({ name = DEFAULT_NAME, description = '', color, crest, helmet, finish, aura } = {}) {
+function fresh({ name = DEFAULT_NAME, description = '', color, shape, finish } = {}) {
     return {
         id: nextId('agent'),
         name,
         description: clean(description, MAX_DESCRIPTION),
         color: colorOf(color) || COLORS[0],
-        helmet: HELMETS.includes(helmet) ? helmet : HELMETS[0],
-        crest: CRESTS.includes(crest) ? crest : CRESTS[0],
+        shape: SHAPES.includes(shape) ? shape : SHAPES[0],
         finish: FINISHES.includes(finish) ? finish : FINISHES[0],
-        aura: AURAS.includes(aura) ? aura : AURAS[0],
         createdAt: Date.now(),
         settings: {},
         mcpServers: [],
@@ -370,10 +378,8 @@ function publicAgent(agent) {
         name: agent.name,
         description: agent.description || '',
         color: agent.color,
-        helmet: agent.helmet,
-        crest: agent.crest,
+        shape: agent.shape,
         finish: agent.finish,
-        aura: agent.aura,
         createdAt: agent.createdAt,
         mcpServers: agent.mcpServers.map(server => ({ ...server, env: { ...server.env }, headers: { ...(server.headers || {}) } })),
         sandbox: sandboxModule.normalize(agent.sandbox),
@@ -439,7 +445,7 @@ function select(id) {
  * A new one is selected on creation: making an agent and then having to pick
  * it is two steps for one intention.
  */
-function save({ id, name, description, color, helmet, crest, finish, aura, mcpServers, sandbox: envelope, hooks: hookList } = {}) {
+function save({ id, name, description, color, shape, finish, mcpServers, sandbox: envelope, hooks: hookList } = {}) {
     const current = load();
     const existing = id ? current.agents.find(agent => agent.id === id) : null;
 
@@ -448,10 +454,8 @@ function save({ id, name, description, color, helmet, crest, finish, aura, mcpSe
         // Unlike the name, the description can be emptied.
         if (description !== undefined) existing.description = clean(description, MAX_DESCRIPTION);
         if (colorOf(color)) existing.color = colorOf(color);
-        if (HELMETS.includes(helmet)) existing.helmet = helmet;
-        if (CRESTS.includes(crest)) existing.crest = crest;
+        if (SHAPES.includes(shape)) existing.shape = shape;
         if (FINISHES.includes(finish)) existing.finish = finish;
-        if (AURAS.includes(aura)) existing.aura = aura;
         if (Array.isArray(mcpServers)) {
             existing.mcpServers = mcpServers.map(server => normalizeServer(server, existing.id)).filter(Boolean).slice(0, MAX_SERVERS);
         }
@@ -472,7 +476,7 @@ function save({ id, name, description, color, helmet, crest, finish, aura, mcpSe
         return { ...snapshot(), error: `At most ${MAX_AGENTS} agents.` };
     }
 
-    const agent = fresh({ name: clean(name) || DEFAULT_NAME, description, color, crest, helmet, finish, aura });
+    const agent = fresh({ name: clean(name) || DEFAULT_NAME, description, color, shape, finish });
     if (Array.isArray(mcpServers)) {
         agent.mcpServers = mcpServers.map(server => normalizeServer(server, agent.id)).filter(Boolean).slice(0, MAX_SERVERS);
     }

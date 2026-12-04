@@ -21,7 +21,6 @@ import { useAgents } from './hooks/useAgents';
 import { useConversationList } from './hooks/useConversationList';
 import { useSidebarConversations } from './hooks/useSidebarConversations';
 import ProjectPanel from './components/project/ProjectPanel';
-import AgentDialog from './components/AgentDialog';
 import { INVENTORY_PAGES } from './components/InventoryTabs';
 import { nextAgentLook } from './lib/agent-look';
 import { useTheme } from './hooks/useTheme';
@@ -205,6 +204,8 @@ function App() {
         if (page === 'usage' && activeNavRef.current !== 'usage') {
             navBeforeUsage.current = { nav: activeNavRef.current, tabId: activeTabIdRef.current };
         }
+        // Leaving the agent creation/edit studio when picking any sidebar nav item.
+        setAgentEditor(null);
         // The sidebar stays up beside a conversation, so a click on it from
         // there is also the trip back to Home.
         if (activeTabIdRef.current !== 'home') setActiveTabId('home');
@@ -442,7 +443,7 @@ function App() {
 
     /**
      * The agent whose mark a conversation wears, which is what carries the
-     * look: its colour, helmet and crest. The record itself rather than a
+     * look: its colour, shape, and finish. The record itself rather than a
      * look made from it, so it is the same object from one render to the next.
      */
     const lookFor = useCallback((agentId) => (
@@ -1841,7 +1842,10 @@ function App() {
     );
 
     const handleOpenConversation = useCallback(
-        (conversationId) => openConversation(conversationId, activeAgentId),
+        (conversationId) => {
+            setAgentEditor(null);
+            openConversation(conversationId, activeAgentId);
+        },
         [openConversation, activeAgentId],
     );
 
@@ -2200,26 +2204,55 @@ function App() {
      * Agents
      * -------------------------------------------------------------- */
 
-    /** `{ agent }` to rename one, `{ agent: null }` to make one. */
-    const [agentDialog, setAgentDialog] = useState(null);
+    /** `{ agent }` to edit one, `{ agent: null }` to make one; rendered in the main card. */
+    const [agentEditor, setAgentEditor] = useState(null);
+    const [agentIntro, setAgentIntro] = useState(null);
+    const clearAgentIntro = useCallback(() => setAgentIntro(null), []);
+    const navBeforeAgentEditor = useRef(null);
 
-    const handleNewAgent = useCallback(() => setAgentDialog({ agent: null }), []);
+    const openAgentEditor = useCallback((agent) => {
+        if (!agentEditor) {
+            navBeforeAgentEditor.current = { nav: activeNavRef.current, tabId: activeTabIdRef.current };
+        }
+        setAgentEditor({ agent });
+        if (activeTabIdRef.current !== 'home') setActiveTabId('home');
+    }, [agentEditor]);
+
+    const handleNewAgent = useCallback(() => openAgentEditor(null), [openAgentEditor]);
     /** Any agent by id, from its row in the agent menu; the selected one without. */
     const handleRenameAgent = useCallback((agentId) => {
         const agent = agentId ? agents.find(entry => entry.id === agentId) : activeAgent;
-        if (agent) setAgentDialog({ agent });
-    }, [agents, activeAgent]);
+        if (agent) openAgentEditor(agent);
+    }, [agents, activeAgent, openAgentEditor]);
 
-    const handleSaveAgentName = useCallback(async (name, look, sandbox = null, details = {}) => {
-        // The dialog hands back the part of the envelope it edits: the mode
-        // at creation, and the folders either time. The registry patches, so
-        // the network and session settings on the Sandbox card are untouched.
+    const handleCloseAgentEditor = useCallback(() => {
+        const before = navBeforeAgentEditor.current;
+        navBeforeAgentEditor.current = null;
+        setAgentEditor(null);
+        if (before) {
+            setActiveNav(before.nav || 'home');
+            const tabStillOpen = before.tabId && tabsRef.current.some(tab => tab.id === before.tabId);
+            setActiveTabId(tabStillOpen ? before.tabId : 'home');
+        }
+    }, []);
+
+    const handleSaveAgentName = useCallback(async (name, look, sandbox = null, options = {}) => {
         const patch = sandbox ? { sandbox } : {};
-        const { color, helmet, crest, finish, aura } = look;
-        const fields = { name, description: details.description ?? '', color, helmet, crest, finish, aura, ...patch };
-        if (agentDialog?.agent) await saveAgent({ id: agentDialog.agent.id, ...fields });
-        else await saveAgent(fields);
-    }, [agentDialog, saveAgent]);
+        const { color, shape, finish } = look;
+        const fields = { name, color, shape, finish, ...patch };
+        const editing = agentEditor?.agent;
+        if (editing) {
+            await saveAgent({ id: editing.id, ...fields });
+            handleCloseAgentEditor();
+        } else {
+            await saveAgent(fields);
+            navBeforeAgentEditor.current = null;
+            if (options?.handoff) setAgentIntro(options.handoff);
+            setAgentEditor(null);
+            setActiveNav('home');
+            setActiveTabId('home');
+        }
+    }, [agentEditor, saveAgent, handleCloseAgentEditor]);
 
     const handleDeleteAgent = useCallback((agentId) => {
         const agent = agents.find(entry => entry.id === agentId);
@@ -2479,7 +2512,7 @@ function App() {
                 <Sidebar
                     agents={agents}
                     activeAgent={activeAgent}
-                    onSelectAgent={selectAgent}
+                    onSelectAgent={(id) => { setAgentEditor(null); selectAgent(id); }}
                     onNewAgent={handleNewAgent}
                     onRenameAgent={handleRenameAgent}
                     onDeleteAgent={handleDeleteAgent}
@@ -2580,6 +2613,13 @@ function App() {
                             onSaveKey={handleSaveKey}
                             onDeleteKey={deleteKey}
                             onGenerateKey={generateKey}
+                            // Agent creation / edit view
+                            agentEditor={agentEditor}
+                            suggestedAgentLook={nextAgentLook(agents)}
+                            onCloseAgentEditor={handleCloseAgentEditor}
+                            onSaveAgentEditor={handleSaveAgentName}
+                            agentIntro={agentIntro}
+                            onClearAgentIntro={clearAgentIntro}
                         />
                     </div>
 
@@ -2871,15 +2911,6 @@ function App() {
             {!fullscreenTabId && <StatusBar tabs={tabCounts} />}
 
             {confirming && <ConfirmDialog {...confirming} onCancel={() => setConfirming(null)} />}
-
-            {agentDialog && (
-                <AgentDialog
-                    agent={agentDialog.agent}
-                    suggestedLook={nextAgentLook(agents)}
-                    onClose={() => setAgentDialog(null)}
-                    onSave={handleSaveAgentName}
-                />
-            )}
 
             {/* Mounted only while open. The sheet animates itself out and calls
                 onClose when it has finished, so there is no half-open state to

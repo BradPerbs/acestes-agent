@@ -39,8 +39,59 @@ import { IMAGE_TYPES, imageFiles, readImage } from '../../lib/images';
 import { isAttachableFile, readTextFile } from '../../lib/files';
 import { describe, toWire } from '../../lib/assistant-scope';
 import { agentColor } from '../../lib/agent-colors';
+import { buildWelcomeSubtitle } from '../../lib/welcome-context';
 import { extractTurns, stripPreview } from '../../lib/conversation-rail';
 import { TRANSCRIPT_HOLD } from '../../lib/transcript-find';
+
+/** Cached per-agent memory + recent chats so switching agents paints context immediately. */
+const welcomeCache = new Map();
+
+function useWelcomeSubtitle(agentId, agentLook, enabled, t) {
+    const [ctx, setCtx] = useState(() => (agentId ? welcomeCache.get(agentId) || null : null));
+
+    useEffect(() => {
+        if (!enabled || !agentId) return undefined;
+        let cancelled = false;
+        const cached = welcomeCache.get(agentId);
+        setCtx(cached || null);
+
+        const load = async () => {
+            try {
+                const [notes, conversations] = await Promise.all([
+                    window.api?.memory?.list?.(agentId).catch(() => []) || [],
+                    window.api?.ai?.list?.({ agentId }).catch(() => []) || [],
+                ]);
+                if (cancelled) return;
+                const next = {
+                    notes: Array.isArray(notes) ? notes : [],
+                    conversations: Array.isArray(conversations) ? conversations : [],
+                };
+                welcomeCache.set(agentId, next);
+                setCtx(next);
+            } catch {
+                // Keep whatever we have.
+            }
+        };
+
+        load();
+        const offMemory = window.api?.memory?.onChange?.((change) => {
+            if (!change?.agentId || change.agentId === agentId) load();
+        });
+        return () => {
+            cancelled = true;
+            offMemory?.();
+        };
+    }, [agentId, enabled]);
+
+    return useMemo(() => {
+        if (!ctx) return buildWelcomeSubtitle(t, { agent: agentLook });
+        return buildWelcomeSubtitle(t, {
+            agent: agentLook,
+            notes: ctx.notes,
+            conversations: ctx.conversations,
+        });
+    }, [ctx, agentLook, t]);
+}
 
 /** `/btw <question>`, Claude Code's side question. */
 const BTW_PATTERN = /^\/btw(?:\s+([\s\S]*))?$/i;
@@ -1518,17 +1569,22 @@ export default function AssistantConversation({
         });
     }, [warm]);
 
+    const welcomeSubtitle = useWelcomeSubtitle(agentId, agentLook, startView && active, t);
+
     // Start screen greeting: the agent's mark, large, the hour's greeting and
-    // what the agent does, centred in the space above the composer.
+    // a contextual note reflecting whether the agent is brand new or carries
+    // memory and recent history, centred in the space above the composer.
     const hero = startView ? (
         <div className="flex flex-col items-center text-center select-none">
-            <AgentMark size={72} animated aura active={active} look={agentLook} className="mb-6" />
+            <span data-home-agent-mark="" className="mb-6 inline-flex">
+                <AgentMark size={72} animated active={active} look={agentLook} />
+            </span>
             <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.03em]
                 text-gray-900 dark:text-white">
                 {t(greetingKey())}
             </h1>
             <p className="mt-3 max-w-md text-[13px] leading-relaxed text-gray-500 dark:text-neutral-400">
-                {t('assistant.welcomeNote')}
+                {welcomeSubtitle}
             </p>
         </div>
     ) : null;

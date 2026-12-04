@@ -857,16 +857,16 @@ video {
   top: 2.25rem;
 }
 
+.top-\[172px\] {
+  top: 172px;
+}
+
 .top-\[3px\] {
   top: 3px;
 }
 
 .top-full {
   top: 100%;
-}
-
-.isolate {
-  isolation: isolate;
 }
 
 .z-10 {
@@ -895,10 +895,6 @@ video {
 
 .z-\[15\] {
   z-index: 15;
-}
-
-.z-\[1\] {
-  z-index: 1;
 }
 
 .z-\[200\] {
@@ -1932,6 +1928,10 @@ video {
   max-width: 26rem;
 }
 
+.max-w-\[340px\] {
+  max-width: 340px;
+}
+
 .max-w-\[360px\] {
   max-width: 360px;
 }
@@ -1940,8 +1940,16 @@ video {
   max-width: 38%;
 }
 
+.max-w-\[380px\] {
+  max-width: 380px;
+}
+
 .max-w-\[45\%\] {
   max-width: 45%;
+}
+
+.max-w-\[460px\] {
+  max-width: 460px;
 }
 
 .max-w-\[5\.5rem\] {
@@ -2049,6 +2057,11 @@ video {
 
 .translate-x-5 {
   --tw-translate-x: 1.25rem;
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
+.translate-y-2 {
+  --tw-translate-y: 0.5rem;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
 
@@ -2772,6 +2785,14 @@ video {
   border-color: rgb(251 191 36 / 0.3);
 }
 
+.border-black\/10 {
+  border-color: rgb(0 0 0 / 0.1);
+}
+
+.border-black\/15 {
+  border-color: rgb(0 0 0 / 0.15);
+}
+
 .border-black\/\[0\.05\] {
   border-color: rgb(0 0 0 / 0.05);
 }
@@ -2891,11 +2912,6 @@ video {
   border-color: transparent;
 }
 
-.border-white {
-  --tw-border-opacity: 1;
-  border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
-}
-
 .border-white\/10 {
   border-color: rgb(255 255 255 / 0.1);
 }
@@ -2964,6 +2980,18 @@ video {
 
 .bg-black\/75 {
   background-color: rgb(0 0 0 / 0.75);
+}
+
+.bg-black\/\[0\.025\] {
+  background-color: rgb(0 0 0 / 0.025);
+}
+
+.bg-black\/\[0\.02\] {
+  background-color: rgb(0 0 0 / 0.02);
+}
+
+.bg-black\/\[0\.03\] {
+  background-color: rgb(0 0 0 / 0.03);
 }
 
 .bg-black\/\[0\.05\] {
@@ -3838,6 +3866,10 @@ video {
 
 .text-\[13px\] {
   font-size: 13px;
+}
+
+.text-\[14px\] {
+  font-size: 14px;
 }
 
 .text-\[15px\] {
@@ -5066,18 +5098,14 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 /* The boot splash -----------------------------------------------------------
-   The window's first face, from index.html, while the bundle loads: the
-   Corinthian at rest, rising into place, with light running along its lines.
-   Everything that moves is a transform or an opacity, which the compositor
-   runs on its own; the page's main thread is busy parsing the bundle for as
-   long as this is up, and anything that needed it would stand still. The way
-   out is lib/boot-splash.js, once the app has drawn. Only the main window
-   shows it: boot.js sets `booting`.
+   The window's first face, from index.html, while the bundle loads: the 3D
+   sky squircle face at rest, rising into place and gently floating. Everything
+   that moves is a transform or an opacity, which the compositor runs on its
+   own. The way out is lib/boot-splash.js, once the app has drawn. Only the
+   main window shows it: boot.js sets `booting`.
 
-   The helmet is cut from assets/splash-helmet.png: the live mark at rest at
-   128px, drawn by helmet/renderer.js at three times that and saved, so the
-   live one takes over from it without a line moving. Draw it again if the
-   helmet, its crest or the size here changes. */
+   `assets/splash-face.png` is rendered directly by `face/renderer.js` at rest
+   at 384px (3x of 128px) so the live WebGL2 face takes over seamlessly. */
 
 .boot-splash {
   display: none;
@@ -5155,37 +5183,13 @@ input[type="color"]::-webkit-color-swatch {
   }
 }
 
-.boot-splash-helmet {
+.boot-splash-face {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  background-color: currentColor;
-  -webkit-mask: url('./assets/splash-helmet.png') center / contain no-repeat;
-  mask: url('./assets/splash-helmet.png') center / contain no-repeat;
+  background: url('./assets/splash-face.png') center / contain no-repeat;
 }
 
-/* A band of light, cut to the helmet's lines by the mask above it. */
-
-.boot-splash-glint {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 28%, var(--boot-glint) 50%, transparent 72%);
-  transform: translateX(-100%);
-  animation: boot-splash-glint 2.6s cubic-bezier(0.45, 0, 0.25, 1) 0.7s infinite;
-}
-
-@keyframes boot-splash-glint {
-  0% {
-    transform: translateX(-100%);
-  }
-
-  55%,
-    100% {
-    transform: translateX(100%);
-  }
-}
-
-/* The live helmet, for the way out; boot-splash.js sizes and places it. */
+/* The live 3D face, for the way out; boot-splash.js sizes and places it. */
 
 .boot-splash-canvas {
   position: absolute;
@@ -5193,7 +5197,7 @@ input[type="color"]::-webkit-color-swatch {
   pointer-events: none;
 }
 
-/* Only for a slow start: it fades in once the helmet has been up a while, so a
+/* Only for a slow start: it fades in once the mark has been up a while, so a
    quick one never shows it. */
 
 .boot-splash-track {
@@ -5234,13 +5238,11 @@ input[type="color"]::-webkit-color-swatch {
     animation-name: boot-splash-fade;
   }
 
-  .boot-splash-float,
-    .boot-splash-glint {
+  .boot-splash-float {
     animation: none;
   }
 
-  .boot-splash-glint,
-    .boot-splash-track {
+  .boot-splash-track {
     display: none;
   }
 }
@@ -5439,15 +5441,27 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 /* The agent mark -----------------------------------------------------------
-   The helmet AgentMark.jsx draws. A still mark is two layers masked by the
-   helmet's picture, the paper under the ink, so its colour is plain CSS and
-   follows the theme and the text around it; a live one is a canvas. */
+   The 3D abstract face AgentMark.jsx draws. Still colored marks use a cached
+   PNG image, monochrome chrome marks use a CSS mask tinted by currentColor,
+   and live marks draw on a canvas. */
 
 .agent-mark {
   position: relative;
   display: inline-block;
   flex: none;
   vertical-align: middle;
+}
+
+.agent-mark-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
 }
 
 .agent-mark-layer {
@@ -5463,8 +5477,8 @@ input[type="color"]::-webkit-color-swatch {
   background-color: currentColor;
 }
 
-/* Bigger than the mark and centred on it, so the helmet has room to turn;
-   AgentMark.jsx sets the size and the place. */
+/* Slightly bigger than the mark and centred on it so rotating 3D forms
+   (like the halo ring) have room to turn without clipping. */
 
 .agent-mark-canvas {
   position: absolute;
@@ -5472,24 +5486,7 @@ input[type="color"]::-webkit-color-swatch {
   pointer-events: none;
 }
 
-/* The specks behind a large mark (AgentAura.jsx), under the helmet: the mark
-   that carries one isolates itself, so -1 is behind the helmet and not behind
-   the page. In the agent's colour as an outline would draw it, per theme. */
-
-.agent-aura {
-  position: absolute;
-  display: block;
-  pointer-events: none;
-  z-index: -1;
-  color: var(--agent-aura);
-}
-
-.dark .agent-aura {
-  color: var(--agent-aura-dark, var(--agent-aura));
-}
-
-/* The ink. AgentMark.jsx hands over the colour for each theme and this picks,
-   since a helmet drawn in the colour itself disappears into a dark window. */
+/* Accent ink passed to AgentMark for monochrome tinting per theme. */
 
 .agent-mark-ink {
   color: var(--agent-ink);
@@ -5504,6 +5501,24 @@ input[type="color"]::-webkit-color-swatch {
 
 .agent-float {
   animation: agent-float 6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Soft speech bubble entrance when a newly created agent says hello. */
+
+.agent-intro-bubble {
+  animation: agent-intro-bubble 420ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+}
+
+@keyframes agent-intro-bubble {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px) scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
 }
 
 @keyframes agent-float {
@@ -8085,6 +8100,12 @@ html.dark[data-ambience="vignette"] body::after {
   --tw-ring-color: rgb(17 24 39 / 0.15);
 }
 
+.hover\:scale-105:hover {
+  --tw-scale-x: 1.05;
+  --tw-scale-y: 1.05;
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
 .hover\:scale-110:hover {
   --tw-scale-x: 1.1;
   --tw-scale-y: 1.1;
@@ -8149,6 +8170,10 @@ html.dark[data-ambience="vignette"] body::after {
 
 .hover\:bg-black\/90:hover {
   background-color: rgb(0 0 0 / 0.9);
+}
+
+.hover\:bg-black\/\[0\.045\]:hover {
+  background-color: rgb(0 0 0 / 0.045);
 }
 
 .hover\:bg-black\/\[0\.04\]:hover {
@@ -8467,11 +8492,6 @@ html.dark[data-ambience="vignette"] body::after {
 .active\:bg-gray-100:active {
   --tw-bg-opacity: 1;
   background-color: rgb(243 244 246 / var(--tw-bg-opacity, 1));
-}
-
-.enabled\:hover\:border-gray-300:hover:enabled {
-  --tw-border-opacity: 1;
-  border-color: rgb(209 213 219 / var(--tw-border-opacity, 1));
 }
 
 .enabled\:hover\:bg-black\/\[0\.05\]:hover:enabled {
@@ -8950,11 +8970,6 @@ html.dark[data-ambience="vignette"] body::after {
   border-color: rgb(var(--app-hover) / var(--tw-border-opacity, 1));
 }
 
-.dark\:border-surface-raised:is(.dark *) {
-  --tw-border-opacity: 1;
-  border-color: rgb(var(--app-raised) / var(--tw-border-opacity, 1));
-}
-
 .dark\:border-white:is(.dark *) {
   --tw-border-opacity: 1;
   border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
@@ -8962,6 +8977,10 @@ html.dark[data-ambience="vignette"] body::after {
 
 .dark\:border-white\/20:is(.dark *) {
   border-color: rgb(255 255 255 / 0.2);
+}
+
+.dark\:border-white\/25:is(.dark *) {
+  border-color: rgb(255 255 255 / 0.25);
 }
 
 .dark\:border-white\/40:is(.dark *) {
@@ -9308,6 +9327,10 @@ html.dark[data-ambience="vignette"] body::after {
 
 .dark\:bg-white\/\[0\.03\]:is(.dark *) {
   background-color: rgb(255 255 255 / 0.03);
+}
+
+.dark\:bg-white\/\[0\.04\]:is(.dark *) {
+  background-color: rgb(255 255 255 / 0.04);
 }
 
 .dark\:bg-white\/\[0\.055\]:is(.dark *) {
@@ -9697,6 +9720,10 @@ html.dark[data-ambience="vignette"] body::after {
   --tw-ring-offset-color: rgb(var(--app-raised) / 1);
 }
 
+.dark\:ring-offset-surface-base:is(.dark *) {
+  --tw-ring-offset-color: rgb(var(--app-base) / 1);
+}
+
 .dark\:ring-offset-surface-raised:is(.dark *) {
   --tw-ring-offset-color: rgb(var(--app-raised) / 1);
 }
@@ -9971,6 +9998,11 @@ html.dark[data-ambience="vignette"] body::after {
   color: rgb(229 229 229 / var(--tw-text-opacity, 1));
 }
 
+.dark\:hover\:text-neutral-300:hover:is(.dark *) {
+  --tw-text-opacity: 1;
+  color: rgb(212 212 212 / var(--tw-text-opacity, 1));
+}
+
 .dark\:hover\:text-red-400:hover:is(.dark *) {
   --tw-text-opacity: 1;
   color: rgb(248 113 113 / var(--tw-text-opacity, 1));
@@ -10041,11 +10073,6 @@ html.dark[data-ambience="vignette"] body::after {
 
 .dark\:active\:bg-surface-control\/70:active:is(.dark *) {
   background-color: rgb(var(--app-control) / 0.7);
-}
-
-.dark\:enabled\:hover\:border-neutral-600:hover:enabled:is(.dark *) {
-  --tw-border-opacity: 1;
-  border-color: rgb(var(--app-hover) / var(--tw-border-opacity, 1));
 }
 
 .dark\:enabled\:hover\:bg-red-900\/20:hover:enabled:is(.dark *) {

@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { ArrowRight01Icon, UserIcon } from "@hugeicons/core-free-icons";
 import { site } from "@/lib/site";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { Helmet } from "../brand";
+import { FaceGlyph } from "../brand";
 import { Icon } from "../icon";
 import { Reveal } from "../reveal";
 
@@ -21,7 +21,7 @@ const figures = [
 
 /**
  * The seats of an org chart, each a person, turning one by one into an
- * agent's helmet until a single person is left: the one who signs off.
+ * agent's face until a single person is left: the one who signs off.
  */
 function Seats() {
   const root = useRef<HTMLDivElement>(null);
@@ -86,7 +86,7 @@ function Seats() {
               <Icon icon={UserIcon} size={16} strokeWidth={1.6} />
             </span>
             <span data-agent className="absolute inset-0 grid place-items-center">
-              <Helmet size={18} color="rgb(255 255 255 / 0.78)" />
+              <FaceGlyph size={18} color="rgb(255 255 255 / 0.78)" />
             </span>
           </span>
         ),

@@ -1,53 +1,56 @@
 /**
  * The colours an agent can wear.
  *
- * The mark is drawn in ink, so each colour is really an ink: the colour of
- * the lines and of the dark in the face, and what, if anything, the helmet is
- * filled with. Most are a pair, the colour itself and a lighter one of the
- * same family (see `agentInk`), and leave the helmet unfilled so it sits on
- * whatever is behind it. White and black carry theirs spelled out, and fill
- * the helmet with the opposite, so a black helmet is black ink on white
- * paper whatever the theme, and a white one the reverse. The ids are what the
- * agent record stores, and `src/main/agents.js` keeps the same list of ids so
- * a colour it has never heard of is refused on the way in rather than drawn
- * as nothing.
+ * Each preset defines a luminous gradient pair (`from` and `to`) used by the
+ * 3D abstract face renderer (`agentPalette`) as well as readable accent inks
+ * for UI highlights (`agentInk`). White and black render as sculptural
+ * porcelain and obsidian forms with crisp contrasting eyes.
  *
- * Besides these, an agent can wear a colour of its own, stored as `#RRGGBB`.
- * Its lighter one is worked out from it, and its ink is pushed only as far
- * towards black or white as it takes to be seen in each theme, since a colour
- * picked by hand can be one that would vanish into either.
+ * Besides the presets, an agent can wear any custom `#RRGGBB` colour, from
+ * which both its 3D shading palette and theme-safe UI inks are derived.
  */
 export const AGENT_COLORS = [
-    { id: 'sky', label: 'Sky', from: '#307AF0', to: '#0FCBE3' },
-    { id: 'violet', label: 'Violet', from: '#7C3AED', to: '#C084FC' },
-    { id: 'emerald', label: 'Emerald', from: '#059669', to: '#34D399' },
-    { id: 'amber', label: 'Amber', from: '#D97706', to: '#FBBF24' },
-    { id: 'rose', label: 'Rose', from: '#E11D48', to: '#FB7185' },
-    { id: 'orange', label: 'Orange', from: '#EA580C', to: '#FB923C' },
-    { id: 'teal', label: 'Teal', from: '#0D9488', to: '#5EEAD4' },
-    { id: 'slate', label: 'Slate', from: '#475569', to: '#94A3B8' },
+    { id: 'sky', label: 'Sky', from: '#307AF0', to: '#38D2F2', deep: '#173E8F', eye: '#FFFFFF', glow: '#7DD3FC' },
+    { id: 'violet', label: 'Violet', from: '#7C3AED', to: '#C084FC', deep: '#431D94', eye: '#FFFFFF', glow: '#D8B4FE' },
+    { id: 'emerald', label: 'Emerald', from: '#059669', to: '#34D399', deep: '#064E3B', eye: '#FFFFFF', glow: '#6EE7B7' },
+    { id: 'amber', label: 'Amber', from: '#D97706', to: '#FBBF24', deep: '#7C3A06', eye: '#FFFFFF', glow: '#FDE68A' },
+    { id: 'rose', label: 'Rose', from: '#E11D48', to: '#FB7185', deep: '#7E102C', eye: '#FFFFFF', glow: '#FDA4AF' },
+    { id: 'orange', label: 'Orange', from: '#EA580C', to: '#FB923C', deep: '#822909', eye: '#FFFFFF', glow: '#FDBA74' },
+    { id: 'teal', label: 'Teal', from: '#0D9488', to: '#5EEAD4', deep: '#0F4D49', eye: '#FFFFFF', glow: '#99F6E4' },
+    { id: 'slate', label: 'Slate', from: '#475569', to: '#94A3B8', deep: '#1E293B', eye: '#FFFFFF', glow: '#CBD5E1' },
     {
         id: 'white',
         label: 'White',
+        from: '#DFE4EE',
+        to: '#FAFBFD',
+        deep: '#9AA6BC',
+        eye: '#18181B',
+        glow: '#60A5FA',
         ink: { line: '#F4F4F5', lineDark: '#F4F4F5', paper: '#18181B' },
     },
     {
         id: 'black',
         label: 'Black',
+        from: '#232530',
+        to: '#4C5266',
+        deep: '#07080D',
+        eye: '#F8FAFC',
+        glow: '#E2E8F0',
         ink: { line: '#18181B', lineDark: '#18181B', paper: '#FFFFFF' },
     },
 ];
 
 /**
- * How the helmet is drawn: `outline`, lines only over whatever is behind it,
- * or `solid`, filled with the colour and drawn in a shade of it. White and
- * black are filled already, and draw the same either way.
+ * The 3D material finish of the agent's face:
+ * - `satin`: velvety soft-touch ceramic / matte tactile 3D (default)
+ * - `gloss`: polished studio porcelain / lacquered acrylic
+ * - `glass`: frosted luminous translucent 3D crystal
  */
-export const AGENT_FINISHES = ['outline', 'solid'];
+export const AGENT_FINISHES = ['satin', 'gloss', 'glass'];
 
 const BY_ID = Object.fromEntries(AGENT_COLORS.map(color => [color.id, color]));
 
-/** What the ink has to stand out against: the light page, and the dark one's base. */
+/** What UI accent ink has to stand out against: the light page, and the dark one's base. */
 const LIGHT_GROUND = '#FFFFFF';
 const DARK_GROUND = '#16161E';
 /** How much a line has to stand out from the ground to be seen, as a contrast ratio. */
@@ -112,6 +115,32 @@ export function agentColor(id) {
     };
 }
 
+/**
+ * The 3D shading palette for `id`: body gradient (`from` -> `to`), saturated
+ * shadow tone (`deep`), friendly eye color (`eye`), and visor eye glow (`glow`).
+ */
+export function agentPalette(id) {
+    const color = agentColor(id);
+    if (!color.custom) {
+        return {
+            from: color.from,
+            to: color.to,
+            deep: color.deep,
+            eye: color.eye,
+            glow: color.glow,
+        };
+    }
+    const hex = color.from;
+    const isLight = luminance(hex) > 0.62;
+    return {
+        from: hex,
+        to: mix(hex, '#FFFFFF', 0.36),
+        deep: isLight ? mix(hex, '#7C879C', 0.40) : mix(hex, '#090B14', 0.48),
+        eye: isLight ? '#18181B' : '#FFFFFF',
+        glow: isLight ? '#38BDF8' : mix(hex, '#FFFFFF', 0.55),
+    };
+}
+
 /** The first colour no agent in the list is wearing, or the next in turn. */
 export function nextAgentColor(agents) {
     const worn = new Set((agents || []).map(agent => agent.color));
@@ -119,44 +148,15 @@ export function nextAgentColor(agents) {
     return (free || AGENT_COLORS[(agents?.length || 0) % AGENT_COLORS.length]).id;
 }
 
-/** Whether a colour has a hue of its own, and so a choice of finish. White and black do not. */
+/** Whether a colour has a hue of its own (not neutral white/black). */
 export const hasHue = (id) => !agentColor(id).ink;
 
 /**
- * The colour of the specks behind a large mark (`AgentAura`), per theme: the
- * colour as an outline is drawn in, whatever the finish, since a filled
- * helmet's deep shade would be specks of near-black. White and black, whose
- * own ink would vanish into one theme, are a grey that shows in both.
+ * Theme-safe accent ink for UI elements (such as sidebar borders and highlights).
  */
-export function agentAuraInk(id) {
-    const color = agentColor(id);
-    if (color.id === 'white') return { line: '#71717A', lineDark: '#E4E4E7' };
-    if (color.id === 'black') return { line: '#27272A', lineDark: '#A1A1AA' };
-    const ink = agentInk(id);
-    return { line: ink.line, lineDark: ink.lineDark };
-}
-
-/**
- * The ink one colour is drawn in: `line`, and `lineDark` for a dark theme,
- * where the colour itself would sink into the background and is lifted
- * towards white instead; and `paper`, what the helmet is filled with, or
- * null for nothing.
- *
- * `solid` fills the helmet with the colour itself and draws it in a deep
- * shade of the same, or a pale one where the colour is too dark for a shade
- * to show; the same in both themes, as white and black are. Deep by rule
- * rather than whichever stands further off, so the set reads as one family
- * and not half dark and half washed out. The lines of an outline are what
- * the accents across the app are drawn from, so those ask for the outline.
- */
-export function agentInk(id, finish = 'outline') {
+export function agentInk(id) {
     const color = agentColor(id);
     if (color.ink) return color.ink;
-    if (finish === 'solid') {
-        const deep = mix(color.from, '#000000', 0.65);
-        const line = contrast(deep, color.from) >= 2 ? deep : mix(color.from, '#FFFFFF', 0.78);
-        return { line, lineDark: line, paper: color.from };
-    }
     return {
         line: readable(color.from, LIGHT_GROUND, '#000000'),
         lineDark: readable(mix(color.from, '#FFFFFF', 0.3), DARK_GROUND, '#FFFFFF'),

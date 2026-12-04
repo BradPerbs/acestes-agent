@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "sync-helmets": "node scripts/sync-helmets.mjs",
-    "predev": "node scripts/sync-helmets.mjs",
+    "sync-faces": "node scripts/sync-faces.mjs",
+    "predev": "node scripts/sync-faces.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/sync-helmets.mjs",
+    "prebuild": "node scripts/sync-faces.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
