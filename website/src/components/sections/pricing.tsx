@@ -1,59 +1,57 @@
+import { ArrowRight01Icon, CloudIcon, Download04Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { AppVersion } from "@/components/app-version";
-import { Download04Icon, PiIcon } from "@hugeicons/core-free-icons";
 import { builds, downloadUrl, site } from "@/lib/site";
 import { DownloadButton } from "../download-button";
 import { Section } from "../frame";
-import { BrandIcon, Icon } from "../icon";
+import { Icon } from "../icon";
 import { OSIcon } from "../os-icons";
 import { Reveal } from "../reveal";
-import { runtimes } from "./runtimes";
+import { SectionHeader } from "../section-header";
 import { Succession } from "./succession";
+
+const desktopPoints = [
+  "Bring your own AI runtimes (Claude Code, Codex, Cursor, Ollama, and 9 more)",
+  "Direct access to local folders, SSH/SFTP/serial terminals, and your real screen",
+  "Coding mode (multi-thread workspaces) and Bots mode (ongoing per-agent chats)",
+  "Push-to-talk voice, multi-PC fleet sync, and optional Spaceyard sandboxes",
+  "Fair-code licensed, runs locally on Windows, macOS, and Linux",
+];
+
+const cloudPoints = [
+  "Same Acestes workspace right in your browser, zero local installation",
+  "1 persistent Spaceyard cloud desktop + extra on-demand Linux & Windows sandboxes",
+  "Embedded live desktop viewer inside chat so you can watch or take over",
+  "Frontier AI models already connected (Claude, GPT, Gemini, Grok, Kimi) on monthly credits",
+  "Always-on 24/7 Telegram bots, scheduled jobs, persistent memory, and encrypted secrets",
+];
 
 export function Pricing() {
   return (
     <Section id="download" label="Pricing and downloads">
-      <div className="grid lg:grid-cols-2">
-        {/* Left: the pitch */}
-        <Reveal className="flex flex-col justify-between gap-10 border-b border-line px-5 py-12 sm:px-12 sm:py-16 lg:border-r lg:border-b-0">
-          <h2 data-r className="text-[44px] leading-[0.98] font-medium tracking-[-0.04em] sm:text-[54px]">
-            Free.
-            <br />
-            <span className="text-muted">Bring your own agent.</span>
-          </h2>
-          <ul data-r className="flex flex-wrap gap-2" aria-label="Supported runtimes">
-            {runtimes.map((r) => (
-              <li
-                key={r.name}
-                className="inline-flex items-center gap-2 rounded-full border border-line py-1.5 pr-3.5 pl-2.5 text-[13px]"
-              >
-                {r.brand ? (
-                  <BrandIcon name={r.brand} size={14} className="shrink-0" />
-                ) : (
-                  <Icon icon={PiIcon} size={14} strokeWidth={2} className="shrink-0" />
-                )}
-                {r.name}
-              </li>
-            ))}
-          </ul>
-          <p data-r className="max-w-[460px] text-[15px] leading-relaxed text-muted">
-            Acestes drives the coding agents already installed and signed in on your machine. No new subscription, no
-            key to paste. One runtime can hold several accounts, and the status bar shows each plan&apos;s limits.
-          </p>
-        </Reveal>
+      <SectionHeader
+        eyebrow="pricing & downloads"
+        title="Free on your desktop. Coming soon in the cloud."
+        sub="Start today with the free desktop app using the AI accounts you already own, or see what is coming with hosted Acestes Cloud."
+        className="border-b border-line"
+      />
 
-        {/* Right: price card + every build */}
-        <div className="flex flex-col">
-          <Reveal className="relative z-10 border-b border-line px-5 py-12 sm:px-12">
-            <div className="relative">
-              <p data-r className="font-mono text-[12px] tracking-[0.2em] text-accent uppercase">
-                Acestes Agent
-              </p>
-              <p data-r className="mt-4 flex items-baseline gap-2">
-                <span className="text-[64px] leading-none font-medium tracking-[-0.04em]">$0</span>
+      <div className="grid lg:grid-cols-2">
+        {/* Left: Acestes Desktop */}
+        <div className="flex flex-col border-b border-line lg:border-r lg:border-b-0">
+          <Reveal className="flex flex-1 flex-col justify-between gap-8 px-5 py-10 sm:px-12 sm:py-12">
+            <div>
+              <div data-r className="flex items-center justify-between gap-3">
+                <span className="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Acestes Desktop</span>
+                <span className="rounded-full border border-line bg-panel px-2.5 py-1 font-mono text-[11px] text-muted">
+                  Available now · v<AppVersion />
+                </span>
+              </div>
+              <p data-r className="mt-5 flex items-baseline gap-2">
+                <span className="text-[58px] leading-none font-medium tracking-[-0.04em]">$0</span>
                 <span className="text-[17px] text-muted">/ forever</span>
               </p>
-              <p data-r className="mt-3 text-[16px] text-muted">
-                Free to use and modify.{" "}
+              <p data-r className="mt-3 text-[15.5px] leading-relaxed text-muted">
+                Install locally and drive the coding agents already signed in on your machine.{" "}
                 <a
                   href={site.license}
                   target="_blank"
@@ -64,22 +62,43 @@ export function Pricing() {
                 </a>
                 .
               </p>
-              <div data-r className="mt-8">
-                <DownloadButton other={false} />
-              </div>
+
+              <ul data-r className="mt-7 space-y-3">
+                {desktopPoints.map((pt) => (
+                  <li key={pt} className="flex items-start gap-2.5 text-[14.5px] leading-snug text-muted">
+                    <span className="mt-0.5 shrink-0 text-accent">
+                      <Icon icon={Tick02Icon} size={16} strokeWidth={2.3} />
+                    </span>
+                    <span>{pt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div data-r className="flex flex-wrap items-center gap-4 pt-2">
+              <DownloadButton other={false} />
+              <a
+                href="/desktop"
+                data-hover
+                className="inline-flex items-center gap-1.5 text-[14.5px] font-medium text-muted transition-colors hover:text-fg"
+              >
+                Desktop overview
+                <Icon icon={ArrowRight01Icon} size={15} strokeWidth={2} nudge="x" />
+              </a>
             </div>
           </Reveal>
 
-          <div className="flex flex-1 flex-col">
-            <div className="flex items-center justify-between px-5 py-5 sm:px-12">
-              <h3 className="text-[17px] font-medium tracking-[-0.01em]">Every build.</h3>
+          {/* Direct build links */}
+          <div className="border-t border-line">
+            <div className="flex items-center justify-between px-5 py-4 sm:px-12">
+              <h3 className="text-[15px] font-medium tracking-[-0.01em]">All desktop builds</h3>
               <a
                 href={site.releases}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[13px] text-muted hover:text-fg"
               >
-                v<AppVersion /> · all releases ↗
+                GitHub Releases ↗
               </a>
             </div>
             <ul className="border-t border-line">
@@ -88,17 +107,17 @@ export function Pricing() {
                   <a
                     href={downloadUrl(b.file)}
                     data-hover
-                    className="group/b flex items-center gap-4 px-5 py-4 transition-colors hover:bg-panel sm:px-12"
+                    className="group/b flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-panel sm:px-12"
                   >
-                    <OSIcon os={b.os} size={16} className="text-muted group-hover/b:text-fg" />
-                    <span className="flex-1">
-                      <span className="text-[15px] font-medium">{b.system}</span>{" "}
-                      <span className="text-[15px] text-muted">· {b.detail}</span>
+                    <OSIcon os={b.os} size={15} className="text-muted group-hover/b:text-fg" />
+                    <span className="flex-1 text-[14.5px]">
+                      <span className="font-medium">{b.system}</span>{" "}
+                      <span className="text-muted">· {b.detail}</span>
                     </span>
-                    <span className="hidden font-mono text-[12px] text-subtle sm:inline">{b.file}</span>
+                    <span className="hidden font-mono text-[11.5px] text-subtle sm:inline">{b.file}</span>
                     <Icon
                       icon={Download04Icon}
-                      size={16}
+                      size={15}
                       nudge="y"
                       className="text-subtle transition-colors group-hover/b:text-fg"
                     />
@@ -108,6 +127,63 @@ export function Pricing() {
             </ul>
           </div>
         </div>
+
+        {/* Right: Acestes Cloud */}
+        <Reveal className="flex flex-col justify-between gap-8 bg-panel/35 px-5 py-10 sm:px-12 sm:py-12">
+          <div>
+            <div data-r className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 font-mono text-[12px] tracking-[0.18em] text-accent uppercase">
+                <Icon icon={CloudIcon} size={15} strokeWidth={2} />
+                Acestes Cloud
+              </span>
+              <span className="rounded-full bg-accent/15 px-3 py-1 font-mono text-[11px] font-medium text-accent">
+                Coming soon
+              </span>
+            </div>
+
+            <p data-r className="mt-5 flex items-baseline gap-2.5">
+              <span className="text-[46px] leading-none font-medium tracking-[-0.04em] sm:text-[52px]">
+                Hosted SaaS
+              </span>
+            </p>
+            <p data-r className="mt-3 text-[15.5px] leading-relaxed text-muted">
+              The same Acestes product hosted for you in the browser. Spaceyard cloud desktops and frontier AI models
+              come pre-connected under one monthly subscription.
+            </p>
+
+            <ul data-r className="mt-7 space-y-3">
+              {cloudPoints.map((pt) => (
+                <li key={pt} className="flex items-start gap-2.5 text-[14.5px] leading-snug text-muted">
+                  <span className="mt-0.5 shrink-0 text-accent">
+                    <Icon icon={Tick02Icon} size={16} strokeWidth={2.3} />
+                  </span>
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div data-r className="mt-8 rounded-2xl border border-line bg-bg p-5">
+              <p className="font-mono text-[11px] tracking-[0.16em] text-subtle uppercase">Built for zero setup</p>
+              <p className="mt-2 text-[14.5px] leading-relaxed text-muted">
+                Sign in from any browser, get a ready-to-use Spaceyard VM and bundled models right away, and keep your
+                agents answering on Telegram 24/7 even after you close the tab.
+              </p>
+            </div>
+          </div>
+
+          <div data-r className="flex flex-wrap items-center gap-4 pt-2">
+            <a
+              href="/cloud"
+              data-hover
+              data-press
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-line bg-bg px-6 text-[15px] font-medium text-fg transition-colors hover:border-fg/35 hover:bg-panel-2"
+            >
+              <span>Explore Acestes Cloud</span>
+              <Icon icon={ArrowRight01Icon} size={16} strokeWidth={2} nudge="x" />
+            </a>
+            <span className="font-mono text-[12px] text-subtle">Monthly plans & credit top-ups · launching soon</span>
+          </div>
+        </Reveal>
       </div>
 
       <Succession />

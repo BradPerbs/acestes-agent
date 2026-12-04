@@ -1,7 +1,5 @@
-"use client";
-
-import { useTheme } from "next-themes";
 import { ComputerIcon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { useTheme } from "@/lib/theme";
 import { useMounted } from "@/lib/use-client-info";
 import { Icon } from "./icon";
 

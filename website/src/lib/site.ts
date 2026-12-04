@@ -2,13 +2,13 @@ const repo = "https://github.com/BradPerbs/acestes-agent";
 
 export const site = {
   name: "Acestes Agent",
+  shortName: "Acestes",
   tagline: "Every server. Every screen. One agent on guard.",
+  title: "Acestes Agent | AI Agent for Servers, Computer Use & Cloud Desktops",
   description:
-    "Acestes is a desktop AI agent for security and IT work. It audits and hardens your servers over SSH, works the apps that have no API with the real mouse and keyboard, and asks before it changes anything. Free, on the agent you already use.",
-  // The latest release at build time, filled in by next.config.ts.
-  // <AppVersion /> refreshes it in the browser if a newer one is out.
-  version: process.env.NEXT_PUBLIC_APP_VERSION ?? "",
-  released: process.env.NEXT_PUBLIC_APP_RELEASED ?? "",
+    "Acestes is an AI agent for security, IT operations, and computer use. Run it free on your desktop with your own AI accounts, or run 24/7 in Acestes Cloud with Spaceyard cloud desktops and bundled frontier models.",
+  version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.4.0",
+  released: typeof __APP_RELEASED__ !== "undefined" ? __APP_RELEASED__ : "2026-12-04",
   repo,
   releases: `${repo}/releases`,
   latest: `${repo}/releases/latest`,
@@ -17,18 +17,13 @@ export const site = {
   license: `${repo}/blob/main/LICENSE`,
   notices: `${repo}/blob/main/THIRD-PARTY-NOTICES.md`,
   feed: `${repo}/releases.atom`,
-  // Where the Succession "Get in touch" button sends people.
   succession: "mailto:bradperbs@gmail.com?subject=Acestes%20Succession",
   cloudterm: "https://github.com/BradPerbs/cloudterm",
   spaceyard: "https://spaceyard.dev/",
 } as const;
 
-export const siteUrl = (() => {
-  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
-  if (explicit) return explicit.replace(/\/$/, "");
-  if (process.env.NODE_ENV === "production") return "https://tryacestes.com";
-  return "http://localhost:3000";
-})();
+export const siteUrl =
+  typeof __SITE_URL__ !== "undefined" ? __SITE_URL__ : "https://tryacestes.com";
 
 export type OS = "windows" | "mac" | "linux";
 

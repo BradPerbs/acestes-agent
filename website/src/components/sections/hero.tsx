@@ -1,8 +1,6 @@
-"use client";
-
-import { AppVersion } from "@/components/app-version";
 import { useRef } from "react";
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, CloudIcon } from "@hugeicons/core-free-icons";
+import { AppVersion } from "@/components/app-version";
 import { gsap, prefersReducedMotion, SplitText, useGSAP } from "@/lib/gsap";
 import { DownloadButton } from "../download-button";
 import { Container } from "../frame";
@@ -15,12 +13,6 @@ const DESCENDERS = /[gjpqy]/i;
 /** How much taller than a line its mask is, so descenders are not clipped. */
 const ROOM = 0.15;
 
-/**
- * The headline intro, after mistral.ai's: every line is a mask that grows open
- * from the top while its letters rise into it, left to right with a jittered
- * stagger, each line 0.7s behind the one above. Every fifth or eighth letter
- * is stacked twice and rolls through both copies, like an odometer.
- */
 function titleIntro(title: HTMLElement) {
   const groups = gsap.utils.toArray<HTMLElement>("[data-title-line]", title);
   const height = title.offsetHeight;
@@ -30,18 +22,13 @@ function titleIntro(title: HTMLElement) {
   const lines = splits.flatMap((s) => s.lines as HTMLElement[]);
   const words = splits.flatMap((s) => s.words as HTMLElement[]);
 
-  // Lock the heading to its laid-out height and pin the lines to its foot, so
-  // the masks can grow without pushing the copy below it around.
   gsap.set(title, { height, display: "flex", flexDirection: "column", justifyContent: "flex-end" });
-  // Words as flex rows: letters stack from their top, so a doubled letter's
-  // second copy sits exactly one line below the first.
   gsap.set(words, { display: "inline-flex", whiteSpace: "nowrap" });
 
   const sizes = lines.map((l) => l.offsetHeight);
   const rolled = new Set<HTMLElement>();
   lines.forEach((line, li) => {
     const below = sizes.slice(li).reduce((a, b) => a + b, 0);
-    // A taller mask pushes everything above it up; slide it back down.
     gsap.set(line, {
       overflow: "hidden",
       height: sizes[li] * (1 + ROOM),
@@ -59,29 +46,28 @@ function titleIntro(title: HTMLElement) {
   gsap.set(title, { autoAlpha: 1 });
 
   const tl = gsap.timeline({
-    delay: 0.2,
+    delay: 0.15,
     onComplete: () => {
       splits.forEach((s) => s.revert());
       gsap.set(title, { clearProps: "height,display,flexDirection,justifyContent" });
     },
   });
-  // 0.7s between lines, as on mistral.ai, but a phone's four lines share the same 1.4s.
-  const gap = lines.length > 2 ? 1.4 / (lines.length - 1) : 0.7;
+  const gap = lines.length > 2 ? 1.2 / (lines.length - 1) : 0.6;
   lines.forEach((line, li) => {
     const chars = gsap.utils.toArray<HTMLElement>(".hero-word > *", line);
-    const jitter = chars.map((_, i) => i * gsap.utils.random(1, 5, 1) * 0.005);
+    const jitter = chars.map((_, i) => i * gsap.utils.random(1, 5, 1) * 0.004);
     tl.fromTo(
       chars,
       { y: "100%" },
       {
         y: (_, c: HTMLElement) => (rolled.has(c) ? "-50%" : "0%"),
-        duration: 1,
+        duration: 0.9,
         ease: "power4.inOut",
         stagger: (i) => jitter[i],
       },
       li * gap * 1.05,
     );
-    tl.from(line, { height: 0, duration: 1.3, ease: "power4.inOut" }, li * gap);
+    tl.from(line, { height: 0, duration: 1.15, ease: "power4.inOut" }, li * gap);
   });
 
   return {
@@ -111,24 +97,22 @@ export function Hero() {
       gsap.fromTo(
         fades,
         { autoAlpha: 0, y: 14 },
-        { autoAlpha: 1, y: 0, duration: 1, ease: "expo.out", stagger: 0.08, delay: 0.9, clearProps: "transform" },
+        { autoAlpha: 1, y: 0, duration: 0.9, ease: "expo.out", stagger: 0.08, delay: 0.65, clearProps: "transform" },
       );
 
       gsap.fromTo(
         el.querySelector("[data-panel]"),
-        { clipPath: "inset(6% 4% 6% 4% round 28px)" },
-        { clipPath: "inset(0% 0% 0% 0% round 20px)", duration: 1.6, ease: "expo.out" },
+        { clipPath: "inset(5% 3% 5% 3% round 28px)" },
+        { clipPath: "inset(0% 0% 0% 0% round 20px)", duration: 1.4, ease: "expo.out" },
       );
 
-      // The copy drifts up and fades as the page scrolls past the scene.
       gsap.to(el.querySelector("[data-hero-copy]"), {
-        y: -70,
+        y: -60,
         opacity: 0,
         ease: "none",
         scrollTrigger: { trigger: el, start: 0, end: "bottom 20%", scrub: true },
       });
 
-      // Split only once the webfont is in, or the lines get measured in the fallback.
       let intro: { revert: () => void } | undefined;
       let dead = false;
       document.fonts.ready.then(() => {
@@ -150,7 +134,6 @@ export function Hero() {
           className="@container relative isolate overflow-hidden rounded-[20px] bg-[#07050d] text-white"
           style={{ clipPath: "inset(0% 0% 0% 0% round 20px)" }}
         >
-          {/* Night and the eclipse's glow, for the moment before the scene draws, or where it can't. */}
           <div
             aria-hidden="true"
             className="absolute inset-0 -z-10"
@@ -160,23 +143,22 @@ export function Hero() {
           />
           <HeroScene className="absolute inset-0 -z-10" />
 
-          {/* The copy sits in the sky, clear of the range: the bottom padding is the scene's 0.38 units (sceneUnit). */}
           <div
             data-hero-copy
-            className="relative flex min-h-[clamp(660px,calc(100svh-6.75rem),980px)] flex-col items-center justify-center px-5 pt-14 pb-[clamp(200px,23.6cqw,312px)] text-center sm:px-10 sm:pt-16"
+            className="relative flex min-h-[clamp(640px,calc(100svh-6.75rem),920px)] flex-col items-center justify-center px-5 pt-10 pb-[clamp(235px,26cqw,325px)] text-center sm:px-10 sm:pt-12"
           >
             <a
               data-hero-fade
               data-reveal
               data-hover
-              href="#devices"
+              href="/cloud"
               className="group/ann inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/20 bg-white/[0.06] py-1.5 pr-1.5 pl-4 text-[13px] text-white/90 backdrop-blur-md transition-colors hover:border-white/35 hover:bg-white/10 sm:text-[14px]"
             >
               <span className="truncate">
-                <span className="font-medium">New: Devices</span>
-                <span className="text-white/60">
+                <span className="font-medium text-[#d8c4ff]">Acestes Cloud</span>
+                <span className="text-white/70">
                   {" "}
-                  · all your computers<span className="hidden sm:inline">, one agent</span>
+                  · browser workspace + Spaceyard VMs <span className="hidden sm:inline">(coming soon)</span>
                 </span>
               </span>
               <span
@@ -191,7 +173,7 @@ export function Hero() {
               id="hero-title"
               data-hero-title
               data-reveal
-              className="mt-8 max-w-[1000px] text-[40px] leading-[1.02] font-medium tracking-[-0.035em] [font-kerning:none] min-[400px]:text-[44px] sm:text-[56px] lg:text-[70px]"
+              className="mt-6 max-w-[1000px] text-[40px] leading-[1.03] font-medium tracking-[-0.035em] [font-kerning:none] min-[400px]:text-[44px] sm:text-[56px] lg:text-[70px]"
             >
               <span data-title-line className="block sm:whitespace-nowrap">
                 Every server. Every screen.
@@ -204,18 +186,46 @@ export function Hero() {
             <p
               data-hero-fade
               data-reveal
-              className="mt-6 max-w-[700px] text-[17px] leading-relaxed text-balance text-white/80 sm:text-[19px]"
+              className="mt-6 max-w-[720px] text-[16.5px] leading-relaxed text-balance text-white/80 sm:text-[19px]"
             >
-              It lives inside every machine you own. It watches every screen, moves the cursor on its own, and never
-              sleeps.
+              The AI agent for security, IT operations, and computer use. Run it free on your desktop with your own
+              models, or run 24/7 in your browser with <strong className="font-medium text-white">Acestes Cloud</strong>.
             </p>
 
             <div
               data-hero-fade
               data-reveal
-              className="relative z-20 mt-9 flex flex-wrap items-center justify-center gap-3"
+              className="relative z-20 mt-7 flex flex-wrap items-center justify-center gap-3.5"
             >
-              <DownloadButton tone="light" />
+              <DownloadButton tone="light" other={false} />
+              <a
+                href="/cloud"
+                data-hover
+                data-press
+                className="inline-flex h-[52px] items-center gap-2.5 rounded-full border border-white/25 bg-white/[0.06] px-6 text-[15.5px] font-medium text-white backdrop-blur-md transition-colors hover:border-white/40 hover:bg-white/[0.12]"
+              >
+                <Icon icon={CloudIcon} size={18} strokeWidth={1.8} />
+                <span>Acestes Cloud</span>
+                <span className="rounded-full bg-[#7c3aed]/40 px-2 py-0.5 font-mono text-[10.5px] tracking-wide text-[#e9ddff]">
+                  Soon
+                </span>
+              </a>
+            </div>
+
+            <div
+              data-hero-fade
+              data-reveal
+              className="mt-3.5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13.5px] text-white/80"
+            >
+              <a href="#download" className="underline decoration-white/25 underline-offset-4 hover:text-white">
+                All desktop builds (Windows, macOS, Linux)
+              </a>
+              <span aria-hidden="true" className="text-white/30">
+                ·
+              </span>
+              <a href="#editions" className="underline decoration-white/25 underline-offset-4 hover:text-white">
+                Compare Desktop vs. Cloud
+              </a>
             </div>
           </div>
 
@@ -226,14 +236,14 @@ export function Hero() {
             className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-5 pb-4 font-mono text-[11.5px] tracking-wide text-white/60 sm:px-7 sm:pb-5 sm:text-[12px]"
           >
             <p>
-              v<AppVersion /> · free · Windows, macOS, Linux
+              Desktop v<AppVersion /> · Free forever · Fair-code
             </p>
             <div className="flex items-center gap-5">
               <a
                 href="#runtimes"
                 className="hidden text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white md:inline"
               >
-                on the agent you already use
+                Works with Claude Code, Codex, Ollama & 10 more
               </a>
               <SoundToggle variant="label" className="text-white/70" />
             </div>

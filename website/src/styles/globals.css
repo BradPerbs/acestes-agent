@@ -1,6 +1,16 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "./gilroy.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --font-geist-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-app: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-app-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 
 /* ------------------------------------------------------------------ */
 /* Tokens                                                              */

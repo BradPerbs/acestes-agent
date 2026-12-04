@@ -1,4 +1,13 @@
-# Cloudflare Pages headers. The static export writes the social preview image
-# without a file extension, so Pages would serve it as octet-stream.
-/opengraph-image
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/sounds/*
+  Cache-Control: public, max-age=604800
+
+/og-image.png
   Content-Type: image/png
+  Cache-Control: public, max-age=86400

@@ -1,0 +1,160 @@
+---
+import "@/styles/globals.css";
+import { site, siteUrl } from "@/lib/site";
+import SiteHeader from "@/components/SiteHeader.astro";
+import SiteFooter from "@/components/SiteFooter.astro";
+
+interface Props {
+  title?: string;
+  description?: string;
+  canonicalPath?: string;
+  ogImage?: string;
+  ogAlt?: string;
+  jsonLd?: Record<string, unknown>[];
+  keywords?: string[];
+  activePath?: string;
+}
+
+const {
+  title = site.title,
+  description = site.description,
+  canonicalPath = "/",
+  ogImage = "/og-image.png",
+  ogAlt = "Acestes Agent: every server, every screen, one agent on guard.",
+  jsonLd = [],
+  keywords = [
+    "AI agent",
+    "Acestes Agent",
+    "Acestes Cloud",
+    "desktop AI agent",
+    "browser AI agent",
+    "computer use agent",
+    "cloud desktop sandbox",
+    "Spaceyard AI Sandboxes",
+    "IT operations automation",
+    "cybersecurity AI agent",
+    "SSH AI client",
+    "Claude Code GUI",
+    "Codex desktop app",
+  ],
+  activePath = "/",
+} = Astro.props;
+
+const canonicalUrl = new URL(canonicalPath, siteUrl).toString().replace(/\/$/, canonicalPath === "/" ? "/" : "");
+const ogImageUrl = new URL(ogImage, siteUrl).toString();
+
+const baseGraph: Record<string, unknown>[] = [
+  {
+    "@type": "Organization",
+    "@id": `${siteUrl}/#organization`,
+    name: site.name,
+    url: siteUrl,
+    logo: `${siteUrl}/brand/icon.png`,
+    sameAs: [site.repo],
+  },
+  {
+    "@type": "WebSite",
+    "@id": `${siteUrl}/#website`,
+    name: site.name,
+    url: siteUrl,
+    description: site.description,
+    publisher: { "@id": `${siteUrl}/#organization` },
+  },
+  ...jsonLd,
+];
+
+const structuredData = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": baseGraph,
+}).replace(/</g, "\\u003c");
+---
+
+<!doctype html>
+<html lang="en" class="dark antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="keywords" content={keywords.join(", ")} />
+    <meta name="application-name" content={site.name} />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href={canonicalUrl} />
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="application/atom+xml" title="Acestes Agent Releases" href={site.feed} />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogAlt} />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogAlt} />
+
+    <!-- Preconnect for Gilroy display webfont -->
+    <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin />
+
+    <!-- Structured data -->
+    <script type="application/ld+json" set:html={structuredData} />
+
+    <!-- Zero-flash theme & GSAP reveal gate before first paint -->
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        root.classList.add("js");
+        try {
+          var choice = localStorage.getItem("theme") || "dark";
+          var light =
+            choice === "light" ||
+            (choice === "system" && window.matchMedia("(prefers-color-scheme: light)").matches);
+          root.classList.toggle("dark", !light);
+          root.style.colorScheme = light ? "light" : "dark";
+        } catch (e) {
+          root.classList.add("dark");
+        }
+      })();
+    </script>
+  </head>
+  <body class="min-h-dvh bg-bg text-fg">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-full focus:bg-fg focus:px-4 focus:py-2 focus:text-bg"
+    >
+      Skip to content
+    </a>
+    <SiteHeader activePath={activePath} />
+    <div class="relative overflow-x-clip">
+      <div
+        aria-hidden="true"
+        class="dot-strip pointer-events-none absolute inset-y-0 right-[calc(50%+min(696px,50vw-1.5rem))] left-0 hidden sm:block"
+      >
+      </div>
+      <div
+        aria-hidden="true"
+        class="dot-strip pointer-events-none absolute inset-y-0 right-0 left-[calc(50%+min(696px,50vw-1.5rem))] hidden sm:block"
+      >
+      </div>
+      <main id="main">
+        <slot />
+      </main>
+      <SiteFooter />
+    </div>
+    <script src="../scripts/motion.ts"></script>
+  </body>
+</html>

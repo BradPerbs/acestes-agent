@@ -1,0 +1,67 @@
+---
+import { HeaderControls, type NavItem } from "./HeaderControls";
+
+interface Props {
+  activePath?: string;
+}
+
+const { activePath = "/" } = Astro.props;
+
+const links: NavItem[] = [
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/desktop", label: "Desktop" },
+  { href: "/cloud", label: "Cloud", badge: "Soon" },
+  { href: "/security", label: "Security" },
+  { href: "/#download", label: "Pricing" },
+  { href: "/#faq", label: "FAQ" },
+];
+---
+
+<header class="sticky top-0 z-50 border-b border-line bg-bg/80 backdrop-blur-xl">
+  <div
+    class="mx-auto flex h-16 w-[calc(100%-1.5rem)] max-w-[1392px] items-center justify-between gap-4 sm:w-[calc(100%-3rem)] md:h-[76px]"
+  >
+    <a href="/" aria-label="Acestes Agent home" class="flex items-center gap-2.5 rounded-lg">
+      <span
+        aria-hidden="true"
+        class="inline-block shrink-0 mask-brand"
+        style="mask-image: url(/brand/mark.png); -webkit-mask-image: url(/brand/mark.png); height: 28px; aspect-ratio: 352 / 406;"
+      ></span>
+      <span
+        aria-hidden="true"
+        class="inline-block shrink-0 translate-y-[1px] mask-brand"
+        style="mask-image: url(/brand/wordmark.png); -webkit-mask-image: url(/brand/wordmark.png); height: 21px; aspect-ratio: 1320 / 344;"
+      ></span>
+    </a>
+
+    <nav aria-label="Main" class="hidden items-center lg:flex">
+      <ul class="flex items-center gap-1">
+        {
+          links.map((l) => {
+            const isActive = activePath === l.href;
+            return (
+              <li>
+                <a
+                  href={l.href}
+                  aria-current={isActive ? "page" : undefined}
+                  class={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[15px] whitespace-nowrap transition-colors ${
+                    isActive ? "bg-panel-2 font-medium text-fg" : "text-muted hover:text-fg"
+                  }`}
+                >
+                  {l.label}
+                  {l.badge && (
+                    <span class="rounded-full bg-accent/15 px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-accent">
+                      {l.badge}
+                    </span>
+                  )}
+                </a>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </nav>
+
+    <HeaderControls client:load links={links} />
+  </div>
+</header>

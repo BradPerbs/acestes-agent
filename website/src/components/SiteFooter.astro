@@ -1,0 +1,101 @@
+---
+import { site } from "@/lib/site";
+import { AppVersion } from "./app-version";
+import { DotWave } from "./dot-wave";
+import { ThemeSwitch } from "./theme-toggle";
+
+const links = [
+  { label: "Home", href: "/" },
+  { label: "Acestes Desktop", href: "/desktop" },
+  { label: "Acestes Cloud", href: "/cloud" },
+  { label: "Security & Guardrails", href: "/security" },
+  { label: "How it works", href: "/#how-it-works" },
+  { label: "Computer use", href: "/#computer-use" },
+  { label: "Devices & Fleet", href: "/#devices" },
+  { label: "Channels", href: "/#channels" },
+  { label: "Team & Bots", href: "/#team" },
+  { label: "Runtimes", href: "/#runtimes" },
+  { label: "Pricing & Downloads", href: "/#download" },
+  { label: "FAQ", href: "/#faq" },
+  { label: "Changelog", href: site.releases, external: true },
+  { label: "Roadmap", href: site.roadmap, external: true },
+  { label: "GitHub", href: site.repo, external: true },
+  { label: "Spaceyard", href: site.spaceyard, external: true },
+];
+
+const year = new Date().getFullYear();
+---
+
+<footer aria-label="Footer" class="relative border-t border-line">
+  <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line sm:w-[calc(100%-3rem)]">
+    <div class="grid border-b border-line lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
+      <nav aria-label="Footer navigation" class="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
+        {
+          links.map((l) => (
+            <a
+              href={l.href}
+              target={l.external ? "_blank" : undefined}
+              rel={l.external ? "noopener noreferrer" : undefined}
+              class="flex min-h-[68px] items-center bg-bg px-5 text-[14.5px] text-muted transition-colors hover:bg-panel hover:text-fg"
+            >
+              {l.label}
+              {l.external && <span class="ml-1.5 text-[11px] text-subtle">↗</span>}
+            </a>
+          ))
+        }
+      </nav>
+
+      <div class="relative h-[220px] overflow-hidden border-t border-line bg-bg lg:h-auto lg:border-t-0 lg:border-l">
+        <DotWave client:visible className="absolute inset-0" />
+        <div
+          aria-hidden="true"
+          class="absolute inset-0"
+          style="background: radial-gradient(ellipse 46% 34% at 50% 50%, var(--bg) 42%, transparent 100%)"
+        >
+        </div>
+        <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
+          <span
+            aria-hidden="true"
+            class="inline-block mask-brand"
+            style="mask-image: url(/brand/wordmark.png); -webkit-mask-image: url(/brand/wordmark.png); height: 46px; aspect-ratio: 1320 / 344;"
+          ></span>
+          <p class="font-mono text-[11.5px] text-muted">Desktop (Free) · Cloud (Coming soon)</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-col items-center justify-between gap-4 px-6 py-6 text-[13px] text-muted sm:flex-row">
+      <p>
+        © {year} Acestes Agent. Fair-code licensed, built for security, IT and computer use.{" "}
+        <a
+          href={site.license}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline decoration-line underline-offset-4 hover:text-fg hover:decoration-fg"
+        >
+          License
+        </a>
+        {" · "}
+        <a
+          href={site.issues}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline decoration-line underline-offset-4 hover:text-fg hover:decoration-fg"
+        >
+          Report an issue
+        </a>
+      </p>
+      <div class="flex items-center gap-4">
+        <a
+          href={site.latest}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hidden items-center gap-1.5 font-mono text-[12px] hover:text-fg sm:flex"
+        >
+          v<AppVersion client:idle />
+        </a>
+        <ThemeSwitch client:load />
+      </div>
+    </div>
+  </div>
+</footer>

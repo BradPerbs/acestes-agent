@@ -1,0 +1,204 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { LiveFace } from "@/components/live-face";
+import { site, siteUrl } from "@/lib/site";
+
+const title = "Acestes Cloud | Browser-Based AI Agents with Spaceyard Cloud Desktops";
+const description =
+  "Acestes Cloud brings the full Acestes workspace to your browser with zero setup: a persistent Spaceyard VM, on-demand Linux and Windows sandboxes, bundled frontier AI models, and 24/7 Telegram bots. Coming soon.";
+
+const cloudFeatures = [
+  {
+    tag: "cloud desktops",
+    title: "1 persistent Spaceyard VM + on-demand sandboxes",
+    body: "Every subscriber gets a personal persistent Spaceyard VM that auto-sleeps when idle and wakes on chat, plus extra on-demand Linux and Windows sandboxes whenever a task needs a fresh machine.",
+  },
+  {
+    tag: "live screen",
+    title: "Embedded live desktop viewer inside chat",
+    body: "Watch your agent click, type, browse, and run desktop apps in a live Spaceyard stream right inside the Acestes web interface, and take over the mouse or keyboard whenever you want.",
+  },
+  {
+    tag: "bundled models",
+    title: "Frontier AI models already connected",
+    body: "Use Claude, GPT, Gemini, Grok, Kimi, and more out of the box under one transparent monthly credit allowance. No provider accounts to juggle and no API keys to paste.",
+  },
+  {
+    tag: "always on",
+    title: "24/7 Telegram bots & scheduled jobs",
+    body: "Your agents keep answering in Telegram and running scheduled checks even when your browser is closed and your laptop is asleep.",
+  },
+  {
+    tag: "same product",
+    title: "Full Acestes UI: Coding & Bots mode",
+    body: "Switch between Coding mode for multi-thread technical sessions and Bots mode for ongoing messenger-style chats, with your interactive 3D agents and persistent memory.",
+  },
+  {
+    tag: "encrypted",
+    title: "Encrypted secrets, memory, and files",
+    body: "Secrets are encrypted at rest (AES-256-GCM) and injected securely into sandboxes without ever exposing raw values to AI models. Files and memory sync across every session.",
+  },
+];
+
+const compareRows = [
+  { feature: "Where it runs", desktop: "Your Windows, macOS, or Linux PC", cloud: "Any modern web browser" },
+  { feature: "Setup required", desktop: "Install app + sign into your AI CLI/model", cloud: "Zero setup: sign in and start" },
+  { feature: "AI models", desktop: "Bring your own accounts or local LLMs", cloud: "Bundled frontier models + monthly credits" },
+  { feature: "Cloud desktops", desktop: "Optional Spaceyard API integration", cloud: "1 persistent Spaceyard VM + on-demand sandboxes" },
+  { feature: "Local screen & voice", desktop: "Direct local computer use + Push-to-Talk", cloud: "Embedded live desktop inside Spaceyard VMs" },
+  { feature: "24/7 Telegram bots", desktop: "Runs while your computer is awake", cloud: "Always online 24/7 in the cloud" },
+  { feature: "Pricing", desktop: "$0 forever (fair-code)", cloud: "Monthly subscription + credit top-ups (soon)" },
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Acestes Cloud", item: `${siteUrl}/cloud` },
+    ],
+  },
+  {
+    "@type": "WebPage",
+    name: title,
+    description,
+    url: `${siteUrl}/cloud`,
+  },
+];
+---
+
+<BaseLayout title={title} description={description} canonicalPath="/cloud" activePath="/cloud" jsonLd={jsonLd}>
+  <!-- Hero -->
+  <section class="relative border-b border-line">
+    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line px-5 py-16 sm:px-10 sm:py-24">
+      <div data-reveal-group class="grid items-center gap-12 lg:grid-cols-12">
+        <div class="lg:col-span-8">
+          <div data-r class="flex flex-wrap items-center gap-3">
+            <span class="rounded-full bg-accent/15 px-3 py-1 font-mono text-[11.5px] font-medium text-accent">
+              Coming soon
+            </span>
+            <span class="font-mono text-[12px] tracking-[0.14em] text-muted uppercase">
+              Browser-based · Powered by Spaceyard
+            </span>
+          </div>
+
+          <h1
+            data-r
+            class="mt-6 text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance sm:text-[56px]"
+          >
+            Acestes Cloud.
+            <br />
+            <span class="text-muted">The same agent, hosted 24/7 in your browser.</span>
+          </h1>
+
+          <p data-r class="mt-6 max-w-[660px] text-[17px] leading-relaxed text-muted sm:text-[18.5px]">
+            Everything you love about Acestes Desktop without installing anything or wiring up API keys. Sign in to get
+            your own persistent Spaceyard cloud desktop, extra Linux and Windows sandboxes on demand, bundled frontier
+            AI models, and agents that keep working around the clock.
+          </p>
+
+          <div data-r class="mt-9 flex flex-wrap items-center gap-3.5">
+            <a
+              href="/#download"
+              data-press
+              class="inline-flex h-12 items-center rounded-full bg-accent-strong px-6 text-[15px] font-medium text-white transition-colors hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
+            >
+              Try Free Desktop App Today
+            </a>
+            <a
+              href={site.spaceyard}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-hover
+              class="inline-flex h-12 items-center gap-2 rounded-full border border-line px-6 text-[15px] font-medium text-fg transition-colors hover:bg-panel-2"
+            >
+              Explore Spaceyard <span data-nudge="x" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+
+        <div data-r class="flex flex-col items-center justify-center rounded-2xl border border-line bg-panel p-8 lg:col-span-4">
+          <LiveFace client:load shape="squircle" from="#7C3AED" to="#C084FC" size={140} />
+          <p class="mt-4 font-mono text-[12px] text-accent uppercase">Always-on workspace</p>
+          <p class="mt-2 text-center text-[14.5px] leading-relaxed text-muted">
+            1 persistent Spaceyard VM + on-demand sandboxes + bundled models + 24/7 Telegram bots.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <Gap />
+
+  <!-- Core features -->
+  <section aria-labelledby="cloud-features-title" class="relative border-b border-line">
+    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="border-b border-line px-5 py-12 sm:px-10 sm:py-16">
+        <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">What is included</p>
+        <h2
+          id="cloud-features-title"
+          data-r
+          class="mt-3 max-w-[740px] text-[32px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[42px]"
+        >
+          Zero-setup cloud computers and frontier models, ready in one tab.
+        </h2>
+      </div>
+
+      <div data-reveal-group class="grid gap-px bg-line md:grid-cols-2 lg:grid-cols-3">
+        {
+          cloudFeatures.map((item) => (
+            <article data-r class="flex h-full flex-col gap-6 bg-bg px-5 py-9 sm:px-9 sm:py-10">
+              <span class="w-fit rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-muted">
+                {item.tag}
+              </span>
+              <div>
+                <h3 class="text-[19px] font-medium tracking-[-0.015em] text-fg">{item.title}</h3>
+                <p class="mt-2.5 text-[15px] leading-relaxed text-muted">{item.body}</p>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <Gap />
+
+  <!-- Desktop vs Cloud table -->
+  <section aria-labelledby="compare-editions-title" class="relative border-b border-line">
+    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="border-b border-line px-5 py-12 sm:px-10 sm:py-14">
+        <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Desktop vs. Cloud</p>
+        <h2 id="compare-editions-title" data-r class="mt-3 text-[32px] font-medium tracking-[-0.03em] sm:text-[40px]">
+          Pick the edition that fits how you work.
+        </h2>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[640px] border-collapse text-left text-[15px]">
+          <thead>
+            <tr class="border-b border-line bg-panel/60">
+              <th class="px-5 py-4 font-mono text-[12px] font-medium text-muted uppercase sm:px-10">Capability</th>
+              <th class="px-5 py-4 font-medium text-fg sm:px-8">Acestes Desktop (Free)</th>
+              <th class="px-5 py-4 font-medium text-accent sm:px-8">Acestes Cloud (Coming soon)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            {
+              compareRows.map((row) => (
+                <tr class="transition-colors hover:bg-panel/40">
+                  <td class="px-5 py-4 font-medium text-fg sm:px-10">{row.feature}</td>
+                  <td class="px-5 py-4 text-muted sm:px-8">{row.desktop}</td>
+                  <td class="px-5 py-4 text-fg sm:px-8">{row.cloud}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <Gap />
+</BaseLayout>

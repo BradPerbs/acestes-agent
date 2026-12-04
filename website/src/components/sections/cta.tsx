@@ -1,5 +1,4 @@
 import type { ShapeId } from "@/lib/face/renderer";
-import { site } from "@/lib/site";
 import { StillFace } from "../still-face";
 import { BlockGrid, type Block } from "../block-grid";
 import { DownloadButton } from "../download-button";
@@ -70,12 +69,12 @@ export function Cta() {
               </p>
               <div data-r className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <DownloadButton other={false} />
-                <ButtonLink href={site.repo} external variant="outline" size="lg">
-                  Star on GitHub
+                <ButtonLink href="/cloud" variant="outline" size="lg">
+                  Explore Acestes Cloud
                 </ButtonLink>
               </div>
-              <p data-r className="mt-6 font-mono text-[11px] tracking-[0.22em] text-subtle uppercase">
-                Free · Windows · macOS · Linux · Fair-code
+              <p data-r className="mt-6 font-mono text-[11px] tracking-[0.2em] text-subtle uppercase">
+                Desktop Free Forever · Windows · macOS · Linux · Cloud Coming Soon
               </p>
             </Reveal>
           </div>
