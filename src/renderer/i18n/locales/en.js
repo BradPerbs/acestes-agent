@@ -865,6 +865,17 @@ export default {
     'titleBar.back': 'Back',
     'titleBar.forward': 'Forward',
     'sidebar.resize': 'Resize sidebar',
+    'sidebar.botsTitle': 'Bots',
+    'sidebar.switchToBots': 'Switch to Bots mode',
+    'sidebar.switchToCoding': 'Switch to Coding mode',
+    'sidebar.botsModeHint': 'One ongoing chat per bot',
+    'sidebar.codingModeHint': 'Multiple conversations per agent',
+    'sidebar.newBot': 'New bot',
+    'sidebar.findBot': 'Find a bot',
+    'sidebar.findBotPlaceholder': 'Filter bots',
+    'sidebar.botNoMessages': 'No messages yet',
+    'sidebar.botsEmpty': 'No bots yet',
+    'sidebar.botsNoMatches': 'No matching bots',
     'titleBar.deleteConversation': 'Delete conversation',
 
     /* ---------------------------------------------------------------- *

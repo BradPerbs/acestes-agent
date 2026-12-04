@@ -2626,6 +2626,10 @@ video {
   border-radius: 10px;
 }
 
+.rounded-\[12px\] {
+  border-radius: 12px;
+}
+
 .rounded-\[13px\] {
   border-radius: 13px;
 }
@@ -4005,6 +4009,10 @@ video {
 
 .leading-\[16px\] {
   line-height: 16px;
+}
+
+.leading-\[18px\] {
+  line-height: 18px;
 }
 
 .leading-none {
@@ -8564,12 +8572,28 @@ html.dark[data-ambience="vignette"] body::after {
   pointer-events: auto;
 }
 
+.group\/bot:focus-within .group-focus-within\/bot\:flex {
+  display: flex;
+}
+
 .group\/row:focus-within .group-focus-within\/row\:flex {
   display: flex;
 }
 
+.group\/bot:focus-within .group-focus-within\/bot\:hidden {
+  display: none;
+}
+
 .group\/row:focus-within .group-focus-within\/row\:hidden {
   display: none;
+}
+
+.group\/bot:focus-within .group-focus-within\/bot\:pr-11 {
+  padding-right: 2.75rem;
+}
+
+.group\/bot:focus-within .group-focus-within\/bot\:pr-6 {
+  padding-right: 1.5rem;
 }
 
 .group\/row:focus-within .group-focus-within\/row\:pr-14 {
@@ -8596,8 +8620,16 @@ html.dark[data-ambience="vignette"] body::after {
   display: block;
 }
 
+.group\/bot:hover .group-hover\/bot\:flex {
+  display: flex;
+}
+
 .group\/row:hover .group-hover\/row\:flex {
   display: flex;
+}
+
+.group\/bot:hover .group-hover\/bot\:hidden {
+  display: none;
 }
 
 .group\/row:hover .group-hover\/row\:hidden {
@@ -8645,6 +8677,14 @@ html.dark[data-ambience="vignette"] body::after {
 
 .group\/slot:hover .group-hover\/slot\:bg-violet-500\/\[0\.18\] {
   background-color: rgb(139 92 246 / 0.18);
+}
+
+.group\/bot:hover .group-hover\/bot\:pr-11 {
+  padding-right: 2.75rem;
+}
+
+.group\/bot:hover .group-hover\/bot\:pr-6 {
+  padding-right: 1.5rem;
 }
 
 .group\/row:hover .group-hover\/row\:pr-14 {

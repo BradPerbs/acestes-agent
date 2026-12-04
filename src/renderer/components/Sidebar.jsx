@@ -3,13 +3,13 @@ import { gsap } from 'gsap';
 import {
     ArrowDown01Icon,
     ArrowRight01Icon,
+    BotIcon,
     BrainIcon,
     BubbleChatAddIcon,
     Calendar03Icon,
     Cancel01Icon,
     Delete02Icon,
     File01Icon,
-    FilterHorizontalIcon,
     FlashIcon,
     Key01Icon,
     Layers01Icon,
@@ -23,12 +23,14 @@ import {
     ScrollIcon,
     Search01Icon,
     ServerStack03Icon,
+    SourceCodeIcon,
     TimelineIcon,
 } from 'hugeicons-react';
 import { setSidebar, slideSidebar } from '../lib/panelMotion';
 import { APP_GUTTER, SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../lib/layout';
 import { agentInk, hasHue } from '../lib/agent-colors';
 import { agentLook } from '../lib/agent-look';
+import { formatBotTime } from '../lib/format';
 import { cubicBezier, prefersReducedMotion, seconds } from '../lib/motion';
 import AgentMark from './assistant/AgentMark';
 import PanelMenu from './assistant/PanelMenu';
@@ -248,27 +250,33 @@ const EASE_OUT = cubicBezier(0, 0, 0.58, 1);
 /** The magnifier button's size, which is the pill's size before it grows. */
 const PILL_START = 28;
 
+/** No bot threads loaded yet: one object so a memoised sidebar keeps prop identity. */
+const NO_BOT_THREADS = {};
+
 /**
- * The top row of the conversations column: the active agent's name (which also
- * opens the agent switcher), a button to open the full conversations page, and
- * the quick search trigger that grows into a search pill across the row.
+ * The top row of the sidebar column: in Coding mode, the active agent's name
+ * (which opens the agent switcher), the mode toggle to switch between Coding
+ * and Bots modes, and the quick search trigger. In Bots mode, a plain "Bots"
+ * heading, a New bot button, the mode toggle back to Coding mode, and search.
  */
 function ConversationsHeader({
+    mode,
+    onToggleMode,
+    onNewBot,
     agentName,
     agentSections,
-    allActive,
     open,
     onOpen,
     onClose,
-    onOpenPage,
     query,
     onQuery,
     onSubmit,
 }) {
     const t = useT();
+    const isBots = mode === 'bots';
     const rowRef = useRef(null);
     const titleRef = useRef(null);
-    const filterRef = useRef(null);
+    const actionsRef = useRef(null);
     const magnifierRef = useRef(null);
     const pillRef = useRef(null);
     const insideRef = useRef(null);
@@ -290,7 +298,7 @@ function ConversationsHeader({
                 ? { visibility: 'visible', left: 0, width: '100%' }
                 : { visibility: 'hidden', left: magnifierLeft(), width: PILL_START });
             gsap.set(insideRef.current, { opacity: open ? 1 : 0 });
-            gsap.set([titleRef.current, filterRef.current, magnifierRef.current], { opacity: open ? 0 : 1, x: 0 });
+            gsap.set([titleRef.current, actionsRef.current, magnifierRef.current], { opacity: open ? 0 : 1, x: 0, scale: 1 });
             return;
         }
         shown.current = open;
@@ -305,7 +313,7 @@ function ConversationsHeader({
             tl.set(pill, { visibility: 'visible' }, 0);
             tl.set(magnifierRef.current, { opacity: 0 }, 0);
             tl.to(titleRef.current, { opacity: 0, x: -8, duration: seconds(110), ease: EASE_OUT }, 0);
-            tl.to(filterRef.current, { opacity: 0, scale: 0.6, duration: seconds(100), ease: EASE_OUT }, 0);
+            tl.to(actionsRef.current, { opacity: 0, scale: 0.6, duration: seconds(100), ease: EASE_OUT }, 0);
             tl.fromTo(pill,
                 { left: from, width: PILL_START },
                 { left: 0, width: full, duration: seconds(240), ease: EASE_SOFT }, 0);
@@ -317,7 +325,7 @@ function ConversationsHeader({
         } else {
             tl.to(insideRef.current, { opacity: 0, x: 6, duration: seconds(80), ease: EASE_OUT }, 0);
             tl.to(pill, { left: from, width: PILL_START, duration: seconds(200), ease: EASE_SOFT }, 0.02);
-            tl.to(filterRef.current, { opacity: 1, scale: 1, duration: seconds(140), ease: EASE_SOFT }, 0.08);
+            tl.to(actionsRef.current, { opacity: 1, scale: 1, duration: seconds(140), ease: EASE_SOFT }, 0.08);
             tl.to(titleRef.current, { opacity: 1, x: 0, duration: seconds(160), ease: EASE_SOFT }, 0.06);
             tl.set(magnifierRef.current, { opacity: 1 });
             tl.set(pill, { visibility: 'hidden' });
@@ -331,62 +339,94 @@ function ConversationsHeader({
         };
     }, [open]);
 
+    const searchLabel = isBots ? t('sidebar.findBot') : t('conversations.quickSearch');
+    const searchPlaceholder = isBots ? t('sidebar.findBotPlaceholder') : t('conversations.quickSearchPlaceholder');
+    const modeLabel = isBots ? t('sidebar.switchToCoding') : t('sidebar.switchToBots');
+    const modeHint = isBots ? t('sidebar.codingModeHint') : t('sidebar.botsModeHint');
+
     return (
         <div ref={rowRef} className="relative mx-1 h-9 shrink-0">
             <div className={`absolute inset-0 flex items-center gap-0.5 ${open ? 'pointer-events-none' : ''}`}>
                 <div ref={titleRef} className="flex-1 min-w-0">
-                    <PanelMenu
-                        portal
-                        menuClassName="w-64"
-                        sections={agentSections}
-                        trigger={({ open: menuOpen, toggle }) => (
+                    {isBots ? (
+                        <span className="block truncate px-1.5 text-[15px] leading-5 font-semibold tracking-[-0.015em]
+                            text-gray-900 dark:text-white select-none">
+                            {t('sidebar.botsTitle')}
+                        </span>
+                    ) : (
+                        <PanelMenu
+                            portal
+                            menuClassName="w-64"
+                            sections={agentSections}
+                            trigger={({ open: menuOpen, toggle }) => (
+                                <button
+                                    type="button"
+                                    tabIndex={open ? -1 : 0}
+                                    aria-haspopup="menu"
+                                    aria-expanded={menuOpen}
+                                    onClick={toggle}
+                                    className={`group/heading max-w-full inline-flex items-center gap-1 px-1.5 h-8 rounded-lg
+                                        text-left transition-colors ${FOCUS} ${menuOpen ? ACTIVE : HOVER}`}
+                                >
+                                    <span className="truncate text-[15px] leading-5 font-semibold tracking-[-0.015em]
+                                        text-gray-900 dark:text-white">
+                                        {agentName}
+                                    </span>
+                                    <ArrowDown01Icon
+                                        size={13}
+                                        strokeWidth={2}
+                                        className="shrink-0 transition-colors text-gray-400 dark:text-neutral-500
+                                            group-hover/heading:text-gray-700 dark:group-hover/heading:text-gray-300"
+                                    />
+                                </button>
+                            )}
+                        />
+                    )}
+                </div>
+
+                <div ref={actionsRef} className="shrink-0 flex items-center gap-0.5">
+                    {isBots && (
+                        <Tooltip label={t('sidebar.newBot')} placement="bottom" enabled={!open}>
                             <button
                                 type="button"
                                 tabIndex={open ? -1 : 0}
-                                aria-haspopup="menu"
-                                aria-expanded={menuOpen}
-                                onClick={toggle}
-                                className={`group/heading max-w-full inline-flex items-center gap-1 px-1.5 h-8 rounded-lg
-                                    text-left transition-colors ${FOCUS} ${menuOpen ? ACTIVE : HOVER}`}
+                                aria-label={t('sidebar.newBot')}
+                                onClick={onNewBot}
+                                className={`shrink-0 w-7 h-7 flex items-center justify-center rounded-full transition-colors ${FOCUS}
+                                    text-gray-500 dark:text-gray-400
+                                    hover:bg-gray-900/[0.06] hover:text-gray-900
+                                    dark:hover:bg-surface-control/80 dark:hover:text-white`}
                             >
-                                <span className="truncate text-[15px] leading-5 font-semibold tracking-[-0.015em]
-                                    text-gray-900 dark:text-white">
-                                    {agentName}
-                                </span>
-                                <ArrowDown01Icon
-                                    size={13}
-                                    strokeWidth={2}
-                                    className="shrink-0 transition-colors text-gray-400 dark:text-neutral-500
-                                        group-hover/heading:text-gray-700 dark:group-hover/heading:text-gray-300"
-                                />
+                                <PlusSignIcon size={15} strokeWidth={2} />
                             </button>
-                        )}
-                    />
+                        </Tooltip>
+                    )}
+
+                    <Tooltip label={modeLabel} hint={modeHint} placement="bottom" enabled={!open}>
+                        <button
+                            type="button"
+                            tabIndex={open ? -1 : 0}
+                            aria-label={modeLabel}
+                            aria-pressed={isBots}
+                            onClick={onToggleMode}
+                            className={`shrink-0 w-7 h-7 flex items-center justify-center rounded-full transition-colors ${FOCUS}
+                                text-gray-500 dark:text-gray-400
+                                hover:bg-gray-900/[0.06] hover:text-gray-900
+                                dark:hover:bg-surface-control/80 dark:hover:text-white`}
+                        >
+                            {isBots
+                                ? <SourceCodeIcon size={15} strokeWidth={1.85} />
+                                : <BotIcon size={15} strokeWidth={1.85} />}
+                        </button>
+                    </Tooltip>
                 </div>
 
-                <Tooltip label={t('nav.conversations')} placement="bottom" enabled={!open}>
-                    <button
-                        ref={filterRef}
-                        type="button"
-                        tabIndex={open ? -1 : 0}
-                        aria-label={t('nav.conversations')}
-                        aria-current={allActive ? 'page' : undefined}
-                        onClick={onOpenPage}
-                        className={`shrink-0 w-7 h-7 flex items-center justify-center rounded-full transition-colors ${FOCUS}
-                            ${allActive
-                                ? 'bg-gray-900/[0.08] dark:bg-surface-control text-gray-900 dark:text-white'
-                                : 'text-gray-500 dark:text-gray-400 hover:bg-gray-900/[0.06] hover:text-gray-900 dark:hover:bg-surface-control/80 dark:hover:text-white'}`}
-                    >
-                        <FilterHorizontalIcon size={15} strokeWidth={1.85} />
-                    </button>
-                </Tooltip>
-
-                <Tooltip label={t('conversations.quickSearch')} placement="bottom" enabled={!open}>
+                <Tooltip label={searchLabel} placement="bottom" enabled={!open}>
                     <button
                         ref={magnifierRef}
                         type="button"
                         tabIndex={open ? -1 : 0}
-                        aria-label={t('conversations.quickSearch')}
+                        aria-label={searchLabel}
                         onClick={onOpen}
                         className={`shrink-0 w-7 h-7 flex items-center justify-center rounded-full transition-colors ${FOCUS}
                             text-gray-500 dark:text-gray-400
@@ -423,8 +463,8 @@ function ConversationsHeader({
                             if (event.key === 'Enter') { event.preventDefault(); onSubmit(); }
                         }}
                         tabIndex={open ? 0 : -1}
-                        placeholder={t('conversations.quickSearchPlaceholder')}
-                        aria-label={t('conversations.quickSearch')}
+                        placeholder={searchPlaceholder}
+                        aria-label={searchLabel}
                         spellCheck={false}
                         autoComplete="off"
                         className="w-full h-full bg-transparent text-[13px] font-medium normal-case tracking-normal
@@ -446,6 +486,109 @@ function ConversationsHeader({
                         <Cancel01Icon size={11} strokeWidth={2.5} />
                     </button>
                 </div>
+            </div>
+        </div>
+    );
+}
+
+/** One bot in Bots mode: avatar, name, timestamp, last message preview, and edit/delete on hover. */
+function BotRow({ bot, thread, active, finished, onOpen, onEdit, onDelete, canDelete }) {
+    const t = useT();
+    const preview = thread?.preview || bot.description || t('sidebar.botNoMessages');
+    const mutedPreview = !thread?.preview && !bot.description;
+    const timestamp = thread?.updatedAt ? formatBotTime(thread.updatedAt) : '';
+
+    return (
+        <div className="relative group/bot">
+            <button
+                type="button"
+                onClick={onOpen}
+                className={`w-full flex items-center gap-2.5 px-2 py-2 rounded-[12px] text-left
+                    transition-colors ${FOCUS} ${active ? ACTIVE : IDLE}`}
+            >
+                <span className="shrink-0 flex items-center justify-center">
+                    <AgentMark size={34} look={bot} />
+                </span>
+
+                <span className="flex-1 min-w-0 flex flex-col">
+                    <span className={`flex items-center justify-between gap-2 min-w-0
+                        ${canDelete ? 'group-hover/bot:pr-11 group-focus-within/bot:pr-11' : 'group-hover/bot:pr-6 group-focus-within/bot:pr-6'}`}>
+                        <span className={`truncate text-[13px] font-semibold leading-[18px]
+                            ${active ? 'text-gray-900 dark:text-white' : 'text-gray-800 dark:text-gray-100'}`}>
+                            {bot.name}
+                        </span>
+                        {timestamp && (
+                            <span className="shrink-0 text-[11px] leading-4 tabular-nums
+                                text-gray-400 dark:text-neutral-500
+                                group-hover/bot:hidden group-focus-within/bot:hidden">
+                                {timestamp}
+                            </span>
+                        )}
+                    </span>
+
+                    <span className="flex items-center justify-between gap-1.5 min-w-0 mt-0.5">
+                        <span className={`truncate text-[12px] leading-4
+                            ${mutedPreview
+                                ? 'text-gray-400 dark:text-neutral-500'
+                                : 'text-gray-500 dark:text-neutral-400'}`}>
+                            {preview}
+                        </span>
+
+                        {thread?.waiting ? (
+                            <span
+                                aria-label={t('titleBar.waiting')}
+                                title={t('titleBar.waiting')}
+                                className="shrink-0 w-3 h-3 flex items-center justify-center"
+                            >
+                                <WaitingMark />
+                            </span>
+                        ) : thread?.busy ? (
+                            <span
+                                aria-hidden="true"
+                                className="shrink-0 w-3 h-3 flex items-center justify-center"
+                            >
+                                <Ring />
+                            </span>
+                        ) : finished ? (
+                            <span
+                                aria-label={t('titleBar.finished')}
+                                title={t('titleBar.finished')}
+                                className="shrink-0 w-3 h-3 flex items-center justify-center"
+                            >
+                                <span className="w-2 h-2 rounded-full bg-blue-500 dark:bg-blue-400" />
+                            </span>
+                        ) : null}
+                    </span>
+                </span>
+            </button>
+
+            <div className="absolute right-1.5 top-2 hidden group-hover/bot:flex group-focus-within/bot:flex items-center gap-0.5">
+                <button
+                    type="button"
+                    aria-label={t('agents.editNamed', { name: bot.name })}
+                    title={t('agents.editNamed', { name: bot.name })}
+                    onClick={onEdit}
+                    className="w-5 h-5 rounded-md flex items-center justify-center transition-colors
+                        text-gray-400 dark:text-neutral-500
+                        hover:text-gray-900 dark:hover:text-white
+                        focus-visible:text-gray-900 dark:focus-visible:text-white"
+                >
+                    <PencilEdit02Icon size={12} strokeWidth={1.6} />
+                </button>
+                {canDelete && (
+                    <button
+                        type="button"
+                        aria-label={t('common.deleteNamed', { name: bot.name })}
+                        title={t('common.deleteNamed', { name: bot.name })}
+                        onClick={onDelete}
+                        className="w-5 h-5 rounded-md flex items-center justify-center transition-colors
+                            text-gray-400 dark:text-neutral-500
+                            hover:text-red-500 dark:hover:text-red-400
+                            focus-visible:text-red-500 dark:focus-visible:text-red-400"
+                    >
+                        <Delete02Icon size={12} strokeWidth={1.6} />
+                    </button>
+                )}
             </div>
         </div>
     );
@@ -563,8 +706,13 @@ function ConversationRow({ conversation, active, finished, onOpen, onDelete, onP
 }
 
 function Sidebar({
+    mode = 'coding',
+    onToggleMode,
     agents = [],
     activeAgent = null,
+    activeBotId = '',
+    botThreads = NO_BOT_THREADS,
+    onOpenBot,
     onSelectAgent,
     onNewAgent,
     onRenameAgent,
@@ -585,6 +733,7 @@ function Sidebar({
     onNewConversationWith,
 }) {
     const t = useT();
+    const isBots = mode === 'bots';
 
     const navRef = useRef(null);
     const shown = useRef(!collapsed);
@@ -687,6 +836,11 @@ function Sidebar({
         if (!searchOpen) setQuery('');
     }, [searchOpen]);
 
+    useEffect(() => {
+        setSearchOpen(false);
+        setQuery('');
+    }, [mode]);
+
     const needle = query.trim().toLowerCase();
     const matches = useCallback(
         conversation => !needle || (conversation.title || '').toLowerCase().includes(needle),
@@ -697,6 +851,18 @@ function Sidebar({
     const olderRows = conversationList.olderOpen ? conversationList.older.filter(matches) : [];
     const showOlder = conversationList.olderCount > 0;
     const nothing = pinnedRows.length + recentRows.length + olderRows.length === 0 && !showOlder;
+
+    const botRows = useMemo(() => {
+        const ordered = agents
+            .map((bot, index) => ({ bot, index, thread: botThreads[bot.id] || null }))
+            .sort((a, b) => ((b.thread?.updatedAt || 0) - (a.thread?.updatedAt || 0)) || (a.index - b.index));
+        if (!needle) return ordered;
+        return ordered.filter(({ bot, thread }) => (
+            (bot.name || '').toLowerCase().includes(needle)
+            || (bot.description || '').toLowerCase().includes(needle)
+            || (thread?.preview || '').toLowerCase().includes(needle)
+        ));
+    }, [agents, botThreads, needle]);
 
     const row = conversation => (
         <ConversationRow
@@ -713,8 +879,15 @@ function Sidebar({
         />
     );
 
-    const searchEverything = () => {
+    const handleSearchSubmit = () => {
         if (!needle) return;
+        if (isBots) {
+            if (botRows[0]) {
+                onOpenBot?.(botRows[0].bot.id);
+                setSearchOpen(false);
+            }
+            return;
+        }
         try { window.sessionStorage.setItem('conversations.query', query.trim()); } catch { /* no storage */ }
         setSearchOpen(false);
         onNavChange('conversations');
@@ -735,40 +908,42 @@ function Sidebar({
                 className="flex flex-row shrink-0 overflow-hidden"
             >
                 <div className="flex flex-row flex-1 min-w-0 min-h-0" style={accent}>
-                    {/* Left icon rail: agent selector at the top, inventory pages
-                        down the middle, and app-level controls anchored at the foot. */}
+                    {/* Left icon rail: agent selector at the top in Coding mode,
+                        inventory pages down the middle, and app-level controls at the foot. */}
                     <div className="w-[46px] shrink-0 flex flex-col items-center pr-1.5
                         border-r border-gray-900/[0.08] dark:border-white/[0.08]">
-                        <PanelMenu
-                            portal
-                            side="right"
-                            menuClassName="w-64"
-                            sections={agentSections}
-                            trigger={({ open, toggle }) => (
-                                <Tooltip
-                                    label={agentName}
-                                    hint={activeAgent?.description || undefined}
-                                    placement="right"
-                                    enabled={!open}
-                                >
-                                    <button
-                                        type="button"
-                                        aria-label={agentName}
-                                        aria-haspopup="menu"
-                                        aria-expanded={open}
-                                        onClick={toggle}
-                                        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors
-                                            ${FOCUS} ${open
-                                                ? 'bg-gray-900/[0.11] dark:bg-surface-hover'
-                                                : 'bg-gray-900/[0.06] dark:bg-surface-control/80 hover:bg-gray-900/[0.1] dark:hover:bg-surface-hover'}`}
+                        {!isBots && (
+                            <PanelMenu
+                                portal
+                                side="right"
+                                menuClassName="w-64"
+                                sections={agentSections}
+                                trigger={({ open, toggle }) => (
+                                    <Tooltip
+                                        label={agentName}
+                                        hint={activeAgent?.description || undefined}
+                                        placement="right"
+                                        enabled={!open}
                                     >
-                                        <AgentMark size={22} look={activeAgent} />
-                                    </button>
-                                </Tooltip>
-                            )}
-                        />
+                                        <button
+                                            type="button"
+                                            aria-label={agentName}
+                                            aria-haspopup="menu"
+                                            aria-expanded={open}
+                                            onClick={toggle}
+                                            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors
+                                                ${FOCUS} ${open
+                                                    ? 'bg-gray-900/[0.11] dark:bg-surface-hover'
+                                                    : 'bg-gray-900/[0.06] dark:bg-surface-control/80 hover:bg-gray-900/[0.1] dark:hover:bg-surface-hover'}`}
+                                        >
+                                            <AgentMark size={22} look={activeAgent} />
+                                        </button>
+                                    </Tooltip>
+                                )}
+                            />
+                        )}
 
-                        <div className="mt-2 flex flex-col items-center gap-1">
+                        <div className={`${isBots ? '' : 'mt-2'} flex flex-col items-center gap-1`}>
                             {PRIMARY_INVENTORY.map(({ page, labelKey, Icon }) => (
                                 <RailButton
                                     key={page}
@@ -836,41 +1011,65 @@ function Sidebar({
                         />
                     </div>
 
-                    {/* Right column: the active agent's conversations. */}
+                    {/* Right column: the active agent's conversations in Coding mode,
+                        or the messenger-style list of bots in Bots mode. */}
                     <div className="flex-1 min-w-0 flex flex-col pl-2">
                         <ConversationsHeader
+                            mode={mode}
+                            onToggleMode={onToggleMode}
+                            onNewBot={onNewAgent}
                             agentName={agentName}
                             agentSections={agentSections}
-                            allActive={activeNav === 'conversations'}
                             open={searchOpen}
                             onOpen={() => setSearchOpen(true)}
                             onClose={() => setSearchOpen(false)}
-                            onOpenPage={() => onNavChange('conversations')}
                             query={query}
                             onQuery={setQuery}
-                            onSubmit={searchEverything}
+                            onSubmit={handleSearchSubmit}
                         />
 
-                        <button
-                            type="button"
-                            onClick={onNewConversation}
-                            className={`mt-1 mb-1 w-full shrink-0 flex items-center gap-2.5 h-8 px-2.5 rounded-[10px]
-                                text-left text-[13px] font-medium transition-colors ${FOCUS} ${IDLE}`}
-                        >
-                            <PencilEdit02Icon
-                                size={15}
-                                strokeWidth={1.75}
-                                className="shrink-0 text-gray-500 dark:text-neutral-400"
-                            />
-                            <span className="truncate">{t('conversations.new')}</span>
-                        </button>
+                        {!isBots && (
+                            <button
+                                type="button"
+                                onClick={onNewConversation}
+                                className={`mt-1 mb-1 w-full shrink-0 flex items-center gap-2.5 h-8 px-2.5 rounded-[10px]
+                                    text-left text-[13px] font-medium transition-colors ${FOCUS} ${IDLE}`}
+                            >
+                                <PencilEdit02Icon
+                                    size={15}
+                                    strokeWidth={1.75}
+                                    className="shrink-0 text-gray-500 dark:text-neutral-400"
+                                />
+                                <span className="truncate">{t('conversations.new')}</span>
+                            </button>
+                        )}
 
                         <div
                             ref={listRef}
                             onScroll={updateFade}
-                            className="sidebar-list-fade flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 pb-4"
+                            className={`sidebar-list-fade flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 pb-4 ${isBots ? 'mt-1' : ''}`}
                         >
-                            {nothing ? (
+                            {isBots ? (
+                                botRows.length === 0 ? (
+                                    <p className="px-2.5 py-2 text-xs text-gray-500 dark:text-neutral-500">
+                                        {needle ? t('sidebar.botsNoMatches') : t('sidebar.botsEmpty')}
+                                    </p>
+                                ) : (
+                                    botRows.map(({ bot, thread }) => (
+                                        <BotRow
+                                            key={bot.id}
+                                            bot={bot}
+                                            thread={thread}
+                                            active={bot.id === activeBotId}
+                                            finished={Boolean(thread?.conversationId && finishedConversationIds.has(thread.conversationId))}
+                                            onOpen={() => onOpenBot?.(bot.id)}
+                                            onEdit={() => onRenameAgent?.(bot.id)}
+                                            onDelete={() => onDeleteAgent?.(bot.id)}
+                                            canDelete={agents.length > 1}
+                                        />
+                                    ))
+                                )
+                            ) : nothing ? (
                                 <p className="px-2.5 py-2 text-xs text-gray-500 dark:text-neutral-500">
                                     {t('conversations.empty')}
                                 </p>

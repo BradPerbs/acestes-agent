@@ -231,6 +231,8 @@ function ConversationView({
     tab,
     /** Whether this tab is the one in front. The others stay mounted. */
     active,
+    /** Bots mode: show only messages in the transcript, hiding tool steps. */
+    botMode = false,
     /** What the conversation last reported: `{ title, busy }`. */
     status,
     sessions,
@@ -609,7 +611,6 @@ function ConversationView({
                             badge={sandboxes.items.length > 0 && !sandboxes.open ? sandboxes.items.length : 0}
                             items={menuItems}
                             align="right"
-                            className={`bg-white/55 dark:bg-surface-base/45 ${visible ? 'backdrop-blur-sm' : ''}`}
                         />
                     </div>
 
@@ -617,6 +618,7 @@ function ConversationView({
                     <AssistantConversation
                         key={octopus.composerKey}
                         home={octopusActive}
+                        botMode={botMode}
                         tabId={tab.id}
                         conversationId={octopusActive ? '' : tab.conversationId}
                         active={active}

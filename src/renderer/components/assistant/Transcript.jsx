@@ -211,7 +211,7 @@ export function AssistantBubble({ children, innerRef = null }) {
 }
 
 /** What one item draws as, or null for one that is shown elsewhere. */
-function RowContent({ item, conversationId, onRespond, onAnswer, onRevert, onOpenConversation }) {
+function RowContent({ item, conversationId, botMode = false, onRespond, onAnswer, onRevert, onOpenConversation }) {
     const t = useT();
     if (item.kind === 'user') {
         return (
@@ -313,6 +313,13 @@ function RowContent({ item, conversationId, onRespond, onAnswer, onRevert, onOpe
         );
     }
     if (item.kind === 'assistant') {
+        if (botMode) {
+            return String(item.text || '').trim() ? (
+                <AssistantBubble key={item.id}>
+                    <Markdown text={item.text} />
+                </AssistantBubble>
+            ) : null;
+        }
         // The thinking as an open thought row, the words under it inside an
         // assistant message bubble. Thinking with no words is the thought alone.
         const thinking = String(item.thinking || '').trim();
@@ -412,7 +419,7 @@ function enterKindFor(item) {
  * or the turn ending on it, changes.
  */
 const Row = memo(function Row({
-    item, enter = null, endTurnId, endText, conversationId, onRespond, onAnswer, onRevert, onBranch, onOpenConversation,
+    item, enter = null, endTurnId, endText, conversationId, botMode = false, onRespond, onAnswer, onRevert, onBranch, onOpenConversation,
 }) {
     // Capture the entrance once on mount so rapid follow-up messages never cut
     // short a bubble's arrival mid-flight.
@@ -447,6 +454,7 @@ const Row = memo(function Row({
                 <RowContent
                     item={item}
                     conversationId={conversationId}
+                    botMode={botMode}
                     onRespond={onRespond}
                     onAnswer={onAnswer}
                     onRevert={onRevert}
@@ -560,6 +568,21 @@ const Segment = memo(function Segment({ items, keys, ends, entering, from, to, r
     return true;
 });
 
+/** Filter out tool steps, diffs, approvals and thinking-only blocks in Bots mode. */
+export function filterBotItems(items) {
+    return (items || []).filter((item) => {
+        if (!item) return false;
+        if (item.kind === 'tool' || item.kind === 'tools' || item.kind === 'subagents'
+            || item.kind === 'approval' || item.kind === 'changes') {
+            return false;
+        }
+        if (item.kind === 'assistant') {
+            return Boolean(String(item.text || '').trim());
+        }
+        return true;
+    });
+}
+
 function Transcript({
     items: allItems,
     busy,
@@ -574,13 +597,19 @@ function Transcript({
     onLayout,
     /** Fold consecutive tool calls into one summary row. On unless switched off in settings. */
     groupTools = true,
+    /** Bots mode: show only conversation messages, hiding tool steps and thoughts. */
+    botMode = false,
     /** Ensure a specific user turn id is mounted immediately (for jumping from the rail). */
     revealTurnId = '',
     /** Ref holding text that already animated in via StreamingText, to skip re-animating on settle. */
     streamedTextRef = null,
 }) {
     const t = useT();
-    const items = useGrouped(allItems, groupTools);
+    const shownItems = useMemo(
+        () => (botMode ? filterBotItems(allItems) : allItems),
+        [allItems, botMode],
+    );
+    const items = useGrouped(shownItems, !botMode && groupTools);
     const ends = useMemo(() => findTurnEnds(items, busy), [items, busy]);
 
     // Newest first: the first row drawn. The rest come in above it while
@@ -653,8 +682,8 @@ function Transcript({
     // One object for the props every row shares, so a segment can tell they
     // have not changed with one comparison.
     const rowProps = useMemo(
-        () => ({ conversationId, onRespond, onAnswer, onRevert, onBranch, onOpenConversation }),
-        [conversationId, onRespond, onAnswer, onRevert, onBranch, onOpenConversation],
+        () => ({ conversationId, botMode, onRespond, onAnswer, onRevert, onBranch, onOpenConversation }),
+        [conversationId, botMode, onRespond, onAnswer, onRevert, onBranch, onOpenConversation],
     );
 
     const start = Math.min(from, items.length);

@@ -106,6 +106,42 @@ export function formatRelativeTime(timestamp, now = Date.now()) {
     return rtf.format(-Math.floor(dayDiff / 365), 'year');
 }
 
+/**
+ * Compact messenger-style timestamp for Bots mode rows: clock time today
+ * ("9:41 AM"), "Yesterday", short weekday within the week ("Mon"), or a short
+ * month/day for older activity.
+ */
+export function formatBotTime(timestamp, now = Date.now()) {
+    if (!timestamp) return '';
+    const date = new Date(timestamp);
+    const ms = date.getTime();
+    if (Number.isNaN(ms)) return '';
+
+    const tag = localeTag();
+    const nowDate = new Date(now);
+    const startOfDay = (value) => {
+        const d = new Date(value);
+        d.setHours(0, 0, 0, 0);
+        return d.getTime();
+    };
+    const dayDiff = Math.round((startOfDay(now) - startOfDay(ms)) / DAY);
+
+    if (dayDiff <= 0) {
+        return date.toLocaleTimeString(tag, { hour: 'numeric', minute: '2-digit' });
+    }
+    if (dayDiff === 1) {
+        const label = relativeFormatter(tag).format(-1, 'day');
+        return label ? label[0].toUpperCase() + label.slice(1) : 'Yesterday';
+    }
+    if (dayDiff < 7) {
+        return date.toLocaleDateString(tag, { weekday: 'short' });
+    }
+    if (date.getFullYear() === nowDate.getFullYear()) {
+        return date.toLocaleDateString(tag, { month: 'short', day: 'numeric' });
+    }
+    return date.toLocaleDateString(tag, { month: 'short', day: 'numeric', year: '2-digit' });
+}
+
 const RWX = ['---', '--x', '-w-', '-wx', 'r--', 'r-x', 'rw-', 'rwx'];
 
 /** Render the permission bits the way `ls -l` does, setuid/sticky included. */

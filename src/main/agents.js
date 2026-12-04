@@ -310,6 +310,8 @@ function normalizeAgent(raw) {
         // runs in a container. See ai/sandbox.js.
         sandbox: sandboxModule.normalize(raw.sandbox),
         hooks: Array.isArray(raw.hooks) ? raw.hooks.map(normalizeHook).filter(Boolean).slice(0, MAX_HOOKS) : [],
+        // The ongoing conversation pinned to this agent in Bots mode, if any.
+        botConversationId: clean(raw.botConversationId, 120),
     };
 }
 
@@ -326,6 +328,7 @@ function fresh({ name = DEFAULT_NAME, description = '', color, shape, finish } =
         mcpServers: [],
         sandbox: sandboxModule.normalize(),
         hooks: [],
+        botConversationId: '',
     };
 }
 
@@ -384,6 +387,7 @@ function publicAgent(agent) {
         mcpServers: agent.mcpServers.map(server => ({ ...server, env: { ...server.env }, headers: { ...(server.headers || {}) } })),
         sandbox: sandboxModule.normalize(agent.sandbox),
         hooks: (agent.hooks || []).map(hook => ({ ...hook, tools: [...hook.tools] })),
+        botConversationId: agent.botConversationId || '',
     };
 }
 
@@ -445,7 +449,7 @@ function select(id) {
  * A new one is selected on creation: making an agent and then having to pick
  * it is two steps for one intention.
  */
-function save({ id, name, description, color, shape, finish, mcpServers, sandbox: envelope, hooks: hookList } = {}) {
+function save({ id, name, description, color, shape, finish, mcpServers, sandbox: envelope, hooks: hookList, botConversationId } = {}) {
     const current = load();
     const existing = id ? current.agents.find(agent => agent.id === id) : null;
 
@@ -456,6 +460,7 @@ function save({ id, name, description, color, shape, finish, mcpServers, sandbox
         if (colorOf(color)) existing.color = colorOf(color);
         if (SHAPES.includes(shape)) existing.shape = shape;
         if (FINISHES.includes(finish)) existing.finish = finish;
+        if (botConversationId !== undefined) existing.botConversationId = clean(botConversationId, 120);
         if (Array.isArray(mcpServers)) {
             existing.mcpServers = mcpServers.map(server => normalizeServer(server, existing.id)).filter(Boolean).slice(0, MAX_SERVERS);
         }

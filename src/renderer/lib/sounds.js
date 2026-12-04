@@ -667,3 +667,26 @@ export function playSound(id = DEFAULT_SOUND, volume = DEFAULT_VOLUME) {
 export function playChime() {
     playSound(DEFAULT_SOUND, DEFAULT_VOLUME);
 }
+
+/**
+ * Soft messenger-style incoming bubble sound for Bots mode when an agent
+ * message arrives. Short and warm so back-to-back replies never feel loud.
+ */
+export function playMessageSound(volume = DEFAULT_VOLUME) {
+    const level = Math.min(Math.max(Number(volume), 0), 100);
+    if (!Number.isFinite(level) || level === 0) return;
+    try {
+        const ctx = audio();
+        const master = ctx.createGain();
+        master.gain.value = (level / 100) ** 2;
+        master.connect(ctx.destination);
+        note(ctx, master, { freq: 520, glide: 780, length: 0.08, gain: 0.22, attack: 0.004 });
+        note(ctx, master, { freq: NOTE.G5, at: 0.065, length: 0.24, gain: 0.24, attack: 0.008 });
+        note(ctx, master, { freq: NOTE.C6, at: 0.115, length: 0.28, gain: 0.18, attack: 0.01 });
+        setTimeout(() => {
+            try { master.disconnect(); } catch { /* gone */ }
+        }, 1200);
+    } catch {
+        // No audio device, or no Web Audio.
+    }
+}

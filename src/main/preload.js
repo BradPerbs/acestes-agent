@@ -645,6 +645,8 @@ contextBridge.exposeInMainWorld('api', {
         // `{ agentId, since, cursor, limit }`. See listRecent/listOlder.
         listRecent: (filter) => ipcRenderer.invoke('ai-conversation-recent', filter || {}),
         listOlder: (filter) => ipcRenderer.invoke('ai-conversation-older', filter || {}),
+        // One ongoing conversation per agent, keyed by agentId, for Bots mode.
+        listBotThreads: () => ipcRenderer.invoke('ai-bot-threads'),
         // By what was said: `{ agentId, query, limit, openIds }`. See ai/search.js.
         search: (filter) => ipcRenderer.invoke('ai-conversation-search', filter || {}),
         history: (conversationId) => ipcRenderer.invoke('ai-conversation-history', conversationId),

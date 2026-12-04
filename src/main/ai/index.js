@@ -5336,6 +5336,38 @@ function listOlder({ agentId = '', since = 0, cursor = null, limit = 30 } = {}) 
     };
 }
 
+/**
+ * One conversation per agent, for Bots mode in the sidebar.
+ *
+ * Each agent gets its remembered `botConversationId` if that conversation
+ * still exists and has content; otherwise its most recently updated
+ * conversation. Agents with no conversation yet are omitted from the map so
+ * the sidebar can show their description and start a thread on first message.
+ */
+function listBotThreads() {
+    hydrate();
+    const { agents: agentList } = agents.snapshot();
+    const latestByAgent = new Map();
+    for (const conversation of conversations.values()) {
+        if (!archive.hasContent(conversation)) continue;
+        const aid = conversation.agentId || '';
+        if (!aid) continue;
+        const prev = latestByAgent.get(aid);
+        if (!prev || newestFirst(conversation, prev) < 0) {
+            latestByAgent.set(aid, conversation);
+        }
+    }
+    const threads = {};
+    for (const agent of agentList) {
+        const pinned = agent.botConversationId ? conversations.get(agent.botConversationId) : null;
+        const chosen = (pinned && pinned.agentId === agent.id && archive.hasContent(pinned))
+            ? pinned
+            : latestByAgent.get(agent.id) || null;
+        if (chosen) threads[agent.id] = describe(chosen);
+    }
+    return threads;
+}
+
 /** One row of `list`, for one conversation. */
 function describe(conversation) {
     const summary = archive.summaryOf(conversation);
@@ -5343,6 +5375,7 @@ function describe(conversation) {
         conversationId: conversation.id,
         agentId: conversation.agentId,
         title: conversation.title,
+        preview: summary.preview || conversation.title || '',
         scope: conversation.scope,
         sessionId: conversation.boundSessionId,
         busy: conversation.busy,
@@ -5799,6 +5832,7 @@ module.exports = {
     list,
     listRecent,
     listOlder,
+    listBotThreads,
     search,
     pin,
     reassign,

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { toastStyle as getToastStyle } from './lib/toast';
+import { DEFAULT_VOLUME, playMessageSound } from './lib/sounds';
 import TitleBar from './components/TitleBar';
 import Sidebar from './components/Sidebar';
 import HomeView from './components/HomeView';
@@ -18,6 +19,7 @@ import ConfirmDialog from './components/ui/ConfirmDialog';
 import useConversationTabs, { readStoredConversationTabs } from './hooks/useConversationTabs';
 import useConversationSplit, { MAX_CONVERSATION_PANES, SPLIT_SESSION_HEADER } from './hooks/useConversationSplit';
 import { useAgents } from './hooks/useAgents';
+import { useBotThreads } from './hooks/useBotThreads';
 import { useConversationList } from './hooks/useConversationList';
 import { useSidebarConversations } from './hooks/useSidebarConversations';
 import ProjectPanel from './components/project/ProjectPanel';
@@ -84,6 +86,9 @@ const TAB_GROUPS_KEY = 'session.tabGroups';
 // Whether the sidebar has been put away beside pages. Kept across launches,
 // since hiding it is a way of working rather than a moment's tidying.
 const SIDEBAR_HIDDEN_KEY = 'sidebar.hidden';
+// Which sidebar layout is active: 'coding' (multiple chats per agent) or 'bots'
+// (one ongoing chat per bot, messenger-style). Kept across launches.
+const SIDEBAR_MODE_KEY = 'sidebar.mode';
 const PROJECT_PANEL_KEY = 'projectPanel.open';
 
 // A terminal takes the width, so the sidebar shuts beside one by itself.
@@ -259,6 +264,48 @@ function App() {
         localStorage.setItem(SIDEBAR_HIDDEN_KEY, String(sidebarHidden));
     }, [sidebarHidden]);
 
+    const [sidebarMode, setSidebarMode] = useState(() => (
+        localStorage.getItem(SIDEBAR_MODE_KEY) === 'bots' ? 'bots' : 'coding'
+    ));
+    const sidebarModeRef = useRef(sidebarMode);
+    sidebarModeRef.current = sidebarMode;
+    useEffect(() => {
+        localStorage.setItem(SIDEBAR_MODE_KEY, sidebarMode);
+    }, [sidebarMode]);
+    const toggleSidebarMode = useCallback(() => {
+        setSidebarMode(mode => (mode === 'bots' ? 'coding' : 'bots'));
+    }, []);
+
+    // In Bots mode, play a soft incoming-message sound whenever an agent reply
+    // arrives in any conversation (skipping subagent chatter and coalescing
+    // rapid back-to-back blocks).
+    useEffect(() => {
+        if (sidebarMode !== 'bots' || !window.api?.ai?.onEvent) return undefined;
+        let lastPlayed = 0;
+        let lastConvId = '';
+        let lastText = '';
+        let volume = DEFAULT_VOLUME;
+        window.api.ai.getSettings?.()
+            .then((cfg) => {
+                if (Number.isFinite(cfg?.doneSoundVolume) && cfg.doneSoundVolume > 0) {
+                    volume = cfg.doneSoundVolume;
+                }
+            })
+            .catch(() => {});
+        return window.api.ai.onEvent(({ conversationId, event }) => {
+            if (!event || event.type !== 'assistant-text' || event.parentId) return;
+            const text = String(event.text || '').trim();
+            if (!text) return;
+            if (conversationId === lastConvId && text === lastText) return;
+            lastConvId = conversationId || '';
+            lastText = text;
+            const now = Date.now();
+            if (now - lastPlayed < 400) return;
+            lastPlayed = now;
+            playMessageSound(volume);
+        });
+    }, [sidebarMode]);
+
     /** The project panel on the right (to-do list and Git changes), open or not. Kept. */
     const [projectPanelOpen, setProjectPanelOpen] = useState(() => localStorage.getItem(PROJECT_PANEL_KEY) === 'true');
     useEffect(() => {
@@ -363,11 +410,22 @@ function App() {
     });
     const sidebarConversations = useSidebarConversations(activeAgentId);
     const { reload: reloadSidebarConversations } = sidebarConversations;
+    const { threads: botThreads, loaded: botThreadsLoaded, refresh: refreshBotThreads } = useBotThreads({
+        enabled: sidebarMode === 'bots',
+        agents,
+    });
+    const botThreadsRef = useRef(botThreads);
+    botThreadsRef.current = botThreads;
+    const botThreadsLoadedRef = useRef(botThreadsLoaded);
+    botThreadsLoadedRef.current = botThreadsLoaded;
+    const agentsRef = useRef(agents);
+    agentsRef.current = agents;
     /** After a pin, a delete or a restore: both lists, the sidebar's older part from the top. */
     const refreshConversations = useCallback(() => {
         refreshConversationPage();
         reloadSidebarConversations();
-    }, [refreshConversationPage, reloadSidebarConversations]);
+        refreshBotThreads();
+    }, [refreshConversationPage, reloadSidebarConversations, refreshBotThreads]);
 
     /**
      * A conversation nobody has said anything in yet is a new chat to whoever
@@ -1850,6 +1908,58 @@ function App() {
     );
 
     /**
+     * When a conversation tab adopts a conversation id in Bots mode, pin that
+     * id onto its agent if it does not have one yet so the bot keeps one
+     * ongoing thread indefinitely.
+     */
+    const handleSetConversation = useCallback((tabId, conversationId) => {
+        setConversation(tabId, conversationId);
+        if (!conversationId || sidebarModeRef.current !== 'bots') return;
+        const tab = tabsRef.current.find(entry => entry.id === tabId);
+        const agentId = tab?.agentId || activeAgentIdRef.current;
+        if (!agentId) return;
+        const agent = agentsRef.current.find(entry => entry.id === agentId);
+        const existingThread = botThreadsRef.current[agentId];
+        if (agent && (!agent.botConversationId || !existingThread)) {
+            saveAgent({ id: agentId, botConversationId: conversationId }).catch(() => {});
+        }
+        refreshBotThreads();
+    }, [setConversation, saveAgent, refreshBotThreads]);
+
+    /**
+     * Open a bot's single ongoing chat in Bots mode: select the bot, focus or
+     * open its pinned/latest thread, or open/reuse one fresh tab if it has no
+     * messages yet.
+     */
+    const handleOpenBot = useCallback((agentId) => {
+        if (!agentId) return;
+        setAgentEditor(null);
+        if (agentId !== activeAgentIdRef.current) selectAgent(agentId);
+
+        const thread = botThreadsRef.current[agentId];
+        const agent = agentsRef.current.find(entry => entry.id === agentId);
+        const targetId = thread?.conversationId
+            || (!botThreadsLoadedRef.current ? (agent?.botConversationId || '') : '');
+
+        if (targetId) {
+            openConversation(targetId, agentId);
+            if (agent && agent.botConversationId !== targetId) {
+                saveAgent({ id: agentId, botConversationId: targetId }).catch(() => {});
+            }
+            return;
+        }
+
+        const existingEmpty = tabsRef.current.find(tab => (
+            tab.type === 'conversation' && !tab.conversationId && tab.agentId === agentId
+        ));
+        if (existingEmpty) {
+            setActiveTabId(existingEmpty.id);
+            return;
+        }
+        addConversationTab('', agentId, { keepAgent: true });
+    }, [selectAgent, openConversation, saveAgent, addConversationTab]);
+
+    /**
      * A message sent from Home: a tab for the conversation Home made, which
      * sends the message once it holds it. See `launch` in AssistantConversation.
      * From octopus mode the tab opens behind Home and stays the agent's it
@@ -2510,8 +2620,15 @@ function App() {
 
             <div className="flex flex-1 min-h-0 app-no-drag" id="app-layout">
                 <Sidebar
+                    mode={sidebarMode}
+                    onToggleMode={toggleSidebarMode}
                     agents={agents}
                     activeAgent={activeAgent}
+                    activeBotId={activeTab?.type === 'conversation'
+                        ? (activeTab.agentId || activeAgentId)
+                        : activeAgentId}
+                    botThreads={botThreads}
+                    onOpenBot={handleOpenBot}
                     onSelectAgent={(id) => { setAgentEditor(null); selectAgent(id); }}
                     onNewAgent={handleNewAgent}
                     onRenameAgent={handleRenameAgent}
@@ -2673,6 +2790,7 @@ function App() {
                                             <ConversationView
                                                 tab={tab}
                                                 active={false}
+                                                botMode={sidebarMode === 'bots'}
                                                 status={conversationStatuses[tab.id]}
                                                 sessions={assistantSessions}
                                                 hosts={hosts}
@@ -2682,7 +2800,7 @@ function App() {
                                                 agents={agents}
                                                 onChangeAgent={(id) => changeTabAgent(tab.id, id)}
                                                 scopeProps={scopePropsFor(tab)}
-                                                onConversationChange={(id) => setConversation(tab.id, id)}
+                                                onConversationChange={(id) => handleSetConversation(tab.id, id)}
                                                 onStatus={reportConversationStatus}
                                                 onOpenSettings={handleOpenAssistantSettings}
                                                 onOpenSnippets={handleOpenSnippets}
@@ -2713,7 +2831,7 @@ function App() {
                                             agents={agents}
                                             onChangeTabAgent={changeTabAgent}
                                             scopePropsFor={scopePropsFor}
-                                            setConversation={setConversation}
+                                            setConversation={handleSetConversation}
                                             reportConversationStatus={reportConversationStatus}
                                             onOpenSettings={handleOpenAssistantSettings}
                                             onOpenSnippets={handleOpenSnippets}
@@ -2730,6 +2848,7 @@ function App() {
                                             onClosePane={handleConversationClosePane}
                                             onExitSplit={handleConversationExitSplit}
                                             canSplit
+                                            botMode={sidebarMode === 'bots'}
                                             onResizeSplit={conversationSplit.handleResizeSplit}
                                             onEqualizeSplit={conversationSplit.handleEqualizeSplit}
                                         />
@@ -2753,6 +2872,7 @@ function App() {
                                 <ConversationView
                                     tab={tab}
                                     active={activeTabId === tab.id}
+                                    botMode={sidebarMode === 'bots'}
                                     status={conversationStatuses[tab.id]}
                                     sessions={assistantSessions}
                                     hosts={hosts}
@@ -2762,7 +2882,7 @@ function App() {
                                     agents={agents}
                                     onChangeAgent={(id) => changeTabAgent(tab.id, id)}
                                     scopeProps={scopePropsFor(tab)}
-                                    onConversationChange={(id) => setConversation(tab.id, id)}
+                                    onConversationChange={(id) => handleSetConversation(tab.id, id)}
                                     onStatus={reportConversationStatus}
                                     onOpenSettings={handleOpenAssistantSettings}
                                     onOpenSnippets={handleOpenSnippets}

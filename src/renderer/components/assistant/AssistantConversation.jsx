@@ -395,6 +395,28 @@ function useQuiet(text) {
  * open or on its way out, so closing it still drops the transcript, the draft
  * and the subscription behind it exactly as unmounting always did.
  */
+/** Minimal messenger-style typing bubble shown in Bots mode while the agent works. */
+function BotTypingIndicator() {
+    const t = useT();
+    return (
+        <div role="status" data-find-skip="" aria-label={t('assistant.working')}>
+            <AssistantBubble>
+                <span className="inline-flex items-center gap-1 h-4 px-0.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-gray-400 dark:bg-neutral-400 animate-pulse" />
+                    <span
+                        className="w-1.5 h-1.5 rounded-full bg-gray-400 dark:bg-neutral-400 animate-pulse"
+                        style={{ animationDelay: '180ms' }}
+                    />
+                    <span
+                        className="w-1.5 h-1.5 rounded-full bg-gray-400 dark:bg-neutral-400 animate-pulse"
+                        style={{ animationDelay: '360ms' }}
+                    />
+                </span>
+            </AssistantBubble>
+        </div>
+    );
+}
+
 export default function AssistantConversation({
     /** The tab this is drawn in, for what it reports back about itself. */
     tabId,
@@ -402,6 +424,8 @@ export default function AssistantConversation({
     conversationId,
     /** Whether this tab is the one in front. The others stay mounted. */
     active = true,
+    /** Bots mode: show only conversation messages without tool steps or thoughts. */
+    botMode = false,
     /**
      * Which servers this tab is about: the session in front, every host, or
      * an explicit set. Owned by the tab, since the strip draws the control
@@ -1711,6 +1735,7 @@ export default function AssistantConversation({
                             onOpenConversation={onOpenConversation}
                             onLayout={keepAtBottom}
                             groupTools={settings ? settings.groupToolCalls !== false : true}
+                            botMode={botMode}
                             revealTurnId={revealTurnId}
                             streamedTextRef={streamedTextRef}
                         />
@@ -1720,7 +1745,7 @@ export default function AssistantConversation({
                             thinking stays above the words as they stream, where the
                             finished block draws it, rather than vanishing when they
                             start and coming back when they end. */}
-                        {assistant.busy && assistant.draft.thinking.trim() && (
+                        {!botMode && assistant.busy && assistant.draft.thinking.trim() && (
                             <StepEnter>
                                 <Thought item={{ text: '', thinking: assistant.draft.thinking }} live />
                             </StepEnter>
@@ -1737,7 +1762,11 @@ export default function AssistantConversation({
                         {assistant.busy && (!assistant.draft.text || draftQuiet)
                             && asking.length === 0 && questions.length === 0 && (
                             <StepEnter>
-                                <WorkingIndicator items={assistant.items} draft={assistant.draft} />
+                                {botMode ? (
+                                    <BotTypingIndicator />
+                                ) : (
+                                    <WorkingIndicator items={assistant.items} draft={assistant.draft} />
+                                )}
                             </StepEnter>
                         )}
                     </div>
@@ -1843,7 +1872,7 @@ export default function AssistantConversation({
                 </div>
             ) : (
             <div className="relative z-10 shrink-0 w-full max-w-3xl mx-auto px-3 pb-3 pt-1.5">
-                {!home && <BackgroundTasks tasks={assistant.background || []} />}
+                {!home && !botMode && <BackgroundTasks tasks={assistant.background || []} />}
                 <SideAnswers entries={asideList} onDismiss={dismissAside} />
                 <MessageQueue
                     queue={queue}

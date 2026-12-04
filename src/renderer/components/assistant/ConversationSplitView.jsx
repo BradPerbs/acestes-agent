@@ -262,6 +262,7 @@ function ConversationSplitView({
     onClosePane,
     onExitSplit,
     canSplit,
+    botMode = false,
     onResizeSplit,
     onEqualizeSplit,
 }) {
@@ -495,6 +496,7 @@ function ConversationSplitView({
                         <ConversationView
                             tab={tab}
                             active={focused}
+                            botMode={botMode}
                             status={conversationStatuses[tab.id]}
                             sessions={sessions}
                             hosts={hosts}

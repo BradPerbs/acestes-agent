@@ -415,24 +415,50 @@ function awaitingAnswer(events) {
     return false;
 }
 
+/** How much of the last message to keep for single-line previews in Bots mode. */
+const PREVIEW_CHARS = 160;
+
+/** Collapse markdown and newlines into a single clean line for list previews. */
+function cleanPreview(text) {
+    return String(text || '')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/[*_~#>]+/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, PREVIEW_CHARS);
+}
+
 /** What the index keeps about a conversation's events: enough for a list row and a search sketch. */
 function summarize(events) {
     let messages = 0;
     let first = '';
     let last = '';
     let spoken = 0;
+    let preview = '';
     for (const event of events || []) {
-        if (event?.type !== 'user-message') continue;
-        messages += 1;
-        if (!event.text) continue;
-        spoken += 1;
-        if (!first) first = String(event.text);
-        last = String(event.text);
+        if (!event) continue;
+        if (event.type === 'user-message') {
+            messages += 1;
+            if (!event.text) continue;
+            spoken += 1;
+            const text = String(event.text);
+            if (!first) first = text;
+            last = text;
+            const line = cleanPreview(text);
+            if (line) preview = line;
+        } else if (event.type === 'assistant-text' && !event.parentId && event.text) {
+            const line = cleanPreview(event.text);
+            if (line) preview = line;
+        }
     }
     return {
         messages,
         firstMessage: first.slice(0, SKETCH_CHARS),
         lastMessage: spoken > 1 ? last.slice(0, SKETCH_CHARS) : '',
+        preview,
         waiting: awaitingAnswer(events),
     };
 }
@@ -453,7 +479,7 @@ function summarize(events) {
 function track(conversation, events, summary = null) {
     const state = {
         events: Array.isArray(events) ? events : null,
-        summary: summary || { messages: 0, firstMessage: '', lastMessage: '', waiting: false },
+        summary: summary || { messages: 0, firstMessage: '', lastMessage: '', preview: '', waiting: false },
         usedAt: Date.now(),
         // Whether the file holds what is in memory, which is what lets the
         // events go again: what is let go has to be readable back.
@@ -491,6 +517,9 @@ function stub(meta, currentProvider) {
         messages: Number.isFinite(meta.messages) ? meta.messages : 0,
         firstMessage: typeof meta.firstMessage === 'string' ? meta.firstMessage : '',
         lastMessage: typeof meta.lastMessage === 'string' ? meta.lastMessage : '',
+        preview: typeof meta.preview === 'string'
+            ? meta.preview
+            : cleanPreview(meta.lastMessage || meta.firstMessage || ''),
         waiting: meta.waiting === true,
     });
 }
