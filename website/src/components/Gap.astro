@@ -1,7 +1,22 @@
 ---
-const { height = "h-12 sm:h-16" } = Astro.props;
+interface Props {
+  size?: "sm" | "md" | "lg";
+}
+
+const { size = "md" } = Astro.props;
+const h = size === "sm" ? "h-12 sm:h-16" : size === "lg" ? "h-20 sm:h-32" : "h-16 sm:h-[100px]";
 ---
 
-<div aria-hidden="true" class={`relative border-b border-line ${height}`}>
-  <div class="mx-auto h-full w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line sm:w-[calc(100%-3rem)]"></div>
+<div aria-hidden="true" class={`relative ${h}`}>
+  <!-- Dashed across the gutters; the frame below draws them solid over its width. -->
+  <span class="dash-x absolute inset-x-0 top-0 h-px"></span>
+  <span class="dash-x absolute inset-x-0 bottom-0 h-px"></span>
+  <div class="relative mx-auto h-full w-[calc(100%-1.5rem)] max-w-[1344px] border-y border-line bg-bg sm:w-[calc(100%-3rem)]">
+    <span class="dash-y absolute inset-y-0 left-0 w-px"></span>
+    <span class="dash-y absolute inset-y-0 right-0 w-px"></span>
+    <span class="absolute -top-[8px] -left-[8px] z-10 size-[17px] rounded-[5px] border border-line bg-bg"></span>
+    <span class="absolute -top-[8px] -right-[8px] z-10 size-[17px] rounded-[5px] border border-line bg-bg"></span>
+    <span class="absolute -bottom-[8px] -left-[8px] z-10 size-[17px] rounded-[5px] border border-line bg-bg"></span>
+    <span class="absolute -right-[8px] -bottom-[8px] z-10 size-[17px] rounded-[5px] border border-line bg-bg"></span>
+  </div>
 </div>

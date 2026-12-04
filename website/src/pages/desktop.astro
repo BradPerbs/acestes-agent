@@ -31,8 +31,8 @@ const jsonLd = [
 ---
 
 <BaseLayout title={title} description={description} canonicalPath="/desktop" activePath="/desktop" jsonLd={jsonLd}>
-  <section class="relative border-b border-line">
-    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line px-5 py-14 sm:px-10 sm:py-20">
+  <section class="relative">
+    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1344px] border-x border-line bg-bg px-5 py-14 sm:w-[calc(100%-3rem)] sm:px-10 sm:py-20">
       <div data-reveal-group class="max-w-[720px]">
         <span data-r class="inline-block rounded-full border border-line bg-panel px-3 py-1 font-mono text-[11.5px] text-fg">
           v{site.version} · Free forever · Fair-code
@@ -66,8 +66,8 @@ const jsonLd = [
   <Runtimes client:visible />
   <Gap />
 
-  <section id="builds" aria-labelledby="builds-title" class="relative border-b border-line">
-    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line sm:w-[calc(100%-3rem)]">
+  <section id="builds" aria-labelledby="builds-title" class="relative">
+    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1344px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
       <div class="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 py-8 sm:px-10">
         <h2 id="builds-title" class="text-[28px] font-medium tracking-[-0.025em] sm:text-[32px]">
           Download v{site.version}

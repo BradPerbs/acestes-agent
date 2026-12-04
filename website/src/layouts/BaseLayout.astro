@@ -140,15 +140,15 @@ const structuredData = JSON.stringify({
     </a>
     <SiteHeader activePath={activePath} />
     <div class="relative overflow-x-clip">
-      <div
-        aria-hidden="true"
-        class="dot-strip pointer-events-none absolute inset-y-0 right-[calc(50%+min(696px,50vw-1.5rem))] left-0 hidden sm:block"
-      >
-      </div>
-      <div
-        aria-hidden="true"
-        class="dot-strip pointer-events-none absolute inset-y-0 right-0 left-[calc(50%+min(696px,50vw-1.5rem))] hidden sm:block"
-      >
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 hidden sm:block">
+        <div class="relative mx-auto h-full w-[calc(100%-3rem)] max-w-[1344px]">
+          <div class="dot-strip absolute inset-y-0 right-full w-24">
+            <span class="dash-y absolute inset-y-0 left-0 w-px"></span>
+          </div>
+          <div class="dot-strip absolute inset-y-0 left-full w-24">
+            <span class="dash-y absolute inset-y-0 right-0 w-px"></span>
+          </div>
+        </div>
       </div>
       <main id="main">
         <slot />

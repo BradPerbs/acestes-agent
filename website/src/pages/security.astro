@@ -35,8 +35,8 @@ const jsonLd = [
 ---
 
 <BaseLayout title={title} description={description} canonicalPath="/security" activePath="/security" jsonLd={jsonLd}>
-  <section class="relative border-b border-line">
-    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line px-5 py-14 sm:px-10 sm:py-20">
+  <section class="relative">
+    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1344px] border-x border-line bg-bg px-5 py-14 sm:w-[calc(100%-3rem)] sm:px-10 sm:py-20">
       <div data-reveal-group class="max-w-[740px]">
         <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Security</p>
         <h1
@@ -72,8 +72,8 @@ const jsonLd = [
 
   <Gap />
 
-  <section aria-label="Guardrails" class="relative border-b border-line">
-    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line sm:w-[calc(100%-3rem)]">
+  <section aria-label="Guardrails" class="relative">
+    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1344px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
       <div data-reveal-group class="grid gap-px bg-line md:grid-cols-2 lg:grid-cols-3">
         {
           layers.map((layer) => (

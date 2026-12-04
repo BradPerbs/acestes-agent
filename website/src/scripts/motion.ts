@@ -25,12 +25,13 @@ export function initAstroMotion() {
 
     const y = Number(group.dataset.y ?? 18);
     const stagger = Number(group.dataset.stagger ?? 0.07);
-    const start = group.dataset.start || "top 86%";
+    const start = group.dataset.start || "top 88%";
     const draw = group.dataset.draw === "true";
 
-    const tl = gsap.timeline({
-      scrollTrigger: { trigger: group, start, once: true },
-    });
+    const inViewNow = group.getBoundingClientRect().top < window.innerHeight * 0.96;
+    const tl = gsap.timeline(
+      inViewNow ? undefined : { scrollTrigger: { trigger: group, start, once: true } },
+    );
 
     tl.fromTo(
       items,
