@@ -938,6 +938,30 @@ export default function AssistantConversation({
         }
     }, []);
 
+    // A conversation opened in this tab starts on its last message, whatever
+    // the one before it was scrolled to. Declared ahead of the effect below
+    // that follows the bottom, so that one already sees the reset.
+    useLayoutEffect(() => {
+        stickToBottom.current = true;
+        lastTop.current = 0;
+    }, [assistant.conversationId]);
+
+    // Rows change size without React drawing anything: an off-screen row
+    // (`content-visibility`) is first laid out at a guessed height and takes
+    // its real one a frame later, and code, images and the tab being shown
+    // again do the same. A conversation opened from history would otherwise
+    // land short of its end. Watching the column's own size catches all of it.
+    const transcriptColumnRef = useRef(null);
+    useEffect(() => {
+        const scroller = scrollRef.current;
+        const column = transcriptColumnRef.current;
+        if (!scroller || !column || typeof ResizeObserver === 'undefined') return undefined;
+        const observer = new ResizeObserver(() => keepAtBottom());
+        observer.observe(column);
+        observer.observe(scroller);
+        return () => observer.disconnect();
+    }, [startView, keepAtBottom]);
+
     // Left-edge turn rail: extract turns only when items or busy change, then
     // lightly patch the last turn's preview from the streaming draft if needed.
     const transcriptWrapRef = useRef(null);
@@ -1720,7 +1744,7 @@ export default function AssistantConversation({
                     onKeyDown={onScrollKey}
                     className="assistant-prose chat-top-fade flex-1 min-h-0 overflow-y-auto"
                 >
-                    <div className="w-full max-w-3xl mx-auto px-3 pt-24 pb-3 flex flex-col gap-3">
+                    <div ref={transcriptColumnRef} className="w-full max-w-3xl mx-auto px-3 pt-24 pb-3 flex flex-col gap-3">
                         {assistant.failure && <Notice item={{ tone: 'error', text: assistant.failure }} />}
 
                         <Transcript
