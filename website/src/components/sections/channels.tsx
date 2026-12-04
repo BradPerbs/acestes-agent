@@ -3,20 +3,13 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowLeft01Icon,
-  CheckmarkBadge01Icon,
-  Notification03Icon,
-  PlugSocketIcon,
   RefreshIcon,
   SentIcon,
-  ShieldKeyIcon,
-  SlidersHorizontalIcon,
-  UserLock01Icon,
 } from "@hugeicons/core-free-icons";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { ChannelMark, type ChannelName } from "../channel-mark";
 import { Section } from "../frame";
 import { Icon } from "../icon";
-import { Reveal } from "../reveal";
 import { SectionHeader } from "../section-header";
 import { Bracket } from "../ui";
 
@@ -74,45 +67,6 @@ const apps: App[] = [
 ];
 
 const commands = ["new", "list", "stop", "status", "model", "effort", "mode", "agent"];
-
-const points = [
-  {
-    tag: "paired",
-    icon: UserLock01Icon,
-    lead: "Yours alone.",
-    body: "A one-time code from the desktop pairs one account. Anyone else who finds the bot is ignored, without an answer.",
-  },
-  {
-    tag: "approvals",
-    icon: CheckmarkBadge01Icon,
-    lead: "Approve from the chat.",
-    body: "When the conversation's mode asks before a change, the card comes to the chat with buttons. Blocked commands stay blocked.",
-  },
-  {
-    tag: "controls",
-    icon: SlidersHorizontalIcon,
-    lead: "Steer it from the chat.",
-    body: "Start, pick up or stop a conversation, choose who answers, and switch model, effort and mode with buttons.",
-  },
-  {
-    tag: "outbound",
-    icon: PlugSocketIcon,
-    lead: "Nothing to open.",
-    body: "Long polls and sockets the app opens itself: no port, no tunnel, no webhook. The bot token stays encrypted on your computer.",
-  },
-  {
-    tag: "jobs",
-    icon: Notification03Icon,
-    lead: "It writes first.",
-    body: "Job results, alerts and the approvals a background run waits on arrive in the chat, with buttons to answer them.",
-  },
-  {
-    tag: "at the desk",
-    icon: ShieldKeyIcon,
-    lead: "Secrets stay at the desk.",
-    body: "A question that wants a password is answered on the desktop only, and a message that arrives ten minutes late is offered, not run.",
-  },
-];
 
 /* ------------------------------------------------------------------ */
 /* The phone                                                           */
@@ -407,9 +361,9 @@ export function Channels() {
   return (
     <Section id="channels" label="Channels">
       <SectionHeader
-        eyebrow="channels."
+        eyebrow="channels"
         title="Away from the desk, still on call."
-        sub="Pair a bot of your own on Telegram, Discord, Slack or Matrix. The agent does the work on your computer and answers you in the chat, approvals included."
+        sub="Message your agent and approve changes from Telegram, Discord, Slack, or Matrix. Runs 24/7 in Acestes Cloud."
         className="border-b border-line"
       />
 
@@ -514,31 +468,6 @@ export function Channels() {
           </div>
         </div>
       </div>
-
-      <Reveal draw className="grid gap-px border-t border-line bg-line md:grid-cols-2 lg:grid-cols-3" stagger={0.08}>
-        {points.map((p) => (
-          <article key={p.tag} className="group/c relative bg-bg">
-            <div data-r className="flex h-full flex-col gap-8 px-5 py-9 sm:px-10 sm:py-11">
-              <div className="flex items-center justify-between">
-                <span className="rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-muted">
-                  {p.tag}
-                </span>
-                <span data-draw className="text-subtle transition-colors duration-300 group-hover/c:text-accent">
-                  <Icon icon={p.icon} size={26} strokeWidth={1.4} />
-                </span>
-              </div>
-              <h3 className="text-[19px] leading-[1.45] tracking-[-0.015em] text-muted sm:text-[20px]">
-                <span className="mr-2 font-mono text-subtle">{"//"}</span>
-                <strong className="font-medium text-fg">{p.lead}</strong> {p.body}
-              </h3>
-            </div>
-          </article>
-        ))}
-      </Reveal>
-      <p className="border-t border-line px-5 py-4 text-[13px] text-muted sm:px-10">
-        The work happens on your computer, so Acestes has to be running: closing the window keeps it in the tray,
-        answering. Matrix rooms need end-to-end encryption off for the bot to read them.
-      </p>
     </Section>
   );
 }

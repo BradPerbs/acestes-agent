@@ -8,7 +8,6 @@ interface Props {
 const { activePath = "/" } = Astro.props;
 
 const links: NavItem[] = [
-  { href: "/#how-it-works", label: "How it works" },
   { href: "/desktop", label: "Desktop" },
   { href: "/cloud", label: "Cloud", badge: "Soon" },
   { href: "/security", label: "Security" },
@@ -44,7 +43,7 @@ const links: NavItem[] = [
                 <a
                   href={l.href}
                   aria-current={isActive ? "page" : undefined}
-                  class={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[15px] whitespace-nowrap transition-colors ${
+                  class={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[15px] whitespace-nowrap transition-colors ${
                     isActive ? "bg-panel-2 font-medium text-fg" : "text-muted hover:text-fg"
                   }`}
                 >

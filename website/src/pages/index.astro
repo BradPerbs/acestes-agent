@@ -2,16 +2,12 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Gap from "@/components/Gap.astro";
 import EditionsCompare from "@/components/sections/EditionsCompare.astro";
-import HowItWorks from "@/components/sections/HowItWorks.astro";
-import GuardrailsStrip from "@/components/sections/GuardrailsStrip.astro";
-import ChangelogStrip from "@/components/sections/ChangelogStrip.astro";
 import { Hero } from "@/components/sections/hero";
 import { Octopus } from "@/components/sections/octopus";
 import { Security } from "@/components/sections/security";
 import { ScreenAndVoice } from "@/components/ScreenAndVoice";
 import { Devices } from "@/components/sections/devices";
 import { Channels } from "@/components/sections/channels";
-import { Desktop } from "@/components/sections/desktop";
 import { Team } from "@/components/sections/team";
 import { Runtimes } from "@/components/sections/runtimes";
 import { Pricing } from "@/components/sections/pricing";
@@ -60,21 +56,15 @@ const jsonLd = [
   <Gap />
   <EditionsCompare />
   <Gap />
-  <HowItWorks />
-  <Gap />
   <Octopus client:visible />
   <Gap />
   <Security client:visible />
-  <Gap />
-  <GuardrailsStrip />
   <Gap />
   <ScreenAndVoice client:visible />
   <Gap />
   <Devices client:visible />
   <Gap />
   <Channels client:visible />
-  <Gap />
-  <Desktop client:visible />
   <Gap />
   <Team client:visible />
   <Gap />
@@ -83,8 +73,6 @@ const jsonLd = [
   <Pricing client:visible />
   <Gap />
   <Faq client:visible />
-  <Gap />
-  <ChangelogStrip />
   <Gap />
   <Cta client:visible />
   <Gap />

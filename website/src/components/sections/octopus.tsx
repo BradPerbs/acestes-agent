@@ -13,7 +13,7 @@ export function Octopus() {
   return (
     <Section id="octopus" label="One prompt box">
       <SectionHeader
-        eyebrow="home."
+        eyebrow="workspace"
         title={
           <>
             One prompt box.
@@ -21,7 +21,7 @@ export function Octopus() {
             Any machine, any agent.
           </>
         }
-        sub="Say what you need and it goes where the work lives: a shell on your servers, the mouse and keyboard on another computer, a check across the fleet. Octopus mode sends each to any agent, in its own tab."
+        sub="Route tasks to SSH servers, Windows desktops, or across your fleet. Switch between Coding mode and Bots mode anytime."
         className="pb-12 sm:pb-14"
       />
 

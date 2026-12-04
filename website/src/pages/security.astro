@@ -6,39 +6,15 @@ import { site, siteUrl } from "@/lib/site";
 
 const title = "Security & Guardrails | Acestes Agent";
 const description =
-  "How Acestes Agent keeps servers, desktops, and credentials safe: per-command approval cards, one-way encrypted secrets, hard-blocked commands, folder fences, local LLMs, and Spaceyard isolation.";
+  "Per-command approval cards, one-way encrypted secrets, hard-blocked commands, folder fences, local LLMs, and Spaceyard sandbox isolation.";
 
 const layers = [
-  {
-    num: "01",
-    title: "Explicit approval cards",
-    body: "Configure each agent to ask on every tool call, ask only before writes/changes, or run hands-free. Every approval card shows the exact shell command, file diff, or target app before execution.",
-  },
-  {
-    num: "02",
-    title: "One-way encrypted secrets",
-    body: "Passwords, SSH private keys, and API tokens are entered into masked inputs and stored encrypted (OS keychain on Desktop, AES-256-GCM in Acestes Cloud). Models only ever see {{secret:name}} references, never plaintext values.",
-  },
-  {
-    num: "03",
-    title: "Hard-blocked commands",
-    body: "Dangerous patterns on your blocked list (such as rm -rf) are rejected before reaching any shell. No prompt injection and no approval dialog can bypass a blocked command.",
-  },
-  {
-    num: "04",
-    title: "Folder fences & container isolation",
-    body: "On Desktop, local file tools strictly refuse paths outside the folders you explicitly grant (each read-only or read-write). Enable container mode or Spaceyard sandboxes for full VM/OS isolation.",
-  },
-  {
-    num: "05",
-    title: "Safe computer use controls",
-    body: "Computer use is disabled by default, requires per-app consent, pauses immediately when you touch your mouse, stops instantly on Esc, and is hardcoded so it can never click its own approval cards.",
-  },
-  {
-    num: "06",
-    title: "Local models & auditable sessions",
-    body: "Run completely offline models through Ollama, LM Studio, or vLLM so sensitive infrastructure logs never leave your network. Server sessions run visibly in real terminals with full transcript history.",
-  },
+  { num: "01", title: "Approval cards", body: "Every write or command shows the exact diff before running." },
+  { num: "02", title: "One-way secrets", body: "Models only see {{secret:name}}, never passwords or keys." },
+  { num: "03", title: "Blocked commands", body: "Patterns like rm -rf are rejected outright with no override." },
+  { num: "04", title: "Folder & VM fences", body: "Strict local folder grants, containers, or Spaceyard VMs." },
+  { num: "05", title: "Safe computer use", body: "Per-app consent, pauses on mouse move, stops on Esc." },
+  { num: "06", title: "Local-only models", body: "Run Ollama, LM Studio, or vLLM so data stays on your LAN." },
 ];
 
 const jsonLd = [
@@ -46,7 +22,7 @@ const jsonLd = [
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
-      { "@type": "ListItem", position: 2, name: "Security & Guardrails", item: `${siteUrl}/security` },
+      { "@type": "ListItem", position: 2, name: "Security", item: `${siteUrl}/security` },
     ],
   },
   {
@@ -60,37 +36,34 @@ const jsonLd = [
 
 <BaseLayout title={title} description={description} canonicalPath="/security" activePath="/security" jsonLd={jsonLd}>
   <section class="relative border-b border-line">
-    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line px-5 py-16 sm:px-10 sm:py-24">
-      <div data-reveal-group class="max-w-[820px]">
-        <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Security architecture</p>
+    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line px-5 py-14 sm:px-10 sm:py-20">
+      <div data-reveal-group class="max-w-[740px]">
+        <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Security</p>
         <h1
           data-r
-          class="mt-5 text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance sm:text-[56px]"
+          class="mt-4 text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance sm:text-[54px]"
         >
-          Built for real production machines.
-          <br />
-          <span class="text-muted">Every safeguard enforced in code.</span>
+          Safe by construction.
         </h1>
-        <p data-r class="mt-6 max-w-[680px] text-[17px] leading-relaxed text-muted sm:text-[18.5px]">
-          Acestes operates with your exact permissions, never asks you to paste secrets into prompts, and puts clear
-          approval and isolation boundaries between the AI model and your infrastructure.
+        <p data-r class="mt-5 max-w-[580px] text-[17px] leading-relaxed text-muted">
+          Your exact permissions, visible terminals, one-way encrypted secrets, and hard guardrails enforced in code.
         </p>
-        <div data-r class="mt-9 flex flex-wrap items-center gap-3.5">
+        <div data-r class="mt-8 flex flex-wrap gap-3.5">
           <a
             href="/#download"
             data-press
-            class="inline-flex h-12 items-center rounded-full bg-accent-strong px-6 text-[15px] font-medium text-white transition-colors hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
+            class="inline-flex h-11 items-center rounded-full bg-accent-strong px-6 text-[14.5px] font-medium text-white transition-colors hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
           >
-            Download Free Desktop App
+            Download Free
           </a>
           <a
             href={site.repo}
             target="_blank"
             rel="noopener noreferrer"
             data-hover
-            class="inline-flex h-12 items-center gap-2 rounded-full border border-line px-6 text-[15px] font-medium text-fg transition-colors hover:bg-panel-2"
+            class="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-[14.5px] font-medium text-fg transition-colors hover:bg-panel-2"
           >
-            Inspect source on GitHub <span data-nudge="x" aria-hidden="true">↗</span>
+            Inspect on GitHub <span data-nudge="x" aria-hidden="true">↗</span>
           </a>
         </div>
       </div>
@@ -99,21 +72,15 @@ const jsonLd = [
 
   <Gap />
 
-  <section aria-labelledby="layers-title" class="relative border-b border-line">
+  <section aria-label="Guardrails" class="relative border-b border-line">
     <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line sm:w-[calc(100%-3rem)]">
-      <div data-reveal-group class="border-b border-line px-5 py-12 sm:px-10 sm:py-14">
-        <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Six layers of protection</p>
-        <h2 id="layers-title" data-r class="mt-3 text-[32px] font-medium tracking-[-0.03em] sm:text-[42px]">
-          Clear boundaries at every step.
-        </h2>
-      </div>
       <div data-reveal-group class="grid gap-px bg-line md:grid-cols-2 lg:grid-cols-3">
         {
           layers.map((layer) => (
-            <article data-r class="flex h-full flex-col gap-5 bg-bg px-5 py-9 sm:px-9 sm:py-10">
-              <span class="font-mono text-[12px] text-accent">{layer.num}</span>
-              <h3 class="text-[19px] font-medium tracking-[-0.015em] text-fg">{layer.title}</h3>
-              <p class="text-[15px] leading-relaxed text-muted">{layer.body}</p>
+            <article data-r class="flex flex-col gap-3 bg-bg px-5 py-8 sm:px-9">
+              <span class="font-mono text-[11.5px] text-accent">{layer.num}</span>
+              <h2 class="text-[18px] font-medium text-fg">{layer.title}</h2>
+              <p class="text-[14.5px] leading-relaxed text-muted">{layer.body}</p>
             </article>
           ))
         }

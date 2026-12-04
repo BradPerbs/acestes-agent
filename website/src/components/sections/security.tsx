@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent } from "react";
-import { site } from "@/lib/site";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { Section } from "../frame";
 import { TermLines, TermWindow, type TermLine } from "../terminal";
@@ -193,16 +192,13 @@ export function Security() {
     <Section id="security" label="Security work">
       <div ref={root} className="grid lg:grid-cols-2">
         <SectionHeader
-          eyebrow="built for security work."
-          title="Audits. Investigates. Hardens. Asks first."
-          sub="It works your fleet like a careful engineer: through the same SSH sessions you use, every command in the open, every change on your say-so."
+          eyebrow="security & servers"
+          title="Audits. Investigates. Asks first."
+          sub="Works your servers over SSH with your exact permissions. Every change waits on an approval card."
           className="border-b border-line lg:col-span-2"
         >
-          <ButtonLink href={site.repo} external arrow>
-            Explore on GitHub
-          </ButtonLink>
-          <ButtonLink href={`${site.repo}#readme`} external variant="outline">
-            Read the README
+          <ButtonLink href="/security" variant="outline" arrow>
+            Security guardrails
           </ButtonLink>
         </SectionHeader>
 

@@ -8,9 +8,7 @@ import { HeroScene } from "../hero-scene";
 import { SoundToggle } from "../sound-toggle";
 import { Icon } from "../icon";
 
-/** Letters that hang below the line: a rolled copy above would show its tail. */
 const DESCENDERS = /[gjpqy]/i;
-/** How much taller than a line its mask is, so descenders are not clipped. */
 const ROOM = 0.15;
 
 function titleIntro(title: HTMLElement) {
@@ -145,21 +143,18 @@ export function Hero() {
 
           <div
             data-hero-copy
-            className="relative flex min-h-[clamp(640px,calc(100svh-6.75rem),920px)] flex-col items-center justify-center px-5 pt-10 pb-[clamp(235px,26cqw,325px)] text-center sm:px-10 sm:pt-12"
+            className="relative flex min-h-[clamp(620px,calc(100svh-6.75rem),880px)] flex-col items-center justify-center px-5 pt-12 pb-[clamp(220px,24cqw,310px)] text-center sm:px-10 sm:pt-14"
           >
             <a
               data-hero-fade
               data-reveal
               data-hover
               href="/cloud"
-              className="group/ann inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/20 bg-white/[0.06] py-1.5 pr-1.5 pl-4 text-[13px] text-white/90 backdrop-blur-md transition-colors hover:border-white/35 hover:bg-white/10 sm:text-[14px]"
+              className="group/ann inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/20 bg-white/[0.06] py-1.5 pr-1.5 pl-4 text-[13px] text-white/90 backdrop-blur-md transition-colors hover:border-white/35 hover:bg-white/10"
             >
               <span className="truncate">
                 <span className="font-medium text-[#d8c4ff]">Acestes Cloud</span>
-                <span className="text-white/70">
-                  {" "}
-                  · browser workspace + Spaceyard VMs <span className="hidden sm:inline">(coming soon)</span>
-                </span>
+                <span className="text-white/70"> · coming soon</span>
               </span>
               <span
                 data-nudge="x"
@@ -173,7 +168,7 @@ export function Hero() {
               id="hero-title"
               data-hero-title
               data-reveal
-              className="mt-6 max-w-[1000px] text-[40px] leading-[1.03] font-medium tracking-[-0.035em] [font-kerning:none] min-[400px]:text-[44px] sm:text-[56px] lg:text-[70px]"
+              className="mt-7 max-w-[1000px] text-[40px] leading-[1.03] font-medium tracking-[-0.035em] [font-kerning:none] min-[400px]:text-[44px] sm:text-[56px] lg:text-[70px]"
             >
               <span data-title-line className="block sm:whitespace-nowrap">
                 Every server. Every screen.
@@ -186,16 +181,15 @@ export function Hero() {
             <p
               data-hero-fade
               data-reveal
-              className="mt-6 max-w-[720px] text-[16.5px] leading-relaxed text-balance text-white/80 sm:text-[19px]"
+              className="mt-5 max-w-[580px] text-[17px] leading-relaxed text-balance text-white/75 sm:text-[19px]"
             >
-              The AI agent for security, IT operations, and computer use. Run it free on your desktop with your own
-              models, or run 24/7 in your browser with <strong className="font-medium text-white">Acestes Cloud</strong>.
+              An AI agent that runs your servers and desktop apps, asks before changes, and remembers everything.
             </p>
 
             <div
               data-hero-fade
               data-reveal
-              className="relative z-20 mt-7 flex flex-wrap items-center justify-center gap-3.5"
+              className="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3.5"
             >
               <DownloadButton tone="light" other={false} />
               <a
@@ -211,42 +205,17 @@ export function Hero() {
                 </span>
               </a>
             </div>
-
-            <div
-              data-hero-fade
-              data-reveal
-              className="mt-3.5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13.5px] text-white/80"
-            >
-              <a href="#download" className="underline decoration-white/25 underline-offset-4 hover:text-white">
-                All desktop builds (Windows, macOS, Linux)
-              </a>
-              <span aria-hidden="true" className="text-white/30">
-                ·
-              </span>
-              <a href="#editions" className="underline decoration-white/25 underline-offset-4 hover:text-white">
-                Compare Desktop vs. Cloud
-              </a>
-            </div>
           </div>
 
-          {/* Captions along the foot of the scene */}
           <div
             data-hero-fade
             data-reveal
             className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-5 pb-4 font-mono text-[11.5px] tracking-wide text-white/60 sm:px-7 sm:pb-5 sm:text-[12px]"
           >
             <p>
-              Desktop v<AppVersion /> · Free forever · Fair-code
+              v<AppVersion /> · Free Desktop · Cloud coming soon
             </p>
-            <div className="flex items-center gap-5">
-              <a
-                href="#runtimes"
-                className="hidden text-white/70 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white md:inline"
-              >
-                Works with Claude Code, Codex, Ollama & 10 more
-              </a>
-              <SoundToggle variant="label" className="text-white/70" />
-            </div>
+            <SoundToggle variant="label" className="text-white/70" />
           </div>
         </div>
       </Container>

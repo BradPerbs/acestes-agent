@@ -8,30 +8,7 @@ import { builds, downloadUrl, site, siteUrl } from "@/lib/site";
 
 const title = "Acestes Desktop | Free AI Agent App for Windows, macOS & Linux";
 const description =
-  "Download Acestes Desktop free for Windows, macOS, and Linux. Drive Claude Code, Codex, Cursor, or local Ollama models with SSH terminals, desktop computer use, Coding and Bots modes, and approval guardrails.";
-
-const highlights = [
-  {
-    tag: "bring your own",
-    title: "Runs on 13 AI runtimes you already own",
-    body: "Automatically detects Claude Code, Codex, Cursor, Antigravity, Grok, Kimi, Mistral Vibe, Qwen Code, OpenCode, Ollama, LM Studio, vLLM, and OpenRouter. Track each plan's usage right in the composer.",
-  },
-  {
-    tag: "real machine",
-    title: "Local folders, SSH servers, and real screen",
-    body: "Grant specific local folders (or lock tasks in a container), open watched SSH/SFTP/serial sessions, and let Acestes operate apps with no API using the real mouse and keyboard.",
-  },
-  {
-    tag: "modes",
-    title: "Coding mode & Bots mode",
-    body: "Use Coding mode for multi-conversation engineering threads with diffs and tool logs, or switch to Bots mode for clean ongoing chats with one continuous thread per agent.",
-  },
-  {
-    tag: "fleet",
-    title: "Devices fleet & Push-to-Talk voice",
-    body: "Link multiple PCs and Windows servers with a pairing code so agents share memory and hand off work across machines. Hold Ctrl+Alt anywhere to speak directly to your agent.",
-  },
-];
+  "Download Acestes Desktop free for Windows, macOS, and Linux. Run Claude Code, Codex, Cursor, or Ollama with SSH terminals, desktop computer use, Coding and Bots modes, and approval guardrails.";
 
 const jsonLd = [
   {
@@ -55,62 +32,29 @@ const jsonLd = [
 
 <BaseLayout title={title} description={description} canonicalPath="/desktop" activePath="/desktop" jsonLd={jsonLd}>
   <section class="relative border-b border-line">
-    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line px-5 py-16 sm:px-10 sm:py-24">
-      <div data-reveal-group class="max-w-[820px]">
-        <div data-r class="flex flex-wrap items-center gap-3">
-          <span class="rounded-full border border-line bg-panel px-3 py-1 font-mono text-[11.5px] text-fg">
-            v{site.version} · Free forever
-          </span>
-          <span class="font-mono text-[12px] tracking-[0.14em] text-muted uppercase">
-            Windows · macOS · Linux · Fair-code
-          </span>
-        </div>
+    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line px-5 py-14 sm:px-10 sm:py-20">
+      <div data-reveal-group class="max-w-[720px]">
+        <span data-r class="inline-block rounded-full border border-line bg-panel px-3 py-1 font-mono text-[11.5px] text-fg">
+          v{site.version} · Free forever · Fair-code
+        </span>
 
         <h1
           data-r
-          class="mt-6 text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance sm:text-[56px]"
+          class="mt-5 text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance sm:text-[54px]"
         >
           Acestes Desktop.
           <br />
-          <span class="text-muted">Full local control, on the agents you already pay for.</span>
+          <span class="text-muted">Full local control, on your own models.</span>
         </h1>
 
-        <p data-r class="mt-6 max-w-[680px] text-[17px] leading-relaxed text-muted sm:text-[18.5px]">
-          One desktop workspace for SSH operations, code changes, desktop computer use, push-to-talk voice, and
-          multi-PC fleets. Zero extra AI subscriptions required.
+        <p data-r class="mt-5 max-w-[580px] text-[17px] leading-relaxed text-muted">
+          SSH terminals, local code diffs, real-screen computer use, push-to-talk voice, Coding & Bots modes, and
+          multi-PC fleet sync.
         </p>
 
-        <div data-r class="mt-9 flex flex-wrap items-center gap-4">
+        <div data-r class="mt-8">
           <DownloadButton client:load other={true} />
         </div>
-      </div>
-    </div>
-  </section>
-
-  <Gap />
-
-  <section aria-labelledby="desktop-highlights-title" class="relative border-b border-line">
-    <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line sm:w-[calc(100%-3rem)]">
-      <div data-reveal-group class="border-b border-line px-5 py-12 sm:px-10 sm:py-14">
-        <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Why Desktop</p>
-        <h2 id="desktop-highlights-title" data-r class="mt-3 text-[32px] font-medium tracking-[-0.03em] sm:text-[42px]">
-          Built for real workstations and real networks.
-        </h2>
-      </div>
-      <div data-reveal-group class="grid gap-px bg-line md:grid-cols-2">
-        {
-          highlights.map((h) => (
-            <article data-r class="flex flex-col gap-5 bg-bg px-5 py-9 sm:px-10 sm:py-10">
-              <span class="w-fit rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-muted">
-                {h.tag}
-              </span>
-              <div>
-                <h3 class="text-[20px] font-medium tracking-[-0.015em] text-fg">{h.title}</h3>
-                <p class="mt-2.5 text-[15px] leading-relaxed text-muted">{h.body}</p>
-              </div>
-            </article>
-          ))
-        }
       </div>
     </div>
   </section>
@@ -122,23 +66,19 @@ const jsonLd = [
   <Runtimes client:visible />
   <Gap />
 
-  <!-- Direct downloads -->
   <section id="builds" aria-labelledby="builds-title" class="relative border-b border-line">
     <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1392px] border-x border-line sm:w-[calc(100%-3rem)]">
-      <div class="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 py-10 sm:px-10">
-        <div>
-          <p class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Direct downloads</p>
-          <h2 id="builds-title" class="mt-2 text-[30px] font-medium tracking-[-0.03em] sm:text-[36px]">
-            Download v{site.version}
-          </h2>
-        </div>
+      <div class="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 py-8 sm:px-10">
+        <h2 id="builds-title" class="text-[28px] font-medium tracking-[-0.025em] sm:text-[32px]">
+          Download v{site.version}
+        </h2>
         <a
           href={site.releases}
           target="_blank"
           rel="noopener noreferrer"
           class="text-[14px] text-muted underline decoration-line underline-offset-4 hover:text-fg"
         >
-          All releases on GitHub ↗
+          GitHub Releases ↗
         </a>
       </div>
       <ul class="divide-y divide-line">
@@ -150,7 +90,7 @@ const jsonLd = [
                 data-hover
                 class="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-panel sm:px-10"
               >
-                <span class="text-[15.5px]">
+                <span class="text-[15px]">
                   <strong class="font-medium text-fg">{b.system}</strong>{" "}
                   <span class="text-muted">· {b.detail}</span>
                 </span>
