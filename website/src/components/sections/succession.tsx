@@ -8,9 +8,7 @@ import { FaceGlyph } from "../brand";
 import { Icon } from "../icon";
 import { Reveal } from "../reveal";
 
-/** The org chart: one seat per role. */
 const SEATS = 32;
-/** The seat left to a person. Someone has to sign off. */
 const KEPT = 21;
 
 const figures = [
@@ -19,10 +17,6 @@ const figures = [
   { value: "1", label: "human to sign off" },
 ];
 
-/**
- * The seats of an org chart, each a person, turning one by one into an
- * agent's face until a single person is left: the one who signs off.
- */
 function Seats() {
   const root = useRef<HTMLDivElement>(null);
 
@@ -65,13 +59,13 @@ function Seats() {
   );
 
   return (
-    <div ref={root} aria-hidden="true" className="grid grid-cols-8 gap-1.5">
+    <div ref={root} aria-hidden="true" className="grid grid-cols-8 gap-2">
       {Array.from({ length: SEATS }, (_, i) =>
         i === KEPT ? (
           <span
             key={i}
             data-kept
-            className="relative grid aspect-square place-items-center rounded-lg border border-white/10 bg-white/[0.02]"
+            className="relative grid aspect-square place-items-center rounded-xl border border-white/10 bg-white/[0.03]"
           >
             <span data-kept-glyph className="text-white/35">
               <Icon icon={UserIcon} size={16} strokeWidth={1.6} />
@@ -80,13 +74,13 @@ function Seats() {
         ) : (
           <span
             key={i}
-            className="relative grid aspect-square place-items-center rounded-lg border border-white/10 bg-white/[0.02]"
+            className="relative grid aspect-square place-items-center rounded-xl border border-white/10 bg-white/[0.03]"
           >
             <span data-person className="absolute inset-0 grid place-items-center text-white/35">
               <Icon icon={UserIcon} size={16} strokeWidth={1.6} />
             </span>
             <span data-agent className="absolute inset-0 grid place-items-center">
-              <FaceGlyph size={18} color="rgb(255 255 255 / 0.78)" />
+              <FaceGlyph size={18} color="rgb(255 255 255 / 0.8)" />
             </span>
           </span>
         ),
@@ -95,80 +89,75 @@ function Seats() {
   );
 }
 
-/**
- * The idea under the free tier: an agent built to take a person's seat.
- * No price, just a way to get in touch. Black in both themes, like the
- * hero panel.
- */
 export function Succession() {
   return (
-    <div id="succession" className="scroll-mt-20 border-t border-line p-2 sm:p-3">
-      <div className="relative overflow-hidden rounded-[20px] bg-[#050505] text-white">
+    <div id="succession" className="mt-6 scroll-mt-24">
+      <div className="relative overflow-hidden rounded-[32px] border border-white/10 bg-[#070709] text-white">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgb(255_255_255/0.06)_1px,transparent_1.4px)] [mask-image:radial-gradient(90%_80%_at_80%_20%,#000,transparent)] [background-size:16px_16px]"
+          className="pointer-events-none absolute -top-32 right-0 size-[420px] rounded-full bg-[#7c3aed]/[0.12] blur-[120px]"
         />
-        <div className="relative grid gap-12 px-5 py-14 sm:px-12 sm:py-16 lg:grid-cols-12 lg:gap-10">
+        <div className="relative grid gap-12 p-7 sm:p-12 lg:grid-cols-12 lg:gap-10">
           <Reveal className="lg:col-span-7">
-            <p data-r className="font-mono text-[12px] tracking-[0.2em] text-[#b996ff] uppercase">
+            <p
+              data-r
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1 text-[12px] font-medium text-[#d8c4ff]"
+            >
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-[#b996ff]" />
               Acestes Succession · An idea
             </p>
             <h2
               data-r
-              className="mt-5 max-w-[640px] text-[40px] leading-[1.02] font-medium tracking-[-0.04em] text-balance sm:text-[56px]"
+              className="mt-5 max-w-[600px] text-[36px] leading-[1.04] font-medium tracking-[-0.035em] text-balance sm:text-[50px]"
             >
               Every role has a successor now.
             </h2>
-            <p data-r className="mt-6 max-w-[620px] text-[16px] leading-relaxed text-white/65 sm:text-[17px]">
+            <p data-r className="mt-5 max-w-[580px] text-[15.5px] leading-[1.68] text-white/65 sm:text-[16.5px]">
               From the front desk to the top floor. The idea is to study how a person works, what they decide and how
-              they answer, then build the agent that takes their seat: a receptionist that never logs off, an analyst on every shift,
-              or a cloud twin of the one person everyone asks, answering the whole company at once. The people who stay
-              approve, decide and sign off.
+              they answer, then build the agent that takes their seat: a receptionist that never logs off, an analyst on
+              every shift, or a cloud twin answering the whole company at once. The people who stay approve, decide and
+              sign off.
             </p>
-            <div
-              data-r
-              className="mt-10 grid max-w-[560px] grid-cols-3 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10"
-            >
+            <div data-r className="mt-8 grid max-w-[540px] grid-cols-3 gap-3">
               {figures.map((f) => (
-                <div key={f.label} className="bg-[#050505] px-4 py-4 sm:px-5 sm:py-5">
-                  <p className="text-[28px] leading-none font-medium tracking-[-0.03em] tabular-nums sm:text-[34px]">
+                <div key={f.label} className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-4 sm:px-5">
+                  <p className="text-[26px] leading-none font-medium tracking-[-0.03em] tabular-nums sm:text-[32px]">
                     {f.value}
                   </p>
-                  <p className="mt-2 text-[13px] leading-snug text-white/50">{f.label}</p>
+                  <p className="mt-2 text-[12.5px] leading-snug text-white/55">{f.label}</p>
                 </div>
               ))}
             </div>
           </Reveal>
 
-          <div className="lg:col-span-5">
+          <div className="flex flex-col justify-between lg:col-span-5">
             <Seats />
-            <Reveal className="mt-10">
-              <p data-r className="text-[30px] leading-[1.1] font-medium tracking-[-0.03em] sm:text-[36px]">
+            <Reveal className="mt-8">
+              <p data-r className="text-[26px] leading-[1.12] font-medium tracking-[-0.025em] sm:text-[30px]">
                 An idea, not a price list.
               </p>
-              <p data-r className="mt-4 max-w-[440px] text-[15px] leading-relaxed text-white/65">
+              <p data-r className="mt-3 max-w-[440px] text-[14.5px] leading-relaxed text-white/65">
                 Nothing here is for sale yet. Each successor would be bespoke: built from the person it replaces, on
-                your infrastructure, on the agent accounts you already pay for. If you have a seat in mind, get in touch
-                and we can talk it through.
+                your infrastructure, on the agent accounts you already pay for.
               </p>
-              <div data-r className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <div data-r className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
                 <a
                   href={site.succession}
                   data-press
-                  className="inline-flex h-11 items-center rounded-full bg-white px-5 text-[15px] font-medium tracking-[-0.01em] text-[#0d0818] transition-colors duration-200 hover:bg-white/90"
+                  className="inline-flex h-11 items-center rounded-full bg-white px-6 text-[14.5px] font-medium tracking-[-0.01em] text-[#0d0818] transition-colors duration-200 hover:bg-white/90"
                 >
                   Get in touch
                 </a>
                 <a
-                  href="#guardrails"
+                  href="/security"
                   data-hover
-                  className="group/g inline-flex items-center gap-1.5 text-[15px] font-medium text-white/70 transition-colors hover:text-white"
+                  className="group/g inline-flex items-center gap-1.5 text-[14.5px] font-medium text-white/75 transition-colors hover:text-white"
                 >
                   Read the guardrails
                   <Icon icon={ArrowRight01Icon} size={16} strokeWidth={2} nudge="x" />
                 </a>
               </div>
-              <p data-r className="mt-8 border-t border-white/10 pt-5 text-[13px] leading-relaxed text-white/45">
+              <p data-r className="mt-7 border-t border-white/10 pt-4 text-[13px] leading-relaxed text-white/45">
                 Successors still ask before anything irreversible. Make sure someone is left to answer.
               </p>
             </Reveal>

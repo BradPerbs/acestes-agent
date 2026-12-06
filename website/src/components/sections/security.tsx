@@ -113,8 +113,6 @@ export function Security() {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const p = plays[active];
 
-  // Autoplay: the active tab's bar fills, then the next tab takes over.
-  // Paused while the section is off screen.
   useGSAP(
     () => {
       if (prefersReducedMotion()) return;
@@ -142,7 +140,6 @@ export function Security() {
     { dependencies: [active], scope: root, revertOnUpdate: true },
   );
 
-  // Replay the terminal each time the tab changes.
   useGSAP(
     () => {
       const el = panel.current;
@@ -154,13 +151,13 @@ export function Security() {
       tl.fromTo(
         copy,
         { autoAlpha: 0, y: 8 },
-        { autoAlpha: 1, y: 0, duration: 0.6, ease: "expo.out", stagger: 0.05 },
+        { autoAlpha: 1, y: 0, duration: 0.55, ease: "expo.out", stagger: 0.05 },
         0,
       );
       tl.fromTo(
         lines,
         { autoAlpha: 0, y: 6 },
-        { autoAlpha: 1, y: 0, duration: 0.45, ease: "power2.out", stagger: 0.12 },
+        { autoAlpha: 1, y: 0, duration: 0.45, ease: "power2.out", stagger: 0.11 },
         0.05,
       );
       if (cmd) {
@@ -190,25 +187,24 @@ export function Security() {
 
   return (
     <Section id="security" label="Security work">
-      <div ref={root} className="grid lg:grid-cols-2">
-        <SectionHeader
-          eyebrow="security & servers"
-          title="Audits. Investigates. Asks first."
-          sub="Works your servers over SSH with your exact permissions. Every change waits on an approval card."
-          className="border-b border-line lg:col-span-2"
-        >
-          <ButtonLink href="/security" variant="outline" arrow>
-            Security guardrails
-          </ButtonLink>
-        </SectionHeader>
+      <SectionHeader
+        eyebrow="Security & servers"
+        title="Audits. Investigates. Asks first."
+        sub="Works your servers over SSH with your exact permissions. Every change waits on an approval card."
+      >
+        <ButtonLink href="/security" variant="outline" arrow>
+          Security guardrails
+        </ButtonLink>
+      </SectionHeader>
 
+      <div ref={root} className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
         {/* Tabs */}
         <div
           role="tablist"
           aria-label="Security work Acestes does"
           aria-orientation="vertical"
           onKeyDown={onKey}
-          className="border-line lg:border-r"
+          className="flex flex-col gap-2"
         >
           {plays.map((item, i) => {
             const on = i === active;
@@ -224,49 +220,56 @@ export function Security() {
                 aria-controls="security-panel"
                 tabIndex={on ? 0 : -1}
                 onClick={() => setActive(i)}
-                className={`relative flex w-full items-center gap-4 border-b border-line px-5 py-6 text-left transition-colors duration-300 sm:px-10 lg:min-h-[88px] ${
-                  on ? "bg-panel-2 text-fg" : "text-muted hover:bg-panel hover:text-fg"
-                } last:border-b-0 lg:last:border-b-0`}
+                className={`relative flex w-full items-center justify-between gap-4 overflow-hidden rounded-2xl border px-5 py-4 text-left transition-colors duration-200 sm:px-6 sm:py-[18px] ${
+                  on
+                    ? "border-accent/30 bg-panel text-fg"
+                    : "border-transparent bg-transparent text-muted hover:border-line hover:bg-panel/60 hover:text-fg"
+                }`}
               >
-                <span className="w-5 font-mono text-[11px] text-subtle">{String(i + 1).padStart(2, "0")}</span>
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[18px] tracking-[-0.015em] sm:text-[20px]">
-                  {item.title}
-                  <code className="font-mono text-[13px] text-subtle sm:text-[14px]">`{item.tool}`</code>
+                <span className="flex min-w-0 items-center gap-3.5">
+                  <span className={`font-mono text-[11px] ${on ? "text-accent" : "text-subtle"}`}>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="truncate text-[16px] font-medium tracking-[-0.015em] sm:text-[17px]">
+                    {item.title}
+                  </span>
                 </span>
+                <code
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[11.5px] ${
+                    on ? "bg-accent/15 text-accent" : "bg-panel-2 text-subtle"
+                  }`}
+                >
+                  {item.tool}
+                </code>
                 <span
                   aria-hidden="true"
                   data-bar={i}
-                  className={`absolute inset-x-0 bottom-[-1px] h-[2px] origin-left scale-x-0 bg-accent ${on ? "" : "opacity-0"}`}
+                  className={`absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-accent ${on ? "" : "opacity-0"}`}
                 />
               </button>
             );
           })}
         </div>
 
-        {/* Panel */}
+        {/* Showcase Panel */}
         <div
           ref={panel}
           id="security-panel"
           role="tabpanel"
           aria-labelledby={`security-tab-${active}`}
-          className="flex flex-col border-t border-line lg:border-t-0"
+          className="surface-card flex flex-col justify-between gap-6 rounded-[28px] p-5 sm:p-7"
         >
-          <div className="flex min-h-[176px] items-center border-b border-line px-5 py-8 sm:px-10">
-            <p className="text-[19px] leading-[1.45] tracking-[-0.015em] text-muted sm:text-[20px]">
-              <span data-copy className="mr-2 text-subtle">
-                {"//"}
-              </span>
-              <strong data-copy className="font-medium text-fg">
-                {p.lead}
-              </strong>{" "}
-              <span data-copy>{p.body}</span>
+          <div className="px-1 pt-1">
+            <h3 data-copy className="text-[20px] font-medium tracking-[-0.02em] text-fg sm:text-[22px]">
+              {p.lead}
+            </h3>
+            <p data-copy className="mt-2.5 text-[15.5px] leading-[1.65] text-muted">
+              {p.body}
             </p>
           </div>
-          <div className="flex flex-1 p-4 sm:p-5">
-            <TermWindow title={p.cwd} className="flex w-full flex-col" bodyClassName="min-h-[230px] flex-1">
-              <TermLines key={active} lines={p.lines} />
-            </TermWindow>
-          </div>
+          <TermWindow title={p.cwd} className="flex w-full flex-1 flex-col" bodyClassName="min-h-[240px] flex-1">
+            <TermLines key={active} lines={p.lines} />
+          </TermWindow>
         </div>
       </div>
     </Section>

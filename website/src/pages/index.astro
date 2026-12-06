@@ -1,6 +1,5 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import Gap from "@/components/Gap.astro";
 import EditionsCompare from "@/components/sections/EditionsCompare.astro";
 import { Hero } from "@/components/sections/hero";
 import { Octopus } from "@/components/sections/octopus";
@@ -53,27 +52,15 @@ const jsonLd = [
 
 <BaseLayout title={site.title} description={site.description} canonicalPath="/" activePath="/" jsonLd={jsonLd}>
   <Hero client:load />
-  <Gap />
   <EditionsCompare />
-  <Gap />
   <Octopus client:visible={{ rootMargin: "400px" }} />
-  <Gap />
   <Security client:idle />
-  <Gap />
   <ScreenAndVoice client:visible={{ rootMargin: "400px" }} />
-  <Gap />
   <Devices client:visible={{ rootMargin: "400px" }} />
-  <Gap />
   <Channels client:visible={{ rootMargin: "400px" }} />
-  <Gap />
   <Team client:idle />
-  <Gap />
   <Runtimes client:idle />
-  <Gap />
   <Pricing client:idle />
-  <Gap />
   <Faq client:idle />
-  <Gap />
   <Cta client:idle />
-  <Gap />
 </BaseLayout>

@@ -27,10 +27,10 @@ function Chip({ r }: { r: Runtime }) {
   return (
     <div
       title={`${r.name} · ${r.by}`}
-      className="flex items-center gap-2.5 px-6 text-muted transition-colors duration-300 hover:text-fg sm:px-8"
+      className="mx-2 flex items-center gap-2.5 rounded-full border border-line bg-bg px-4 py-2.5 text-muted transition-colors duration-200 hover:border-fg/20 hover:text-fg"
     >
-      {r.brand ? <BrandIcon name={r.brand} size={19} /> : <Icon icon={PiIcon} size={19} strokeWidth={1.8} />}
-      <span className="text-[17px] font-medium tracking-[-0.01em] whitespace-nowrap sm:text-[18px]">{r.name}</span>
+      {r.brand ? <BrandIcon name={r.brand} size={17} /> : <Icon icon={PiIcon} size={17} strokeWidth={1.8} />}
+      <span className="text-[15px] font-medium tracking-[-0.01em] whitespace-nowrap">{r.name}</span>
     </div>
   );
 }
@@ -41,10 +41,9 @@ export function Runtimes() {
   return (
     <Section id="runtimes" label="Runtimes">
       <SectionHeader
-        eyebrow="bring your own agent"
+        eyebrow="Bring your own agent"
         title="Runs on the agent you already have."
-        sub="Claude Code, Codex, Cursor and ten more, signed in on your own accounts. No new subscription, no key to paste."
-        className="pb-10 sm:pb-12"
+        sub="Claude Code, Codex, Cursor, and ten more, signed in on your own accounts. No new subscription, no key to paste."
       />
       <ul className="sr-only">
         {runtimes.map((r) => (
@@ -53,13 +52,13 @@ export function Runtimes() {
           </li>
         ))}
       </ul>
-      <div aria-hidden="true" className="flex flex-col gap-7 border-t border-line py-10">
-        <Marquee speed={100}>
+      <div aria-hidden="true" className="surface-card flex flex-col gap-4 overflow-hidden rounded-[28px] py-8 sm:py-10">
+        <Marquee speed={95}>
           {first.map((r) => (
             <Chip key={r.name} r={r} />
           ))}
         </Marquee>
-        <Marquee speed={88} reverse>
+        <Marquee speed={84} reverse>
           {second.map((r) => (
             <Chip key={r.name} r={r} />
           ))}

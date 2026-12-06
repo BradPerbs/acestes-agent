@@ -100,8 +100,8 @@ export function Hero() {
 
       gsap.fromTo(
         el.querySelector("[data-panel]"),
-        { clipPath: "inset(5% 3% 5% 3% round 28px)" },
-        { clipPath: "inset(0% 0% 0% 0% round 20px)", duration: 1.4, ease: "expo.out" },
+        { clipPath: "inset(4% 2% 4% 2% round 36px)" },
+        { clipPath: "inset(0% 0% 0% 0% round 32px)", duration: 1.35, ease: "expo.out" },
       );
 
       gsap.to(el.querySelector("[data-hero-copy]"), {
@@ -125,12 +125,12 @@ export function Hero() {
   );
 
   return (
-    <section id="top" ref={root} aria-labelledby="hero-title" className="relative">
-      <Container className="border-x border-line bg-bg p-2 sm:p-3">
+    <section id="top" ref={root} aria-labelledby="hero-title" className="relative pt-2 pb-10 sm:pt-3 sm:pb-16">
+      <Container wide>
         <div
           data-panel
-          className="@container relative isolate overflow-hidden rounded-[20px] bg-[#07050d] text-white"
-          style={{ clipPath: "inset(0% 0% 0% 0% round 20px)" }}
+          className="@container relative isolate overflow-hidden rounded-[28px] bg-[#07050d] text-white ring-1 ring-black/10 sm:rounded-[32px] dark:ring-white/10"
+          style={{ clipPath: "inset(0% 0% 0% 0% round 32px)" }}
         >
           <div
             aria-hidden="true"

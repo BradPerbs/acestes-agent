@@ -31,11 +31,15 @@ export function HeaderControls({ links }: { links: NavItem[] }) {
   useGSAP(
     () => {
       if (!open || !panel.current) return;
-      gsap.fromTo(panel.current, { height: 0 }, { height: "auto", duration: 0.45, ease: "expo.out" });
+      gsap.fromTo(
+        panel.current,
+        { autoAlpha: 0, y: -10, scale: 0.98 },
+        { autoAlpha: 1, y: 0, scale: 1, duration: 0.3, ease: "expo.out" },
+      );
       gsap.fromTo(
         panel.current.querySelectorAll("a"),
-        { autoAlpha: 0, y: -6 },
-        { autoAlpha: 1, y: 0, stagger: 0.035, duration: 0.35, delay: 0.04 },
+        { autoAlpha: 0, y: -4 },
+        { autoAlpha: 1, y: 0, stagger: 0.03, duration: 0.25, delay: 0.04 },
       );
     },
     { dependencies: [open], scope: wrap },
@@ -74,16 +78,16 @@ export function HeaderControls({ links }: { links: NavItem[] }) {
         <div
           ref={panel}
           id="mobile-nav"
-          className="fixed inset-x-0 top-16 z-50 overflow-hidden border-b border-line bg-bg/95 backdrop-blur-xl md:top-[76px] lg:hidden"
+          className="fixed inset-x-4 top-[72px] z-50 overflow-hidden rounded-3xl border border-line bg-panel/95 p-4 backdrop-blur-xl sm:inset-x-6 md:top-[84px] lg:hidden"
         >
-          <nav aria-label="Mobile" className="mx-auto w-[calc(100%-1.5rem)] py-2 sm:w-[calc(100%-3rem)]">
+          <nav aria-label="Mobile" className="flex flex-col gap-1">
             {links.map((l) => (
               <a
                 key={l.label}
                 href={l.href}
                 onClick={() => setOpen(false)}
                 {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                className="flex items-center justify-between border-b border-line py-3.5 text-[17px] last:border-0"
+                className="flex items-center justify-between rounded-2xl px-4 py-3 text-[16px] text-fg transition-colors hover:bg-panel-2"
               >
                 <span className="flex items-center gap-2">
                   {l.label}
@@ -96,7 +100,7 @@ export function HeaderControls({ links }: { links: NavItem[] }) {
                 <span className="font-mono text-[11px] text-subtle">{l.external ? "↗" : "→"}</span>
               </a>
             ))}
-            <div className="my-3 flex flex-col gap-2">
+            <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
               <a href="/#download" onClick={() => setOpen(false)} className={`${buttonClass("solid", "md")} w-full`}>
                 Download Free Desktop App
               </a>

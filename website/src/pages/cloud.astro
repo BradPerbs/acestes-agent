@@ -1,6 +1,5 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import Gap from "@/components/Gap.astro";
 import { LiveFace } from "@/components/live-face";
 import { site, siteUrl } from "@/lib/site";
 
@@ -10,17 +9,17 @@ const description =
 
 const cloudFeatures = [
   {
-    tag: "cloud vms",
+    tag: "Cloud VMs",
     title: "Spaceyard VMs built in",
     body: "1 persistent personal VM (sleeps idle, wakes on chat) plus extra on-demand Linux & Windows sandboxes.",
   },
   {
-    tag: "live screen",
+    tag: "Live screen",
     title: "Embedded live desktop",
     body: "Watch your agent work in a live Spaceyard screen inside chat, or take over anytime.",
   },
   {
-    tag: "models",
+    tag: "Models",
     title: "Frontier models included",
     body: "Claude, GPT, Gemini, Grok, and Kimi pre-connected on one monthly credit allowance.",
   },
@@ -30,12 +29,12 @@ const cloudFeatures = [
     body: "Your bots and scheduled checks keep running even when your browser is closed.",
   },
   {
-    tag: "workspace",
+    tag: "Workspace",
     title: "Coding & Bots mode",
     body: "Same Acestes UI, 3D abstract faces, and persistent memory from any browser.",
   },
   {
-    tag: "secrets",
+    tag: "Secrets",
     title: "Encrypted by default",
     body: "AES-256-GCM encrypted secrets injected safely without exposing values to models.",
   },
@@ -67,29 +66,38 @@ const jsonLd = [
 ---
 
 <BaseLayout title={title} description={description} canonicalPath="/cloud" activePath="/cloud" jsonLd={jsonLd}>
-  <section class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1344px] border-x border-line bg-bg px-5 py-14 sm:w-[calc(100%-3rem)] sm:px-10 sm:py-20">
-      <div data-reveal-group class="grid items-center gap-10 lg:grid-cols-12">
-        <div class="lg:col-span-8">
-          <div data-r class="flex items-center gap-3">
-            <span class="rounded-full bg-accent/15 px-3 py-1 font-mono text-[11.5px] font-medium text-accent">
+  <section class="relative pt-8 pb-12 sm:pt-14 sm:pb-16">
+    <div class="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
+      <div
+        data-reveal-group
+        class="surface-card relative grid items-center gap-10 overflow-hidden rounded-[32px] p-7 sm:p-12 lg:grid-cols-12"
+      >
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute -top-28 -right-24 size-96 rounded-full bg-accent/[0.1] blur-[110px]"
+        >
+        </div>
+
+        <div class="relative lg:col-span-8">
+          <div data-r class="flex flex-wrap items-center gap-3">
+            <span class="rounded-full bg-accent/15 px-3.5 py-1 font-mono text-[11.5px] font-medium text-accent">
               Coming soon
             </span>
-            <span class="font-mono text-[12px] tracking-[0.14em] text-muted uppercase">
+            <span class="font-mono text-[12px] tracking-[0.12em] text-muted uppercase">
               Browser · Powered by Spaceyard
             </span>
           </div>
 
           <h1
             data-r
-            class="mt-5 text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance sm:text-[54px]"
+            class="mt-5 text-[38px] leading-[1.04] font-medium tracking-[-0.035em] text-balance sm:text-[54px]"
           >
             Acestes Cloud.
             <br />
             <span class="text-muted">Hosted 24/7 in your browser.</span>
           </h1>
 
-          <p data-r class="mt-5 max-w-[560px] text-[17px] leading-relaxed text-muted">
+          <p data-r class="mt-5 max-w-[560px] text-[17px] leading-[1.65] text-muted">
             Zero install, zero API keys. Persistent Spaceyard cloud desktops, bundled frontier AI models, and 24/7
             Telegram bots in one workspace.
           </p>
@@ -98,7 +106,7 @@ const jsonLd = [
             <a
               href="/#download"
               data-press
-              class="inline-flex h-11 items-center rounded-full bg-accent-strong px-6 text-[14.5px] font-medium text-white transition-colors hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
+              class="inline-flex h-11 items-center rounded-full bg-accent-strong px-6 text-[14.5px] font-medium text-white transition-colors hover:bg-accent"
             >
               Try Free Desktop App
             </a>
@@ -107,14 +115,17 @@ const jsonLd = [
               target="_blank"
               rel="noopener noreferrer"
               data-hover
-              class="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-[14.5px] font-medium text-fg transition-colors hover:bg-panel-2"
+              class="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-panel-2 px-5 text-[14.5px] font-medium text-fg transition-colors hover:border-fg/25 hover:bg-bg"
             >
               Spaceyard <span data-nudge="x" aria-hidden="true">↗</span>
             </a>
           </div>
         </div>
 
-        <div data-r class="flex flex-col items-center justify-center rounded-2xl border border-line bg-panel p-8 lg:col-span-4">
+        <div
+          data-r
+          class="relative flex flex-col items-center justify-center rounded-3xl border border-line bg-bg/70 p-8 lg:col-span-4"
+        >
           <LiveFace client:load shape="squircle" from="#7C3AED" to="#C084FC" size={136} />
           <p class="mt-4 font-mono text-[11.5px] text-accent uppercase">Always-on workspace</p>
         </div>
@@ -122,27 +133,38 @@ const jsonLd = [
     </div>
   </section>
 
-  <Gap />
-
-  <section aria-labelledby="cloud-features-title" class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1344px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
-      <div data-reveal-group class="border-b border-line px-5 py-10 sm:px-10">
-        <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Included</p>
-        <h2 id="cloud-features-title" data-r class="mt-2 text-[30px] font-medium tracking-[-0.03em] sm:text-[38px]">
+  <section aria-labelledby="cloud-features-title" class="relative py-12 sm:py-18">
+    <div class="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
+      <div data-reveal-group class="mb-10 flex flex-col items-center text-center">
+        <p
+          data-r
+          class="inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3.5 py-1 text-[12px] font-medium text-accent"
+        >
+          <span aria-hidden="true" class="size-1.5 rounded-full bg-accent"></span>
+          Included
+        </p>
+        <h2
+          id="cloud-features-title"
+          data-r
+          class="mt-4 text-[30px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[42px]"
+        >
           Everything pre-wired.
         </h2>
       </div>
 
-      <div data-reveal-group class="grid gap-px bg-line md:grid-cols-2 lg:grid-cols-3">
+      <div data-reveal-group class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {
           cloudFeatures.map((item) => (
-            <article data-r class="flex flex-col gap-4 bg-bg px-5 py-8 sm:px-9">
-              <span class="w-fit rounded-full border border-line px-2.5 py-0.5 font-mono text-[11px] text-muted">
+            <article
+              data-r
+              class="surface-card flex flex-col gap-4 rounded-[24px] p-6 transition-colors hover:border-fg/15 sm:p-7"
+            >
+              <span class="w-fit rounded-full bg-panel-2 px-3 py-1 font-mono text-[11px] text-muted">
                 {item.tag}
               </span>
               <div>
                 <h3 class="text-[18px] font-medium text-fg">{item.title}</h3>
-                <p class="mt-1.5 text-[14.5px] leading-relaxed text-muted">{item.body}</p>
+                <p class="mt-2 text-[14.5px] leading-[1.65] text-muted">{item.body}</p>
               </div>
             </article>
           ))
@@ -151,40 +173,38 @@ const jsonLd = [
     </div>
   </section>
 
-  <Gap />
+  <section aria-labelledby="compare-editions-title" class="relative py-12 sm:py-18">
+    <div class="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
+      <div class="surface-card overflow-hidden rounded-[28px]">
+        <div class="border-b border-line px-6 py-6 sm:px-9 sm:py-7">
+          <h2 id="compare-editions-title" class="text-[26px] font-medium tracking-[-0.025em] sm:text-[32px]">
+            Desktop vs. Cloud
+          </h2>
+        </div>
 
-  <section aria-labelledby="compare-editions-title" class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1344px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
-      <div class="border-b border-line px-5 py-8 sm:px-10">
-        <h2 id="compare-editions-title" class="text-[26px] font-medium tracking-[-0.025em] sm:text-[32px]">
-          Desktop vs. Cloud
-        </h2>
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[560px] border-collapse text-left text-[14.5px]">
-          <thead>
-            <tr class="border-b border-line bg-panel/60">
-              <th class="px-5 py-3.5 font-mono text-[11.5px] font-medium text-muted uppercase sm:px-10">Feature</th>
-              <th class="px-5 py-3.5 font-medium text-fg sm:px-8">Desktop (Free)</th>
-              <th class="px-5 py-3.5 font-medium text-accent sm:px-8">Cloud (Coming soon)</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-line">
-            {
-              compareRows.map((row) => (
-                <tr class="transition-colors hover:bg-panel/40">
-                  <td class="px-5 py-3.5 font-medium text-fg sm:px-10">{row.feature}</td>
-                  <td class="px-5 py-3.5 text-muted sm:px-8">{row.desktop}</td>
-                  <td class="px-5 py-3.5 text-fg sm:px-8">{row.cloud}</td>
-                </tr>
-              ))
-            }
-          </tbody>
-        </table>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[560px] border-collapse text-left text-[14.5px]">
+            <thead>
+              <tr class="border-b border-line bg-panel-2/40">
+                <th class="px-6 py-4 font-mono text-[11.5px] font-medium text-muted uppercase sm:px-9">Feature</th>
+                <th class="px-6 py-4 font-medium text-fg sm:px-8">Desktop (Free)</th>
+                <th class="px-6 py-4 font-medium text-accent sm:px-8">Cloud (Coming soon)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-line">
+              {
+                compareRows.map((row) => (
+                  <tr class="transition-colors hover:bg-panel-2/35">
+                    <td class="px-6 py-4 font-medium text-fg sm:px-9">{row.feature}</td>
+                    <td class="px-6 py-4 text-muted sm:px-8">{row.desktop}</td>
+                    <td class="px-6 py-4 text-fg sm:px-8">{row.cloud}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
-
-  <Gap />
 </BaseLayout>

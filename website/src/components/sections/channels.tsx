@@ -1,26 +1,13 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import {
-  ArrowLeft01Icon,
-  RefreshIcon,
-  SentIcon,
-} from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, RefreshIcon, SentIcon } from "@hugeicons/core-free-icons";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { ChannelMark, type ChannelName } from "../channel-mark";
 import { Section } from "../frame";
 import { Icon } from "../icon";
 import { SectionHeader } from "../section-header";
 import { Bracket } from "../ui";
-
-/**
- * Channels: the agent reached from a chat app, through a bot of the user's
- * own. Four tabs, one per app, and a phone that plays the same exchange in
- * each: a question, the work, an approval answered from the chat, and
- * /status with its buttons. What differs per app is what differs in the
- * product: "/" or "!" before a command, and reactions instead of buttons on
- * Matrix (see src/main/channels in the app).
- */
 
 type App = {
   name: ChannelName;
@@ -93,10 +80,8 @@ function Bot({ children, after }: { children: ReactNode; after?: ReactNode }) {
   );
 }
 
-/** Matrix's stand-ins for buttons, as matrix.js numbers the ones without an emoji. */
 const keycap = (i: number) => `${i + 1}️⃣`;
 
-/** The choices under a card: buttons, or on Matrix the reactions it lists. */
 function Choices({ app, items, press }: { app: App; items: { emoji?: string; text: string }[]; press?: number }) {
   if (!app.buttons) {
     return (
@@ -148,8 +133,8 @@ const settings = [{ text: "Model" }, { text: "Effort" }, { text: "Mode" }];
 
 function Phone({ app }: { app: App }) {
   return (
-    <div className="mx-auto w-full max-w-[372px] rounded-[30px] bg-term-bg p-[7px] ring-1 ring-black/10 dark:ring-white/10">
-      <div className="overflow-hidden rounded-[24px] bg-[#101012] text-term-fg">
+    <div className="mx-auto w-full max-w-[372px] rounded-[34px] bg-term-bg p-[8px] ring-1 ring-black/15 dark:ring-white/10">
+      <div className="overflow-hidden rounded-[26px] bg-[#101012] text-term-fg">
         {/* Header */}
         <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 pt-4 pb-3">
           <Icon icon={ArrowLeft01Icon} size={18} className="text-term-muted" />
@@ -171,7 +156,7 @@ function Phone({ app }: { app: App }) {
           <ChannelMark name={app.name} tone="color" size={20} className="shrink-0 text-term-fg" />
         </div>
 
-        {/* Messages: newest at the bottom, the oldest scroll out of the top. */}
+        {/* Messages */}
         <div data-chat data-reveal className="flex h-[420px] flex-col justify-end gap-2 overflow-hidden p-3">
           <Me>web-02 is throwing 502s again</Me>
 
@@ -201,7 +186,7 @@ function Phone({ app }: { app: App }) {
             <p className="mt-0.5">
               Run a command on <strong className="font-medium">web-02</strong>
             </p>
-            <code className="mt-1.5 block rounded-md bg-black/40 px-2 py-1 font-mono text-[11.5px] text-violet-300">
+            <code className="mt-1.5 block rounded-lg bg-black/40 px-2.5 py-1.5 font-mono text-[11.5px] text-violet-300">
               sudo systemctl restart php8.2-fpm
             </code>
             {!app.buttons && (
@@ -258,9 +243,7 @@ export function Channels() {
   const [run, setRun] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  /** Once someone picks a tab, the phone stops moving on to the next app. */
   const picked = useRef(false);
-  /** Whether the section has been scrolled to: until then the phone waits. */
   const seen = useRef(false);
   const app = apps[active];
 
@@ -270,9 +253,6 @@ export function Channels() {
     setRun((r) => r + 1);
   };
 
-  // The exchange, played message by message. It waits for the section to come
-  // into view the first time, replays on each tab, and pauses off screen.
-  // Left alone, it moves on to the next app when it ends.
   useGSAP(
     () => {
       const el = root.current;
@@ -306,8 +286,6 @@ export function Channels() {
       const stepsAt = (tl.recent() as gsap.core.Tween).startTime();
       show(tl, msgs[2], stepsAt + (steps.length - 1) * 0.55 + 0.9);
       show(tl, msgs[3], "+=0.7");
-      // The press: the Approve button (or the ✅ reaction) is tapped, then
-      // the card settles and its choices go, as the gateway leaves it.
       tl.to(target, { scale: 0.94, duration: 0.12, ease: "power2.in" }, "+=1.1")
         .to(target, { scale: 1, borderColor: "rgba(167,139,250,0.9)", duration: 0.2, ease: "power2.out" })
         .set(q("[data-settled]"), { display: "block" }, "+=0.35")
@@ -361,16 +339,21 @@ export function Channels() {
   return (
     <Section id="channels" label="Channels">
       <SectionHeader
-        eyebrow="channels"
+        eyebrow="Channels"
         title="Away from the desk, still on call."
         sub="Message your agent and approve changes from Telegram, Discord, Slack, or Matrix. Runs 24/7 in Acestes Cloud."
-        className="border-b border-line"
       />
 
-      <div ref={root} className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
-        {/* Apps */}
-        <div className="flex flex-col border-b border-line lg:border-r lg:border-b-0">
-          <div role="tablist" aria-label="Chat apps Acestes answers in" aria-orientation="vertical" onKeyDown={onKey}>
+      <div ref={root} className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)]">
+        {/* Apps & Commands */}
+        <div className="flex flex-col justify-between gap-4">
+          <div
+            role="tablist"
+            aria-label="Chat apps Acestes answers in"
+            aria-orientation="vertical"
+            onKeyDown={onKey}
+            className="flex flex-col gap-2.5"
+          >
             {apps.map((a, i) => {
               const on = i === active;
               return (
@@ -385,45 +368,47 @@ export function Channels() {
                   aria-controls="channels-panel"
                   tabIndex={on ? 0 : -1}
                   onClick={() => pick(i)}
-                  className={`group/t relative flex w-full items-center gap-4 border-b border-line px-5 py-6 text-left transition-colors duration-300 sm:px-10 ${
-                    on ? "bg-panel-2 text-fg" : "text-muted hover:bg-panel hover:text-fg"
+                  className={`group/t relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border px-5 py-4 text-left transition-colors duration-200 sm:px-6 sm:py-5 ${
+                    on
+                      ? "border-accent/30 bg-panel text-fg"
+                      : "border-transparent bg-panel/40 text-muted hover:border-line hover:bg-panel/80 hover:text-fg"
                   }`}
                 >
-                  {/* The logo in its own colours when picked or pointed at, in ink otherwise. */}
-                  <span className="relative grid size-8 shrink-0 place-items-center">
+                  <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-panel-2">
                     <ChannelMark
                       name={a.name}
-                      size={24}
+                      size={22}
                       className={`transition-opacity duration-300 ${on ? "opacity-0" : "opacity-100 group-hover/t:opacity-0"}`}
                     />
                     <ChannelMark
                       name={a.name}
                       tone="color"
-                      size={24}
+                      size={22}
                       className={`absolute text-fg transition-opacity duration-300 ${
                         on ? "opacity-100" : "opacity-0 group-hover/t:opacity-100"
                       }`}
                     />
                   </span>
                   <span className="flex min-w-0 flex-col gap-1">
-                    <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-[18px] tracking-[-0.015em] sm:text-[20px]">
+                    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[17px] font-medium tracking-[-0.015em] sm:text-[18px]">
                       {a.label}
-                      <code className="font-mono text-[12px] text-subtle sm:text-[13px]">{a.via}</code>
+                      <code className="rounded-full bg-panel-2 px-2 py-0.5 font-mono text-[11px] font-normal text-subtle">
+                        {a.via}
+                      </code>
                     </span>
-                    <span className="text-[14px] leading-snug text-muted">{a.setup}</span>
+                    <span className="text-[13.5px] leading-snug text-muted">{a.setup}</span>
                   </span>
                   <span
                     aria-hidden="true"
                     data-bar={i}
-                    className={`absolute inset-x-0 bottom-[-1px] h-[2px] origin-left scale-x-0 bg-accent ${on ? "" : "opacity-0"}`}
+                    className={`absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-accent ${on ? "" : "opacity-0"}`}
                   />
                 </button>
               );
             })}
           </div>
 
-          {/* Commands, typed the way this app takes them */}
-          <div className="flex flex-1 flex-col justify-end gap-4 px-5 py-8 sm:px-10">
+          <div className="surface-card flex flex-col gap-3.5 rounded-2xl p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <Bracket>Commands</Bracket>
               <button
@@ -435,9 +420,9 @@ export function Channels() {
                 <Icon icon={RefreshIcon} size={15} />
               </button>
             </div>
-            <ul className="flex flex-wrap gap-2" aria-label={`Commands in ${app.label}`}>
+            <ul className="flex flex-wrap gap-1.5" aria-label={`Commands in ${app.label}`}>
               {commands.map((c) => (
-                <li key={c} className="rounded-md border border-line px-2 py-1 font-mono text-[12.5px] text-muted">
+                <li key={c} className="rounded-full bg-panel-2 px-2.5 py-1 font-mono text-[12px] text-muted">
                   <span className="text-accent">{app.prefix}</span>
                   {c}
                 </li>
@@ -452,20 +437,14 @@ export function Channels() {
           </div>
         </div>
 
-        {/* Phone */}
+        {/* Phone Stage */}
         <div
           id="channels-panel"
           role="tabpanel"
           aria-labelledby={`channels-tab-${active}`}
-          className="relative overflow-hidden px-3 py-10 sm:px-8 sm:py-12"
+          className="surface-card relative flex items-center justify-center overflow-hidden rounded-[32px] px-4 py-8 sm:px-8 sm:py-10"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 [background-image:radial-gradient(var(--dot)_1px,transparent_1.4px)] [mask-image:linear-gradient(to_bottom,transparent,#000_70%)] [background-size:16px_16px]"
-          />
-          <div className="relative">
-            <Phone key={`${app.name}-${run}`} app={app} />
-          </div>
+          <Phone key={`${app.name}-${run}`} app={app} />
         </div>
       </div>
     </Section>

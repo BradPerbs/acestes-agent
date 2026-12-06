@@ -24,21 +24,25 @@ function Item({ item, open, onToggle }: { item: FaqItem; open: boolean; onToggle
       }
       gsap.to(el, {
         height: open ? "auto" : 0,
-        duration: open ? 0.5 : 0.35,
+        duration: open ? 0.45 : 0.3,
         ease: open ? "expo.out" : "power3.inOut",
         overwrite: true,
       });
       if (open) {
-        gsap.fromTo(copy, { autoAlpha: 0, y: -6 }, { autoAlpha: 1, y: 0, duration: 0.45, delay: 0.06, overwrite: true });
+        gsap.fromTo(copy, { autoAlpha: 0, y: -4 }, { autoAlpha: 1, y: 0, duration: 0.4, delay: 0.05, overwrite: true });
       } else {
-        gsap.to(copy, { autoAlpha: 0, duration: 0.2, overwrite: true });
+        gsap.to(copy, { autoAlpha: 0, duration: 0.18, overwrite: true });
       }
     },
     { dependencies: [open] },
   );
 
   return (
-    <div className="border-b border-line last:border-b-0">
+    <div
+      className={`overflow-hidden rounded-2xl border transition-colors duration-200 ${
+        open ? "border-accent/30 bg-panel" : "border-line bg-panel/60 hover:bg-panel"
+      }`}
+    >
       <h3>
         <button
           type="button"
@@ -46,10 +50,10 @@ function Item({ item, open, onToggle }: { item: FaqItem; open: boolean; onToggle
           aria-expanded={open}
           aria-controls={`${id}-a`}
           onClick={onToggle}
-          className="flex w-full items-center justify-between gap-6 px-5 py-6 text-left text-[16px] font-medium tracking-[-0.01em] transition-colors hover:bg-panel sm:px-8"
+          className="flex w-full items-center justify-between gap-5 px-5 py-5 text-left text-[16px] font-medium tracking-[-0.01em] text-fg sm:px-6"
         >
           <span>{item.q}</span>
-          <Turn open={open} className="shrink-0 text-muted">
+          <Turn open={open} className={`shrink-0 ${open ? "text-accent" : "text-muted"}`}>
             <Icon icon={ArrowDown01Icon} size={18} strokeWidth={2} />
           </Turn>
         </button>
@@ -63,7 +67,7 @@ function Item({ item, open, onToggle }: { item: FaqItem; open: boolean; onToggle
         style={{ height: initiallyOpen ? "auto" : 0 }}
         inert={!open}
       >
-        <p className="px-5 pb-7 text-[15px] leading-[1.68] text-muted sm:px-8">{item.a}</p>
+        <p className="px-5 pb-6 text-[15px] leading-[1.68] text-muted sm:px-6">{item.a}</p>
       </div>
     </div>
   );
@@ -73,16 +77,16 @@ export function Faq({ items = faqItems }: { items?: FaqItem[] }) {
   const [open, setOpen] = useState(0);
   return (
     <Section id="faq" label="Frequently asked questions">
-      <div className="grid lg:grid-cols-[2fr_3fr]">
-        <div className="border-b border-line px-5 py-12 sm:px-10 lg:border-r lg:border-b-0">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14">
+        <div>
           <div className="lg:sticky lg:top-28">
-            <Eyebrow>faq</Eyebrow>
-            <h2 className="mt-4 text-[36px] leading-[1.05] font-medium tracking-[-0.03em] sm:text-[40px]">
+            <Eyebrow>FAQ</Eyebrow>
+            <h2 className="mt-5 text-[34px] leading-[1.06] font-medium tracking-[-0.032em] sm:text-[42px]">
               Questions,
               <br />
               answered.
             </h2>
-            <p className="mt-5 max-w-[340px] text-[15px] leading-relaxed text-muted">
+            <p className="mt-4 max-w-[360px] text-[15.5px] leading-[1.65] text-muted">
               Everything you need to know about Desktop, Acestes Cloud, security guardrails, and supported runtimes.
               Still curious? Read the{" "}
               <a
@@ -106,7 +110,7 @@ export function Faq({ items = faqItems }: { items?: FaqItem[] }) {
             </p>
           </div>
         </div>
-        <div>
+        <div className="flex flex-col gap-3">
           {items.map((item, i) => (
             <Item
               key={item.q}

@@ -2,11 +2,10 @@
 
 import { useRef, type ReactNode } from "react";
 import { gsap, prefersReducedMotion, SplitText, useGSAP } from "@/lib/gsap";
-import { TypeHeading } from "./type-heading";
 
 /**
- * Centred section opener: a typed violet label, a large title whose lines
- * rise out of a mask, a muted line under it, and optional actions.
+ * Clean, airy section opener: a soft pill eyebrow, balanced headline whose
+ * lines rise cleanly out of a mask, readable subtitle, and optional actions.
  */
 export function SectionHeader({
   eyebrow,
@@ -14,6 +13,7 @@ export function SectionHeader({
   sub,
   children,
   id,
+  align = "center",
   className = "",
 }: {
   eyebrow: string;
@@ -21,6 +21,7 @@ export function SectionHeader({
   sub?: ReactNode;
   children?: ReactNode;
   id?: string;
+  align?: "center" | "left";
   className?: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -43,8 +44,8 @@ export function SectionHeader({
         autoSplit: true,
         onSplit: (self) =>
           gsap.from(self.lines, {
-            yPercent: 110,
-            duration: 1.1,
+            yPercent: 108,
+            duration: 1.0,
             ease: "expo.out",
             stagger: 0.08,
             scrollTrigger: { trigger: h, start: "top 88%", once: true },
@@ -56,10 +57,10 @@ export function SectionHeader({
         {
           autoAlpha: 1,
           y: 0,
-          duration: 0.9,
+          duration: 0.85,
           ease: "expo.out",
-          stagger: 0.08,
-          delay: 0.2,
+          stagger: 0.07,
+          delay: 0.14,
           clearProps: "transform",
           scrollTrigger: { trigger: h, start: "top 88%", once: true },
         },
@@ -68,14 +69,28 @@ export function SectionHeader({
     { scope: root },
   );
 
+  const isCenter = align === "center";
+
   return (
-    <div ref={root} className={`flex flex-col items-center px-5 py-14 text-center sm:px-12 sm:py-20 ${className}`}>
-      <TypeHeading as="p" variant="eyebrow" text={eyebrow} />
+    <div
+      ref={root}
+      className={`mb-10 flex flex-col sm:mb-14 ${isCenter ? "items-center text-center" : "items-start text-left"} ${className}`}
+    >
+      <p
+        data-sh-fade
+        data-reveal
+        className="inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3.5 py-1 text-[12px] font-medium tracking-[0.01em] text-accent capitalize"
+      >
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+        {eyebrow}
+      </p>
       <h2
         id={id}
         data-sh-title
         data-reveal
-        className="mt-5 max-w-[820px] text-[34px] leading-[1.04] font-medium tracking-[-0.03em] text-balance sm:text-[48px]"
+        className={`mt-5 text-[32px] leading-[1.06] font-medium tracking-[-0.032em] text-balance sm:text-[46px] ${
+          isCenter ? "max-w-[780px]" : "max-w-[720px]"
+        }`}
       >
         {title}
       </h2>
@@ -83,13 +98,19 @@ export function SectionHeader({
         <p
           data-sh-fade
           data-reveal
-          className="mt-5 max-w-[620px] text-[16px] leading-relaxed text-pretty text-muted sm:text-[18px]"
+          className={`mt-4 text-[16px] leading-[1.65] text-pretty text-muted sm:text-[18px] ${
+            isCenter ? "max-w-[580px]" : "max-w-[560px]"
+          }`}
         >
           {sub}
         </p>
       )}
       {children && (
-        <div data-sh-fade data-reveal className="relative z-10 mt-8 flex flex-wrap items-center justify-center gap-3">
+        <div
+          data-sh-fade
+          data-reveal
+          className={`relative z-10 mt-7 flex flex-wrap items-center gap-3 ${isCenter ? "justify-center" : "justify-start"}`}
+        >
           {children}
         </div>
       )}
