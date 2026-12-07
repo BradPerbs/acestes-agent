@@ -250,8 +250,11 @@ function ensureHelper() {
         if (message.event) {
             if (message.event === 'ready') {
                 announce(message);
-                // A helper started afresh knows nothing of push to talk.
+                // A helper started afresh knows nothing of push to talk or the idle overlay.
                 if (pushToTalkMods) armPushToTalk();
+                if (idleOverlayConfig?.on) {
+                    call('idle_overlay', idleOverlayConfig, 5000).catch(() => {});
+                }
             } else {
                 onEvent(message);
             }
@@ -304,6 +307,8 @@ function ensureHelper() {
 let pushToTalkMods = '';
 // The key that, pressed with the chord held, is told as `next` ('space'), or none.
 let pushToTalkNext = '';
+// Last requested native idle overlay state, re-applied if the helper restarts.
+let idleOverlayConfig = null;
 // When the helper was last started again for push to talk: a helper that
 // dies as it starts is not started forever.
 const revivals = [];
@@ -355,6 +360,29 @@ async function pushToTalk(mods = '', { next = '' } = {}) {
     pushToTalkMods = wanted;
     pushToTalkNext = String(next || '').trim().toLowerCase();
     return call('ptt', { on: true, mods: wanted, next: pushToTalkNext }, 10000);
+}
+
+/**
+ * Show or hide the native Win32 idle overlay (resting notch + cursor mark)
+ * inside desktop-helper.exe so Buddy does not need a full-screen Chromium
+ * BrowserWindow while idle.
+ */
+async function idleOverlay(config = {}) {
+    const on = Boolean(config?.on);
+    if (!on) {
+        idleOverlayConfig = null;
+        if (!helper) return { ok: true, on: false };
+        return call('idle_overlay', { on: false }, 5000);
+    }
+    if (platform !== 'win32') return { ok: false, code: 'unsupported' };
+    try {
+        await ensureHelper();
+    } catch (error) {
+        return { ok: false, code: 'helper-failed', error: error.message };
+    }
+    const payload = { ...config, on: true };
+    idleOverlayConfig = payload;
+    return call('idle_overlay', payload, 5000);
 }
 
 /**
@@ -535,6 +563,8 @@ let hooks = {
     // The push-to-talk chord pressed, let go, or spoilt by another key:
     // `{ state: 'down' | 'up' | 'cancel', seq, driving }`. See buddy.js.
     ptt: () => {},
+    // Native Win32 idle overlay noticed cursor approaching the notch.
+    idleWake: () => {},
     // How a captcha service is reached. A test hands in its own.
     fetch: (...args) => globalThis.fetch(...args),
 };
@@ -592,6 +622,13 @@ function onEvent(message) {
             hooks.ptt(message);
         } catch (error) {
             console.error('Could not hand on push to talk:', error.message);
+        }
+    }
+    if (message.event === 'buddy-idle-wake') {
+        try {
+            hooks.idleWake(message);
+        } catch (error) {
+            console.error('Could not wake buddy from idle overlay:', error.message);
         }
     }
 }
@@ -2390,6 +2427,7 @@ function screenToFrame(conversationId, x, y) {
 function shutdown() {
     // Not started again for push to talk on the way out.
     pushToTalkMods = '';
+    idleOverlayConfig = null;
     if (!helper) return;
     try { helper.child.kill(); } catch { /* already gone */ }
     helper = null;
@@ -2412,6 +2450,7 @@ module.exports = {
     isBrowser,
     pageOf,
     pushToTalk,
+    idleOverlay,
     look,
     seed,
     frameToScreen,

@@ -3,7 +3,15 @@ const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const catalog = require('../tools');
+// Lazy proxy so limit checks and binary discovery do not load ~90 Zod tool schemas.
+let catalogModule = null;
+const loadCatalog = () => (catalogModule || (catalogModule = require('../tools')));
+const catalog = new Proxy({}, {
+    get(_target, prop) { return loadCatalog()[prop]; },
+    has(_target, prop) { return prop in loadCatalog(); },
+    ownKeys() { return Reflect.ownKeys(loadCatalog()); },
+    getOwnPropertyDescriptor(_target, prop) { return Object.getOwnPropertyDescriptor(loadCatalog(), prop); },
+});
 const sandboxLib = require('../sandbox');
 
 /**

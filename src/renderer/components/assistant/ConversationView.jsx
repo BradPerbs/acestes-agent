@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Cancel01Icon,
     CommandLineIcon,
@@ -16,14 +16,17 @@ import ConversationPaneSwitcher from './ConversationPaneSwitcher';
 import ConversationFind from './ConversationFind';
 import OctopusBar, { AgentPicker } from '../home/OctopusBar';
 import useOctopusMode from '../../hooks/useOctopusMode';
-import LocalTerminalPanel from './LocalTerminalPanel';
-import SandboxScreenPanel from './SandboxScreenPanel';
 import useLocalTerminals from '../../hooks/useLocalTerminals';
 import useSandboxScreens from '../../hooks/useSandboxScreens';
 import AssistantConversation, { HAIRLINE } from './AssistantConversation';
 import MenuButton from '../ui/MenuButton';
 import { MODIFIER_KEY } from '../../lib/platform';
 import { useT } from '../../i18n';
+
+// Docked side panels load only when opened so a new chat tab never parses
+// @xterm/* or SnippetPalette (~500 kB) on first click.
+const LocalTerminalPanel = lazy(() => import('./LocalTerminalPanel'));
+const SandboxScreenPanel = lazy(() => import('./SandboxScreenPanel'));
 
 /**
  * A conversation as the thing on screen.
@@ -660,24 +663,26 @@ function ConversationView({
                             data-direction={direction}
                             style={dockContentBox(dock.animating, direction, bodyRef.current, share)}
                         >
-                            {isSandboxDock ? (
-                                <SandboxScreenPanel
-                                    sandboxes={sandboxes}
-                                    agentId={agentId}
-                                    visible={active && dock.mounted}
-                                    settled={dock.expanded && !dock.animating}
-                                    direction={direction}
-                                    resizing={dockResizing}
-                                />
-                            ) : (
-                                <LocalTerminalPanel
-                                    terminals={terminals}
-                                    agentId={agentId}
-                                    visible={active && dock.expanded}
-                                    settled={dock.expanded && !dock.animating}
-                                    direction={direction}
-                                />
-                            )}
+                            <Suspense fallback={null}>
+                                {isSandboxDock ? (
+                                    <SandboxScreenPanel
+                                        sandboxes={sandboxes}
+                                        agentId={agentId}
+                                        visible={active && dock.mounted}
+                                        settled={dock.expanded && !dock.animating}
+                                        direction={direction}
+                                        resizing={dockResizing}
+                                    />
+                                ) : (
+                                    <LocalTerminalPanel
+                                        terminals={terminals}
+                                        agentId={agentId}
+                                        visible={active && dock.expanded}
+                                        settled={dock.expanded && !dock.animating}
+                                        direction={direction}
+                                    />
+                                )}
+                            </Suspense>
                         </div>
                         {dock.expanded && !dock.animating && (
                             <TerminalDivider

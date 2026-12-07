@@ -1,4 +1,4 @@
-const { app, powerMonitor, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, powerMonitor, powerSaveBlocker } = require('electron');
 const os = require('os');
 
 /**
@@ -19,19 +19,137 @@ const os = require('os');
 /** Electron's process types, folded into the four worth telling apart. */
 const KIND = { Browser: 'main', Tab: 'windows', GPU: 'gpu' };
 
-/** `{ total, parts: { main, windows, gpu, other }, processes, system }`, in bytes. */
+/** Map each live renderer OS PID to a human-readable window role. */
+function windowRolesByPid() {
+    const roles = new Map();
+    let windows = [];
+    try {
+        windows = BrowserWindow.getAllWindows();
+    } catch {
+        return roles;
+    }
+    let buddy = null;
+    try {
+        buddy = require('./ai/buddy');
+    } catch {
+        buddy = null;
+    }
+    for (const win of windows) {
+        if (!win || win.isDestroyed()) continue;
+        let pid = 0;
+        try {
+            pid = win.webContents?.getOSProcessId?.() || 0;
+        } catch {
+            pid = 0;
+        }
+        if (!pid) continue;
+        let role = 'main-window';
+        let label = '';
+        try {
+            const url = String(win.webContents?.getURL?.() || '');
+            if (buddy?.isBuddyWindow?.(win) || url.includes('#buddy=')) {
+                role = 'buddy';
+            } else if (url.includes('#screenshot')) {
+                role = 'screenshot';
+            } else if (url.includes('#assistant')) {
+                role = 'chat-window';
+                const title = String(win.getTitle?.() || '').trim();
+                if (title && title !== 'Acestes Agent') label = title;
+            }
+        } catch {
+            // Fall back to main-window.
+        }
+        const existing = roles.get(pid);
+        if (!existing) {
+            roles.set(pid, { role, label, count: 1 });
+        } else {
+            existing.count += 1;
+            if (role === 'main-window') existing.role = 'main-window';
+        }
+    }
+    return roles;
+}
+
+/** Classify one Electron utility/helper process into a clear role + label. */
+function describeUtility(metric) {
+    const raw = String(metric.serviceName || metric.name || '').trim();
+    if (/acestes memory/i.test(raw)) return { role: 'embeddings', label: '' };
+    if (/acestes speech/i.test(raw)) {
+        const engine = raw.match(/\(([^)]+)\)/)?.[1] || '';
+        return { role: 'speech', label: engine };
+    }
+    if (/network/i.test(raw)) return { role: 'network', label: '' };
+    if (/audio/i.test(raw)) return { role: 'audio', label: '' };
+    if (/storage/i.test(raw)) return { role: 'storage', label: '' };
+    if (/video/i.test(raw)) return { role: 'video', label: '' };
+    return { role: 'helper', label: raw.replace(/\.mojom\..*$/, '') };
+}
+
+/** `{ total, parts, items, cpu, archive, processes, system }`, bytes & CPU%. */
 function memory() {
     const parts = { main: 0, windows: 0, gpu: 0, other: 0 };
+    const items = [];
+    const windowRoles = windowRolesByPid();
+    const mainHeap = process.memoryUsage?.().heapUsed || 0;
     let processes = 0;
+    let totalCpu = 0;
+
     for (const metric of app.getAppMetrics()) {
-        // Kilobytes, and the resident figure: what Task Manager's Memory
-        // column is closest to on every platform this runs on.
-        parts[KIND[metric.type] || 'other'] += (metric.memory?.workingSetSize || 0) * 1024;
+        // Prefer non-shared privateBytes where available (Windows) so the
+        // shared ~70 MB Electron binary is not counted once per process;
+        // fall back to workingSetSize on platforms that do not populate it.
+        const kb = metric.memory?.privateBytes || metric.memory?.workingSetSize || 0;
+        const bytes = kb * 1024;
+        const cpu = Number(metric.cpu?.percentCPUUsage) || 0;
+        const kind = KIND[metric.type] || 'other';
+        parts[kind] += bytes;
+        totalCpu += cpu;
         processes += 1;
+
+        let role = kind;
+        let label = '';
+        let detailBytes = 0;
+        if (metric.type === 'Browser') {
+            role = 'main';
+            detailBytes = mainHeap;
+        } else if (metric.type === 'GPU') {
+            role = 'gpu';
+        } else if (metric.type === 'Tab') {
+            const win = windowRoles.get(metric.pid);
+            role = win?.role || 'window';
+            label = win?.label || '';
+        } else {
+            const util = describeUtility(metric);
+            role = util.role;
+            label = util.label;
+        }
+
+        items.push({
+            pid: metric.pid,
+            kind,
+            role,
+            label,
+            bytes,
+            detailBytes,
+            cpu: Math.round(cpu * 10) / 10,
+        });
     }
+
+    items.sort((a, b) => b.bytes - a.bytes);
+
+    let archive = null;
+    try {
+        archive = require('./ai/archive').stats();
+    } catch {
+        archive = null;
+    }
+
     return {
         total: parts.main + parts.windows + parts.gpu + parts.other,
         parts,
+        items,
+        cpu: Math.round(totalCpu * 10) / 10,
+        archive,
         processes,
         system: { total: os.totalmem(), free: os.freemem() },
     };

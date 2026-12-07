@@ -1,62 +1,75 @@
 const { ipcMain, dialog, app, shell, clipboard, powerMonitor, BrowserWindow, Notification } = require('electron');
 const fs = require('fs');
 const path = require('path');
+
+/** Load a main-process subsystem on first property access rather than at boot. */
+function lazy(modulePath) {
+    let mod = null;
+    const load = () => (mod || (mod = require(modulePath)));
+    return new Proxy({}, {
+        get(_target, prop) { return load()[prop]; },
+        has(_target, prop) { return prop in load(); },
+        ownKeys() { return Reflect.ownKeys(load()); },
+        getOwnPropertyDescriptor(_target, prop) { return Object.getOwnPropertyDescriptor(load(), prop); },
+    });
+}
+
 const store = require('./store');
-const knownHosts = require('./known-hosts');
-const keygen = require('./keygen');
-const certificate = require('./certificate');
-const hello = require('./hello');
+const knownHosts = lazy('./known-hosts');
+const keygen = lazy('./keygen');
+const certificate = lazy('./certificate');
+const hello = lazy('./hello');
 const ssh = require('./ssh');
 const transport = require('./transport');
 const localTerminal = require('./local-terminal');
-const serial = require('./serial');
-const agent = require('./agent');
-const sftp = require('./sftp');
+const serial = lazy('./serial');
+const agent = lazy('./agent');
+const sftp = lazy('./sftp');
 const transfers = require('./transfers');
 const remoteEdit = require('./remote-edit');
-const screenshot = require('./screenshot');
+const screenshot = lazy('./screenshot');
 const tunnels = require('./tunnels');
-const importer = require('./import');
-const importCommon = require('./import-common');
+const importer = lazy('./import');
+const importCommon = lazy('./import-common');
 const vault = require('./vault');
-const backup = require('./backup');
+const backup = lazy('./backup');
 const monitor = require('./monitor');
 const activity = require('./activity');
-const sessionLog = require('./session-log');
+const sessionLog = lazy('./session-log');
 const assistant = require('./ai');
 const aiWindows = require('./ai/windows');
 const computer = require('./ai/computer');
-const spaceyard = require('./ai/spaceyard');
+const spaceyard = lazy('./ai/spaceyard');
 const buddy = require('./ai/buddy');
 const tray = require('./tray');
-const speech = require('./ai/speech');
+const speech = lazy('./ai/speech');
 const updates = require('./updates');
-const startup = require('./startup');
+const startup = lazy('./startup');
 const failover = require('./failover');
 const resources = require('./resources');
 const agents = require('./agents');
-const todos = require('./todos');
-const git = require('./git');
-const workspaceFiles = require('./ai/workspace-files');
+const todos = lazy('./todos');
+const git = lazy('./git');
+const workspaceFiles = lazy('./ai/workspace-files');
 const memory = require('./ai/memory');
 const procedures = require('./ai/procedures');
 const assistantSettings = require('./ai/settings');
-const aiSkills = require('./ai/skills');
+const aiSkills = lazy('./ai/skills');
 const accountActions = require('./ai/account-actions');
 const aiSecrets = require('./ai/secrets');
-const aiFiles = require('./ai/files');
+const aiFiles = lazy('./ai/files');
 const conversationArchive = require('./ai/archive');
-const container = require('./ai/container');
+const container = lazy('./ai/container');
 const headless = require('./ai/headless');
 const runs = require('./runs');
 const jobs = require('./runs/jobs');
-const jobTemplates = require('./runs/job-templates');
+const jobTemplates = lazy('./runs/job-templates');
 const scheduler = require('./runs/scheduler');
 const channels = require('./channels');
 const fleet = require('./fleet');
-const mcpLibrary = require('./ai/mcp-library');
+const mcpLibrary = lazy('./ai/mcp-library');
 const mcpProbe = require('./ai/mcp-probe');
-const proxy = require('./proxy');
+const proxy = lazy('./proxy');
 const { parseAddress } = require('./address');
 const { describeTunnel } = require('./tunnel-config');
 const { describeProxy, nameProxy } = require('./proxy-config');
@@ -407,8 +420,9 @@ function register(getWindow) {
                 window.setContentProtection(Boolean(on));
             }
         },
-        // The push-to-talk chord, for the buddy.
+        // The push-to-talk chord and native idle overlay wake, for the buddy.
         ptt: message => buddy.onPtt(message),
+        idleWake: message => buddy.onIdleWake(message),
     });
     // The buddy: beside the cursor whenever an agent is at work on the
     // desktop, and, on for good, Acestes in the background with Ctrl+Alt to

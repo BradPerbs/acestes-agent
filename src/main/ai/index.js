@@ -9,7 +9,16 @@ const memoryTidy = require('./memory-tidy');
 const procedures = require('./procedures');
 const procedureRefine = require('./procedure-refine');
 const prompt = require('./prompt');
-const catalog = require('./tools');
+// Lazy proxy so ./tools (~90 Zod schemas, ~22 MB RSS) stays unloaded until a
+// conversation actually starts or invokes/redacts a tool.
+let catalogModule = null;
+const loadCatalog = () => (catalogModule || (catalogModule = require('./tools')));
+const catalog = new Proxy({}, {
+    get(_target, prop) { return loadCatalog()[prop]; },
+    has(_target, prop) { return prop in loadCatalog(); },
+    ownKeys() { return Reflect.ownKeys(loadCatalog()); },
+    getOwnPropertyDescriptor(_target, prop) { return Object.getOwnPropertyDescriptor(loadCatalog(), prop); },
+});
 const secrets = require('./secrets');
 const diff = require('./diff');
 const checkpoints = require('./checkpoints');
@@ -67,22 +76,54 @@ const liveMetrics = require('./live-metrics');
  * user chose a period (see `sweepHistory`).
  */
 
-const PROVIDERS = {
-    'claude-code': require('./providers/claude-code'),
-    'claude-desktop': require('./providers/claude-desktop'),
-    codex: require('./providers/codex'),
-    cursor: require('./providers/cursor'),
-    antigravity: require('./providers/antigravity'),
-    muse: require('./providers/muse'),
-    opencode: require('./providers/opencode'),
-    grok: require('./providers/grok'),
-    kimi: require('./providers/kimi'),
-    qwen: require('./providers/qwen'),
-    vibe: require('./providers/vibe'),
-    pi: require('./providers/pi'),
-    local: require('./providers/local'),
-    openai: require('./providers/openai'),
+// Loaded on demand per runtime so startup does not pull in every provider SDK
+// (Claude, Codex, OpenCode, etc.) when zero tabs are open.
+const PROVIDER_PATHS = {
+    'claude-code': './providers/claude-code',
+    'claude-desktop': './providers/claude-desktop',
+    codex: './providers/codex',
+    cursor: './providers/cursor',
+    antigravity: './providers/antigravity',
+    muse: './providers/muse',
+    opencode: './providers/opencode',
+    grok: './providers/grok',
+    kimi: './providers/kimi',
+    qwen: './providers/qwen',
+    vibe: './providers/vibe',
+    pi: './providers/pi',
+    local: './providers/local',
+    openai: './providers/openai',
 };
+const loadedProviders = Object.create(null);
+const PROVIDERS = new Proxy(loadedProviders, {
+    get(target, prop) {
+        if (typeof prop !== 'string') return target[prop];
+        if (prop in target) return target[prop];
+        if (!Object.prototype.hasOwnProperty.call(PROVIDER_PATHS, prop)) return undefined;
+        target[prop] = require(PROVIDER_PATHS[prop]);
+        return target[prop];
+    },
+    set(target, prop, value) {
+        target[prop] = value;
+        return true;
+    },
+    deleteProperty(target, prop) {
+        delete target[prop];
+        return true;
+    },
+    has(target, prop) {
+        return (prop in target) || Object.prototype.hasOwnProperty.call(PROVIDER_PATHS, prop);
+    },
+    ownKeys(target) {
+        return [...new Set([...Object.keys(PROVIDER_PATHS), ...Object.keys(target)])];
+    },
+    getOwnPropertyDescriptor(target, prop) {
+        if ((prop in target) || Object.prototype.hasOwnProperty.call(PROVIDER_PATHS, prop)) {
+            return { enumerable: true, configurable: true, value: this.get(target, prop) };
+        }
+        return undefined;
+    },
+});
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

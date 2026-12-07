@@ -32,7 +32,7 @@ const DIMS = 384;
 /** How long a failed load, or a process that died, is remembered before it is tried again. */
 const RETRY_AFTER = 60 * 1000;
 /** How long the ONNX worker stays resident with no requests before unloading to free RAM. */
-const IDLE_UNLOAD_MS = 5 * 60 * 1000;
+const IDLE_UNLOAD_MS = 60 * 1000;
 
 let worker = null;
 let ready = false;

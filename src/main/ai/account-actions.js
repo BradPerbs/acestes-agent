@@ -14,18 +14,40 @@ const limits = require('./limits');
  * one `default` account, by the conversation code.
  */
 
-const RUNNERS = {
-    'claude-code': require('./providers/claude-code'),
-    'claude-desktop': require('./providers/claude-desktop'),
-    codex: require('./providers/codex'),
-    cursor: require('./providers/cursor'),
-    antigravity: require('./providers/antigravity'),
-    muse: require('./providers/muse'),
-    qwen: require('./providers/qwen'),
-    vibe: require('./providers/vibe'),
-    pi: require('./providers/pi'),
-    grok: require('./providers/grok'),
+const RUNNER_PATHS = {
+    'claude-code': './providers/claude-code',
+    'claude-desktop': './providers/claude-desktop',
+    codex: './providers/codex',
+    cursor: './providers/cursor',
+    antigravity: './providers/antigravity',
+    muse: './providers/muse',
+    qwen: './providers/qwen',
+    vibe: './providers/vibe',
+    pi: './providers/pi',
+    grok: './providers/grok',
 };
+const loadedRunners = Object.create(null);
+const RUNNERS = new Proxy(loadedRunners, {
+    get(target, prop) {
+        if (typeof prop !== 'string') return target[prop];
+        if (prop in target) return target[prop];
+        if (!Object.prototype.hasOwnProperty.call(RUNNER_PATHS, prop)) return undefined;
+        target[prop] = require(RUNNER_PATHS[prop]);
+        return target[prop];
+    },
+    has(target, prop) {
+        return (prop in target) || Object.prototype.hasOwnProperty.call(RUNNER_PATHS, prop);
+    },
+    ownKeys(target) {
+        return [...new Set([...Object.keys(RUNNER_PATHS), ...Object.keys(target)])];
+    },
+    getOwnPropertyDescriptor(target, prop) {
+        if ((prop in target) || Object.prototype.hasOwnProperty.call(RUNNER_PATHS, prop)) {
+            return { enumerable: true, configurable: true, value: this.get(target, prop) };
+        }
+        return undefined;
+    },
+});
 
 let notify = () => {};
 

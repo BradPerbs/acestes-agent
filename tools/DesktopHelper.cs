@@ -305,10 +305,34 @@ static partial class DesktopHelper
             case "clipboard": return ReadClipboard();
             case "drive": return Drive(request);
             case "ptt": return PushToTalk(request);
+            case "idle_overlay": return IdleOverlay(request);
             case "place": return Place(request);
             case "forget": return Forget(Text(request, "whose"));
             default: throw new Stop("unknown", "Unknown command: " + Text(request, "cmd"));
         }
+    }
+
+    static BuddyIdleOverlay idleOverlay;
+
+    static Dictionary<string, object> IdleOverlay(Dictionary<string, object> request)
+    {
+        Ui(delegate
+        {
+            if (idleOverlay == null)
+            {
+                idleOverlay = new BuddyIdleOverlay(delegate(string reason)
+                {
+                    var ev = new Dictionary<string, object>();
+                    ev["event"] = "buddy-idle-wake";
+                    ev["reason"] = reason;
+                    EmitLater(ev);
+                });
+            }
+            idleOverlay.Configure(request);
+        });
+        var answer = new Dictionary<string, object>();
+        answer["on"] = Flag(request, "on");
+        return answer;
     }
 
     static Dictionary<string, object> Ping()
@@ -3166,6 +3190,16 @@ class Layer : NativeWindow
             Native.DeleteDC(memory);
             Native.ReleaseDC(IntPtr.Zero, screen);
         }
+    }
+
+    public void Move(int x, int y, bool ensureVisible)
+    {
+        lastX = x;
+        lastY = y;
+        // SWP_NOSIZE (0x0001) | SWP_NOACTIVATE (0x0010) | optional SWP_SHOWWINDOW (0x0040)
+        uint flags = 0x0001u | 0x0010u | (ensureVisible ? 0x0040u : 0u);
+        Native.SetWindowPos(Handle, (IntPtr)(-1), x, y, 0, 0, flags);
+        if (ensureVisible) Visible = true;
     }
 
     public void Hide()

@@ -39,7 +39,17 @@ function load({ model, cacheDir }) {
         const { pipeline, env } = require('@huggingface/transformers');
         if (cacheDir) env.cacheDir = cacheDir;
         env.allowLocalModels = true;
-        extractor = await pipeline('feature-extraction', model, { dtype: 'q8' });
+        // Disable ONNX Runtime's CPU memory arena and pattern pre-allocation
+        // so native C++ slabs do not stay pinned at hundreds of MB for a 22 MB
+        // quantized model.
+        extractor = await pipeline('feature-extraction', model, {
+            dtype: 'q8',
+            session_options: {
+                enableCpuMemArena: false,
+                enableMemPattern: false,
+                intraOpNumThreads: 2,
+            },
+        });
     })();
     loading.then(
         () => post({ type: 'loaded' }),

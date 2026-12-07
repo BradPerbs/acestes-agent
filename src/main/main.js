@@ -6,6 +6,11 @@
 require('./shell-path').ensureShellPath();
 
 const { app, BrowserWindow, screen, shell } = require('electron');
+
+// Keep Chromium's GPU tile/Skia cache bounded on high-RAM machines and disable
+// unused browser subsystems before app.whenReady().
+app.commandLine.appendSwitch('force-gpu-mem-available-mb', '128');
+app.commandLine.appendSwitch('disable-features', 'BackForwardCache,OptimizationHints,MediaRouter');
 const { windowIcon } = require('./app-icon');
 const fs = require('fs');
 const path = require('path');
@@ -153,7 +158,33 @@ function createWindow() {
         quitting = true;
     });
 
+    // Trim Chromium's decoded image/font/CSS caches when the window goes out
+    // of sight or sits unfocused for a minute.
+    let blurTrimTimer = null;
+    const clearBlurTrim = () => {
+        if (blurTrimTimer) {
+            clearTimeout(blurTrimTimer);
+            blurTrimTimer = null;
+        }
+    };
+    const trimRendererCache = () => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        try { mainWindow.webContents.send('memory-trim'); } catch { /* closing */ }
+    };
+    mainWindow.on('minimize', trimRendererCache);
+    mainWindow.on('hide', trimRendererCache);
+    mainWindow.on('focus', clearBlurTrim);
+    mainWindow.on('blur', () => {
+        clearBlurTrim();
+        blurTrimTimer = setTimeout(() => {
+            blurTrimTimer = null;
+            trimRendererCache();
+        }, 60_000);
+        blurTrimTimer.unref?.();
+    });
+
     mainWindow.on('closed', () => {
+        clearBlurTrim();
         ipc.cancelPendingPrompts();
         // The assistant's own windows draw conversations the main window
         // runs; with it gone they have nothing to show and nothing to hand

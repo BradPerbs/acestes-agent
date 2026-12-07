@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { agentInk, agentPalette } from '../../lib/agent-colors';
 import { agentLook } from '../../lib/agent-look';
-import { REST, drawFace, faceSnapshot, isFaceReady } from './face/renderer';
+import { REST, cachedFaceSnapshot, drawFace, faceSnapshot, isFaceReady } from './face/renderer';
 import FallbackFace from './face/fallback';
 
 /**
@@ -187,9 +187,13 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
             }
         };
 
+        const ACTIVE_WINDOW_MS = 15_000;
         const scheduleSleepWake = (now) => {
             clearWake();
             if (!canRun()) return;
+            // Only wake for autonomous blinks/moods while the user was recently
+            // interacting; at true idle, stay asleep so WebGL2 releases cleanly.
+            if (!hoveredRef.current && (!pointer.movedAt || now - pointer.movedAt >= ACTIVE_WINDOW_MS)) return;
             const soonest = Math.min(nextBlink, nextMood);
             const delay = Math.max(80, Math.round(soonest - now));
             wakeTimer = setTimeout(() => {
@@ -431,7 +435,28 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
         };
 
         wakeRef.current = start;
-        paint(0, 0, 0);
+        // On cold boot, paint from the persisted resting PNG so Home never spins
+        // up a WebGL2 context until the user moves the pointer, hovers, or clicks.
+        const cachedRest = !greet && !mono
+            ? cachedFaceSnapshot({ shape, finish, ...palette, mono: false, size, pixels })
+            : null;
+        if (cachedRest) {
+            const img = new Image();
+            img.onload = () => {
+                if (!alive || frame) return;
+                const ctx = node.getContext('2d');
+                if (!ctx) return;
+                ctx.clearRect(0, 0, node.width, node.height);
+                ctx.drawImage(img, 0, 0, node.width, node.height);
+            };
+            img.src = cachedRest;
+        } else {
+            paint(0, 0, 0);
+            if (!mono) {
+                // Warm the resting snapshot once so future launches skip WebGL2.
+                faceSnapshot({ shape, finish, ...palette, mono: false, size, pixels });
+            }
+        }
 
         const onDocumentVisibility = () => {
             if (canRun()) start();
@@ -498,33 +523,76 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
 }
 
 function StillMark({ size, shape, finish, palette, mono, pixels, wrapperProps }) {
-    const url = useMemo(() => faceSnapshot({
+    const cached = cachedFaceSnapshot({
         shape,
         finish,
         ...palette,
         mono,
         size,
         pixels,
-    }), [shape, finish, palette.from, palette.to, palette.deep, palette.eye, mono, size, pixels]);
+    });
+    const [url, setUrl] = useState(cached);
+
+    useEffect(() => {
+        const hit = cachedFaceSnapshot({
+            shape,
+            finish,
+            ...palette,
+            mono,
+            size,
+            pixels,
+        });
+        if (hit) {
+            setUrl(hit);
+            return undefined;
+        }
+        // Defer first-ever WebGL2 snapshot generation past React's paint so
+        // opening a tab never stalls on shader compilation.
+        let cancelled = false;
+        const generate = () => {
+            if (cancelled) return;
+            const rendered = faceSnapshot({
+                shape,
+                finish,
+                ...palette,
+                mono,
+                size,
+                pixels,
+            });
+            if (!cancelled && rendered) setUrl(rendered);
+        };
+        const timer = typeof requestIdleCallback === 'function'
+            ? requestIdleCallback(generate, { timeout: 200 })
+            : setTimeout(generate, 16);
+        return () => {
+            cancelled = true;
+            if (typeof cancelIdleCallback === 'function') cancelIdleCallback(timer);
+            else clearTimeout(timer);
+        };
+    }, [shape, finish, palette.from, palette.to, palette.deep, palette.eye, mono, size, pixels]);
+
+    const resolvedUrl = cached || url;
 
     if (mono) {
-        const mask = url ? { WebkitMaskImage: `url(${url})`, maskImage: `url(${url})` } : undefined;
+        const mask = resolvedUrl ? { WebkitMaskImage: `url(${resolvedUrl})`, maskImage: `url(${resolvedUrl})` } : undefined;
         return (
             <span {...wrapperProps}>
-                {url && <span className="agent-mark-layer agent-mark-lines" style={mask} />}
+                {resolvedUrl && <span className="agent-mark-layer agent-mark-lines" style={mask} />}
             </span>
         );
     }
 
     return (
         <span {...wrapperProps}>
-            {url && (
+            {resolvedUrl ? (
                 <img
-                    src={url}
+                    src={resolvedUrl}
                     alt=""
                     draggable={false}
                     className="agent-mark-img"
                 />
+            ) : (
+                <FallbackFace shape={shape} finish={finish} {...palette} mono={mono} />
             )}
         </span>
     );

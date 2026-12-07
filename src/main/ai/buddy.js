@@ -163,10 +163,34 @@ let deps = {
     changed: () => {},
 };
 
+/** How long Buddy stays in Electron after returning to idle before handing back to the native Win32 overlay. */
+const IDLE_HANDOFF_MS = 8000;
+const NATIVE_SHAPES = new Set(['arrow', 'pointer', 'plane', 'orb', 'star', 'heart', 'crystal']);
+const NATIVE_SIZES = { s: 0.8, m: 1, l: 1.3, xl: 1.65 };
+const NATIVE_COLORS = {
+    violet: { from: '#a78bfa', to: '#a78bfa', glow: '#8b5cf6', deep: '#7c3aed' },
+    cyan: { from: '#67e8f9', to: '#22d3ee', glow: '#06b6d4', deep: '#0e7490' },
+    lime: { from: '#d9f99d', to: '#a3e635', glow: '#84cc16', deep: '#4d7c0f' },
+    pink: { from: '#fbcfe8', to: '#f472b6', glow: '#ec4899', deep: '#be185d' },
+    gold: { from: '#fde68a', to: '#fbbf24', glow: '#f59e0b', deep: '#b45309' },
+    crimson: { from: '#fca5a5', to: '#ef4444', glow: '#dc2626', deep: '#b91c1c' },
+    ice: { from: '#ffffff', to: '#e0f2fe', glow: '#7dd3fc', deep: '#0369a1' },
+    ink: { from: '#3f3f46', to: '#09090b', glow: '#ffffff', deep: '#18181b' },
+    sunset: { from: '#fdba74', to: '#ec4899', glow: '#f472b6', deep: '#be185d' },
+    aurora: { from: '#6ee7b7', to: '#818cf8', glow: '#2dd4bf', deep: '#4338ca' },
+    neon: { from: '#22d3ee', to: '#e879f9', glow: '#a855f7', deep: '#7e22ce' },
+    fire: { from: '#fde047', to: '#ef4444', glow: '#f97316', deep: '#c2410c' },
+    ocean: { from: '#7dd3fc', to: '#2563eb', glow: '#3b82f6', deep: '#1d4ed8' },
+};
+
 // On for good: listening for the chord, up at rest, the app kept in the tray.
 let enabled = false;
 // Its windows are up: on for good, or an agent is at work on the desktop.
 let present = false;
+// Native Win32 layered overlay inside desktop-helper.exe is drawing the idle
+// notch and cursor mark so no Electron Buddy renderer is needed at rest.
+let nativeIdle = false;
+let idleHandoffTimer = null;
 // The app is quitting: nothing comes up again.
 let final = false;
 let config = { notch: true, place: null, speak: true, agentId: '', voice: 'system', voiceModel: '', voiceId: '', orModel: '', orVoice: '', tone: tones.toneOf({}), look: lookOf({}) };
@@ -294,7 +318,7 @@ function isOn() {
 }
 
 function isPresent() {
-    return present;
+    return present || nativeIdle;
 }
 
 /** Whether a conversation is one of the buddy's, so its desktop work is shown here. */
@@ -343,13 +367,216 @@ async function sync() {
     const wanted = Boolean(current.buddy) && supported();
     if (wanted && !enabled) await start();
     else if (!wanted && enabled) stop();
-    else if (present) {
+    else if (present || nativeIdle) {
         const now = roster();
         // Pointed at another agent in Settings: the next hold talks to it.
         if (enabled && before && now.agentId !== before) freshNext = true;
-        push({ notch: config.notch, place: placeOf(), look: config.look, ...now });
+        if (nativeIdle && !present) {
+            state = { ...state, notch: config.notch, place: placeOf(), look: config.look, ...now };
+            if (canUseNativeIdle()) {
+                deps.computer?.idleOverlay?.({ on: true, ...nativePayload() }).catch(() => {});
+            } else {
+                wakeForActive();
+            }
+        } else {
+            push({ notch: config.notch, place: placeOf(), look: config.look, ...now });
+            if (enabled && state.phase === 'idle') scheduleIdleHandoff();
+        }
     }
     return { enabled };
+}
+
+function canUseNativeIdle() {
+    if (!enabled || final || platform !== 'win32') return false;
+    if (typeof deps.computer?.idleOverlay !== 'function') return false;
+    const look = config.look || {};
+    if (look.trail && look.trail !== 'none') return false;
+    if (look.color === 'rainbow' || look.color === 'agent') return false;
+    return NATIVE_SHAPES.has(look.shape || 'arrow');
+}
+
+function nativeColorOf(value) {
+    if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) {
+        const hex = value.toLowerCase();
+        return { from: hex, to: hex, glow: hex, deep: hex };
+    }
+    return NATIVE_COLORS[value] || NATIVE_COLORS.violet;
+}
+
+function toPhysicalRect(dipRect, display) {
+    try {
+        if (typeof electron.screen?.dipToScreenRect === 'function') {
+            return electron.screen.dipToScreenRect(null, dipRect);
+        }
+    } catch {
+        // Fall back to scaleFactor scaling below.
+    }
+    const scale = display?.scaleFactor || 1;
+    return {
+        x: Math.round(dipRect.x * scale),
+        y: Math.round(dipRect.y * scale),
+        width: Math.max(1, Math.round(dipRect.width * scale)),
+        height: Math.max(1, Math.round(dipRect.height * scale)),
+    };
+}
+
+function nativeNotchRect() {
+    const place = placeOf();
+    let displays = [];
+    try {
+        displays = electron.screen?.getAllDisplays?.() || [];
+    } catch {
+        displays = [];
+    }
+    const display = displays.find(d => String(d.id) === String(place.display)) || displays[0];
+    if (!display?.bounds) return null;
+    const { x: bx, y: by, width: bw, height: bh } = display.bounds;
+    const dock = place.dock || false;
+    const REST_W = 96;
+    const REST_H = 18;
+    const EAR = 8;
+    const PAD = 14;
+    let left;
+    let top;
+    let w;
+    let h;
+    if (dock === 'top') {
+        w = REST_W + EAR * 2;
+        h = REST_H;
+        left = Math.max(bx, Math.min(bx + bw - w, bx + place.x * bw - w / 2));
+        top = by;
+    } else if (dock === 'left') {
+        w = REST_H;
+        h = REST_W + EAR * 2;
+        left = bx;
+        top = Math.max(by, Math.min(by + bh - h, by + place.y * bh - h / 2));
+    } else if (dock === 'right') {
+        w = REST_H;
+        h = REST_W + EAR * 2;
+        left = bx + bw - w;
+        top = Math.max(by, Math.min(by + bh - h, by + place.y * bh - h / 2));
+    } else {
+        w = REST_W;
+        h = REST_H;
+        left = Math.max(bx + 8, Math.min(bx + bw - w - 8, bx + place.x * bw - w / 2));
+        top = Math.max(by + 8, Math.min(by + bh - h - 8, by + place.y * bh - h / 2));
+    }
+    const dipBox = { x: Math.round(left), y: Math.round(top), width: w, height: h };
+    const dipHit = {
+        x: Math.round(left - PAD),
+        y: Math.round(top - PAD),
+        width: w + PAD * 2,
+        height: h + PAD * 2,
+    };
+    const phys = toPhysicalRect(dipBox, display);
+    const hit = toPhysicalRect(dipHit, display);
+    return {
+        x: phys.x,
+        y: phys.y,
+        w: phys.width,
+        h: phys.height,
+        dock: dock || 'float',
+        scale: display.scaleFactor || 1,
+        hitLeft: hit.x,
+        hitTop: hit.y,
+        hitRight: hit.x + hit.width,
+        hitBottom: hit.y + hit.height,
+    };
+}
+
+function nativePayload() {
+    const look = config.look || {};
+    const palette = nativeColorOf(look.color);
+    return {
+        notch: Boolean(config.notch),
+        notchRect: config.notch ? nativeNotchRect() : null,
+        mark: {
+            shape: look.shape || 'arrow',
+            from: palette.from,
+            to: palette.to,
+            glow: palette.glow,
+            deep: palette.deep,
+            glowKind: look.glow || 'soft',
+            scale: NATIVE_SIZES[look.size] || 1,
+        },
+    };
+}
+
+function clearIdleHandoff() {
+    if (idleHandoffTimer) {
+        clearTimeout(idleHandoffTimer);
+        idleHandoffTimer = null;
+    }
+}
+
+function stopNativeIdle() {
+    clearIdleHandoff();
+    if (!nativeIdle) return;
+    nativeIdle = false;
+    deps.computer?.idleOverlay?.({ on: false }).catch?.(() => {});
+}
+
+function isQuietForNativeIdle() {
+    if (!canUseNativeIdle()) return false;
+    if (state.phase !== 'idle' || drivers.size > 0 || press) return false;
+    if (state.drawing || state.point) return false;
+    for (const entry of windows.values()) {
+        if (entry.hit) return false;
+    }
+    return true;
+}
+
+function ensureScreenListener() {
+    const { screen } = electron;
+    if (!screenListening && screen?.on) {
+        screen.on('display-added', layout);
+        screen.on('display-removed', layout);
+        screen.on('display-metrics-changed', layout);
+        screenListening = true;
+    }
+}
+
+async function enterNativeIdle() {
+    clearIdleHandoff();
+    if (!isQuietForNativeIdle()) return false;
+    const answer = await deps.computer.idleOverlay({ on: true, ...nativePayload() });
+    if (!answer?.ok) return false;
+    // Something woke Buddy while the helper was painting: turn native back off.
+    if (!isQuietForNativeIdle()) {
+        deps.computer.idleOverlay({ on: false }).catch?.(() => {});
+        return false;
+    }
+    nativeIdle = true;
+    ensureScreenListener();
+    if (!unobserve && deps.ai?.observe) unobserve = deps.ai.observe(onEvent);
+    if (present) leave({ keepObserve: true });
+    return true;
+}
+
+function scheduleIdleHandoff() {
+    clearIdleHandoff();
+    if (!present || !isQuietForNativeIdle()) return;
+    idleHandoffTimer = setTimeout(() => {
+        idleHandoffTimer = null;
+        enterNativeIdle().catch(() => {});
+    }, IDLE_HANDOFF_MS);
+    idleHandoffTimer.unref?.();
+}
+
+function wakeForActive() {
+    clearIdleHandoff();
+    if (!present && enabled && !final) appear();
+}
+
+function onIdleWake() {
+    if (!enabled || final) return;
+    try {
+        const pt = electron.screen?.getCursorScreenPoint?.();
+        if (pt) lastCursor = { x: pt.x, y: pt.y };
+    } catch {
+        // Ignore if screen is unavailable.
+    }
+    wakeForActive();
 }
 
 /**
@@ -387,23 +614,45 @@ async function start() {
     const { BrowserWindow } = electron;
     if (typeof BrowserWindow !== 'function' || final) return;
     enabled = true;
+    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk: 'hold', ...roster() };
+    const armed = await deps.computer?.pushToTalk(CHORD, { next: SWITCH_KEY });
+    if (armed && !armed.ok) {
+        appear();
+        push({ talk: 'hold', notch: config.notch, look: config.look, ...roster() });
+        notice(`Ctrl+Alt is not being watched: ${armed.error || 'the desktop helper did not start'}.`);
+        deps.changed(true);
+        return;
+    }
+    // Prefer the 0-Chromium native Win32 idle overlay on startup so idle Buddy
+    // does not spin up a full-screen Chromium renderer or GPU swapchain.
+    if (canUseNativeIdle()) {
+        const ok = await enterNativeIdle();
+        if (ok) {
+            deps.changed(true);
+            return;
+        }
+    }
+    if (!enabled || final) return;
     appear();
     push({ talk: 'hold', notch: config.notch, look: config.look, ...roster() });
-    const armed = await deps.computer?.pushToTalk(CHORD, { next: SWITCH_KEY });
-    if (armed && !armed.ok) notice(`Ctrl+Alt is not being watched: ${armed.error || 'the desktop helper did not start'}.`);
     deps.changed(true);
 }
 
 /** Off for good: the chord let go, and the windows gone, unless an agent is still at work. */
 function stop() {
     enabled = false;
+    stopNativeIdle();
     if (press && !press.toggle) {
         sendTo(press.displayId, 'buddy-listen', { action: 'cancel' });
         dropPress();
     }
     deps.computer?.pushToTalk('').catch?.(() => {});
     deps.changed(false);
-    if (!present) return;
+    if (!present) {
+        unobserve?.();
+        unobserve = null;
+        return;
+    }
     if (drivers.size === 0 && !press) {
         leave();
         return;
@@ -415,20 +664,16 @@ function stop() {
 function appear() {
     clearTimeout(leaveTimer);
     leaveTimer = null;
+    clearIdleHandoff();
     if (present || final) return;
-    const { BrowserWindow, screen } = electron;
+    const { BrowserWindow } = electron;
     if (typeof BrowserWindow !== 'function' || !canShow()) return;
     present = true;
     state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk: enabled ? 'hold' : 'press', ...roster() };
     const url = deps.urlOf?.();
     if (url) baseUrl = url;
     layout();
-    if (!screenListening && screen?.on) {
-        screen.on('display-added', layout);
-        screen.on('display-removed', layout);
-        screen.on('display-metrics-changed', layout);
-        screenListening = true;
-    }
+    ensureScreenListener();
     lastCursorAt = Date.now();
     scheduleFollow(FOLLOW_EVERY);
     if (!unobserve && deps.ai?.observe) unobserve = deps.ai.observe(onEvent);
@@ -445,9 +690,10 @@ function scheduleFollow(ms) {
 }
 
 /** The windows gone, and everything they were drawing. */
-function leave() {
+function leave({ keepObserve = false } = {}) {
     clearTimeout(leaveTimer);
     leaveTimer = null;
+    clearIdleHandoff();
     if (!present) return;
     present = false;
     hush();
@@ -461,8 +707,10 @@ function leave() {
     clearTimeout(pointTimer);
     clearTimeout(drawTimer);
     clearTimeout(goneTimer);
-    unobserve?.();
-    unobserve = null;
+    if (!keepObserve) {
+        unobserve?.();
+        unobserve = null;
+    }
     for (const entry of windows.values()) {
         if (!entry.window.isDestroyed()) entry.window.destroy();
     }
@@ -522,7 +770,12 @@ function windowBounds(display) {
 
 /** Every display has its window, the size of it, and each knows which it is. */
 function layout() {
-    if (!present) return;
+    if (!present) {
+        if (nativeIdle && canUseNativeIdle()) {
+            deps.computer?.idleOverlay?.({ on: true, ...nativePayload() }).catch?.(() => {});
+        }
+        return;
+    }
     const { BrowserWindow, screen } = electron;
     const displays = screen.getAllDisplays();
     const here = new Set(displays.map(display => display.id));
@@ -535,7 +788,7 @@ function layout() {
     for (const display of displays) {
         let entry = windows.get(display.id);
         if (!entry || entry.window.isDestroyed()) {
-            entry = { window: makeWindow(BrowserWindow, display), display, ready: false };
+            entry = { window: makeWindow(BrowserWindow, display), display, ready: false, queued: [] };
             windows.set(display.id, entry);
         } else {
             entry.display = display;
@@ -702,6 +955,14 @@ function ready(sender) {
         hello(entry, primaryId());
         entry.window.webContents.send('buddy-state', state);
         if (lastCursor) entry.window.webContents.send('buddy-cursor', lastCursor);
+        if (Array.isArray(entry.queued) && entry.queued.length > 0) {
+            for (const item of entry.queued.splice(0)) {
+                entry.window.webContents.send(item.channel, item.payload);
+            }
+        }
+        // Electron overlay is painted and ready: hand off from native Win32 overlay with no gap.
+        if (nativeIdle) stopNativeIdle();
+        if (enabled && state.phase === 'idle') scheduleIdleHandoff();
         return true;
     }
     return false;
@@ -733,6 +994,11 @@ function sendAll(channel, payload) {
 function sendTo(displayId, channel, payload) {
     const entry = windows.get(displayId);
     if (!entry || entry.window.isDestroyed()) return false;
+    if (!entry.ready) {
+        if (!entry.queued) entry.queued = [];
+        entry.queued.push({ channel, payload });
+        return true;
+    }
     entry.window.webContents.send(channel, payload);
     return true;
 }
@@ -740,7 +1006,12 @@ function sendTo(displayId, channel, payload) {
 function push(patch = {}) {
     state = { ...state, ...patch };
     sendAll('buddy-state', state);
-    if (state.phase === 'idle') leaveSoon();
+    if (state.phase === 'idle') {
+        leaveSoon();
+        if (enabled) scheduleIdleHandoff();
+    } else {
+        clearIdleHandoff();
+    }
 }
 
 /** Where the cursor is, told to the windows when it moves. */
@@ -808,6 +1079,8 @@ function hit(sender, rect) {
         entry.hit = ok
             ? { x: bounds.x + Number(rect.x) * zoom, y: bounds.y + Number(rect.y) * zoom, width: Number(rect.width) * zoom, height: Number(rect.height) * zoom }
             : null;
+        if (ok) clearIdleHandoff();
+        else if (enabled && state.phase === 'idle') scheduleIdleHandoff();
         // The agents may have changed since they were last listed.
         if (opening) refreshRoster();
         if (lastCursor) reach(lastCursor);
@@ -1113,6 +1386,7 @@ function onPtt(message = {}) {
     if (seq) lastSeq = seq;
     // Listening on a press of the voice key: the chord coming up is not the end of it.
     if (press?.toggle && message.state !== 'next') return;
+    if (message.state === 'down' || message.state === 'next') wakeForActive();
     if (message.state === 'down') pressed();
     else if (message.state === 'up') released();
     else if (message.state === 'cancel') cancelled();
@@ -2027,6 +2301,7 @@ module.exports = {
     ready,
     isBuddyWindow,
     onPtt,
+    onIdleWake,
     heard,
     spoke,
     hit,
@@ -2056,6 +2331,8 @@ module.exports = {
         shown: () => shown,
         reset: () => {
             enabled = false;
+            nativeIdle = false;
+            clearIdleHandoff();
             press = null;
             lastSeq = 0;
             freshNext = false;

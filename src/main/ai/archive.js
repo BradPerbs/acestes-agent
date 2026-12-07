@@ -1203,6 +1203,15 @@ function suspend() {
     resident.clear();
 }
 
+function stats() {
+    let bytes = 0;
+    for (const conversation of resident) {
+        const state = bodies.get(conversation);
+        bytes += state?.bytes || 0;
+    }
+    return { resident: resident.size, bytes };
+}
+
 function resume() {
     suspended = false;
 }
@@ -1235,6 +1244,7 @@ module.exports = {
     rewriteEvents,
     readImage,
     stripImagesForIpc,
+    stats,
     // For the tests, which look at the folder directly.
     _paths: { directory, journalPath, imagesDirectory, legacyPath, recordPath },
     MAX_RESIDENT,

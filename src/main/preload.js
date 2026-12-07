@@ -1,4 +1,9 @@
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
+
+// Trim Chromium's per-renderer resource caches when main signals idle/hidden.
+ipcRenderer.on('memory-trim', () => {
+    try { webFrame.clearCache(); } catch { /* ignore */ }
+});
 
 /* ------------------------------------------------------------------ *
  * Terminal data channel
