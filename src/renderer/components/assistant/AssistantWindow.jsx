@@ -5,6 +5,7 @@ import WindowControls from '../ui/WindowControls';
 import useFollowTheme from '../../hooks/useFollowTheme';
 import { APP_GUTTER, TITLE_BAR_HEIGHT } from '../../lib/layout';
 import { useT } from '../../i18n';
+import '../../lib/mono-fonts';
 
 /**
  * The assistant in a window of its own.

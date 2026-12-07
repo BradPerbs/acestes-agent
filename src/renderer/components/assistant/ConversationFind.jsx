@@ -234,8 +234,12 @@ const EMPTY = { index: -1, count: 0, more: false, invalid: false };
  * this wants to sit inside a positioned box. `open()` on the ref opens it, for
  * a button that does what the chord does.
  */
-const ConversationFind = forwardRef(function ConversationFind({ rootRef, active, top = 8 }, ref) {
+const ConversationFind = forwardRef(function ConversationFind({ rootRef, active, top = 8, onOpenChange }, ref) {
     const [open, setOpen] = useState(false);
+
+    useEffect(() => {
+        onOpenChange?.(open);
+    }, [open, onOpenChange]);
     const [query, setQuery] = useState('');
     const [options, setOptions] = useState({ caseSensitive: false, wholeWord: false, regex: false });
     const [result, setResult] = useState(EMPTY);

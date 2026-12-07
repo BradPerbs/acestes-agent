@@ -63,10 +63,12 @@ const FLUSH_DELAY = 2000;
 
 /**
  * How many conversations keep their events in memory once they have been
- * read. A cache, not a limit on anything: one let go is read back from its
- * file the next time it is asked for, exactly as it was.
+ * read, and the approximate byte budget across all resident transcripts.
+ * A cache, not a limit on anything: one let go is read back from its file
+ * the next time it is asked for, exactly as it was.
  */
-const MAX_RESIDENT = 40;
+const MAX_RESIDENT = 20;
+const MAX_RESIDENT_BYTES = 24 * 1024 * 1024;
 
 /** Old lines the index may carry, beyond twice the live ones, before it is rewritten. */
 const COMPACT_SLACK = 200;
@@ -80,6 +82,37 @@ const IMAGE_EXTENSIONS = {
     'image/gif': 'gif',
     'image/webp': 'webp',
 };
+
+const EXTENSION_MEDIA_TYPES = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+};
+
+/** Fast byte estimate for a conversation's events without JSON.stringify. */
+function estimateEventsBytes(events) {
+    let total = 0;
+    for (const event of events || []) {
+        if (!event) continue;
+        total += 160;
+        if (typeof event.text === 'string') total += event.text.length;
+        if (typeof event.result === 'string') total += event.result.length;
+        if (typeof event.thinking === 'string') total += event.thinking.length;
+        if (typeof event.message === 'string') total += event.message.length;
+        if (event.input && typeof event.input === 'object') {
+            for (const value of Object.values(event.input)) {
+                if (typeof value === 'string') total += value.length;
+            }
+        }
+        if (event.diff && typeof event.diff === 'object') {
+            if (typeof event.diff.before === 'string') total += event.diff.before.length;
+            if (typeof event.diff.after === 'string') total += event.diff.after.length;
+        }
+    }
+    return total;
+}
 
 const legacyPath = () => path.join(app.getPath('userData'), 'assistant-history.json');
 const directory = () => path.join(app.getPath('userData'), 'assistant-history');
@@ -479,6 +512,7 @@ function summarize(events) {
 function track(conversation, events, summary = null) {
     const state = {
         events: Array.isArray(events) ? events : null,
+        bytes: Array.isArray(events) ? estimateEventsBytes(events) : 0,
         summary: summary || { messages: 0, firstMessage: '', lastMessage: '', preview: '', waiting: false },
         usedAt: Date.now(),
         // Whether the file holds what is in memory, which is what lets the
@@ -493,7 +527,9 @@ function track(conversation, events, summary = null) {
         get() {
             state.usedAt = Date.now();
             if (state.events) return state.events;
-            state.events = loadEvents(conversation.id);
+            const loaded = loadEvents(conversation.id);
+            state.events = loaded.events;
+            state.bytes = loaded.bytes;
             state.written = fingerprint(conversation, state.events);
             resident.add(conversation);
             release(conversation);
@@ -501,6 +537,7 @@ function track(conversation, events, summary = null) {
         },
         set(value) {
             state.events = Array.isArray(value) ? value : [];
+            state.bytes = estimateEventsBytes(state.events);
             state.usedAt = Date.now();
             resident.add(conversation);
         },
@@ -613,7 +650,7 @@ function fingerprint(conversation, events) {
  * rules out anything with a query running. `except` is the one just read in.
  */
 function release(except = null) {
-    if (resident.size <= MAX_RESIDENT) return;
+    let totalBytes = 0;
     const candidates = [];
     for (const conversation of resident) {
         const state = bodies.get(conversation);
@@ -622,18 +659,22 @@ function release(except = null) {
             resident.delete(conversation);
             continue;
         }
+        totalBytes += state.bytes || 0;
         if (conversation === except) continue;
         if (!state.onDisk || dirty.has(conversation.id)) continue;
         if (source?.canRelease && !source.canRelease(conversation)) continue;
         if (state.written !== fingerprint(conversation, state.events)) continue;
         candidates.push(conversation);
     }
+    if (resident.size <= MAX_RESIDENT && totalBytes <= MAX_RESIDENT_BYTES) return;
     candidates.sort((a, b) => bodies.get(a).usedAt - bodies.get(b).usedAt);
     for (const conversation of candidates) {
-        if (resident.size <= MAX_RESIDENT) break;
+        if (resident.size <= MAX_RESIDENT && totalBytes <= MAX_RESIDENT_BYTES) break;
         const state = bodies.get(conversation);
+        totalBytes -= state.bytes || 0;
         state.summary = summarize(state.events);
         state.events = null;
+        state.bytes = 0;
         resident.delete(conversation);
     }
 }
@@ -695,7 +736,25 @@ function readRecordAt(file, { quiet = false } = {}) {
 
 const readRecord = (id, options) => readRecordAt(recordPath(id), options);
 
-/** A picture's bytes back from its file, when it has one. */
+function readImage(file) {
+    const base = path.basename(String(file || ''));
+    if (!base || base !== String(file || '')) return null;
+    try {
+        const bytes = fs.readFileSync(path.join(imagesDirectory(), base));
+        const ext = path.extname(base).toLowerCase();
+        return {
+            data: bytes.toString('base64'),
+            mediaType: EXTENSION_MEDIA_TYPES[ext] || 'application/octet-stream',
+        };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Attach a lazy `data` getter to saved images instead of eagerly reading all
+ * base64 bytes into main-process RAM when a conversation is opened.
+ */
 function restoreImages(events) {
     for (let index = 0; index < events.length; index += 1) {
         const event = events[index];
@@ -703,26 +762,56 @@ function restoreImages(events) {
         events[index] = {
             ...event,
             images: event.images.map((image) => {
-                if (!image?.file || image.data) return image;
-                try {
-                    const bytes = fs.readFileSync(path.join(imagesDirectory(), path.basename(String(image.file))));
-                    return { ...image, data: bytes.toString('base64') };
-                } catch {
-                    // The file is gone: a chip where the picture was.
-                    return image;
-                }
+                if (!image?.file || Object.prototype.hasOwnProperty.call(image, 'data')) return image;
+                const entry = { name: image.name, mediaType: image.mediaType, file: image.file };
+                Object.defineProperty(entry, 'data', {
+                    configurable: true,
+                    enumerable: true,
+                    get() {
+                        return readImage(entry.file)?.data;
+                    },
+                });
+                return entry;
             }),
         };
     }
     return events;
 }
 
+/**
+ * Strip base64 bytes from already-saved images before sending events over IPC.
+ * The renderer fetches those pictures on demand via `historyImage(file)` only
+ * when they scroll into view.
+ */
+function stripImagesForIpc(events) {
+    let changed = false;
+    const out = (events || []).map((event) => {
+        if (!event || !Array.isArray(event.images) || !event.images.some(image => image?.file)) return event;
+        changed = true;
+        return {
+            ...event,
+            images: event.images.map(image => (image?.file
+                ? { name: image.name, mediaType: image.mediaType, file: image.file }
+                : image)),
+        };
+    });
+    return changed ? out : (events || []);
+}
+
 /** A stub's events, read from its file and repaired for the app having closed. */
 function loadEvents(id) {
-    const record = readRecord(id);
-    if (!record) return [];
+    const file = recordPath(id);
+    let bytes = 0;
+    try {
+        bytes = fs.statSync(file).size || 0;
+    } catch {
+        bytes = 0;
+    }
+    const record = readRecordAt(file);
+    if (!record) return { events: [], bytes: 0 };
     const at = Number.isFinite(record.updatedAt) ? record.updatedAt : Date.now();
-    return restoreImages(repairEvents(record.events, { busy: Boolean(record.busy), at }));
+    const events = restoreImages(repairEvents(record.events, { busy: Boolean(record.busy), at }));
+    return { events, bytes: bytes || estimateEventsBytes(events) };
 }
 
 /**
@@ -731,14 +820,16 @@ function loadEvents(id) {
  * bytes, so writing it again is a no-op.
  */
 function saveImage(stem, image) {
-    if (!image || typeof image.data !== 'string' || !image.data) {
-        return image?.file ? { name: image.name, mediaType: image.mediaType, file: image.file } : { name: image?.name, mediaType: image?.mediaType };
-    }
+    if (!image) return { name: undefined, mediaType: undefined };
+    // Already saved under this conversation: avoid triggering a lazy `data` read.
     if (typeof image.file === 'string' && image.file.startsWith(`${stem}.`)) {
         return { name: image.name, mediaType: image.mediaType, file: image.file };
     }
     const known = savedImages.get(image);
     if (known?.startsWith(`${stem}.`)) return { name: image.name, mediaType: image.mediaType, file: known };
+    if (typeof image.data !== 'string' || !image.data) {
+        return image.file ? { name: image.name, mediaType: image.mediaType, file: image.file } : { name: image.name, mediaType: image.mediaType };
+    }
 
     const digest = crypto.createHash('sha1').update(image.data).digest('hex').slice(0, 20);
     const name = `${stem}.${digest}.${IMAGE_EXTENSIONS[image.mediaType] || 'bin'}`;
@@ -782,10 +873,15 @@ function writeRecord(conversation) {
                 : event);
         }
     }
-    writeRecordFile(conversation.id, { ...packMeta(conversation), events });
+    const serialized = JSON.stringify({ version: SCHEMA_VERSION, conversation: { ...packMeta(conversation), events } });
+    fs.mkdirSync(directory(), { recursive: true });
+    writeAtomic(recordPath(conversation.id), serialized);
     if (state) {
         state.onDisk = true;
-        if (state.events) state.written = fingerprint(conversation, state.events);
+        if (state.events) {
+            state.written = fingerprint(conversation, state.events);
+            state.bytes = serialized.length;
+        }
     }
     return true;
 }
@@ -876,9 +972,10 @@ function readJournal() {
 }
 
 /** The single file every earlier version kept, if there is one. */
-function readLegacy() {
+function readLegacy(skipMtimeMs) {
     try {
         const stats = fs.statSync(legacyPath());
+        if (skipMtimeMs !== undefined && stats.mtimeMs === skipMtimeMs) return null;
         const parsed = JSON.parse(fs.readFileSync(legacyPath(), 'utf8'));
         if (!Array.isArray(parsed?.conversations)) return null;
         return { mtimeMs: stats.mtimeMs, conversations: parsed.conversations };
@@ -941,7 +1038,7 @@ function load() {
         appended.push({ id: record.id, meta });
     }
 
-    const legacy = readLegacy();
+    const legacy = readLegacy(legacyMark?.mtimeMs);
     if (legacy && legacyMark?.mtimeMs !== legacy.mtimeMs) {
         const since = Number(legacyMark?.mergedAt) || 0;
         for (const record of legacy.conversations) {
@@ -1136,7 +1233,10 @@ module.exports = {
     awaitingAnswer,
     peekEvents,
     rewriteEvents,
+    readImage,
+    stripImagesForIpc,
     // For the tests, which look at the folder directly.
     _paths: { directory, journalPath, imagesDirectory, legacyPath, recordPath },
     MAX_RESIDENT,
+    MAX_RESIDENT_BYTES,
 };

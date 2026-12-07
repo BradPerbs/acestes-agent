@@ -1,22 +1,24 @@
-import { memo, useLayoutEffect, useRef } from 'react';
-import ConversationsPanel from './ConversationsPanel';
+import { Suspense, lazy, memo, useLayoutEffect, useRef } from 'react';
 import HomeStart from './HomeStart';
 import InventoryTabs, { INVENTORY_PAGES } from './InventoryTabs';
-import InventoryOverview from './InventoryOverview';
-import McpPanel from './McpPanel';
-import MemoryPanel from './MemoryPanel';
-import FilesPanel from './FilesPanel';
-import HostsPanel from './HostsPanel';
-import KeychainPanel from './KeychainPanel';
-import ProxiesPanel from './ProxiesPanel';
-import SnippetsPanel from './SnippetsPanel';
-import LogsPanel from './LogsPanel';
-import RunsPanel from './RunsPanel';
-import JobsPanel from './JobsPanel';
-import SettingsPanel from './settings/SettingsPanel';
-import UsagePage from './usage/UsagePage';
-import AgentEditorView from './AgentEditorView';
 import AgentMark from './assistant/AgentMark';
+
+// Non-Home panels load on demand so 0-tab startup only parses HomeStart.
+const ConversationsPanel = lazy(() => import('./ConversationsPanel'));
+const InventoryOverview = lazy(() => import('./InventoryOverview'));
+const McpPanel = lazy(() => import('./McpPanel'));
+const MemoryPanel = lazy(() => import('./MemoryPanel'));
+const FilesPanel = lazy(() => import('./FilesPanel'));
+const HostsPanel = lazy(() => import('./HostsPanel'));
+const KeychainPanel = lazy(() => import('./KeychainPanel'));
+const ProxiesPanel = lazy(() => import('./ProxiesPanel'));
+const SnippetsPanel = lazy(() => import('./SnippetsPanel'));
+const LogsPanel = lazy(() => import('./LogsPanel'));
+const RunsPanel = lazy(() => import('./RunsPanel'));
+const JobsPanel = lazy(() => import('./JobsPanel'));
+const SettingsPanel = lazy(() => import('./settings/SettingsPanel'));
+const UsagePage = lazy(() => import('./usage/UsagePage'));
+const AgentEditorView = lazy(() => import('./AgentEditorView'));
 
 /**
  * Shared-element cinematic glide: carries a newly created agent's live 3D face
@@ -202,14 +204,16 @@ function HomeView({
 }) {
     if (agentEditor) {
         return (
-            <AgentEditorView
-                key={agentEditor.agent?.id || 'new'}
-                agent={agentEditor.agent}
-                suggestedLook={suggestedAgentLook}
-                isActive={isActive}
-                onClose={onCloseAgentEditor}
-                onSave={onSaveAgentEditor}
-            />
+            <Suspense fallback={null}>
+                <AgentEditorView
+                    key={agentEditor.agent?.id || 'new'}
+                    agent={agentEditor.agent}
+                    suggestedLook={suggestedAgentLook}
+                    isActive={isActive}
+                    onClose={onCloseAgentEditor}
+                    onSave={onSaveAgentEditor}
+                />
+            </Suspense>
         );
     }
 
@@ -217,11 +221,13 @@ function HomeView({
     // its own body, so it skips the padded scroller the other pages share.
     if (activeNav === 'usage') {
         return (
-            <UsagePage
-                agentId={agentId}
-                agentName={activeAgent?.name || ''}
-                onOpenSettings={onOpenAssistantSettings}
-            />
+            <Suspense fallback={null}>
+                <UsagePage
+                    agentId={agentId}
+                    agentName={activeAgent?.name || ''}
+                    onOpenSettings={onOpenAssistantSettings}
+                />
+            </Suspense>
         );
     }
 
@@ -233,6 +239,7 @@ function HomeView({
                 <InventoryTabs active={activeNav} onChange={onNavChange} />
             )}
 
+            <Suspense fallback={null}>
             {activeNav === 'overview' && (
                 <InventoryOverview
                     isActive={isActive}
@@ -378,6 +385,7 @@ function HomeView({
                     onDataImported={onDataImported}
                 />
             )}
+            </Suspense>
         </div>
     );
 }

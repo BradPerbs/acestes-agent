@@ -21,7 +21,9 @@ import { useEffect, useRef } from 'react';
 const CELL_W = 7;
 const CELL_H = 13;
 const FONT_PX = 10;
-const FPS = 12;
+const FPS = 6;
+/** Freeze the skyline after a spell with no input so an idle Home screen costs 0 FPS. */
+const IDLE_PAUSE_MS = 12_000;
 
 /** From faint to dense. The odd glyph past the end is the cipher showing through. */
 const RAMP = ['.', ':', '-', '=', '+', '*', 'x', 'X'];
@@ -58,20 +60,26 @@ export default function CipherField({ cardRef, active = true, className = '' }) 
         const context = canvas.getContext('2d');
         const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-        let size = { width: 0, height: 0, ratio: 1 };
+        let size = { width: 0, height: 0 };
         let card = null;
+        let ink = '';
         let frame = 0;
         let last = 0;
+        let lastActivity = performance.now();
+        let focused = document.hasFocus();
         const born = performance.now();
 
         const measure = () => {
             const box = canvas.getBoundingClientRect();
-            const ratio = window.devicePixelRatio || 1;
-            if (box.width !== size.width || box.height !== size.height || ratio !== size.ratio) {
-                size = { width: box.width, height: box.height, ratio };
-                canvas.width = Math.round(box.width * ratio);
-                canvas.height = Math.round(box.height * ratio);
+            const width = Math.round(box.width);
+            const height = Math.round(box.height);
+            // 1x backing buffer keeps the canvas 2-4x smaller in RAM on HiDPI displays.
+            if (width !== size.width || height !== size.height) {
+                size = { width, height };
+                canvas.width = width;
+                canvas.height = height;
             }
+            ink = getComputedStyle(canvas).color;
             const target = cardRef?.current?.getBoundingClientRect();
             card = target && target.width > 0
                 ? {
@@ -84,8 +92,8 @@ export default function CipherField({ cardRef, active = true, className = '' }) 
         };
 
         const draw = (now) => {
-            const { width, height, ratio } = size;
-            context.setTransform(ratio, 0, 0, ratio, 0, 0);
+            const { width, height } = size;
+            context.setTransform(1, 0, 0, 1, 0, 0);
             context.clearRect(0, 0, width, height);
             if (!card || width === 0) return;
 
@@ -103,7 +111,7 @@ export default function CipherField({ cardRef, active = true, className = '' }) 
 
             context.font = `${FONT_PX}px "JetBrains Mono", ui-monospace, Consolas, monospace`;
             context.textBaseline = 'top';
-            context.fillStyle = getComputedStyle(canvas).color;
+            context.fillStyle = ink || getComputedStyle(canvas).color;
 
             const firstCol = Math.floor((centre - half) / CELL_W);
             const lastCol = Math.ceil((centre + half) / CELL_W);
@@ -156,12 +164,28 @@ export default function CipherField({ cardRef, active = true, className = '' }) 
             context.globalAlpha = 1;
         };
 
+        const shouldAnimate = (now = performance.now()) => (
+            active && !still && !document.hidden && focused && (now - lastActivity < IDLE_PAUSE_MS)
+        );
+
         const tick = (now) => {
+            frame = 0;
+            if (!shouldAnimate(now)) return;
             frame = requestAnimationFrame(tick);
             if (now - last < 1000 / FPS) return;
             last = now;
-            measure();
             draw(now);
+        };
+
+        const startLoop = () => {
+            if (!frame && shouldAnimate()) frame = requestAnimationFrame(tick);
+        };
+
+        const stopLoop = () => {
+            if (frame) {
+                cancelAnimationFrame(frame);
+                frame = 0;
+            }
         };
 
         const observer = new ResizeObserver(() => {
@@ -171,20 +195,50 @@ export default function CipherField({ cardRef, active = true, className = '' }) 
         observer.observe(canvas);
         if (cardRef?.current) observer.observe(cardRef.current);
 
+        // Re-read ink when the root theme/colour classes change.
+        const themeObserver = new MutationObserver(() => {
+            ink = getComputedStyle(canvas).color;
+            draw(performance.now());
+        });
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+
         const run = () => {
-            cancelAnimationFrame(frame);
-            frame = 0;
+            stopLoop();
             measure();
             draw(performance.now());
-            if (active && !still && !document.hidden) frame = requestAnimationFrame(tick);
+            startLoop();
         };
+
+        const onActivity = () => {
+            lastActivity = performance.now();
+            startLoop();
+        };
+        const onFocus = () => {
+            focused = true;
+            lastActivity = performance.now();
+            startLoop();
+        };
+        const onBlur = () => {
+            focused = false;
+            stopLoop();
+        };
+
         run();
         document.addEventListener('visibilitychange', run);
+        window.addEventListener('focus', onFocus);
+        window.addEventListener('blur', onBlur);
+        window.addEventListener('pointermove', onActivity, { passive: true });
+        window.addEventListener('keydown', onActivity, { passive: true });
 
         return () => {
-            cancelAnimationFrame(frame);
+            stopLoop();
             observer.disconnect();
+            themeObserver.disconnect();
             document.removeEventListener('visibilitychange', run);
+            window.removeEventListener('focus', onFocus);
+            window.removeEventListener('blur', onBlur);
+            window.removeEventListener('pointermove', onActivity);
+            window.removeEventListener('keydown', onActivity);
         };
     }, [cardRef, active]);
 

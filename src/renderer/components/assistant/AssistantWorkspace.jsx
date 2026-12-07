@@ -358,7 +358,8 @@ export default function AssistantWorkspace({
         for (const tab of tabs) {
             if (!tab.conversationId || restored.current.has(tab.id)) continue;
             restored.current.add(tab.id);
-            window.api.ai.history(tab.conversationId).then((past) => {
+            const readMeta = window.api.ai.meta || window.api.ai.history;
+            readMeta(tab.conversationId).then((past) => {
                 if (!past?.found) return;
                 const scope = fromWire(past);
                 if (scope.mode === FOLLOW) return;

@@ -1405,7 +1405,6 @@ input[type="color"]::-webkit-color-swatch {
     border-radius: 9999px;
     background: rgb(167 139 250);
     box-shadow: 0 0 6px rgb(139 92 246 / 0.9);
-    animation: buddy-breathe 3.2s ease-in-out infinite;
 }
 
 .buddy-root .buddy-notch .activity-wave {

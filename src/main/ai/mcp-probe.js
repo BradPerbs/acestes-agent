@@ -1,12 +1,22 @@
 const path = require('path');
-const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
-const { StdioClientTransport, getDefaultEnvironment } = require('@modelcontextprotocol/sdk/client/stdio.js');
-const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
-const { SSEClientTransport } = require('@modelcontextprotocol/sdk/client/sse.js');
 
 const agents = require('../agents');
 const sandboxModule = require('./sandbox');
 const secrets = require('./secrets');
+
+// Loaded on first probe so the MCP SDK, ajv, and zod-mini stay out of startup RAM.
+let sdkCache = null;
+function loadSdk() {
+    if (!sdkCache) {
+        sdkCache = {
+            Client: require('@modelcontextprotocol/sdk/client/index.js').Client,
+            ...require('@modelcontextprotocol/sdk/client/stdio.js'),
+            StreamableHTTPClientTransport: require('@modelcontextprotocol/sdk/client/streamableHttp.js').StreamableHTTPClientTransport,
+            SSEClientTransport: require('@modelcontextprotocol/sdk/client/sse.js').SSEClientTransport,
+        };
+    }
+    return sdkCache;
+}
 
 /**
  * Whether an agent's MCP servers can actually be reached.
@@ -55,6 +65,12 @@ function withTimeout(promise, ms, what) {
 
 /** The transports to try for a server, in order. */
 function transportsFor(server, agentId = '') {
+    const {
+        StdioClientTransport,
+        getDefaultEnvironment,
+        StreamableHTTPClientTransport,
+        SSEClientTransport,
+    } = loadSdk();
     if (server.transport === 'http') {
         const headers = secrets.resolveObject(server.headers || {}, agentId);
         const url = new URL(secrets.resolve(server.url, agentId));
@@ -97,6 +113,7 @@ function describe(error, stderr) {
  * Exposed so a server can be tried before it is saved.
  */
 async function probe(server, agentId = '') {
+    const { Client } = loadSdk();
     const started = Date.now();
     let lastError = '';
     for (const make of transportsFor(server, agentId)) {

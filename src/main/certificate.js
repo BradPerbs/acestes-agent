@@ -1,5 +1,4 @@
 const crypto = require('crypto');
-const { BaseAgent, utils: { parseKey } } = require('ssh2');
 
 /**
  * OpenSSH certificates.
@@ -235,6 +234,7 @@ function matchesKey(certificate, privateKey, passphrase) {
     const details = parse(certificate);
     if (!details) return false;
 
+    const { utils: { parseKey } } = require('ssh2');
     const key = parseKey(privateKey, passphrase || undefined);
     if (key instanceof Error) throw new Error(`Could not read the private key: ${key.message}`);
 
@@ -264,6 +264,7 @@ function matchesPublicKey(certificate, publicKey) {
  * one connection attempt.
  */
 function agentFor({ privateKey, passphrase, certificate }) {
+    const { BaseAgent, utils: { parseKey } } = require('ssh2');
     const key = parseKey(privateKey, passphrase || undefined);
     if (key instanceof Error) throw new Error(`Could not read the private key: ${key.message}`);
     if (key.getPrivatePEM() === null) throw new Error('That key has no private half to sign with');

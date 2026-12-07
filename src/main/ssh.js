@@ -1,5 +1,4 @@
 const { MessageChannelMain } = require('electron');
-const { Client } = require('ssh2');
 const store = require('./store');
 const knownHosts = require('./known-hosts');
 const agent = require('./agent');
@@ -407,6 +406,7 @@ async function dialHop(credentials, { sock, requestTrust, requestKeyboardInterac
     }
 
     const dialled = await new Promise((resolve) => {
+        const { Client } = require('ssh2');
         const client = new Client();
 
         let settled = false;

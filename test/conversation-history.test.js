@@ -522,6 +522,60 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
         assert.strictEqual(assistant.settings.set({ historyDays: -5 }).historyDays, 0);
     });
 
+    await checkAsync('assistant.meta reads conversation metadata without loading its events from disk', async () => {
+        const info = assistant.meta('conv-a-10');
+        assert.strictEqual(info.found, true);
+        assert.strictEqual(info.title, 'Chat 10');
+        assert.strictEqual(info.agentId, owner);
+        assert.strictEqual('events' in info, false, 'meta does not return events');
+    });
+
+    await checkAsync('stripImagesForIpc omits base64 bytes for saved images and readImage loads them on demand', async () => {
+        const { archive, map } = archiveWithMap();
+        const events = [{ type: 'user-message', text: 'pic', images: [{ name: 'pic.png', mediaType: 'image/png', data: PNG }], at: 10 }];
+        map.set('conv-lazy-img', archive.track(conversation('conv-lazy-img'), events));
+        archive.save('conv-lazy-img');
+        archive.flush();
+
+        const again = reopen();
+        const loaded = again.map.get('conv-lazy-img');
+        const stripped = again.archive.stripImagesForIpc(loaded.events);
+        const img = stripped[0].images[0];
+        assert.ok(img.file, 'keeps file reference');
+        assert.strictEqual('data' in img, false, 'base64 bytes stripped for IPC');
+        const fetched = again.archive.readImage(img.file);
+        assert.strictEqual(fetched.data, PNG);
+        assert.strictEqual(fetched.mediaType, 'image/png');
+        // Cleanup so subsequent checks see expected state.
+        again.map.delete('conv-lazy-img');
+        again.archive.remove('conv-lazy-img');
+        again.archive.flush();
+    });
+
+    await checkAsync('byte budget evicts large resident conversations before reaching MAX_RESIDENT count', async () => {
+        userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-test-history-bytes-'));
+        const { archive, map } = archiveWithMap();
+        const bigPayload = 'x'.repeat(2 * 1024 * 1024); // ~2 MB per conversation
+        for (let index = 0; index < 15; index += 1) {
+            const id = `conv-big-${index}`;
+            const events = [
+                { type: 'user-message', text: `big ${index}`, at: index + 1 },
+                { type: 'tool-result', id: `t-${index}`, text: bigPayload, at: index + 2 },
+            ];
+            map.set(id, archive.track(conversation(id, { updatedAt: 1000 + index }), events));
+            archive.save(id);
+        }
+        archive.flush();
+
+        const again = reopen();
+        for (let index = 0; index < 15; index += 1) void again.map.get(`conv-big-${index}`).events;
+        again.archive.flush();
+        const loadedCount = [...again.map.values()].filter(entry => again.archive.isLoaded(entry)).length;
+        assert.ok(loadedCount < 15, `expected byte-budget eviction below 15, got ${loadedCount}`);
+        assert.strictEqual(again.archive.isLoaded(again.map.get('conv-big-0')), false, 'oldest large conversation evicted');
+        assert.strictEqual(again.archive.isLoaded(again.map.get('conv-big-14')), true, 'newest conversation kept');
+    });
+
     await assistant.shutdown();
 
     console.log(`\n${passed} checks passed${failed > 0 ? `, ${failed} failed` : ''}`);

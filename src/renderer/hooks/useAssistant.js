@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { questionKey } from '../lib/approvals';
-import { INITIAL, applyEvent, applyBatch, replay } from '../lib/transcript-reducer';
+import { INITIAL, applyEvent, applyBatch, replay, waitingOnUser } from '../lib/transcript-reducer';
 
 /**
  * One assistant conversation, as the panel sees it.
@@ -30,6 +30,24 @@ const ENDS_TURN = new Set(['result', 'error', 'interrupted', 'closed', 'user-mes
 const WARM_EVERY = 5000;
 
 /**
+ * How long a large, idle conversation sits off-screen before its transcript
+ * items are released from renderer memory (reloaded from main on return).
+ */
+const SUSPEND_AFTER_MS = 60 * 1000;
+const SUSPEND_MIN_ITEMS = 80;
+
+/** First user message fallback title so suspending keeps the tab strip label intact. */
+function fallbackTitleOf(items) {
+    const first = (items || []).find(item => item.kind === 'user');
+    if (!first) return '';
+    return String(
+        first.text
+        || first.mentions?.[0]?.name
+        || (first.files?.length ? first.files[0].name : ''),
+    ).replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+
+/**
  * A conversation read back, named the way the list names it. The log is
  * capped, so a long chat has lost its first message and the event that
  * named it, and the tab would otherwise fall back to a recent message.
@@ -52,6 +70,8 @@ export default function useAssistant({
     /** Whose conversation to start. Left out, the selected agent's. */
     agentId = '',
     enabled = true,
+    /** Whether this tab is currently visible on screen (active tab or split pane). */
+    visible = true,
     /** The conversation to pick up, if the caller was left holding one. */
     conversationId: given = '',
     /** Told the id whenever this hook starts or switches to a conversation. */
@@ -125,9 +145,14 @@ export default function useAssistant({
     // only, opened from the conversation that started it. Null otherwise.
     const [subagent, setSubagent] = useState(null);
     const [starting, setStarting] = useState(true);
+    const [suspended, setSuspended] = useState(false);
     const [failure, setFailure] = useState('');
     const [conversations, setConversations] = useState([]);
     const conversationRef = useRef('');
+    const suspendedRef = useRef(false);
+    suspendedRef.current = suspended;
+    const rehydratingRef = useRef(false);
+    const rehydrateQueueRef = useRef([]);
 
     // The callback as it stands, so the effects below need not be rebuilt for
     // a caller that passes a new function each render.
@@ -273,6 +298,56 @@ export default function useAssistant({
         });
     }, [enabled]);
 
+    /** Reload a suspended conversation from main, folding in any live events that arrived in flight. */
+    const rehydrate = useCallback((id) => {
+        if (!id || rehydratingRef.current) return;
+        rehydratingRef.current = true;
+        rehydrateQueueRef.current = [];
+        window.api.ai.history(id).then((past) => {
+            rehydratingRef.current = false;
+            if (!past?.found || id !== conversationRef.current) {
+                rehydrateQueueRef.current = [];
+                return;
+            }
+            const lastAt = (past.events || []).reduce((max, entry) => Math.max(max, Number(entry?.at) || 0), 0);
+            const extras = rehydrateQueueRef.current.filter(entry => (Number(entry?.at) || 0) > lastAt);
+            rehydrateQueueRef.current = [];
+            const base = restore(past);
+            const next = extras.length > 0 ? applyBatch(base, extras) : base;
+            suspendedRef.current = false;
+            setSuspended(false);
+            replaceState(next);
+            setPinned(past.pinned || null);
+            setRunPolicy(past.runPolicy || null);
+            setSubagent(past.subagent || null);
+        }).catch(() => {
+            rehydratingRef.current = false;
+            rehydrateQueueRef.current = [];
+        });
+    }, [replaceState]);
+
+    /* Release heavy transcript items for idle background tabs, and restore when shown again. */
+    useEffect(() => {
+        if (!enabled || !conversationId || subagent) return undefined;
+        if (visible) {
+            if (suspendedRef.current) rehydrate(conversationId);
+            return undefined;
+        }
+        if (suspendedRef.current || state.busy || state.items.length <= SUSPEND_MIN_ITEMS) return undefined;
+        if (waitingOnUser(state.items)) return undefined;
+        const timer = setTimeout(() => {
+            if (conversationRef.current !== conversationId) return;
+            suspendedRef.current = true;
+            setSuspended(true);
+            replaceState(previous => ({
+                ...previous,
+                title: previous.title || fallbackTitleOf(previous.items),
+                items: [],
+            }));
+        }, SUSPEND_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, [enabled, visible, conversationId, subagent, state.busy, state.items, rehydrate, replaceState]);
+
     /* The live stream. */
     useEffect(() => {
         if (!enabled) return undefined;
@@ -283,6 +358,14 @@ export default function useAssistant({
             if (event.type === 'pinned') {
                 setPinned(event.pinned || null);
                 if ('runPolicy' in event) setRunPolicy(event.runPolicy || null);
+                return;
+            }
+            if (rehydratingRef.current) {
+                rehydrateQueueRef.current.push(event);
+                return;
+            }
+            if (suspendedRef.current) {
+                rehydrate(id);
                 return;
             }
             dispatch(event);
@@ -303,7 +386,7 @@ export default function useAssistant({
             }
         });
         return off;
-    }, [enabled, settle, dispatch]);
+    }, [enabled, settle, dispatch, rehydrate]);
 
     /**
      * Follow the pane the panel is pointed at, or the set it is pinned to.
@@ -429,7 +512,7 @@ export default function useAssistant({
         for (const approval of group.items) settle(approval.requestId, approved, message);
     }, [settle]);
 
-    /** What the history menu lists. Asked for rather than pushed. */
+    /** What the history menu lists. Asked for rather than pushed on every tab mount. */
     const refreshConversations = useCallback(async () => {
         try {
             setConversations(await window.api.ai.list() || []);
@@ -437,10 +520,6 @@ export default function useAssistant({
             // The menu just shows what it had.
         }
     }, []);
-
-    useEffect(() => {
-        if (enabled && conversationId) refreshConversations();
-    }, [enabled, conversationId, refreshConversations]);
 
     /**
      * Start a new conversation, parking the one on screen.
@@ -453,6 +532,8 @@ export default function useAssistant({
         // to a conversation nobody is looking at any more.
         held.current.clear();
         if (conversationId) await window.api.ai.park(conversationId);
+        suspendedRef.current = false;
+        setSuspended(false);
         const created = await window.api.ai.start(targetRef.current);
         adopt(created.conversationId);
         replaceState(INITIAL);
@@ -472,6 +553,8 @@ export default function useAssistant({
             return;
         }
         if (conversationId) await window.api.ai.park(conversationId);
+        suspendedRef.current = false;
+        setSuspended(false);
         adopt(id);
         replaceState(restore(past));
         setPinned(past.pinned || null);
@@ -514,6 +597,8 @@ export default function useAssistant({
         held.current.clear();
         await window.api.ai.close(id);
         if (id === conversationId) {
+            suspendedRef.current = false;
+            setSuspended(false);
             const created = await window.api.ai.start(targetRef.current);
             adopt(created.conversationId);
             replaceState(INITIAL);
@@ -567,6 +652,7 @@ export default function useAssistant({
         runPolicy,
         subagent,
         starting,
+        suspended,
         failure,
         send,
         warm,

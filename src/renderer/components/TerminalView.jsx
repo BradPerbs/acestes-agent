@@ -222,6 +222,7 @@ function TerminalView({
     onBroadcastChange,
     onInput,
     isActive,
+    isVisible = isActive,
     isFocused = true,
     isSplit = false,
     isZoomed = false,
@@ -333,6 +334,9 @@ function TerminalView({
     // when the session opened.
     const linkActivationRef = useRef(terminalSettings.linkActivation);
     linkActivationRef.current = terminalSettings.linkActivation;
+
+    const visibleRef = useRef(isVisible);
+    visibleRef.current = isVisible;
 
     const sendInput = useCallback((data) => {
         if (!pane?.id) return;
@@ -700,7 +704,7 @@ function TerminalView({
             // what decides how tall a row is, and sizing the pane against the
             // DOM renderer's answer only to hand the session to WebGL is a way
             // to come up one row taller than the pane can show.
-            if (!terminalSettings.ligatures) attachRenderer(term);
+            if (!terminalSettings.ligatures && visibleRef.current) attachRenderer(term);
 
             await nextFrame();
             if (disposed) return;
@@ -797,25 +801,38 @@ function TerminalView({
     }, [options, pane?.id, pushResize]);
 
     /**
-     * The renderer follows the ligature setting.
-     *
-     * Skipped on the first run for a pane, since the mount effect has already
-     * chosen: doing it here as well would attach the addon to a terminal that
-     * does not exist yet, or dispose the one it just made.
+     * The GPU renderer follows both the ligature setting and whether this
+     * pane is currently visible. Background tabs release their WebGL context
+     * and glyph atlas after a brief grace period so hidden sessions do not
+     * hold GPU memory.
      */
     useEffect(() => {
         const term = termRef.current;
-        if (!term) return;
+        if (!term) return undefined;
 
-        if (terminalSettings.ligatures) detachRenderer();
-        else attachRenderer(term);
+        if (terminalSettings.ligatures) {
+            if (webglRef.current) {
+                detachRenderer();
+                pushResize();
+                term.refresh(0, term.rows - 1);
+            }
+            return undefined;
+        }
 
-        // The atlas the old renderer built is the wrong shape for the new one,
-        // and so, by a pixel or two, is its idea of how tall a row is, which is
-        // why the remote is told about this and not just the screen.
-        pushResize();
-        term.refresh(0, term.rows - 1);
-    }, [terminalSettings.ligatures, attachRenderer, detachRenderer, pushResize]);
+        if (isVisible) {
+            if (!webglRef.current) {
+                attachRenderer(term);
+                pushResize();
+                term.refresh(0, term.rows - 1);
+            }
+            return undefined;
+        }
+
+        const timer = setTimeout(() => {
+            if (!visibleRef.current && webglRef.current) detachRenderer();
+        }, 2000);
+        return () => clearTimeout(timer);
+    }, [terminalSettings.ligatures, isVisible, attachRenderer, detachRenderer, pushResize]);
 
     // Handle resize on visibility change or fullscreen toggle. The terminal is
     // not given focus while the session screen is asking something, since the

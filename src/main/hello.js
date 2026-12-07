@@ -3,7 +3,6 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
-const { BaseAgent, utils: { parseKey } } = require('ssh2');
 
 /**
  * Windows Hello.
@@ -251,6 +250,7 @@ function describeStatus(fields, fallback) {
  * server will silently refuse.
  */
 function agentFor(name, publicKeyLine) {
+    const { BaseAgent, utils: { parseKey } } = require('ssh2');
     const identity = parseKey(publicKeyLine);
     if (identity instanceof Error) {
         throw new Error(`Could not read the Windows Hello public key: ${identity.message}`);

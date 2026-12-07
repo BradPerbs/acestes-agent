@@ -94,6 +94,9 @@ const MOST_AGENTS = 12;
  * which display the cursor is on, the notch opening under it, its hit area.
  */
 const FOLLOW_EVERY = 8;
+/** Slower poll rate once the cursor has sat still at idle, snapping back to FOLLOW_EVERY on first movement. */
+const FOLLOW_IDLE_EVERY = 50;
+const FOLLOW_IDLE_AFTER = 500;
 /** A hold shorter than this was a slip of the hand: no picture is taken for it. */
 const SLIP_MS = 250;
 /** The longest anything is listened to: a chord stuck down is not a recording that never ends. */
@@ -177,7 +180,9 @@ let baseUrl = '';
 const windows = new Map();
 let screenListening = false;
 let followTimer = null;
+let followRate = 0;
 let lastCursor = null;
+let lastCursorAt = 0;
 let leaveTimer = null;
 let goneTimer = null;
 
@@ -424,8 +429,19 @@ function appear() {
         screen.on('display-metrics-changed', layout);
         screenListening = true;
     }
-    followTimer = setInterval(follow, FOLLOW_EVERY);
+    lastCursorAt = Date.now();
+    scheduleFollow(FOLLOW_EVERY);
     if (!unobserve && deps.ai?.observe) unobserve = deps.ai.observe(onEvent);
+}
+
+/** Run the cursor poll at `ms` ms, replacing the timer only when the rate changes. */
+function scheduleFollow(ms) {
+    if (!present) return;
+    if (followTimer && followRate === ms) return;
+    if (followTimer) clearInterval(followTimer);
+    followRate = ms;
+    followTimer = setInterval(follow, ms);
+    followTimer.unref?.();
 }
 
 /** The windows gone, and everything they were drawing. */
@@ -438,7 +454,9 @@ function leave() {
     if (press) dropPress();
     if (followTimer) clearInterval(followTimer);
     followTimer = null;
+    followRate = 0;
     lastCursor = null;
+    lastCursorAt = 0;
     clearTimeout(lingerTimer);
     clearTimeout(pointTimer);
     clearTimeout(drawTimer);
@@ -733,8 +751,16 @@ function follow() {
     } catch {
         return;
     }
-    if (lastCursor && lastCursor.x === point.x && lastCursor.y === point.y) return;
+    const now = Date.now();
+    if (lastCursor && lastCursor.x === point.x && lastCursor.y === point.y) {
+        if (state.phase === 'idle' && !press && now - lastCursorAt >= FOLLOW_IDLE_AFTER) {
+            scheduleFollow(FOLLOW_IDLE_EVERY);
+        }
+        return;
+    }
     lastCursor = { x: point.x, y: point.y };
+    lastCursorAt = now;
+    if (followRate !== FOLLOW_EVERY) scheduleFollow(FOLLOW_EVERY);
     sendAll('buddy-cursor', lastCursor);
     reach(lastCursor);
 }

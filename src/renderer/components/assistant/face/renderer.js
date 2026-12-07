@@ -321,13 +321,13 @@ vec3 calcNormal(vec3 p) {
 float calcAO(vec3 p, vec3 n) {
     float occ = 0.0;
     float sca = 1.0;
-    for (int i = 0; i < 5; i++) {
-        float h = 0.022 + 0.052 * float(i);
+    for (int i = 0; i < 3; i++) {
+        float h = 0.028 + 0.08 * float(i);
         float d = mapScene(p + h * n).x;
         occ += max(h - d, 0.0) * sca;
-        sca *= 0.72;
+        sca *= 0.65;
     }
-    return clamp(1.0 - 2.3 * occ, 0.40, 1.0);
+    return clamp(1.0 - 2.6 * occ, 0.40, 1.0);
 }
 
 // Procedural studio softbox HDRI environment (in linear light!)
@@ -407,10 +407,10 @@ void main() {
     float mat = 0.0;
     bool hit = false;
 
-    for (int i = 0; i < 68; i++) {
+    for (int i = 0; i < 44; i++) {
         vec3 p = roL + rdL * t;
         vec2 h = mapScene(p);
-        if (h.x < 0.001) {
+        if (h.x < 0.0012) {
             mat = h.y;
             hit = true;
             break;
@@ -576,17 +576,26 @@ function compile(gl, vs, fs) {
     return prog;
 }
 
+const rgbCache = new Map();
+
 function parseRgb(colour) {
     if (!colour) return [0.188, 0.478, 0.941];
+    const cached = rgbCache.get(colour);
+    if (cached) return cached;
+    let parsed;
     if (colour[0] === '#') {
         const hex = colour.length === 4
             ? `#${colour[1]}${colour[1]}${colour[2]}${colour[2]}${colour[3]}${colour[3]}`
             : colour;
         const v = parseInt(hex.slice(1, 7), 16);
-        return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+        parsed = [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+    } else {
+        const [r = 48, g = 122, b = 240] = (colour.match(/[\d.]+/g) || []).map(Number);
+        parsed = [r / 255, g / 255, b / 255];
     }
-    const [r = 48, g = 122, b = 240] = (colour.match(/[\d.]+/g) || []).map(Number);
-    return [r / 255, g / 255, b / 255];
+    if (rgbCache.size >= 64) rgbCache.delete(rgbCache.keys().next().value);
+    rgbCache.set(colour, parsed);
+    return parsed;
 }
 
 function rgbLuminance([r, g, b]) {
@@ -623,7 +632,7 @@ function createContext() {
         antialias: false,
         alpha: true,
         premultipliedAlpha: true,
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: false,
         depth: false,
     });
     if (!gl) return null;
@@ -696,12 +705,14 @@ export function drawFace(out, {
     mono = false,
     line = '#111111',
     size = 64,
+    supersample = null,
 } = {}) {
     const s = getShared();
     if (!s || !out || out.width <= 0 || out.height <= 0) return false;
     const { gl, prog, vao, u } = s;
 
-    const px = Math.min(1024, Math.max(24, out.width * 2));
+    const scale = supersample ?? (out.width >= 64 ? 1.25 : 1.5);
+    const px = Math.min(512, Math.max(24, Math.round(out.width * scale)));
     if (s.canvas.width < px || s.canvas.height < px) {
         const dim = Math.max(256, Math.ceil(px / 64) * 64);
         s.canvas.width = s.canvas.height = dim;
@@ -789,6 +800,7 @@ export function faceSnapshot({
             mono,
             line: '#ffffff',
             size,
+            supersample: 2,
         });
         url = scratch.toDataURL('image/png');
         if (snapshots.size >= MAX_CACHE) {

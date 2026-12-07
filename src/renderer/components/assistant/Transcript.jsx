@@ -1,4 +1,4 @@
-import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Cancel01Icon, Image01Icon, LinkSquare02Icon, Loading03Icon, Mic01Icon } from 'hugeicons-react';
 import Button from '../ui/Button';
 import { PROVIDER_NAMES } from '../../lib/ai-catalog';
@@ -47,13 +47,118 @@ import { channelLabel } from '../../lib/channels';
 
 /** Rows drawn straight away when a conversation opens: more than a screen. */
 const FIRST_ROWS = 60;
-/** Rows added above per idle moment while the rest are brought in. */
-const CHUNK = 150;
+/** Rows prepended on demand when scrolling toward the top or during Ctrl+F. */
+const CHUNK = 80;
+/** How long an off-screen tab keeps expanded older rows before trimming back to FIRST_ROWS. */
+const TRIM_AFTER_MS = 30 * 1000;
+/** Distance from the top of the scroller that triggers loading the next older chunk. */
+const TOP_LOAD_PX = 400;
 /**
  * Rows per segment. Segments start at fixed multiples of this from the
  * first item, so bringing older rows in never moves a boundary.
  */
 const SEGMENT = 50;
+
+/** Decode a base64 string into an object URL (stored outside the JS heap). */
+function base64ToObjectUrl(base64, mediaType) {
+    const raw = atob(base64);
+    const bytes = new Uint8Array(raw.length);
+    for (let index = 0; index < raw.length; index += 1) bytes[index] = raw.charCodeAt(index);
+    return URL.createObjectURL(new Blob([bytes], { type: mediaType || 'application/octet-stream' }));
+}
+
+/**
+ * A picture attached to a message. Freshly sent pictures carry `image.data`;
+ * historical ones carry `image.file` and load their bytes on demand only when
+ * scrolled near view, releasing their object URL on unmount.
+ */
+function HistoryImage({ image }) {
+    const t = useT();
+    const holderRef = useRef(null);
+    const [src, setSrc] = useState('');
+    const [missing, setMissing] = useState(false);
+
+    useEffect(() => {
+        if (image.data || !image.file || !window.api?.ai?.historyImage) return undefined;
+        let cancelled = false;
+        let objectUrl = '';
+        let started = false;
+
+        const load = () => {
+            if (started || cancelled) return;
+            started = true;
+            window.api.ai.historyImage(image.file).then((result) => {
+                if (cancelled) return;
+                if (!result?.data) {
+                    setMissing(true);
+                    return;
+                }
+                objectUrl = base64ToObjectUrl(result.data, result.mediaType || image.mediaType);
+                setSrc(objectUrl);
+            }).catch(() => {
+                if (!cancelled) setMissing(true);
+            });
+        };
+
+        const node = holderRef.current;
+        if (node && typeof IntersectionObserver === 'function') {
+            const observer = new IntersectionObserver((entries) => {
+                if (entries.some(entry => entry.isIntersecting)) {
+                    observer.disconnect();
+                    load();
+                }
+            }, { rootMargin: '240px' });
+            observer.observe(node);
+            return () => {
+                cancelled = true;
+                observer.disconnect();
+                if (objectUrl) URL.revokeObjectURL(objectUrl);
+            };
+        }
+
+        load();
+        return () => {
+            cancelled = true;
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        };
+    }, [image.data, image.file, image.mediaType]);
+
+    if (image.data) {
+        return (
+            <img
+                src={`data:${image.mediaType};base64,${image.data}`}
+                alt={image.name}
+                loading="lazy"
+                decoding="async"
+                className="max-h-40 max-w-full rounded-lg object-contain"
+            />
+        );
+    }
+
+    if (src) {
+        return (
+            <img
+                src={src}
+                alt={image.name}
+                loading="lazy"
+                decoding="async"
+                className="max-h-40 max-w-full rounded-lg object-contain"
+            />
+        );
+    }
+
+    return (
+        <span
+            ref={holderRef}
+            title={image.name}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md
+                text-xs bg-white/15 dark:bg-black/10"
+        >
+            <Image01Icon size={12} strokeWidth={2} />
+            {missing ? (image.name || t('assistant.image')) : (image.name || t('assistant.image'))}
+        </span>
+    );
+}
 
 /**
  * Off-screen rows skip layout and paint. The height is a guess for a row the
@@ -255,24 +360,9 @@ function RowContent({ item, conversationId, botMode = false, onRespond, onAnswer
                     )}
                     {item.images?.length > 0 && (
                         <div className={`flex flex-wrap gap-1.5 ${item.text ? 'mb-1.5' : ''}`}>
-                            {item.images.map((image, index) => (image.data ? (
-                                <img
-                                    key={index}
-                                    src={`data:${image.mediaType};base64,${image.data}`}
-                                    alt={image.name}
-                                    className="max-h-40 max-w-full rounded-lg object-contain"
-                                />
-                            ) : (
-                                <span
-                                    key={index}
-                                    title={image.name}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md
-                                        text-xs bg-white/15 dark:bg-black/10"
-                                >
-                                    <Image01Icon size={12} strokeWidth={2} />
-                                    {image.name || t('assistant.image')}
-                                </span>
-                            )))}
+                            {item.images.map((image, index) => (
+                                <HistoryImage key={image.file || index} image={image} />
+                            ))}
                         </div>
                     )}
                     {item.text}
@@ -587,6 +677,9 @@ function Transcript({
     items: allItems,
     busy,
     conversationId,
+    scrollRef = null,
+    visible = true,
+    expandAll = false,
     onRespond,
     onAnswer,
     onRevert,
@@ -612,10 +705,34 @@ function Transcript({
     const items = useGrouped(shownItems, !botMode && groupTools);
     const ends = useMemo(() => findTurnEnds(items, busy), [items, busy]);
 
-    // Newest first: the first row drawn. The rest come in above it while
-    // the browser is idle, as a transition, so a key pressed meanwhile is
-    // never kept waiting behind them.
+    // Windowed newest-first: only the last FIRST_ROWS mount on open. Earlier
+    // rows load on demand when scrolling near the top, jumping via the turn
+    // rail, clicking the banner, or opening Ctrl+F.
     const [from, setFrom] = useState(() => Math.max(0, items.length - FIRST_ROWS));
+    const prevLengthRef = useRef(items.length);
+    const scrollAnchorRef = useRef(null);
+
+    // When a suspended tab rehydrates (items jumps from 0 to hundreds/thousands),
+    // start from the newest window rather than mounting the entire history at once.
+    useLayoutEffect(() => {
+        const previous = prevLengthRef.current;
+        prevLengthRef.current = items.length;
+        if (previous === 0 && items.length > FIRST_ROWS) {
+            setFrom(Math.max(0, items.length - FIRST_ROWS));
+        }
+    }, [items.length]);
+
+    const loadMore = useCallback(() => {
+        const scroller = scrollRef?.current;
+        if (scroller && !scrollAnchorRef.current) {
+            scrollAnchorRef.current = {
+                scrollHeight: scroller.scrollHeight,
+                scrollTop: scroller.scrollTop,
+            };
+        }
+        startTransition(() => setFrom(current => Math.max(0, current - CHUNK)));
+    }, [scrollRef]);
+
     useEffect(() => {
         if (!revealTurnId || from <= 0) return;
         const targetIndex = items.findIndex(item => item.kind === 'user' && String(item.id) === String(revealTurnId));
@@ -623,21 +740,58 @@ function Transcript({
             setFrom(targetIndex);
         }
     }, [revealTurnId, items, from]);
+
+    // Pull in older rows seamlessly when the user scrolls near the top.
     useEffect(() => {
-        if (from <= 0) return undefined;
+        const scroller = scrollRef?.current;
+        if (!scroller || !visible || from <= 0) return undefined;
+        let loading = false;
+        const onScroll = () => {
+            if (loading) return;
+            if (scroller.scrollTop < TOP_LOAD_PX) {
+                loading = true;
+                loadMore();
+            }
+        };
+        scroller.addEventListener('scroll', onScroll, { passive: true });
+        return () => scroller.removeEventListener('scroll', onScroll);
+    }, [scrollRef, visible, from, loadMore]);
+
+    // When Ctrl+F is open, progressively bring earlier rows in so in-page find
+    // searches the entire conversation.
+    useEffect(() => {
+        if (!expandAll || from <= 0) return undefined;
         const idle = window.requestIdleCallback
             ? callback => window.requestIdleCallback(callback, { timeout: 300 })
             : callback => setTimeout(callback, 30);
         const cancel = window.cancelIdleCallback || clearTimeout;
         const handle = idle(() => {
-            startTransition(() => setFrom(current => Math.max(0, current - CHUNK)));
+            loadMore();
         });
         return () => cancel(handle);
-    }, [from]);
+    }, [expandAll, from, loadMore]);
+
+    // Release expanded older DOM rows after a tab has been off-screen for a while.
+    useEffect(() => {
+        if (visible || expandAll) return undefined;
+        const tailStart = Math.max(0, items.length - FIRST_ROWS);
+        if (from >= tailStart) return undefined;
+        const timer = setTimeout(() => {
+            setFrom(current => Math.max(current, tailStart));
+        }, TRIM_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, [visible, expandAll, from, items.length]);
 
     useLayoutEffect(() => {
+        const anchor = scrollAnchorRef.current;
+        const scroller = scrollRef?.current;
+        if (anchor && scroller) {
+            scrollAnchorRef.current = null;
+            const delta = scroller.scrollHeight - anchor.scrollHeight;
+            if (delta > 0) scroller.scrollTop = anchor.scrollTop + delta;
+        }
         onLayout?.();
-    }, [items, from, ends, onLayout]);
+    }, [items, from, ends, onLayout, scrollRef]);
 
     const keys = useMemo(() => rowKeys(items), [items]);
 
@@ -708,13 +862,15 @@ function Transcript({
     return (
         <>
             {start > 0 && (
-                <div
+                <button
+                    type="button"
                     data-find-skip=""
-                    className="h-8 flex items-center justify-center text-[11px] select-none
-                    text-gray-400 dark:text-gray-600"
+                    onClick={loadMore}
+                    className="h-8 w-full flex items-center justify-center text-[11px] select-none
+                    text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors cursor-pointer"
                 >
                     {t('assistant.loadingEarlier', { count: start })}
-                </div>
+                </button>
             )}
             {segments}
         </>

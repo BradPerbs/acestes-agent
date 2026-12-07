@@ -1,9 +1,5 @@
 import { useSyncExternalStore } from 'react';
 import en from './locales/en';
-import zh from './locales/zh';
-import vi from './locales/vi';
-import pt from './locales/pt';
-import ru from './locales/ru';
 
 /**
  * The app's own tiny i18n layer.
@@ -35,7 +31,20 @@ export const LANGUAGES = [
     { id: 'ru', label: 'Русский', english: 'Russian', tag: 'ru' },
 ];
 
-const CATALOGS = { en, zh, vi, pt, ru };
+const CATALOGS = { en };
+
+// Non-English catalogs load on demand so the main window and Buddy overlay
+// do not parse ~360 kB of unused translations on startup.
+const LOADERS = {
+    zh: () => import('./locales/zh'),
+    vi: () => import('./locales/vi'),
+    pt: () => import('./locales/pt'),
+    ru: () => import('./locales/ru'),
+};
+
+const SUPPORTED = new Set(LANGUAGES.map(entry => entry.id));
+const loading = new Map();
+let catalogRevision = 0;
 
 export const LANGUAGE_KEY = 'language';
 
@@ -53,7 +62,7 @@ function matchSystem() {
 
     for (const tag of tags) {
         const base = String(tag || '').toLowerCase().split('-')[0];
-        if (CATALOGS[base]) return base;
+        if (SUPPORTED.has(base)) return base;
     }
 
     return DEFAULT_LANGUAGE;
@@ -61,12 +70,32 @@ function matchSystem() {
 
 function readStored() {
     const saved = localStorage.getItem(LANGUAGE_KEY);
-    return CATALOGS[saved] ? saved : matchSystem();
+    return SUPPORTED.has(saved) ? saved : matchSystem();
 }
 
 let current = readStored();
 
 const listeners = new Set();
+
+function notify() {
+    for (const listener of listeners) listener();
+}
+
+function ensureCatalog(language) {
+    if (CATALOGS[language] || !LOADERS[language]) return;
+    if (loading.has(language)) return;
+    const pending = LOADERS[language]().then((mod) => {
+        CATALOGS[language] = mod?.default || mod || {};
+        translators.delete(language);
+        catalogRevision += 1;
+        if (current === language) notify();
+    }).catch((error) => {
+        console.error(`Could not load locale "${language}":`, error?.message || error);
+    }).finally(() => {
+        loading.delete(language);
+    });
+    loading.set(language, pending);
+}
 
 /**
  * Kept in step with the chosen language so the browser hyphenates, quotes and
@@ -79,6 +108,7 @@ function applyDocumentLanguage(language) {
 }
 
 applyDocumentLanguage(current);
+ensureCatalog(current);
 
 export const getLanguage = () => current;
 
@@ -91,15 +121,16 @@ export const getLanguage = () => current;
 export const localeTag = () => bcp47(current);
 
 export function setLanguage(next) {
-    const language = CATALOGS[next] ? next : DEFAULT_LANGUAGE;
+    const language = SUPPORTED.has(next) ? next : DEFAULT_LANGUAGE;
 
+    ensureCatalog(language);
     if (language === current) return language;
 
     current = language;
     localStorage.setItem(LANGUAGE_KEY, language);
     applyDocumentLanguage(language);
 
-    for (const listener of listeners) listener();
+    notify();
 
     return language;
 }
@@ -190,6 +221,8 @@ const subscribe = (listener) => {
     return () => listeners.delete(listener);
 };
 
+const getCatalogKey = () => `${current}:${catalogRevision}`;
+
 /** The chosen language, as a value that re-renders the caller when it changes. */
 export const useLanguage = () => useSyncExternalStore(subscribe, getLanguage);
 
@@ -198,7 +231,10 @@ export const useLanguage = () => useSyncExternalStore(subscribe, getLanguage);
  *
  * Subscribing per component rather than through a context provider is what
  * makes this work through the `memo()` boundaries the app is full of: a
- * memoised component that asks for `t` re-renders on a language change even
- * though none of its props moved.
+ * memoised component that asks for `t` re-renders on a language change (or
+ * once its lazy locale finishes loading) even though none of its props moved.
  */
-export const useT = () => translatorFor(useLanguage());
+export const useT = () => {
+    useSyncExternalStore(subscribe, getCatalogKey);
+    return translatorFor(current);
+};

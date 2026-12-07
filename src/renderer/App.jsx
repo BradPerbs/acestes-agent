@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { toastStyle as getToastStyle } from './lib/toast';
 import { DEFAULT_VOLUME, playMessageSound } from './lib/sounds';
@@ -6,15 +6,6 @@ import TitleBar from './components/TitleBar';
 import Sidebar from './components/Sidebar';
 import HomeView from './components/HomeView';
 import { categoryForFocus, SETTINGS_JUMP } from './components/settings/SettingsNav';
-import TerminalView from './components/TerminalView';
-import HostModal from './components/HostModal';
-import NewTabView from './components/NewTabView';
-import FolderModal from './components/FolderModal';
-import SessionScreen from './components/ui/SessionScreen';
-import SplitLayout from './components/panes/SplitLayout';
-import PanePicker from './components/panes/PanePicker';
-import ConversationView from './components/assistant/ConversationView';
-import ConversationSplitView from './components/assistant/ConversationSplitView';
 import ConfirmDialog from './components/ui/ConfirmDialog';
 import useConversationTabs, { readStoredConversationTabs } from './hooks/useConversationTabs';
 import useConversationSplit, { MAX_CONVERSATION_PANES, SPLIT_SESSION_HEADER } from './hooks/useConversationSplit';
@@ -22,8 +13,19 @@ import { useAgents } from './hooks/useAgents';
 import { useBotThreads } from './hooks/useBotThreads';
 import { useConversationList } from './hooks/useConversationList';
 import { useSidebarConversations } from './hooks/useSidebarConversations';
-import ProjectPanel from './components/project/ProjectPanel';
 import { INVENTORY_PAGES } from './components/InventoryTabs';
+
+// Loaded on demand so 0-tab Home stays free of xterm, markdown/shiki, and modal code.
+const TerminalView = lazy(() => import('./components/TerminalView'));
+const HostModal = lazy(() => import('./components/HostModal'));
+const NewTabView = lazy(() => import('./components/NewTabView'));
+const FolderModal = lazy(() => import('./components/FolderModal'));
+const SessionScreen = lazy(() => import('./components/ui/SessionScreen'));
+const SplitLayout = lazy(() => import('./components/panes/SplitLayout'));
+const PanePicker = lazy(() => import('./components/panes/PanePicker'));
+const ConversationView = lazy(() => import('./components/assistant/ConversationView'));
+const ConversationSplitView = lazy(() => import('./components/assistant/ConversationSplitView'));
+const ProjectPanel = lazy(() => import('./components/project/ProjectPanel'));
 import { nextAgentLook } from './lib/agent-look';
 import { useTheme } from './hooks/useTheme';
 import { useSessions } from './hooks/useSessions';
@@ -2756,18 +2758,20 @@ function App() {
                                 flexDirection: 'column',
                             }}
                         >
-                            <NewTabView
-                                hosts={agentHosts}
-                                folders={folders}
-                                isActive={activeTabId === tab.id}
-                                onConnect={(host) => handleConnect(host, tab.id)}
-                                onQuickConnect={async (address) => {
-                                    const host = await openAddress(address);
-                                    if (host) handleConnect(host, tab.id);
-                                }}
-                                onNewHost={handleNewHost}
-                                onClose={() => handleCloseTab(tab.id)}
-                            />
+                            <Suspense fallback={null}>
+                                <NewTabView
+                                    hosts={agentHosts}
+                                    folders={folders}
+                                    isActive={activeTabId === tab.id}
+                                    onConnect={(host) => handleConnect(host, tab.id)}
+                                    onQuickConnect={async (address) => {
+                                        const host = await openAddress(address);
+                                        if (host) handleConnect(host, tab.id);
+                                    }}
+                                    onNewHost={handleNewHost}
+                                    onClose={() => handleCloseTab(tab.id)}
+                                />
+                            </Suspense>
                         </div>
                     ))}
 
@@ -2787,71 +2791,75 @@ function App() {
                                             key={tab.id}
                                             style={{ visibility: 'hidden', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }}
                                         >
-                                            <ConversationView
-                                                tab={tab}
-                                                active={false}
-                                                botMode={sidebarMode === 'bots'}
-                                                status={conversationStatuses[tab.id]}
-                                                sessions={assistantSessions}
-                                                hosts={hosts}
-                                                activeSessionId={activeSessionId}
-                                                agentId={tab.agentId || activeAgentId}
-                                                agentLook={lookFor(tab.agentId)}
-                                                agents={agents}
-                                                onChangeAgent={(id) => changeTabAgent(tab.id, id)}
-                                                scopeProps={scopePropsFor(tab)}
-                                                onConversationChange={(id) => handleSetConversation(tab.id, id)}
-                                                onStatus={reportConversationStatus}
-                                                onOpenSettings={handleOpenAssistantSettings}
-                                                onOpenSnippets={handleOpenSnippets}
-                                                onDetach={() => detachConversationTabs([tab.id])}
-                                                onClose={() => handleCloseTab(tab.id)}
-                                                onNewTab={handleNewConversation}
-                                                onOpenConversation={handleOpenConversation}
-                                                onLaunchConversation={handleLaunchConversation}
-                                            />
+                                            <Suspense fallback={null}>
+                                                <ConversationView
+                                                    tab={tab}
+                                                    active={false}
+                                                    botMode={sidebarMode === 'bots'}
+                                                    status={conversationStatuses[tab.id]}
+                                                    sessions={assistantSessions}
+                                                    hosts={hosts}
+                                                    activeSessionId={activeSessionId}
+                                                    agentId={tab.agentId || activeAgentId}
+                                                    agentLook={lookFor(tab.agentId)}
+                                                    agents={agents}
+                                                    onChangeAgent={(id) => changeTabAgent(tab.id, id)}
+                                                    scopeProps={scopePropsFor(tab)}
+                                                    onConversationChange={(id) => handleSetConversation(tab.id, id)}
+                                                    onStatus={reportConversationStatus}
+                                                    onOpenSettings={handleOpenAssistantSettings}
+                                                    onOpenSnippets={handleOpenSnippets}
+                                                    onDetach={() => detachConversationTabs([tab.id])}
+                                                    onClose={() => handleCloseTab(tab.id)}
+                                                    onNewTab={handleNewConversation}
+                                                    onOpenConversation={handleOpenConversation}
+                                                    onLaunchConversation={handleLaunchConversation}
+                                                />
+                                            </Suspense>
                                         </div>
                                     ))}
                                     <div
                                         style={{ visibility: 'visible', position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 10 }}
                                     >
-                                        <ConversationSplitView
-                                            layout={conversationSplit.layout}
-                                            focusedPaneId={conversationSplit.focusedPaneId}
-                                            stripTabs={splitConversationTabs}
-                                            tabById={splitTabById}
-                                            sessionTabs={splitSessionTabs}
-                                            sessionById={splitSessionById}
-                                            conversationStatuses={conversationStatuses}
-                                            sessions={assistantSessions}
-                                            hosts={hosts}
-                                            activeSessionId={activeSessionId}
-                                            activeAgentId={activeAgentId}
-                                            lookFor={lookFor}
-                                            agents={agents}
-                                            onChangeTabAgent={changeTabAgent}
-                                            scopePropsFor={scopePropsFor}
-                                            setConversation={handleSetConversation}
-                                            reportConversationStatus={reportConversationStatus}
-                                            onOpenSettings={handleOpenAssistantSettings}
-                                            onOpenSnippets={handleOpenSnippets}
-                                            onDetachTab={(tabId) => detachConversationTabs([tabId])}
-                                            onCloseTab={handleCloseTab}
-                                            onNewConversation={handleNewConversation}
-                                            onOpenConversation={handleOpenConversation}
-                                            onLaunchConversation={handleLaunchConversation}
-                                            onPickTab={handleConversationPickTab}
-                                            onNewIntoPane={handleConversationNewIntoPane}
-                                            onFocusPane={handleConversationFocusPane}
-                                            onSplitPane={handleConversationSplitPane}
-                                            onMovePane={handleConversationMovePane}
-                                            onClosePane={handleConversationClosePane}
-                                            onExitSplit={handleConversationExitSplit}
-                                            canSplit
-                                            botMode={sidebarMode === 'bots'}
-                                            onResizeSplit={conversationSplit.handleResizeSplit}
-                                            onEqualizeSplit={conversationSplit.handleEqualizeSplit}
-                                        />
+                                        <Suspense fallback={null}>
+                                            <ConversationSplitView
+                                                layout={conversationSplit.layout}
+                                                focusedPaneId={conversationSplit.focusedPaneId}
+                                                stripTabs={splitConversationTabs}
+                                                tabById={splitTabById}
+                                                sessionTabs={splitSessionTabs}
+                                                sessionById={splitSessionById}
+                                                conversationStatuses={conversationStatuses}
+                                                sessions={assistantSessions}
+                                                hosts={hosts}
+                                                activeSessionId={activeSessionId}
+                                                activeAgentId={activeAgentId}
+                                                lookFor={lookFor}
+                                                agents={agents}
+                                                onChangeTabAgent={changeTabAgent}
+                                                scopePropsFor={scopePropsFor}
+                                                setConversation={handleSetConversation}
+                                                reportConversationStatus={reportConversationStatus}
+                                                onOpenSettings={handleOpenAssistantSettings}
+                                                onOpenSnippets={handleOpenSnippets}
+                                                onDetachTab={(tabId) => detachConversationTabs([tabId])}
+                                                onCloseTab={handleCloseTab}
+                                                onNewConversation={handleNewConversation}
+                                                onOpenConversation={handleOpenConversation}
+                                                onLaunchConversation={handleLaunchConversation}
+                                                onPickTab={handleConversationPickTab}
+                                                onNewIntoPane={handleConversationNewIntoPane}
+                                                onFocusPane={handleConversationFocusPane}
+                                                onSplitPane={handleConversationSplitPane}
+                                                onMovePane={handleConversationMovePane}
+                                                onClosePane={handleConversationClosePane}
+                                                onExitSplit={handleConversationExitSplit}
+                                                canSplit
+                                                botMode={sidebarMode === 'bots'}
+                                                onResizeSplit={conversationSplit.handleResizeSplit}
+                                                onEqualizeSplit={conversationSplit.handleEqualizeSplit}
+                                            />
+                                        </Suspense>
                                     </div>
                                 </>
                             );
@@ -2869,32 +2877,34 @@ function App() {
                                     zIndex: activeTabId === tab.id ? 10 : 0,
                                 }}
                             >
-                                <ConversationView
-                                    tab={tab}
-                                    active={activeTabId === tab.id}
-                                    botMode={sidebarMode === 'bots'}
-                                    status={conversationStatuses[tab.id]}
-                                    sessions={assistantSessions}
-                                    hosts={hosts}
-                                    activeSessionId={activeSessionId}
-                                    agentId={tab.agentId || activeAgentId}
-                                    agentLook={lookFor(tab.agentId)}
-                                    agents={agents}
-                                    onChangeAgent={(id) => changeTabAgent(tab.id, id)}
-                                    scopeProps={scopePropsFor(tab)}
-                                    onConversationChange={(id) => handleSetConversation(tab.id, id)}
-                                    onStatus={reportConversationStatus}
-                                    onOpenSettings={handleOpenAssistantSettings}
-                                    onOpenSnippets={handleOpenSnippets}
-                                    onDetach={() => detachConversationTabs([tab.id])}
-                                    onClose={() => handleCloseTab(tab.id)}
-                                    onNewTab={handleNewConversation}
-                                    onOpenConversation={handleOpenConversation}
-                                    onLaunchConversation={handleLaunchConversation}
-                                    canSplit
-                                    paneCount={1}
-                                    onSplit={() => handleConversationSplitStart(tab.id)}
-                                />
+                                <Suspense fallback={null}>
+                                    <ConversationView
+                                        tab={tab}
+                                        active={activeTabId === tab.id}
+                                        botMode={sidebarMode === 'bots'}
+                                        status={conversationStatuses[tab.id]}
+                                        sessions={assistantSessions}
+                                        hosts={hosts}
+                                        activeSessionId={activeSessionId}
+                                        agentId={tab.agentId || activeAgentId}
+                                        agentLook={lookFor(tab.agentId)}
+                                        agents={agents}
+                                        onChangeAgent={(id) => changeTabAgent(tab.id, id)}
+                                        scopeProps={scopePropsFor(tab)}
+                                        onConversationChange={(id) => handleSetConversation(tab.id, id)}
+                                        onStatus={reportConversationStatus}
+                                        onOpenSettings={handleOpenAssistantSettings}
+                                        onOpenSnippets={handleOpenSnippets}
+                                        onDetach={() => detachConversationTabs([tab.id])}
+                                        onClose={() => handleCloseTab(tab.id)}
+                                        onNewTab={handleNewConversation}
+                                        onOpenConversation={handleOpenConversation}
+                                        onLaunchConversation={handleLaunchConversation}
+                                        canSplit
+                                        paneCount={1}
+                                        onSplit={() => handleConversationSplitStart(tab.id)}
+                                    />
+                                </Suspense>
                             </div>
                         ));
                     })()}
@@ -2947,68 +2957,71 @@ function App() {
                                         style={{ clipPath: 'inset(2px 0 0 0)' }}
                                     />
                                 )}
-                                <SplitLayout
-                                    layout={tab.layout}
-                                    focusedPaneId={tab.focusedPaneId}
-                                    zoomedPaneId={tab.zoomedPaneId}
-                                    onResizeSplit={(splitId, sizes) => handleResizeSplit(tab.id, splitId, sizes)}
-                                    onEqualizeSplit={(splitId) => handleEqualizeSplit(tab.id, splitId)}
-                                    renderPane={(pane, { focused }) => (
-                                        pane.mode === 'picker' ? (
-                                            <PanePicker
-                                                hosts={agentHosts}
-                                                isActive={isActiveTab && focused}
-                                                onPick={(host) => handlePanePick(tab.id, pane.id, host)}
-                                                onQuickConnect={async (address) => {
-                                                    const host = await openAddress(address);
-                                                    if (host) handlePanePick(tab.id, pane.id, host);
-                                                }}
-                                                onCancel={() => handleClosePane(tab.id, pane.id)}
-                                            />
-                                        ) : (
-                                            <TerminalView
-                                                pane={pane}
-                                                ordinal={sessionOrdinals.get(pane.id) || 0}
-                                                terminalTheme={terminalTheme}
-                                                customTerminalTheme={customTerminalTheme}
-                                                terminalSettings={terminalSettings}
-                                                broadcast={broadcast}
-                                                // Under 'tab' scope only the tab
-                                                // in front is in range, which is
-                                                // the tab the keys are typed in.
-                                                isBroadcastTarget={
-                                                    broadcast === 'window'
-                                                    || (broadcast === 'tab' && isActiveTab)
-                                                }
-                                                broadcastCount={broadcastCount}
-                                                onBroadcastChange={setBroadcast}
-                                                onInput={handlePaneInput}
-                                                isActive={isActiveTab}
-                                                isFocused={focused}
-                                                isSplit={split}
-                                                isZoomed={tab.zoomedPaneId === pane.id}
-                                                canSplit={paneCount(tab.layout) < MAX_PANES}
-                                                isFullscreen={fullscreenTabId === tab.id}
-                                                onToggleFullscreen={() => handleToggleFullscreen(tab.id)}
-                                                onFocus={() => handleFocusPane(tab.id, pane.id)}
-                                                onSplit={(direction, source) => handleSplitPane(tab.id, pane.id, direction, source)}
-                                                onSplitWithChat={assistantShown && !place
-                                                    ? () => handleTerminalSplitWithChat(tab.id)
-                                                    : undefined}
-                                                onToggleZoom={() => handleToggleZoom(tab.id, pane.id)}
-                                                onClosePane={() => handleClosePane(tab.id, pane.id)}
-                                                onConnectResult={handleConnectResult}
-                                                onConnectionChange={handleConnectionChange}
-                                                onRegisterConnection={registerPaneConnection}
-                                                onUpdateHost={handleUpdateHost}
-                                                hostKeyPrompt={hostKeyPromptFor(pane.id)}
-                                                onHostKeyRespond={handleHostKeyResponse}
-                                                authPrompt={authPromptFor(pane.id)}
-                                                onAuthRespond={handleAuthPromptResponse}
-                                            />
-                                        )
-                                    )}
-                                />
+                                <Suspense fallback={null}>
+                                    <SplitLayout
+                                        layout={tab.layout}
+                                        focusedPaneId={tab.focusedPaneId}
+                                        zoomedPaneId={tab.zoomedPaneId}
+                                        onResizeSplit={(splitId, sizes) => handleResizeSplit(tab.id, splitId, sizes)}
+                                        onEqualizeSplit={(splitId) => handleEqualizeSplit(tab.id, splitId)}
+                                        renderPane={(pane, { focused }) => (
+                                            pane.mode === 'picker' ? (
+                                                <PanePicker
+                                                    hosts={agentHosts}
+                                                    isActive={isActiveTab && focused}
+                                                    onPick={(host) => handlePanePick(tab.id, pane.id, host)}
+                                                    onQuickConnect={async (address) => {
+                                                        const host = await openAddress(address);
+                                                        if (host) handlePanePick(tab.id, pane.id, host);
+                                                    }}
+                                                    onCancel={() => handleClosePane(tab.id, pane.id)}
+                                                />
+                                            ) : (
+                                                <TerminalView
+                                                    pane={pane}
+                                                    ordinal={sessionOrdinals.get(pane.id) || 0}
+                                                    terminalTheme={terminalTheme}
+                                                    customTerminalTheme={customTerminalTheme}
+                                                    terminalSettings={terminalSettings}
+                                                    broadcast={broadcast}
+                                                    // Under 'tab' scope only the tab
+                                                    // in front is in range, which is
+                                                    // the tab the keys are typed in.
+                                                    isBroadcastTarget={
+                                                        broadcast === 'window'
+                                                        || (broadcast === 'tab' && isActiveTab)
+                                                    }
+                                                    broadcastCount={broadcastCount}
+                                                    onBroadcastChange={setBroadcast}
+                                                    onInput={handlePaneInput}
+                                                    isActive={isActiveTab}
+                                                    isVisible={isActiveTab || Boolean(place)}
+                                                    isFocused={focused}
+                                                    isSplit={split}
+                                                    isZoomed={tab.zoomedPaneId === pane.id}
+                                                    canSplit={paneCount(tab.layout) < MAX_PANES}
+                                                    isFullscreen={fullscreenTabId === tab.id}
+                                                    onToggleFullscreen={() => handleToggleFullscreen(tab.id)}
+                                                    onFocus={() => handleFocusPane(tab.id, pane.id)}
+                                                    onSplit={(direction, source) => handleSplitPane(tab.id, pane.id, direction, source)}
+                                                    onSplitWithChat={assistantShown && !place
+                                                        ? () => handleTerminalSplitWithChat(tab.id)
+                                                        : undefined}
+                                                    onToggleZoom={() => handleToggleZoom(tab.id, pane.id)}
+                                                    onClosePane={() => handleClosePane(tab.id, pane.id)}
+                                                    onConnectResult={handleConnectResult}
+                                                    onConnectionChange={handleConnectionChange}
+                                                    onRegisterConnection={registerPaneConnection}
+                                                    onUpdateHost={handleUpdateHost}
+                                                    hostKeyPrompt={hostKeyPromptFor(pane.id)}
+                                                    onHostKeyRespond={handleHostKeyResponse}
+                                                    authPrompt={authPromptFor(pane.id)}
+                                                    onAuthRespond={handleAuthPromptResponse}
+                                                />
+                                            )
+                                        )}
+                                    />
+                                </Suspense>
                             </div>
                         );
                     })}
@@ -3017,12 +3030,14 @@ function App() {
                 {/* The project's to-do list and Git changes, on the right.
                     The selected project's, so it follows the chat in front. */}
                 {projectPanelOpen && activeAgentId && (
-                    <ProjectPanel
-                        agentId={activeAgentId}
-                        projectName={activeAgent?.name || ''}
-                        onClose={closeProjectPanel}
-                        onOpenSettings={() => handleOpenAssistantSettings('sandbox', activeAgentId)}
-                    />
+                    <Suspense fallback={null}>
+                        <ProjectPanel
+                            agentId={activeAgentId}
+                            projectName={activeAgent?.name || ''}
+                            onClose={closeProjectPanel}
+                            onOpenSettings={() => handleOpenAssistantSettings('sandbox', activeAgentId)}
+                        />
+                    </Suspense>
                 )}
             </div>
 
@@ -3036,26 +3051,30 @@ function App() {
                 onClose when it has finished, so there is no half-open state to
                 track here. */}
             {hostModalOpen && (
-                <HostModal
-                    host={editingHost}
-                    dismiss={reachedForPage}
-                    onClose={() => { setHostModalOpen(false); setEditingHost(null); }}
-                    onSave={handleSaveHost}
-                    keys={keys}
-                    // For the jump host picker: a host is reached through
-                    // another saved host, so the editor has to see the rest.
-                    hosts={agentHosts}
-                    allTags={allTags}
-                />
+                <Suspense fallback={null}>
+                    <HostModal
+                        host={editingHost}
+                        dismiss={reachedForPage}
+                        onClose={() => { setHostModalOpen(false); setEditingHost(null); }}
+                        onSave={handleSaveHost}
+                        keys={keys}
+                        // For the jump host picker: a host is reached through
+                        // another saved host, so the editor has to see the rest.
+                        hosts={agentHosts}
+                        allTags={allTags}
+                    />
+                </Suspense>
             )}
 
             {folderModalOpen && (
-                <FolderModal
-                    folder={editingFolder}
-                    dismiss={reachedForPage}
-                    onClose={() => { setFolderModalOpen(false); setEditingFolder(null); }}
-                    onSave={handleSaveFolder}
-                />
+                <Suspense fallback={null}>
+                    <FolderModal
+                        folder={editingFolder}
+                        dismiss={reachedForPage}
+                        onClose={() => { setFolderModalOpen(false); setEditingFolder(null); }}
+                        onSave={handleSaveFolder}
+                    />
+                </Suspense>
             )}
 
             {/* Host keys and authentication rounds are asked on the screen of
@@ -3064,19 +3083,21 @@ function App() {
                 never end up with nowhere to be asked. */}
             {(strayHostKeyPrompt || strayAuthPrompt) && (
                 <div className="fixed inset-0 z-[200] bg-white dark:bg-surface-base text-gray-900 dark:text-white">
-                    <SessionScreen
-                        state={strayHostKeyPrompt ? 'hostkey' : 'auth'}
-                        address={
-                            strayHostKeyPrompt
-                                ? `${strayHostKeyPrompt.host}:${strayHostKeyPrompt.port}`
-                                : [strayAuthPrompt.username, strayAuthPrompt.host]
-                                    .filter(Boolean).join('@')
-                        }
-                        hostKeyPrompt={strayHostKeyPrompt}
-                        onHostKeyRespond={handleHostKeyResponse}
-                        authPrompt={strayAuthPrompt}
-                        onAuthRespond={handleAuthPromptResponse}
-                    />
+                    <Suspense fallback={null}>
+                        <SessionScreen
+                            state={strayHostKeyPrompt ? 'hostkey' : 'auth'}
+                            address={
+                                strayHostKeyPrompt
+                                    ? `${strayHostKeyPrompt.host}:${strayHostKeyPrompt.port}`
+                                    : [strayAuthPrompt.username, strayAuthPrompt.host]
+                                        .filter(Boolean).join('@')
+                            }
+                            hostKeyPrompt={strayHostKeyPrompt}
+                            onHostKeyRespond={handleHostKeyResponse}
+                            authPrompt={strayAuthPrompt}
+                            onAuthRespond={handleAuthPromptResponse}
+                        />
+                    </Suspense>
                 </div>
             )}
         </div>

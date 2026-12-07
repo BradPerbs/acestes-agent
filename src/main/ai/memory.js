@@ -282,12 +282,12 @@ function load(agentId) {
     stores.set(key, store);
     if (migrated) persist(store, { quiet: true });
 
-    // Anything the index does not cover is queued now: notes written before
-    // there was an index, or under another model.
+    // Anything the index does not cover is queued here and embedded on the
+    // first search, relevant() lookup, or note write, so a read-only list()
+    // at startup (e.g. composer @-mentions) never spawns the ONNX worker.
     for (const entry of entries) {
         if (!store.vectors.has(entry.id)) store.pending.add(entry.id);
     }
-    scheduleEmbed(store);
 
     return store;
 }

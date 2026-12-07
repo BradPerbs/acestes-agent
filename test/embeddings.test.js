@@ -121,6 +121,30 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 20));
         await assert.rejects(embeddings.embed(['c']), /stopped/);
     });
 
+    await check('idle timeout unloads the worker without marking it failed, and the next embed respawns it', async () => {
+        embeddings._test.reset();
+        embeddings._test.setIdleMs(30);
+        const workers = [];
+        embeddings._test.useSpawn(() => {
+            const w = fakeWorker();
+            workers.push(w);
+            return w.handle;
+        });
+
+        await embeddings.embed(['hello']);
+        assert.strictEqual(workers.length, 1);
+        assert.strictEqual(embeddings.isReady(), true);
+
+        await new Promise(resolve => setTimeout(resolve, 60));
+        assert.strictEqual(workers[0].killed, true, 'idle worker killed');
+        assert.strictEqual(embeddings.isReady(), false);
+        assert.strictEqual(embeddings.status().failure, '', 'clean unload does not set failure');
+
+        const again = await embeddings.embed(['world']);
+        assert.strictEqual(workers.length, 2, 'respawned on demand');
+        assert.strictEqual(again[0][0], 5);
+    });
+
     await check('the worker answers a search before indexing that was asked for first', async () => {
         // A model that holds the thread for the whole of a run, as ONNX
         // Runtime does: 15 ms a text, so 64 texts are about a second.

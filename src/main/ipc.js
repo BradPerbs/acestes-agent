@@ -1710,7 +1710,9 @@ function register(getWindow) {
     handle('ai-conversation-recent', (event, filter) => assistant.listRecent(filter || {}));
     handle('ai-conversation-older', (event, filter) => assistant.listOlder(filter || {}));
     handle('ai-bot-threads', () => assistant.listBotThreads());
+    handle('ai-conversation-meta', (event, conversationId) => assistant.meta(conversationId));
     handle('ai-conversation-history', (event, conversationId) => assistant.history(conversationId));
+    handle('ai-conversation-image', (event, file) => assistant.historyImage(String(file || '')));
     handle('ai-conversation-park', (event, conversationId) => assistant.park(conversationId));
     handle('ai-conversation-warm', (event, conversationId) => assistant.warm(String(conversationId || '')));
     handle('ai-conversation-search', (event, filter) => assistant.search(filter || {}));

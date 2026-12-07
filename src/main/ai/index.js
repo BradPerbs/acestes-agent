@@ -5218,6 +5218,56 @@ async function close(conversationId) {
     return { success: true };
 }
 
+/**
+ * A conversation's metadata without loading its events from disk: scope,
+ * agent, title, busy state and model pin. Used by tab restoration so opening
+ * a window does not ship megabytes of transcript events twice over IPC.
+ */
+function meta(conversationId) {
+    hydrate();
+
+    const subagent = parseSubagentId(conversationId);
+    if (subagent) {
+        const parent = conversations.get(subagent.parentId);
+        if (!parent) return { found: false };
+        return {
+            found: true,
+            scope: parent.scope,
+            sessionId: parent.boundSessionId,
+            sessionIds: parent.sessionIds,
+            hostIds: parent.hostIds,
+            busy: parent.busy,
+            costUsd: 0,
+            title: '',
+            agentId: parent.agentId,
+            pinned: parent.settingsPatch || null,
+            runPolicy: effectiveRunPolicy(parent),
+            subagent: { parentId: parent.id, parentTitle: parent.title || '' },
+        };
+    }
+
+    const conversation = conversations.get(conversationId);
+    if (!conversation) return { found: false };
+    return {
+        found: true,
+        scope: conversation.scope,
+        sessionId: conversation.boundSessionId,
+        sessionIds: conversation.sessionIds,
+        hostIds: conversation.hostIds,
+        busy: conversation.busy,
+        costUsd: conversation.costUsd,
+        title: conversation.title,
+        agentId: conversation.agentId,
+        pinned: conversation.settingsPatch || null,
+        runPolicy: effectiveRunPolicy(conversation),
+    };
+}
+
+/** One picture saved alongside conversation history, read from disk on demand. */
+function historyImage(file) {
+    return archive.readImage(file);
+}
+
 /** Everything a panel needs to rebuild itself after a window reload. */
 function history(conversationId) {
     hydrate();
@@ -5238,7 +5288,7 @@ function history(conversationId) {
     }
     return {
         found: true,
-        events: conversation.events,
+        events: archive.stripImagesForIpc(conversation.events),
         scope: conversation.scope,
         sessionId: conversation.boundSessionId,
         sessionIds: conversation.sessionIds,
@@ -5823,7 +5873,9 @@ module.exports = {
     park,
     close,
     setScope,
+    meta,
     history,
+    historyImage,
     sandboxes,
     sandboxGone,
     turnChanges,

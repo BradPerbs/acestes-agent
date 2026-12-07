@@ -1,7 +1,6 @@
 const fs = require('fs');
 const net = require('net');
 const crypto = require('crypto');
-const { createAgent } = require('ssh2');
 
 /** Windows OpenSSH exposes its agent as a named pipe rather than a socket. */
 const WINDOWS_OPENSSH_PIPE = '\\\\.\\pipe\\openssh-ssh-agent';
@@ -196,6 +195,7 @@ function probeOne(path) {
     return new Promise((resolve) => {
         let agent;
         try {
+            const { createAgent } = require('ssh2');
             agent = createAgent(path);
         } catch (error) {
             resolve({ available: false, path, location: describeLocation(path), message: error.message });

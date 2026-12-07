@@ -39,22 +39,33 @@ const stillMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)'
 
 /* ---- Shared pointer tracker ----------------------------------------------- */
 
-const pointer = { x: 0, y: 0, inside: false };
+const pointer = { x: 0, y: 0, inside: false, movedAt: 0 };
+const pointerListeners = new Set();
 let following = 0;
+const notifyPointer = () => {
+    for (const listener of pointerListeners) listener();
+};
 const onPointerMove = (event) => {
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pointer.inside = true;
+    pointer.movedAt = performance.now();
+    notifyPointer();
 };
-const onPointerLeave = () => { pointer.inside = false; };
+const onPointerLeave = () => {
+    pointer.inside = false;
+    notifyPointer();
+};
 
-function followPointer() {
+function followPointer(onActivity) {
+    if (onActivity) pointerListeners.add(onActivity);
     if (following++ === 0) {
         window.addEventListener('pointermove', onPointerMove, { passive: true });
         document.documentElement.addEventListener('pointerleave', onPointerLeave);
         window.addEventListener('blur', onPointerLeave);
     }
     return () => {
+        if (onActivity) pointerListeners.delete(onActivity);
         if (--following > 0) return;
         window.removeEventListener('pointermove', onPointerMove);
         document.documentElement.removeEventListener('pointerleave', onPointerLeave);
@@ -79,9 +90,10 @@ function onThemeChange(listener) {
 /* ---- Motion & dynamic expression parameters ------------------------------- */
 
 const LOOK = { yaw: 28, pitch: 15, level: 3, reachX: 380, reachY: 300 };
-const SWAY = { yaw: 2.6, pitch: 1.3 };
+const SWAY = { yaw: 2.0, pitch: 1.0 };
 const LAG = 0.20;
-const FPS = { active: 60, drifting: 30 };
+const TARGET_FPS = 30;
+const POINTER_IDLE_MS = 1400;
 const GROW = 1.12;
 
 const CLICK_REACTIONS = ['winkR', 'happy', 'curious', 'twirl', 'winkL'];
@@ -101,6 +113,7 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
     const reactionRef = useRef(null);
     const hoveredRef = useRef(false);
     const clickIndexRef = useRef(0);
+    const wakeRef = useRef(null);
     const canvasSize = size * GROW;
     const pixels = Math.max(12, Math.round(canvasSize * ratio));
 
@@ -113,6 +126,7 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
             duration: 1500,
             bounce: 1,
         };
+        wakeRef.current?.();
     }, [greet, active]);
 
     const triggerClickReaction = () => {
@@ -125,6 +139,7 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
             duration: kind === 'twirl' ? 920 : kind === 'curious' ? 1350 : 1050,
             bounce: 1,
         };
+        wakeRef.current?.();
     };
 
     useEffect(() => {
@@ -141,31 +156,51 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
         let smile = 0;
         let squish = 0;
         let last = performance.now();
-        let moving = false;
         let frame = 0;
+        let wakeTimer = 0;
         let onScreen = true;
         let alive = true;
 
         // Autonomous blink & organic idle mood timers
-        let nextBlink = last + 2200 + Math.random() * 2600;
+        let nextBlink = last + 3200 + Math.random() * 3400;
         let blinkStart = -1;
         const BLINK_MS = 180;
 
-        let nextMood = last + 4800 + Math.random() * 4500;
+        let nextMood = last + 8000 + Math.random() * 7000;
         let idleMood = null;
         let glanceDir = { yaw: 0, pitch: 0, gx: 0, gy: 0 };
 
         const canRun = () => alive && active && onScreen && !document.hidden;
 
+        const clearWake = () => {
+            if (wakeTimer) {
+                clearTimeout(wakeTimer);
+                wakeTimer = 0;
+            }
+        };
+
         const stop = () => {
+            clearWake();
             if (frame) {
                 cancelAnimationFrame(frame);
                 frame = 0;
             }
         };
 
+        const scheduleSleepWake = (now) => {
+            clearWake();
+            if (!canRun()) return;
+            const soonest = Math.min(nextBlink, nextMood);
+            const delay = Math.max(80, Math.round(soonest - now));
+            wakeTimer = setTimeout(() => {
+                wakeTimer = 0;
+                start();
+            }, delay);
+        };
+
         const start = () => {
             if (!canRun() || frame) return;
+            clearWake();
             last = performance.now();
             frame = requestAnimationFrame(tick);
         };
@@ -195,7 +230,6 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
         const tick = (now) => {
             frame = 0;
             if (!canRun() || !wrapper.current) return;
-            frame = requestAnimationFrame(tick);
 
             // Check click reaction lifecycle
             let react = reactionRef.current;
@@ -224,7 +258,7 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
             }
             if (idleMood && (react || now - idleMood.start >= idleMood.duration)) {
                 idleMood = null;
-                nextMood = now + 5200 + Math.random() * 5200;
+                nextMood = now + 9000 + Math.random() * 7000;
             }
 
             // Natural blinking
@@ -236,18 +270,21 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
                     if (elapsed >= BLINK_MS) {
                         blinkStart = -1;
                         const quick = Math.random() < 0.18;
-                        nextBlink = now + (quick ? 220 : 2800 + Math.random() * 3200);
+                        nextBlink = now + (quick ? 240 : 3600 + Math.random() * 4000);
                     } else {
                         blinkBase = Math.sin((elapsed / BLINK_MS) * Math.PI);
                     }
                 }
             }
 
-            const lively = pointer.inside || moving || hoveredRef.current || Boolean(react) || Boolean(idleMood) || blinkBase > 0.01;
-            const fps = lively ? FPS.active : FPS.drifting;
-            if (now - last < 1000 / fps - 2) return;
+            if (now - last < 1000 / TARGET_FPS - 2) {
+                frame = requestAnimationFrame(tick);
+                return;
+            }
             const dt = Math.min(0.1, (now - last) / 1000);
             last = now;
+
+            const trackingPointer = pointer.inside && (now - pointer.movedAt) < POINTER_IDLE_MS;
 
             let targetYaw = REST.yaw;
             let targetPitch = REST.pitch;
@@ -262,7 +299,7 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
             let blinkR = blinkBase;
             let spinYaw = 0;
 
-            if (pointer.inside) {
+            if (trackingPointer || hoveredRef.current) {
                 const box = wrapper.current.getBoundingClientRect();
                 const nx = Math.tanh((pointer.x - (box.left + box.width / 2)) / LOOK.reachX);
                 const ny = Math.tanh((pointer.y - (box.top + box.height / 2)) / LOOK.reachY);
@@ -294,7 +331,7 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
                     targetHappy = Math.max(targetHappy, 0.92 * w);
                     targetSmile = Math.max(targetSmile, 0.72 * w);
                     targetPitch -= 3 * w;
-                } else if (idleMood.kind === 'glance' && !pointer.inside) {
+                } else if (idleMood.kind === 'glance' && !trackingPointer) {
                     targetYaw = REST.yaw + glanceDir.yaw * w;
                     targetPitch = REST.pitch + glanceDir.pitch * w;
                     targetGazeX = glanceDir.gx * w;
@@ -344,9 +381,12 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
                 }
             }
 
-            const t = now / 1000;
-            targetYaw += SWAY.yaw * Math.sin(t * 0.85);
-            targetPitch += SWAY.pitch * Math.sin(t * 0.65 + 1.2);
+            const activeMotion = trackingPointer || hoveredRef.current || Boolean(react) || Boolean(idleMood) || blinkStart >= 0;
+            if (activeMotion) {
+                const t = now / 1000;
+                targetYaw += SWAY.yaw * Math.sin(t * 0.85);
+                targetPitch += SWAY.pitch * Math.sin(t * 0.65 + 1.2);
+            }
 
             const k = 1 - Math.exp(-dt / LAG);
             const kFast = 1 - Math.exp(-dt / 0.08);
@@ -360,15 +400,37 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
             smile += (targetSmile - smile) * kFast;
             squish += (targetSquish - squish) * Math.min(1, kFast * 1.5);
 
-            moving = Math.abs(targetYaw - yaw) > 0.4
-                || Math.abs(targetPitch - pitch) > 0.4
-                || Math.abs(targetRoll - roll) > 0.3
-                || Math.abs(targetHappy - happy) > 0.02
+            const settling = Math.abs(targetYaw - yaw) > 0.25
+                || Math.abs(targetPitch - pitch) > 0.25
+                || Math.abs(targetRoll - roll) > 0.25
+                || Math.abs(targetGazeX - gazeX) > 0.002
+                || Math.abs(targetGazeY - gazeY) > 0.002
+                || Math.abs(targetHappy - happy) > 0.01
+                || Math.abs(targetCuriosity - curiosity) > 0.01
+                || Math.abs(targetSmile - smile) > 0.01
                 || Math.abs(squish) > 0.003;
 
+            if (!activeMotion && !settling) {
+                // Snap cleanly to resting pose, paint once, and sleep until the next blink, mood or pointer move.
+                yaw = REST.yaw;
+                pitch = REST.pitch;
+                roll = 0;
+                gazeX = 0.012;
+                gazeY = 0;
+                happy = 0;
+                curiosity = 0;
+                smile = 0;
+                squish = 0;
+                paint(0, 0, 0);
+                scheduleSleepWake(now);
+                return;
+            }
+
             paint(blinkL, blinkR, spinYaw);
+            frame = requestAnimationFrame(tick);
         };
 
+        wakeRef.current = start;
         paint(0, 0, 0);
 
         const onDocumentVisibility = () => {
@@ -382,17 +444,18 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
             else stop();
         });
         visibility.observe(node);
-        const stopFollowing = active ? followPointer() : null;
+        const stopFollowing = active ? followPointer(start) : null;
         const stopTheme = mono ? onThemeChange(() => {
             if (!wrapper.current) return;
             colour = getComputedStyle(wrapper.current).color;
             if (!active) paint(0, 0, 0);
         }) : null;
         document.addEventListener('visibilitychange', onDocumentVisibility);
-        start();
+        if (canRun()) scheduleSleepWake(performance.now());
 
         return () => {
             alive = false;
+            if (wakeRef.current === start) wakeRef.current = null;
             stop();
             visibility.disconnect();
             stopFollowing?.();
@@ -404,8 +467,14 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
     const interactiveProps = active
         ? {
             onClick: triggerClickReaction,
-            onPointerEnter: () => { hoveredRef.current = true; },
-            onPointerLeave: () => { hoveredRef.current = false; },
+            onPointerEnter: () => {
+                hoveredRef.current = true;
+                wakeRef.current?.();
+            },
+            onPointerLeave: () => {
+                hoveredRef.current = false;
+                wakeRef.current?.();
+            },
             style: { ...wrapperProps.style, cursor: 'pointer' },
         }
         : {};
@@ -472,7 +541,7 @@ export default function AgentMark({ size = 18, animated = false, active = true, 
 
     const wrapperProps = {
         'aria-hidden': 'true',
-        className: `agent-mark ${mono ? '' : 'agent-mark-ink'} ${animated && active ? 'agent-float' : ''} ${className}`,
+        className: `agent-mark ${mono ? '' : 'agent-mark-ink'} ${className}`,
         style: {
             width: size,
             height: size,

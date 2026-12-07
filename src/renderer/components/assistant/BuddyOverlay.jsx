@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { describeCall } from './ToolCall';
+import { describeCall } from '../../lib/describe-call';
 import { Ring, RollingPhrase, elapsed, usePhrase, useSeconds } from './WorkingIndicator';
 import useDictation from '../../hooks/useDictation';
 import { createPcmPlayer } from '../../lib/pcm-player';
@@ -158,7 +158,8 @@ function dotOf(id) {
 /** What the mark says beside it, if anything, by phase. */
 function useLabel(state) {
     const t = useT();
-    const thinking = usePhrase('think');
+    const needsPhrase = Boolean(state && !state.held && (state.phase === 'thinking' || state.phase === 'acting'));
+    const thinking = usePhrase('think', needsPhrase);
     if (!state) return null;
     switch (state.phase) {
         case 'looking':
@@ -591,7 +592,8 @@ function Who({ state }) {
 
 function NotchBody({ state, peek, download, heardHere }) {
     const t = useT();
-    const phrase = usePhrase('think');
+    const needsPhrase = Boolean(!state.held && (state.phase === 'thinking' || state.phase === 'acting'));
+    const phrase = usePhrase('think', needsPhrase);
     // The clock ticks only while the agent is at it; at rest it stands still.
     const working = Boolean(state.since) && ['thinking', 'acting', 'waiting'].includes(state.phase);
     const seconds = useSeconds(state.since || 0, working ? 0 : 1);

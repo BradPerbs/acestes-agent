@@ -349,6 +349,7 @@ function ConversationView({
     // than the whole view, so it is never drawn over the panel beside it.
     const chatRef = useRef(null);
     const findRef = useRef(null);
+    const [findOpen, setFindOpen] = useState(false);
 
     useEffect(() => {
         const element = bodyRef.current;
@@ -614,7 +615,7 @@ function ConversationView({
                         />
                     </div>
 
-                    <ConversationFind ref={findRef} rootRef={chatRef} active={active} top={48} />
+                    <ConversationFind ref={findRef} rootRef={chatRef} active={active} top={48} onOpenChange={setFindOpen} />
                     <AssistantConversation
                         key={octopus.composerKey}
                         home={octopusActive}
@@ -622,6 +623,8 @@ function ConversationView({
                         tabId={tab.id}
                         conversationId={octopusActive ? '' : tab.conversationId}
                         active={active}
+                        visible={visible}
+                        findOpen={findOpen}
                         scope={tab.scope}
                         sessions={sessions}
                         hosts={hosts}

@@ -204,7 +204,8 @@ export default function useConversationTabs({
         for (const tab of conversationTabs) {
             if (!tab.conversationId || restored.current.has(tab.id)) continue;
             restored.current.add(tab.id);
-            window.api.ai.history(tab.conversationId).then((past) => {
+            const readMeta = window.api.ai.meta || window.api.ai.history;
+            readMeta(tab.conversationId).then((past) => {
                 if (!past?.found) return;
                 const scope = fromWire(past);
                 // The conversation's own agent, which is not always the one

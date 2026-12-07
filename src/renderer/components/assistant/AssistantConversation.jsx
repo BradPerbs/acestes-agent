@@ -424,6 +424,10 @@ export default function AssistantConversation({
     conversationId,
     /** Whether this tab is the one in front. The others stay mounted. */
     active = true,
+    /** Whether this pane is visible on screen (active tab or split pane). */
+    visible = active,
+    /** Whether Ctrl+F find bar is currently open on this conversation. */
+    findOpen = false,
     /** Bots mode: show only conversation messages without tool steps or thoughts. */
     botMode = false,
     /**
@@ -673,7 +677,7 @@ export default function AssistantConversation({
     }, [modelAgent]);
     const startPin = startModel?.pick || null;
 
-    const assistant = useAssistant({ ...target, agentId, conversationId, onConversationChange, startPin });
+    const assistant = useAssistant({ ...target, agentId, visible, conversationId, onConversationChange, startPin });
 
     /**
      * What the tab strip says about this tab: what it is about, and whether it
@@ -911,7 +915,7 @@ export default function AssistantConversation({
         if (['PageUp', 'ArrowUp', 'Home'].includes(event.key)) stickToBottom.current = false;
     }, []);
 
-    const empty = assistant.items.length === 0 && !assistant.starting && !assistant.failure;
+    const empty = assistant.items.length === 0 && !assistant.starting && !assistant.suspended && !assistant.failure;
     // Unified start screen shared by Home and any empty new conversation tab.
     // A tab launched from Home with a first message skips it so nothing flashes
     // before that message is sent.
@@ -1752,6 +1756,9 @@ export default function AssistantConversation({
                             items={assistant.items}
                             busy={assistant.busy}
                             conversationId={assistant.conversationId}
+                            scrollRef={scrollRef}
+                            visible={visible}
+                            expandAll={findOpen}
                             onRespond={assistant.respond}
                             onAnswer={assistant.answer}
                             onRevert={assistant.revertTurn}

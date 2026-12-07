@@ -174,7 +174,7 @@ function createWindow() {
         // `npm start` works without Vite.
         mainWindow.webContents.once('did-fail-load', () => mainWindow.loadFile(builtIndex));
         mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173');
-        mainWindow.webContents.openDevTools();
+        if (process.env.ACESTES_DEVTOOLS === '1') mainWindow.webContents.openDevTools();
     } else {
         mainWindow.loadFile(builtIndex);
     }
@@ -219,16 +219,10 @@ app.whenReady().then(() => {
     ipc.register(getWindow);
     createWindow();
 
-    // The memory model, loaded a moment after the window has drawn rather
-    // than on the first message, which otherwise waits two seconds for it.
-    // Not sooner: the require behind it holds this process for a second and
-    // a half, which belongs after the window's own first reads. A message
-    // sent before then is not held for it either (see memory.relevant).
-    // See warmUp in ai/index.js.
+    // Embeddings warm on demand when the user starts typing in the composer
+    // (ai.warm) rather than unconditionally on boot, so an idle window with
+    // zero open tabs does not pay for the ONNX utility process.
     mainWindow.webContents.once('did-finish-load', () => {
-        const timer = setTimeout(() => require('./ai').warmUp(), 5000);
-        timer.unref?.();
-
         // The buddy, when Settings has it on: its windows load the bundle
         // this window just loaded. See ai/buddy.js.
         buddy.sync().catch(error => console.error('The buddy did not start:', error.message));

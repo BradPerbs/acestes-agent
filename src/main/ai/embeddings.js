@@ -31,15 +31,48 @@ const DIMS = 384;
 
 /** How long a failed load, or a process that died, is remembered before it is tried again. */
 const RETRY_AFTER = 60 * 1000;
+/** How long the ONNX worker stays resident with no requests before unloading to free RAM. */
+const IDLE_UNLOAD_MS = 5 * 60 * 1000;
 
 let worker = null;
 let ready = false;
 let failedAt = 0;
 let failure = '';
 let nextId = 1;
+let idleTimer = null;
+let idleUnloadMs = IDLE_UNLOAD_MS;
 /** id -> { state, resolve, reject }, for each request the process has not answered. */
 const waiting = new Map();
 let spawnOverride = null;
+
+function clearIdle() {
+    if (idleTimer) {
+        clearTimeout(idleTimer);
+        idleTimer = null;
+    }
+}
+
+/**
+ * Shut the utility process down cleanly after a quiet spell so the ONNX
+ * runtime (~350-400 MB private) does not sit resident while unused. Does not
+ * set `failedAt`, so the next `warm()` or `embed()` respawns it immediately.
+ */
+function unload() {
+    clearIdle();
+    if (!worker || waiting.size > 0) return;
+    const state = worker;
+    state.stopping = true;
+    worker = null;
+    ready = false;
+    try { state.child?.kill(); } catch { /* already gone */ }
+}
+
+function touchIdle() {
+    clearIdle();
+    if (!worker || waiting.size > 0 || !(idleUnloadMs > 0)) return;
+    idleTimer = setTimeout(unload, idleUnloadMs);
+    idleTimer.unref?.();
+}
 
 function spawnWorker() {
     const script = path.join(__dirname, 'embeddings-worker.js');
@@ -60,6 +93,7 @@ function spawnWorker() {
  */
 function drop(state, reason) {
     if (worker !== state) return;
+    clearIdle();
     worker = null;
     ready = false;
     failedAt = Date.now();
@@ -87,7 +121,7 @@ function load() {
         return Promise.reject(new Error(failure || 'The embedding model is not available'));
     }
 
-    const state = { child: null, loaded: null };
+    const state = { child: null, loaded: null, stopping: false };
     worker = state;
     state.loaded = new Promise((resolve, reject) => {
         let child;
@@ -101,9 +135,11 @@ function load() {
         state.child = child;
         child.onMessage((message) => {
             if (message?.type === 'loaded') {
+                if (state.stopping || worker !== state) return;
                 ready = true;
                 failedAt = 0;
                 failure = '';
+                touchIdle();
                 resolve();
             } else if (message?.type === 'load-failed') {
                 drop(state, message.error || 'The embedding model could not be loaded');
@@ -113,6 +149,7 @@ function load() {
             }
         });
         child.onExit(() => {
+            if (state.stopping) return;
             drop(state, 'The embedding process stopped');
             reject(new Error('The embedding process stopped'));
         });
@@ -134,7 +171,10 @@ function isReady() {
  * wanted the model and found it not loaded.
  */
 function warm() {
-    if (worker) return;
+    if (worker) {
+        touchIdle();
+        return;
+    }
     if (failedAt && Date.now() - failedAt < RETRY_AFTER) return;
     load().catch(() => {});
 }
@@ -143,21 +183,27 @@ function warm() {
 async function embed(texts) {
     const list = (texts || []).map(text => String(text ?? ''));
     if (list.length === 0) return [];
+    clearIdle();
     await load();
     const state = worker;
     if (!state) throw new Error(failure || 'The embedding model is not available');
     const id = nextId;
     nextId += 1;
-    const rows = await new Promise((resolve, reject) => {
-        waiting.set(id, { state, resolve, reject });
-        try {
-            state.child.send({ type: 'embed', id, texts: list });
-        } catch (error) {
-            waiting.delete(id);
-            reject(error);
-        }
-    });
-    return rows.map(row => Float32Array.from(row));
+    try {
+        const rows = await new Promise((resolve, reject) => {
+            waiting.set(id, { state, resolve, reject });
+            clearIdle();
+            try {
+                state.child.send({ type: 'embed', id, texts: list });
+            } catch (error) {
+                waiting.delete(id);
+                reject(error);
+            }
+        });
+        return rows.map(row => Float32Array.from(row));
+    } finally {
+        touchIdle();
+    }
 }
 
 /** Whether the model has loaded, so a page can say why search is by words only. */
@@ -176,14 +222,19 @@ if (typeof app?.on === 'function') {
 module.exports = {
     MODEL,
     DIMS,
+    IDLE_UNLOAD_MS,
     embed,
     load,
     warm,
+    unload,
     isReady,
     status,
     _test: {
         useSpawn: (fn) => { spawnOverride = fn; },
+        setIdleMs: (ms) => { idleUnloadMs = ms; },
         reset: () => {
+            clearIdle();
+            idleUnloadMs = IDLE_UNLOAD_MS;
             if (worker) drop(worker, 'reset');
             worker = null;
             ready = false;

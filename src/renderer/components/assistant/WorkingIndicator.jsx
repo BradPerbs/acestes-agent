@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
-import { describeCall } from './ToolCall';
+import { describeCall } from '../../lib/describe-call';
 import { chipFor, todoProgress, toolBucket, verbFor } from '../../lib/tool-bucket';
 import { DESKTOP_VERBS, workingActivity } from '../../lib/working-activity';
 
@@ -204,7 +204,7 @@ export function WaitingMark({ className = '' }) {
  * starts on a random phrase, so two turns in a row do not open with the same
  * word.
  */
-export function usePhrase(activity) {
+export function usePhrase(activity, active = true) {
     const t = useT();
     const phrases = useMemo(
         () => t(`assistant.working.${activity}`).split('|').map(phrase => phrase.trim()).filter(Boolean),
@@ -213,11 +213,12 @@ export function usePhrase(activity) {
 
     const [turn, setTurn] = useState(() => Math.floor(Math.random() * 1000));
     useEffect(() => {
+        if (!active) return undefined;
         setTurn(Math.floor(Math.random() * 1000));
         if (stillMotion()) return undefined;
         const timer = setInterval(() => setTurn(value => value + 1), TURN_EVERY);
         return () => clearInterval(timer);
-    }, [activity]);
+    }, [activity, active]);
 
     return `${phrases[turn % phrases.length] || t('assistant.working')}…`;
 }
