@@ -212,6 +212,31 @@ function npxShortcut(command, args, env, options = {}) {
 }
 
 /**
+ * How to spawn the background `npm exec` cache refresh for one spec.
+ *
+ * On Windows, `detached: true` makes libuv pass `DETACHED_PROCESS` instead of
+ * `CREATE_NO_WINDOW` (the two CreateProcessW flags are mutually exclusive). A
+ * detached cmd.exe has no hidden console for its children to inherit, so every
+ * node.exe and cmd.exe that `npm.cmd` and `npm exec` spawn pops a visible
+ * console window on screen. Keeping `detached: false` on Windows lets
+ * `windowsHide: true` attach a hidden console inherited by the whole child
+ * tree, while `child.unref()` still lets the launcher exit without waiting.
+ */
+function refreshSpawnSpec(spec, env, { platform = process.platform, statSync = fs.statSync } = {}) {
+    const npmArgs = ['exec', '--yes', `--package=${spec}`, '--', 'node', '--version'];
+    const npm = resolveCommand('npm', env, { platform, statSync });
+    const options = { env, stdio: 'ignore', detached: platform !== 'win32', windowsHide: true };
+    if (platform === 'win32' && /\.(cmd|bat)$/i.test(npm)) {
+        return {
+            command: envValueOf(env, 'ComSpec') || 'cmd.exe',
+            args: ['/d', '/s', '/c', `"${[npm, ...npmArgs].map(quoteForCmd).join(' ')}"`],
+            options: { ...options, windowsVerbatimArguments: true },
+        };
+    }
+    return { command: npm, args: npmArgs, options };
+}
+
+/**
  * Ask npm, later and out of the way, whether the spec has moved on, so the
  * next start runs what npx would have. `npm exec` with the same spec uses
  * and updates the same cache entry; `node --version` is something to run
@@ -231,14 +256,8 @@ function scheduleRefresh(spec, env) {
             }
             fs.writeFileSync(stamp, spec);
 
-            const npmArgs = ['exec', '--yes', `--package=${spec}`, '--', 'node', '--version'];
-            const npm = resolveCommand('npm', env);
-            const options = { env, stdio: 'ignore', detached: true, windowsHide: true };
-            const child = process.platform === 'win32' && /\.(cmd|bat)$/i.test(npm)
-                ? spawn(envValueOf(env, 'ComSpec') || 'cmd.exe', ['/d', '/s', '/c', `"${[npm, ...npmArgs].map(quoteForCmd).join(' ')}"`], {
-                    ...options, windowsVerbatimArguments: true,
-                })
-                : spawn(npm, npmArgs, options);
+            const launch = refreshSpawnSpec(spec, env);
+            const child = spawn(launch.command, launch.args, launch.options);
             child.on('error', () => {});
             child.unref();
         } catch {
@@ -340,6 +359,7 @@ module.exports = {
     binOf,
     findCached,
     npxShortcut,
+    refreshSpawnSpec,
     resolveCommand,
     quoteForCmd,
 };

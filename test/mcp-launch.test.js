@@ -139,6 +139,24 @@ check('no shortcut without a cached copy or a node to run it', () => {
     assert.strictEqual(launcher.npxShortcut('uvx', ['server'], { npm_config_cache: cache, PATH: makeNodeDir() }), null);
 });
 
+check('background refresh never sets detached on Windows so no console window flashes', () => {
+    const winEnv = { ComSpec: 'C:\\Windows\\System32\\cmd.exe', PATH: 'C:\\Program Files\\nodejs', PATHEXT: '.EXE;.CMD' };
+    const winStat = (candidate) => ({ isFile: () => candidate.toLowerCase() === 'c:\\program files\\nodejs\\npm.cmd' });
+    const winPlan = launcher.refreshSpawnSpec('@playwright/mcp@latest', winEnv, { platform: 'win32', statSync: winStat });
+    assert.strictEqual(winPlan.command, 'C:\\Windows\\System32\\cmd.exe');
+    assert.strictEqual(winPlan.options.detached, false);
+    assert.strictEqual(winPlan.options.windowsHide, true);
+    assert.strictEqual(winPlan.options.windowsVerbatimArguments, true);
+    assert.strictEqual(winPlan.options.stdio, 'ignore');
+
+    const posixEnv = { PATH: '/usr/local/bin' };
+    const posixStat = (candidate) => ({ isFile: () => candidate === '/usr/local/bin/npm' });
+    const posixPlan = launcher.refreshSpawnSpec('@playwright/mcp@latest', posixEnv, { platform: 'darwin', statSync: posixStat });
+    assert.strictEqual(posixPlan.command, '/usr/local/bin/npm');
+    assert.strictEqual(posixPlan.options.detached, true);
+    assert.strictEqual(posixPlan.options.windowsHide, true);
+});
+
 check('the launcher runs a cached package directly, end to end', () => {
     const cache = makeCache({
         'echo-server@latest': { bin: 'cli.js', script: 'process.stdout.write("cached copy " + process.argv.slice(2).join(" "));\n' },
