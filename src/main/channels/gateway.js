@@ -1075,7 +1075,8 @@ function createGateway(deps = {}) {
             if (card.parked) {
                 // Handed back to the agent already: the pick goes as the
                 // next message, the way a late answer on the desktop does.
-                markCard(card, `Answered: ${option}`);
+                card.parked = false;
+                if (!card.settled) markCard(card, `Answered: ${option}`);
                 await answer('Sent');
                 await sendToAgent(card.chatId, option);
                 return undefined;

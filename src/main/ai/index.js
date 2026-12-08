@@ -143,23 +143,28 @@ const REMOTE_APPROVAL_TIMEOUT = 12 * 60 * 60 * 1000;
 const QUESTION_WAIT = 15 * 60 * 1000;
 
 /**
- * The same, for a runtime reached over the tool server rather than in this
- * process.
+ * The same, for a runtime reached over the tool server (`mcp-host`) rather
+ * than in this process.
  *
- * Those clients put their own limit on a tool call, and it is short: OpenCode
- * gives one twenty seconds. Past that it reports a timeout to the agent and
- * stops listening, and because the server is stateless per request its
- * cancellation reaches a fresh instance rather than the call that is waiting,
- * so nothing on this side ever learns the answer is no longer wanted. A user
- * who answered forty seconds later had their answer settled into a call that
- * was already dead, and the agent never saw it.
+ * Each MCP client has its own per-call timeout:
+ * - OpenCode sets a 20s timeout on its MCP server, so park at 12s.
+ * - Antigravity (--print-timeout 12h) and Pi (Node fetch 300s headers timeout)
+ *   wait minutes, so park at 4 minutes.
+ * - Codex, ACP, Grok, Kimi and Muse typically default around 60s, so park at 45s.
  *
- * So the call does not wait that long. It waits for an answer given straight
- * away, and otherwise hands the turn back with the card still up, and the
- * answer arrives as the user's next message. Twelve seconds is under every
- * client limit seen so far and long enough for someone already reading.
+ * If any runtime aborts the HTTP request sooner, `signal` parks immediately.
  */
-const QUESTION_HOLD = 12 * 1000;
+const QUESTION_HOLD_SHORT = 12 * 1000;
+const QUESTION_HOLD_MEDIUM = 45 * 1000;
+const QUESTION_HOLD_LONG = 4 * 60 * 1000;
+
+function questionWaitMs(conversation, signal) {
+    if (!signal) return QUESTION_WAIT;
+    const provider = conversation?.provider || (conversation ? effectiveSettings(conversation).provider : '');
+    if (provider === 'opencode') return QUESTION_HOLD_SHORT;
+    if (provider === 'antigravity' || provider === 'pi') return QUESTION_HOLD_LONG;
+    return QUESTION_HOLD_MEDIUM;
+}
 
 /** How long the renderer gets to open or close a session. */
 const ACTION_TIMEOUT = 90 * 1000;
@@ -171,6 +176,8 @@ const pendingApprovals = new Map();
 const pendingActions = new Map();
 // requestId -> { resolve, timer, conversationId }, for ask_user
 const pendingQuestions = new Map();
+// requestId -> { conversationId, secret }, for parked ask_user cards waiting on a late click
+const parkedQuestions = new Map();
 
 let counter = 0;
 let notify = () => {};
@@ -1806,6 +1813,9 @@ function requestQuestion(conversation, { message = '', question, options = [], s
                     ? { answered: false, message: `The answer could not be stored: ${kept.error}` }
                     : { answered: true, stored: true, name: kept.name, reference: kept.reference };
             }
+            if (status === 'parked') {
+                parkedQuestions.set(requestId, { conversationId: conversation.id, secret: Boolean(name) });
+            }
             emit(conversation, { type: 'question-settled', requestId, status, answer: shown, ...(by ? { by } : {}) });
             resolve(outcome);
         };
@@ -1814,8 +1824,8 @@ function requestQuestion(conversation, { message = '', question, options = [], s
         // the question still on screen. The card stays open; an answer given
         // later arrives as the next message. Told to the agent as what to do
         // next, since a bare "timed out" had it retrying or giving up.
-        // A runtime on the tool server is the one with a short leash: see
-        // QUESTION_HOLD. In this process the turn can wait properly.
+        // Runtimes reached over the tool server use their own hold limit: see
+        // questionWaitMs. In this process the turn can wait properly.
         const timer = setTimeout(() => {
             settle({
                 answered: false,
@@ -1823,7 +1833,7 @@ function requestQuestion(conversation, { message = '', question, options = [], s
                 message: 'The user has not answered yet. End your turn now: say in one line what you are waiting for. '
                     + 'The question stays on their screen, and their answer will reach you as their next message.',
             }, 'parked');
-        }, signal ? QUESTION_HOLD : QUESTION_WAIT);
+        }, questionWaitMs(conversation, signal));
 
         // The options and whether it wants a secret go with it, so an answer
         // said to the buddy can be matched to a choice (see `steer`).
@@ -1882,17 +1892,104 @@ function requestQuestion(conversation, { message = '', question, options = [], s
 /** `by` names a channel the answer came through ('telegram'); empty for a window. */
 const answeredBy = by => (CHANNELS.has(by) ? by : '');
 
+/** Locate a parked question by id, checking memory first and hydrated transcripts as a fallback. */
+function takeParkedQuestion(requestId) {
+    const remembered = parkedQuestions.get(requestId);
+    if (remembered) {
+        parkedQuestions.delete(requestId);
+        return remembered;
+    }
+    for (const conversation of conversations.values()) {
+        if (!Array.isArray(conversation.events) || conversation.events.length === 0) continue;
+        let requested = null;
+        let settled = '';
+        for (const event of conversation.events) {
+            if (!event || event.via || event.requestId !== requestId) continue;
+            if (event.type === 'question-request') requested = event;
+            else if (event.type === 'question-settled') settled = event.status || '';
+        }
+        if (requested && (settled === 'parked' || !settled)) {
+            return { conversationId: conversation.id, secret: Boolean(requested.secret) };
+        }
+    }
+    return null;
+}
+
+function forgetParkedQuestions(conversationId) {
+    for (const [requestId, entry] of parkedQuestions) {
+        if (entry.conversationId === conversationId) parkedQuestions.delete(requestId);
+    }
+}
+
+/** Deliver answers to parked questions once the turn that parked them has actually finished. */
+function flushQueuedAnswers(conversation) {
+    const queued = conversation?.queuedAnswers;
+    if (!queued || queued.length === 0) return;
+    conversation.queuedAnswers = [];
+    if (conversations.get(conversation.id) !== conversation) return;
+    const text = queued.map(item => item.text).filter(Boolean).join('\n\n');
+    const channel = queued.find(item => item.channel)?.channel || '';
+    if (!text) return;
+    send(conversation.id, text, [], [], [], channel ? { channel } : {}).catch((error) => {
+        console.error('Could not deliver a parked question answer:', error.message);
+    });
+}
+
+function dropQueuedAnswers(conversation, why) {
+    const queued = conversation?.queuedAnswers;
+    if (!queued || queued.length === 0) return;
+    conversation.queuedAnswers = [];
+    emit(conversation, {
+        type: 'warning',
+        message: `Not passed on, because ${why}: ${queued.map(item => `"${item.text}"`).join(' ')}`,
+    });
+}
+
 function respondToQuestion({ requestId, answer, chosen, by }) {
     const entry = pendingQuestions.get(requestId);
-    // A card in a mirror: the question is waiting on the other computer.
-    if (!entry) return remoteBridge ? remoteBridge.answer({ kind: 'question', requestId, answer, chosen }) : false;
-    const text = String(answer || '').trim();
-    if (!text) {
-        entry.resolve({ answered: false, message: 'The user dismissed the question without answering.' }, 'dismissed', answeredBy(by));
+    if (entry) {
+        const text = String(answer || '').trim();
+        if (!text) {
+            entry.resolve({ answered: false, message: 'The user dismissed the question without answering.' }, 'dismissed', answeredBy(by));
+            return true;
+        }
+        entry.resolve({ answered: true, answer: text, chosen: Boolean(chosen) }, 'answered', answeredBy(by));
         return true;
     }
-    entry.resolve({ answered: true, answer: text, chosen: Boolean(chosen) }, 'answered', answeredBy(by));
-    return true;
+
+    // A question that was parked when the tool call timed out: settle the card
+    // in the transcript so it persists as answered, and deliver the reply as
+    // the next message (queued until the current turn ends if it is still
+    // wrapping up its "waiting for your choice" line).
+    const parked = takeParkedQuestion(requestId);
+    if (parked) {
+        const conversation = conversations.get(parked.conversationId);
+        if (conversation) {
+            const text = String(answer || '').trim();
+            const source = answeredBy(by);
+            if (!text) {
+                emit(conversation, { type: 'question-settled', requestId, status: 'dismissed', answer: '', ...(source ? { by: source } : {}) });
+                return true;
+            }
+            // Secrets are never sent as ordinary chat messages.
+            if (parked.secret) return true;
+            emit(conversation, { type: 'question-settled', requestId, status: 'answered', answer: text, ...(source ? { by: source } : {}) });
+            // Chat-app gateways manage their own reply tracking via sendToAgent
+            // when they see false, so let them carry on to their parked path.
+            if (source) return false;
+            if (conversation.busy) {
+                conversation.queuedAnswers = [...(conversation.queuedAnswers || []), { text, channel: '' }];
+            } else {
+                send(conversation.id, text).catch((error) => {
+                    console.error('Could not deliver a parked question answer:', error.message);
+                });
+            }
+            return true;
+        }
+    }
+
+    // A card in a mirror: the question is waiting on the other computer.
+    return remoteBridge ? remoteBridge.answer({ kind: 'question', requestId, answer, chosen }) : false;
 }
 
 /**
@@ -2595,6 +2692,13 @@ function handleProviderEvent(conversation, event) {
     }
     emit(conversation, event);
     recordRunEvent(conversation, event);
+    if (conversation.queuedAnswers?.length) {
+        if (event.type === 'result' && !event.isError && event.subtype !== 'cancelled') {
+            flushQueuedAnswers(conversation);
+        } else if (event.type === 'result' || event.type === 'error' || event.type === 'closed') {
+            dropQueuedAnswers(conversation, event.type === 'result' ? 'the turn was cancelled' : 'the turn ended with an error');
+        }
+    }
 }
 
 /* ------------------------------------------------------------------ *
@@ -2725,8 +2829,10 @@ function endRun(conversation, status, detail = {}) {
         return;
     }
 
+    const hasQueuedAnswers = Boolean(conversation.queuedAnswers?.length);
+
     // Finished while the person was elsewhere.
-    if (status === 'done' && !quiet && unseen(conversation)) {
+    if (status === 'done' && !quiet && !hasQueuedAnswers && unseen(conversation)) {
         toast({
             title: `${conversation.title || 'The agent'} is done`,
             body: lastReply(conversation).replace(/\s+/g, ' ').slice(0, 200),
@@ -2740,7 +2846,7 @@ function endRun(conversation, status, detail = {}) {
     // The built-in run-end hook: one more turn to write down what was
     // learned, only after a turn that did real work, and never after itself.
     const remembers = resolved(conversation.agentId);
-    if (status === 'done' && !conversation.remembering && remembers.memory !== false && remembers.autoRemember) {
+    if (status === 'done' && !hasQueuedAnswers && !conversation.remembering && remembers.memory !== false && remembers.autoRemember) {
         let calls = 0;
         try { calls = runs.get(runId)?.toolCalls || 0; } catch { calls = 0; }
         if (calls >= 3) {
@@ -5095,6 +5201,7 @@ function takeSteers(conversation) {
 
 /** The turn ended before the agent read them: on as the next message. */
 function flushSteers(conversation) {
+    if (conversation.busy) return;
     const waiting = conversation.steers || [];
     if (waiting.length === 0) return;
     conversation.steers = [];
@@ -5123,6 +5230,7 @@ async function interrupt(conversationId) {
     if (conversation) computer.halt(conversationId);
     if (conversation) spaceyard.halt(conversationId);
     if (conversation) dropSteers(conversation, 'the turn was stopped');
+    if (conversation) dropQueuedAnswers(conversation, 'the turn was stopped');
     if (!conversation?.session) return { success: false };
 
     // Anything this conversation is waiting on a person for is refused first.
@@ -5233,6 +5341,7 @@ async function close(conversationId) {
     if (!conversation) return { success: true };
     const ancestors = sandboxAncestors(conversation).filter(id => id !== conversationId);
     conversations.delete(conversationId);
+    forgetParkedQuestions(conversationId);
     checkpoints.forget(conversationId);
     computer.forget(conversationId);
     spaceyard.forget(conversationId);
@@ -5952,6 +6061,7 @@ module.exports = {
         conversation: (conversationId) => conversations.get(conversationId),
         takeSteers: (conversationId) => takeSteers(conversations.get(conversationId)),
         requestQuestion: (conversationId, payload) => requestQuestion(conversations.get(conversationId), payload),
+        questionWaitMs: (conversationId, signal) => questionWaitMs(conversations.get(conversationId), signal),
         requestApproval: (conversationId, payload) => requestApproval(conversations.get(conversationId), payload),
         spokenChoice,
         turnEnd,
