@@ -6,6 +6,7 @@ import TitleBar from './components/TitleBar';
 import Sidebar from './components/Sidebar';
 import HomeView from './components/HomeView';
 import { categoryForFocus, SETTINGS_JUMP } from './components/settings/SettingsNav';
+import { AGENT_FOCUSES, AGENT_SETTINGS_JUMP, agentCategoryForFocus } from './components/settings/AgentSettingsNav';
 import ConfirmDialog from './components/ui/ConfirmDialog';
 import useConversationTabs, { readStoredConversationTabs } from './hooks/useConversationTabs';
 import useConversationSplit, { MAX_CONVERSATION_PANES, SPLIT_SESSION_HEADER } from './hooks/useConversationSplit';
@@ -1456,29 +1457,27 @@ function App() {
 
 
     /**
-     * Jump from the panel to its settings.
-     *
-     * The category is written before navigating because that is where the
-     * settings shell reads it from, so this lands on the agent's page that
-     * holds the card asked for (quick prompts are on Chat, accounts
-     * on AI Agent) rather than on whichever one was open last. The event is
-     * for a settings panel that is already mounted behind a conversation tab
-     * and would not read the category again on its own.
+     * Jump from the chat, Usage, or Project panel to either Agent Settings or
+     * App Settings, depending on what card was requested.
      */
     const handleOpenAssistantSettings = useCallback((focus = '', agentId = '') => {
         const wanted = typeof focus === 'string' ? focus : '';
-        // The settings page is the selected agent's, so a jump made from a
-        // tab of another agent (its quick prompts, say) selects that one
-        // first: otherwise its prompts would be written for the wrong agent.
-        if (typeof agentId === 'string' && agentId && agentId !== activeAgentId
-            && agents.some(agent => agent.id === agentId)) selectAgent(agentId);
+        if (AGENT_FOCUSES.has(wanted)) {
+            if (typeof agentId === 'string' && agentId && agentId !== activeAgentId
+                && agents.some(agent => agent.id === agentId)) selectAgent(agentId);
+            window.localStorage.setItem('agentSettings.category', agentCategoryForFocus(wanted));
+            window.sessionStorage.setItem('settings.focus', wanted);
+            window.dispatchEvent(new Event(AGENT_SETTINGS_JUMP));
+            setAgentEditor(null);
+            setActiveTabId('home');
+            setActiveNav('agent-settings');
+            setReachedForPage(count => count + 1);
+            return;
+        }
         window.localStorage.setItem('settings.category', categoryForFocus(wanted));
-        // Which card the page should scroll to and light up, when the jump
-        // was about one thing: "create quick prompts" from an empty chat
-        // lands on the quick prompts box, not at the top of a long page.
-        // Session storage, because it is a one-shot for this window.
         if (wanted) window.sessionStorage.setItem('settings.focus', wanted);
         window.dispatchEvent(new Event(SETTINGS_JUMP));
+        setAgentEditor(null);
         setActiveTabId('home');
         setActiveNav('settings');
         setReachedForPage(count => count + 1);
@@ -2331,11 +2330,18 @@ function App() {
     }, [agentEditor]);
 
     const handleNewAgent = useCallback(() => openAgentEditor(null), [openAgentEditor]);
-    /** Any agent by id, from its row in the agent menu; the selected one without. */
+    /** Open Agent Settings on Identity & Look for any agent by id (or the active one). */
     const handleRenameAgent = useCallback((agentId) => {
         const agent = agentId ? agents.find(entry => entry.id === agentId) : activeAgent;
-        if (agent) openAgentEditor(agent);
-    }, [agents, activeAgent, openAgentEditor]);
+        if (!agent) return;
+        if (agent.id !== activeAgentId) selectAgent(agent.id);
+        window.localStorage.setItem('agentSettings.category', 'identity');
+        window.dispatchEvent(new Event(AGENT_SETTINGS_JUMP));
+        setAgentEditor(null);
+        setActiveTabId('home');
+        setActiveNav('agent-settings');
+        setReachedForPage(count => count + 1);
+    }, [agents, activeAgent, activeAgentId, selectAgent]);
 
     const handleCloseAgentEditor = useCallback(() => {
         const before = navBeforeAgentEditor.current;
@@ -2711,6 +2717,7 @@ function App() {
                             agentLook={activeAgent}
                             activeAgent={activeAgent}
                             agents={agents}
+                            onSelectAgent={selectAgent}
                             onSaveAgentServers={(servers) => saveAgent({ id: activeAgentId, mcpServers: servers })}
                             onNavChange={handleNavChange}
                             // Conversations props

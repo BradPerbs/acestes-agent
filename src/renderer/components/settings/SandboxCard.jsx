@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import SettingCard from './ui/SettingCard';
 import SettingRow, { DIVIDED } from './ui/SettingRow';
 import SegmentedControl from '../ui/SegmentedControl';
 import Button from '../ui/Button';
+import { AGENT_SETTINGS_JUMP } from './AgentSettingsNav';
 import { useT } from '../../i18n';
 
 /**
@@ -32,6 +33,32 @@ export default function SandboxCard({ agentId }) {
     const [docker, setDocker] = useState(null);
     const [resetting, setResetting] = useState(false);
     const [notice, setNotice] = useState('');
+    const cardRef = useRef(null);
+    const [lit, setLit] = useState(false);
+    const [jumps, setJumps] = useState(0);
+
+    useEffect(() => {
+        const onJump = () => setJumps(count => count + 1);
+        window.addEventListener(AGENT_SETTINGS_JUMP, onJump);
+        return () => window.removeEventListener(AGENT_SETTINGS_JUMP, onJump);
+    }, []);
+
+    const loaded = Boolean(sandbox);
+    useEffect(() => {
+        if (!loaded) return undefined;
+        let wanted = '';
+        try {
+            wanted = window.sessionStorage.getItem('settings.focus') || '';
+            if (wanted === 'sandbox') window.sessionStorage.removeItem('settings.focus');
+        } catch {
+            // No session storage.
+        }
+        if (wanted !== 'sandbox') return undefined;
+        cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setLit(true);
+        const timer = setTimeout(() => setLit(false), 1800);
+        return () => clearTimeout(timer);
+    }, [loaded, jumps]);
 
     const load = useCallback(async () => {
         const snapshot = await window.api.agents.list();
@@ -110,6 +137,12 @@ export default function SandboxCard({ agentId }) {
     }
 
     return (
+        <div
+            ref={cardRef}
+            className={`rounded-xl scroll-mt-4 transition-shadow duration-500 ${lit
+                ? 'ring-2 ring-offset-2 ring-gray-900/40 dark:ring-white/50 ring-offset-white dark:ring-offset-neutral-900'
+                : ''}`}
+        >
         <SettingCard>
             <div className="mb-4">
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
@@ -236,5 +269,6 @@ export default function SandboxCard({ agentId }) {
                 </div>
             </SettingRow>
         </SettingCard>
+        </div>
     );
 }

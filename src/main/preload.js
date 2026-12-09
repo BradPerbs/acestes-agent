@@ -574,7 +574,7 @@ contextBridge.exposeInMainWorld('api', {
         // The computer a conversation runs on, when it is a mirror of one
         // on another device; '' for one that runs here. See src/main/fleet.
         remoteOf: (conversationId) => ipcRenderer.invoke('ai-remote-of', conversationId),
-        setSettings: (patch) => ipcRenderer.invoke('ai-settings-set', patch),
+        setSettings: (patch, agentId = '') => ipcRenderer.invoke('ai-settings-set', patch, agentId || ''),
         // The settings, whenever anything changes them. Both the panel and the
         // settings page show some of these and can be open at once.
         onSettings: (callback) => subscribe('ai-settings', callback),

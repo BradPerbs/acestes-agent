@@ -1600,15 +1600,16 @@ function register(getWindow) {
     handle('ai-fleet-token-submit', (event, code) => accountActions.submitFleetToken(code));
     handle('ai-fleet-token-cancel', () => accountActions.cancelFleetToken());
     handle('ai-fleet-token-clear', () => accountActions.clearFleetToken());
-    handle('ai-settings-set', (event, patch) => {
-        const before = assistant.settings.get();
+    handle('ai-settings-set', (event, patch, agentId = '') => {
+        const targetId = typeof agentId === 'string' && agentId.trim() ? agentId.trim().slice(0, 80) : '';
+        const before = assistant.settings.get(targetId || undefined);
         // A key in the patch is stored on its own, encrypted, and never
         // written into the settings file. `apiKeyFor` names the runtime.
         if (patch && typeof patch === 'object' && 'apiKey' in patch) {
             const stored = assistant.settings.setApiKey(patch.apiKeyFor || 'openai', patch.apiKey);
-            if (stored.error) return { ...assistant.settings.get(), keyError: stored.error };
+            if (stored.error) return { ...assistant.settings.get(targetId || undefined), keyError: stored.error };
         }
-        const next = assistant.settings.set(patch);
+        const next = assistant.settings.set(patch, targetId || undefined);
         // Tells any live conversation which of these it has to restart for.
         // The model chip in the composer is expected to change the answer to
         // the next question, not to the next conversation.
@@ -1621,7 +1622,9 @@ function register(getWindow) {
         }
         // A mode chosen here is the latest one chosen: new conversations
         // start in it, as they do after a pick on a composer's chip.
-        if (before.approval !== next.approval) assistant.startModel.remember({ approval: next.approval });
+        if (before.approval !== next.approval && next.agentId === agents.activeId()) {
+            assistant.startModel.remember({ approval: next.approval });
+        }
 
         // Only the settings that widen what the assistant may do are logged. The model and the effort are changed from a chip in the
         // composer several times an hour, and a security log that fills up
@@ -1663,7 +1666,7 @@ function register(getWindow) {
                 category: 'security',
                 action: 'assistant.configure',
                 outcome: 'info',
-                target: 'Assistant',
+                target: agents.get(next.agentId)?.name || 'Assistant',
                 detail: `Approvals: ${next.approval}`
                     + `${next.allowLocalTools ? ', local tools allowed' : ''}`
                     + `${next.computerUse ? ', computer use on' : ''}`
@@ -1674,9 +1677,10 @@ function register(getWindow) {
         }
 
         // The settings page and the panel both show some of this, and they are
-        // on screen at the same time. Whoever did not make the change hears
-        // about it here rather than showing a stale copy until it is reopened.
-        notify('ai-settings', next);
+        // on screen at the same time. Always broadcast the active agent's
+        // settings here so listeners bound to the active agent never receive
+        // another agent's slice; agent-scoped views re-read their own agent.
+        notify('ai-settings', assistant.settings.get());
 
         // The buddy follows its switch, and who it talks to. See ai/buddy.js.
         buddy.sync().catch(error => console.error('The buddy could not follow its settings:', error.message));

@@ -17,6 +17,7 @@ const LogsPanel = lazy(() => import('./LogsPanel'));
 const RunsPanel = lazy(() => import('./RunsPanel'));
 const JobsPanel = lazy(() => import('./JobsPanel'));
 const SettingsPanel = lazy(() => import('./settings/SettingsPanel'));
+const AgentSettingsPanel = lazy(() => import('./settings/AgentSettingsPanel'));
 const UsagePage = lazy(() => import('./usage/UsagePage'));
 const AgentEditorView = lazy(() => import('./AgentEditorView'));
 
@@ -172,6 +173,7 @@ function HomeView({
     activeAgent,
     // Every agent, for octopus mode on Home, which sends to any of them.
     agents,
+    onSelectAgent,
     onSaveAgentServers,
     onNavChange,
     // Conversations props
@@ -366,6 +368,15 @@ function HomeView({
 
             {activeNav === 'logs' && (
                 <LogsPanel isActive={isActive} reachedForPage={reachedForPage} />
+            )}
+
+            {activeNav === 'agent-settings' && (
+                <AgentSettingsPanel
+                    agentId={agentId}
+                    agents={agents}
+                    onSelectAgent={onSelectAgent}
+                    onOpenAppSettings={onOpenAssistantSettings}
+                />
             )}
 
             {activeNav === 'settings' && (

@@ -41,9 +41,9 @@ const COMPUTER_PACES = ['slow', 'normal', 'fast'];
 const STEPS_MAX = 100;
 const STEPS_UNLIMITED = STEPS_MAX + 5;
 
-export default function AgenticSection() {
+export default function AgenticSection({ agentId = '' }) {
     const t = useT();
-    const { settings, tools, toolBundles, update } = useAssistantSettings();
+    const { settings, tools, toolBundles, update } = useAssistantSettings(agentId);
 
     if (!settings) return <LoadingCard />;
 

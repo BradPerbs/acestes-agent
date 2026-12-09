@@ -367,7 +367,7 @@ function StarredRow({ activated, settings, onSettings, onChoose }) {
     );
 }
 
-export default function ModelsCard({ settings, onSettings }) {
+export default function ModelsCard({ settings, onSettings, mode = 'runtime' }) {
     const t = useT();
     const [open, setOpen] = useState(null);
     const [defaultOpen, setDefaultOpen] = useState(false);
@@ -383,69 +383,77 @@ export default function ModelsCard({ settings, onSettings }) {
     const activated = PROVIDER_ORDER.filter(name => (settings.providers || []).includes(name));
     if (activated.length === 0) return null;
 
+    const isAgent = mode === 'agent';
+
     return (
         <>
             <SettingCard>
-                <SettingRow
-                    title={t('settings.assistant.defaultModel')}
-                    description={t('settings.assistant.defaultModelDesc')}
-                    control={
-                        <div className="flex items-center gap-2 min-w-0">
-                            <span className="truncate max-w-[12rem] text-[13px] text-gray-500 dark:text-gray-400">
-                                {settings.model
-                                    ? `${PROVIDER_NAMES[settings.provider] || settings.provider} · ${settings.model}`
-                                    : t('settings.assistant.defaultModelAgent')}
-                            </span>
-                            <Button size="sm" variant="secondary" onClick={() => setDefaultOpen(true)}>
-                                {t('settings.assistant.defaultModelChange')}
-                            </Button>
-                        </div>
-                    }
-                />
-                <StarredRow
-                    activated={activated}
-                    settings={settings}
-                    onSettings={onSettings}
-                    onChoose={() => setStarOpen(true)}
-                />
-                <SettingRow
-                    className={DIVIDED}
-                    title={t('settings.assistant.models')}
-                    description={t('settings.assistant.modelsDesc')}
-                >
-                    <ul className="space-y-1">
-                        {activated.map(provider => {
-                            const hidden = settings.hiddenModels?.[provider] || [];
-                            return (
-                                <li
-                                    key={provider}
-                                    className="flex items-center gap-2.5 rounded-xl px-2 py-1.5
-                                        hover:bg-gray-50 dark:hover:bg-white/[0.03] transition-colors"
-                                >
-                                    <span className="shrink-0 leading-none">
-                                        <ProviderMark provider={provider} size={18} />
+                {isAgent ? (
+                    <>
+                        <SettingRow
+                            title={t('settings.assistant.defaultModel')}
+                            description={t('settings.assistant.defaultModelDesc')}
+                            control={
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <span className="truncate max-w-[12rem] text-[13px] text-gray-500 dark:text-gray-400">
+                                        {settings.model
+                                            ? `${PROVIDER_NAMES[settings.provider] || settings.provider} · ${settings.model}`
+                                            : t('settings.assistant.defaultModelAgent')}
                                     </span>
-                                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium
-                                        text-gray-900 dark:text-gray-100"
-                                    >
-                                        {PROVIDER_NAMES[provider]}
-                                    </span>
-                                    <span className="shrink-0 text-xs text-gray-400 dark:text-neutral-500 tabular-nums">
-                                        {summary(t, totals[provider] ?? null, hidden.length)}
-                                    </span>
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() => setOpen(provider)}
-                                    >
-                                        {t('settings.assistant.modelsChoose')}
+                                    <Button size="sm" variant="secondary" onClick={() => setDefaultOpen(true)}>
+                                        {t('settings.assistant.defaultModelChange')}
                                     </Button>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </SettingRow>
-                <AgentUpdatesRow className={DIVIDED} activated={activated} />
+                                </div>
+                            }
+                        />
+                        <StarredRow
+                            activated={activated}
+                            settings={settings}
+                            onSettings={onSettings}
+                            onChoose={() => setStarOpen(true)}
+                        />
+                    </>
+                ) : (
+                    <>
+                        <SettingRow
+                            title={t('settings.assistant.models')}
+                            description={t('settings.assistant.modelsDesc')}
+                        >
+                            <ul className="space-y-1">
+                                {activated.map(provider => {
+                                    const hidden = settings.hiddenModels?.[provider] || [];
+                                    return (
+                                        <li
+                                            key={provider}
+                                            className="flex items-center gap-2.5 rounded-xl px-2 py-1.5
+                                                hover:bg-gray-50 dark:hover:bg-white/[0.03] transition-colors"
+                                        >
+                                            <span className="shrink-0 leading-none">
+                                                <ProviderMark provider={provider} size={18} />
+                                            </span>
+                                            <span className="min-w-0 flex-1 truncate text-[13px] font-medium
+                                                text-gray-900 dark:text-gray-100"
+                                            >
+                                                {PROVIDER_NAMES[provider]}
+                                            </span>
+                                            <span className="shrink-0 text-xs text-gray-400 dark:text-neutral-500 tabular-nums">
+                                                {summary(t, totals[provider] ?? null, hidden.length)}
+                                            </span>
+                                            <Button
+                                                size="sm"
+                                                variant="secondary"
+                                                onClick={() => setOpen(provider)}
+                                            >
+                                                {t('settings.assistant.modelsChoose')}
+                                            </Button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </SettingRow>
+                        <AgentUpdatesRow className={DIVIDED} activated={activated} />
+                    </>
+                )}
             </SettingCard>
 
             {/* The agent's own default: its jobs, and new chats before

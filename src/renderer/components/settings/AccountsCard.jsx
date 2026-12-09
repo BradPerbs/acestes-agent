@@ -15,6 +15,7 @@ import {
     STALE_AFTER, identityLine, keyOf, lastRead, sortWindows, span, tickedAccounts, toggleAccountPatch,
 } from '../../lib/usage-limits';
 import useUsageLimits from '../../hooks/useUsageLimits';
+import { SETTINGS_JUMP } from './SettingsNav';
 import { useT } from '../../i18n';
 
 /**
@@ -42,7 +43,7 @@ const FIELD_CLASS = `w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-neutra
     focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25`;
 
 function AccountRow({
-    provider, account, entry, login, ticked, last, checking, now, canSignIn, onToggle, onCheck, onLogin, onSubmitLogin, onCancelLogin, onRename, onRemove,
+    provider, account, entry, login, selectable = false, ticked, last, checking, now, canSignIn, onToggle, onCheck, onLogin, onSubmitLogin, onCancelLogin, onRename, onRemove,
 }) {
     const t = useT();
     const [editing, setEditing] = useState(false);
@@ -68,21 +69,23 @@ function AccountRow({
     };
 
     return (
-        <li className={`rounded-xl border p-3 transition-colors ${ticked
+        <li className={`rounded-xl border p-3 transition-colors ${selectable && ticked
             ? 'border-gray-900/40 dark:border-white/40 bg-gray-50/60 dark:bg-white/[0.03]'
             : 'border-gray-200 dark:border-neutral-800'}`}
         >
             <div className="flex items-start gap-3">
                 {/* Tick the accounts this agent uses: one, or several, and
                     then the model menu lists each one's models. */}
-                <AccountCheckbox
-                    name={name}
-                    checked={ticked}
-                    last={last}
-                    onToggle={() => onToggle(account.id)}
-                    size="md"
-                    className="mt-0.5"
-                />
+                {selectable && (
+                    <AccountCheckbox
+                        name={name}
+                        checked={ticked}
+                        last={last}
+                        onToggle={() => onToggle(account.id)}
+                        size="md"
+                        className="mt-0.5"
+                    />
+                )}
 
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
@@ -100,7 +103,7 @@ function AccountRow({
                                     if (event.key === 'Escape') { setLabel(account.label); setEditing(false); }
                                 }}
                             />
-                        ) : (
+                        ) : selectable ? (
                             <button
                                 type="button"
                                 onClick={() => { if (!(ticked && last)) onToggle(account.id); }}
@@ -108,6 +111,10 @@ function AccountRow({
                             >
                                 {name}
                             </button>
+                        ) : (
+                            <span className="text-sm font-semibold text-gray-900 dark:text-white truncate text-left">
+                                {name}
+                            </span>
                         )}
                     </div>
                     <p className={`text-xs truncate ${entry?.identity && !signedIn ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'}`}>
@@ -120,6 +127,7 @@ function AccountRow({
                     )}
                 </div>
 
+                {!selectable && (
                 <div className="flex items-center gap-1 shrink-0">
                     {!login && !signedIn && entry?.identity && canSignIn && (
                         <Button size="sm" variant="primary" onClick={() => onLogin(account.id)}>
@@ -155,6 +163,7 @@ function AccountRow({
                         </>
                     )}
                 </div>
+                )}
             </div>
 
             {login && (
@@ -211,7 +220,7 @@ function AccountRow({
             )}
 
             {(windows.length > 0 || entry?.usage) && (
-                <div className="mt-3 ml-7 space-y-3">
+                <div className={`mt-3 ${selectable ? 'ml-7' : ''} space-y-3`}>
                     {windows.length > 0 && (
                         <div className="grid gap-x-6 gap-y-2.5 grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))]">
                             {windows.map(window => <LimitBar key={window.id} window={window} now={now} />)}
@@ -358,7 +367,7 @@ function AddAccount({ provider, canSignIn, onAdded, onClose }) {
 }
 
 function ProviderSection({
-    provider, overview, tickedIds = [], checking, now, first, onToggle, onCheck, onLogin, onSubmitLogin, onCancelLogin, onRename, onRemove, onAdded,
+    provider, overview, selectable = false, tickedIds = [], checking, now, first, onToggle, onCheck, onLogin, onSubmitLogin, onCancelLogin, onRename, onRemove, onAdded,
 }) {
     const t = useT();
     const [adding, setAdding] = useState(false);
@@ -375,7 +384,7 @@ function ProviderSection({
                     <ProviderMark provider={provider} size={18} />
                     <h4 className="text-sm font-semibold text-gray-900 dark:text-white truncate">{PROVIDER_NAMES[provider]}</h4>
                 </div>
-                {multi && can.multiple && !adding && (
+                {!selectable && multi && can.multiple && !adding && (
                     <Button size="sm" variant="ghost" icon={<PlusSignIcon size={13} strokeWidth={2.5} />} onClick={() => setAdding(true)}>
                         {t('settings.accounts.addAccount')}
                     </Button>
@@ -391,6 +400,7 @@ function ProviderSection({
                             account={account}
                             entry={overview.limits?.[keyOf(provider, account.id)]}
                             login={logins.find(entry => entry.provider === provider && entry.accountId === account.id)}
+                            selectable={selectable}
                             ticked={tickedIds.includes(account.id)}
                             last={tickedIds.length === 1}
                             checking={checking.has(keyOf(provider, account.id))}
@@ -427,8 +437,9 @@ function ProviderSection({
     );
 }
 
-export default function AccountsCard({ providers = [], settings, onSettings }) {
+export default function AccountsCard({ providers = [], settings, onSettings, mode = 'manage', onManageAccounts }) {
     const t = useT();
+    const isAgent = mode === 'agent';
     const { overview, setOverview, checking, check, loginNotice } = useUsageLimits();
     const [notice, setNotice] = useState('');
     const [confirming, setConfirming] = useState(null);
@@ -441,9 +452,17 @@ export default function AccountsCard({ providers = [], settings, onSettings }) {
     }, []);
 
     // Brought here from the settings jump that asked for this card: the
-    // status bar's "Manage accounts" lands on it rather than the page's top.
+    // usage page or Agent Settings "Manage accounts" lands on it rather than
+    // the top of the page, even when App Settings is already mounted.
     const cardRef = useRef(null);
+    const [jumps, setJumps] = useState(0);
     useEffect(() => {
+        const onJump = () => setJumps(count => count + 1);
+        window.addEventListener(SETTINGS_JUMP, onJump);
+        return () => window.removeEventListener(SETTINGS_JUMP, onJump);
+    }, []);
+    useEffect(() => {
+        if (isAgent) return;
         let wanted = '';
         try {
             wanted = window.sessionStorage.getItem('settings.focus') || '';
@@ -452,7 +471,7 @@ export default function AccountsCard({ providers = [], settings, onSettings }) {
             // No session storage: nothing to land on.
         }
         if (wanted === 'accounts') cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, []);
+    }, [isAgent, jumps]);
 
     const multiProviders = useMemo(
         () => providers.filter(provider => Array.isArray(overview.accounts?.[provider])),
@@ -524,34 +543,42 @@ export default function AccountsCard({ providers = [], settings, onSettings }) {
 
     // A new account in a folder of our own has nobody signed in yet, so the
     // sign-in starts straight away; one pointed at an existing folder is read.
-    // It is chosen for this agent either way: adding one is asking to use it.
     const added = (provider, result) => {
         setOverview(result);
-        choose(provider, result.account.id);
+        if (isAgent) choose(provider, result.account.id);
         if (result.account.managed && overview.capabilities?.[provider]?.signIn) login(provider, result.account.id);
         else check(provider, result.account.id);
     };
 
-    if (providers.length === 0) return null;
+    const shownProviders = isAgent ? multiProviders : providers;
+    if (shownProviders.length === 0) return null;
 
     return (
         <div ref={cardRef} className="scroll-mt-4">
         <SettingCard>
             <SettingRow
-                title={t('settings.accounts.title')}
-                description={t('settings.accounts.desc')}
-                control={multiProviders.length > 0 && (
-                    <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={checking.size > 0
-                            ? <Loading03Icon size={13} className="animate-spin" />
-                            : <Refresh01Icon size={13} strokeWidth={2} />}
-                        disabled={checking.size > 0}
-                        onClick={checkAll}
-                    >
-                        {t('settings.accounts.checkAll')}
-                    </Button>
+                title={isAgent ? t('settings.agent.accountsTitle') : t('settings.accounts.title')}
+                description={isAgent ? t('settings.agent.accountsDesc') : t('settings.accounts.machineDesc')}
+                control={isAgent ? (
+                    onManageAccounts && (
+                        <Button size="sm" variant="secondary" onClick={onManageAccounts}>
+                            {t('settings.agent.manageAccounts')}
+                        </Button>
+                    )
+                ) : (
+                    multiProviders.length > 0 && (
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={checking.size > 0
+                                ? <Loading03Icon size={13} className="animate-spin" />
+                                : <Refresh01Icon size={13} strokeWidth={2} />}
+                            disabled={checking.size > 0}
+                            onClick={checkAll}
+                        >
+                            {t('settings.accounts.checkAll')}
+                        </Button>
+                    )
                 )}
             />
 
@@ -560,12 +587,13 @@ export default function AccountsCard({ providers = [], settings, onSettings }) {
             )}
 
             <div className="mt-5">
-                {providers.map((provider, index) => (
+                {shownProviders.map((provider, index) => (
                     <ProviderSection
                         key={provider}
                         provider={provider}
                         overview={overview}
-                        tickedIds={tickedAccounts(overview, settings, provider).map(account => account.id)}
+                        selectable={isAgent}
+                        tickedIds={isAgent ? tickedAccounts(overview, settings, provider).map(account => account.id) : []}
                         checking={checking}
                         now={now}
                         first={index === 0}

@@ -23,6 +23,7 @@ import {
     ScrollIcon,
     Search01Icon,
     ServerStack03Icon,
+    SlidersHorizontalIcon,
     SourceCodeIcon,
     TimelineIcon,
 } from 'hugeicons-react';
@@ -101,10 +102,11 @@ const MORE_INVENTORY = [
 
 const MORE_INVENTORY_SET = new Set(MORE_INVENTORY.map((item) => item.page));
 
-/** Secondary inventory icons shown below the rail divider. */
+/** Secondary agent-scoped icons shown below the rail divider. */
 const SECONDARY_INVENTORY = [
     { page: 'memory', labelKey: 'nav.memory', Icon: BrainIcon },
     { page: 'files', labelKey: 'nav.files', Icon: File01Icon },
+    { page: 'agent-settings', labelKey: 'nav.agentSettings', Icon: SlidersHorizontalIcon },
 ];
 
 const clampWidth = (width) => Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)));

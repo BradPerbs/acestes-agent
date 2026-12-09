@@ -24,9 +24,9 @@ const APPROVALS = ['always', 'writes', 'never', 'full'];
 const toText = (list) => (list || []).join('\n');
 const toList = (text) => text.split('\n').map(line => line.trim()).filter(Boolean);
 
-export default function PermissionsSection() {
+export default function PermissionsSection({ agentId = '' }) {
     const t = useT();
-    const { settings, update } = useAssistantSettings();
+    const { settings, update } = useAssistantSettings(agentId);
     const [commands, setCommands] = useState('');
     const [blocked, setBlocked] = useState('');
 
@@ -34,13 +34,13 @@ export default function PermissionsSection() {
     // the page, since the lists are that agent's. Not on every settings push:
     // the composer moving the approval mode should not take away what someone
     // is halfway through typing into a list.
-    const agentId = settings?.agentId;
+    const resolvedAgentId = settings?.agentId;
     useEffect(() => {
         if (!settings) return;
         setCommands(toText(settings.autoApproveCommands));
         setBlocked(toText(settings.blockedCommands));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [agentId, Boolean(settings)]);
+    }, [resolvedAgentId, Boolean(settings)]);
 
     const saveCommands = useCallback(async () => {
         const next = await update({ autoApproveCommands: toList(commands) });

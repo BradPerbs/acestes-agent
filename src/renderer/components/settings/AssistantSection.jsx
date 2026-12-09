@@ -324,13 +324,12 @@ export default function AssistantSection() {
                 </Reveal>
             </SettingCard>
 
-            {/* Which of each agent's models the composer's menu offers. Display
-                only, so it sits with the agents rather than with the signs-in. */}
-            <ModelsCard settings={settings} onSettings={update} />
+            {/* Which of each runtime's models the composer's menu offers, and
+                CLI version checks for installed runtimes. */}
+            <ModelsCard mode="runtime" settings={settings} onSettings={update} />
 
-            {/* Straight after the agents, because it is about them: which
-                sign-in each one runs under, and how much of its plan is left. */}
-            <AccountsCard providers={activated} settings={settings} onSettings={update} />
+            {/* Machine-wide sign-ins and plan limits for each enabled runtime. */}
+            <AccountsCard mode="manage" providers={activated} settings={settings} onSettings={update} />
         </>
     );
 }
