@@ -2,99 +2,74 @@
 import { site } from "@/lib/site";
 ---
 
-<section id="editions" aria-labelledby="editions-title" class="relative scroll-mt-24 py-12 sm:py-18">
-  <div class="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
-    <div data-reveal-group class="mb-10 flex flex-col items-center text-center sm:mb-12">
-      <p
-        data-r
-        class="inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3.5 py-1 text-[12px] font-medium text-accent"
-      >
-        <span aria-hidden="true" class="size-1.5 rounded-full bg-accent"></span>
-        Desktop &amp; Cloud
-      </p>
-      <h2
-        id="editions-title"
-        data-r
-        class="mt-4 max-w-[720px] text-[30px] leading-[1.08] font-medium tracking-[-0.03em] text-balance sm:text-[42px]"
-      >
+<section id="editions" aria-labelledby="editions-title" class="relative scroll-mt-20">
+  <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
+    <div data-reveal-group class="border-b border-line px-5 py-10 sm:px-10 sm:py-12">
+      <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Desktop & Cloud</p>
+      <h2 id="editions-title" data-r class="mt-2.5 text-[32px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[42px]">
         Run it free on your PC, or hosted in your browser.
       </h2>
     </div>
 
-    <div data-reveal-group class="grid gap-5 lg:grid-cols-2">
+    <div data-reveal-group class="grid gap-px bg-line lg:grid-cols-2">
       <!-- Desktop -->
-      <article
-        data-r
-        class="surface-card flex flex-col justify-between gap-8 rounded-[28px] p-7 transition-colors hover:border-fg/15 sm:p-10"
-      >
+      <article data-r class="flex flex-col justify-between gap-7 bg-bg px-5 py-9 sm:px-10 sm:py-11">
         <div>
           <div class="flex items-center justify-between gap-3">
-            <h3 class="text-[25px] font-medium tracking-[-0.025em] sm:text-[28px]">Acestes Desktop</h3>
-            <span class="rounded-full border border-line bg-panel-2 px-3 py-1 font-mono text-[11px] text-fg">
+            <h3 class="text-[26px] font-medium tracking-[-0.02em]">Acestes Desktop</h3>
+            <span class="rounded-full border border-line bg-panel px-3 py-1 font-mono text-[11px] text-fg">
               Free · v{site.version}
             </span>
           </div>
-          <p class="mt-3 max-w-[460px] text-[15.5px] leading-[1.65] text-muted">
+          <p class="mt-2.5 max-w-[460px] text-[15.5px] leading-relaxed text-muted">
             Runs locally on Windows, macOS, and Linux using the AI subscriptions or local models you already have.
           </p>
           <ul class="mt-6 flex flex-wrap gap-2 text-[13px] text-muted">
-            <li class="rounded-full bg-panel-2 px-3.5 py-1.5">Bring your own models</li>
-            <li class="rounded-full bg-panel-2 px-3.5 py-1.5">Local files &amp; screen</li>
-            <li class="rounded-full bg-panel-2 px-3.5 py-1.5">SSH &amp; multi-PC fleet</li>
-            <li class="rounded-full bg-panel-2 px-3.5 py-1.5">Coding &amp; Bots mode</li>
+            <li class="rounded-full border border-line px-3 py-1">Bring your own models</li>
+            <li class="rounded-full border border-line px-3 py-1">Local files & screen</li>
+            <li class="rounded-full border border-line px-3 py-1">SSH & multi-PC fleet</li>
+            <li class="rounded-full border border-line px-3 py-1">Coding & Bots mode</li>
           </ul>
         </div>
-        <div class="flex flex-wrap items-center gap-5">
+        <div class="flex items-center gap-5">
           <a
             href="#download"
             data-press
-            class="inline-flex h-11 items-center rounded-full bg-accent-strong px-6 text-[14.5px] font-medium text-white transition-colors hover:bg-accent"
+            class="inline-flex h-10 items-center rounded-full bg-accent-strong px-5 text-[14px] font-medium text-white transition-colors hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
           >
             Download free
           </a>
-          <a
-            href="/desktop"
-            data-hover
-            class="inline-flex items-center gap-1.5 text-[14.5px] font-medium text-muted transition-colors hover:text-fg"
-          >
-            Learn more <span data-nudge="x" aria-hidden="true">→</span>
+          <a href="/desktop" data-hover class="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-fg">
+            Overview <span data-nudge="x" aria-hidden="true">→</span>
           </a>
         </div>
       </article>
 
       <!-- Cloud -->
-      <article
-        data-r
-        class="relative flex flex-col justify-between gap-8 overflow-hidden rounded-[28px] border border-accent/25 bg-panel p-7 transition-colors hover:border-accent/40 sm:p-10"
-      >
-        <div
-          aria-hidden="true"
-          class="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-accent/[0.08] blur-3xl"
-        >
-        </div>
-        <div class="relative">
+      <article data-r class="flex flex-col justify-between gap-7 bg-panel px-5 py-9 sm:px-10 sm:py-11">
+        <div>
           <div class="flex items-center justify-between gap-3">
-            <h3 class="text-[25px] font-medium tracking-[-0.025em] sm:text-[28px]">Acestes Cloud</h3>
+            <h3 class="text-[26px] font-medium tracking-[-0.02em]">Acestes Cloud</h3>
             <span class="rounded-full bg-accent/15 px-3 py-1 font-mono text-[11px] font-medium text-accent">
               Coming soon
             </span>
           </div>
-          <p class="mt-3 max-w-[460px] text-[15.5px] leading-[1.65] text-muted">
+          <p class="mt-2.5 max-w-[460px] text-[15.5px] leading-relaxed text-muted">
             Same workspace in your browser with Spaceyard cloud desktops and frontier AI models pre-connected.
           </p>
           <ul class="mt-6 flex flex-wrap gap-2 text-[13px] text-muted">
-            <li class="rounded-full bg-panel-2 px-3.5 py-1.5">Persistent Spaceyard VM</li>
-            <li class="rounded-full bg-panel-2 px-3.5 py-1.5">Bundled AI models</li>
-            <li class="rounded-full bg-panel-2 px-3.5 py-1.5">Embedded live desktop</li>
-            <li class="rounded-full bg-panel-2 px-3.5 py-1.5">24/7 Telegram bots</li>
+            <li class="rounded-full border border-line bg-bg px-3 py-1">Persistent Spaceyard VM</li>
+            <li class="rounded-full border border-line bg-bg px-3 py-1">Bundled AI models</li>
+            <li class="rounded-full border border-line bg-bg px-3 py-1">Embedded live desktop</li>
+            <li class="rounded-full border border-line bg-bg px-3 py-1">24/7 Telegram bots</li>
           </ul>
         </div>
-        <div class="relative">
+        <div>
           <a
             href="/cloud"
             data-hover
             data-press
-            class="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-panel-2 px-6 text-[14.5px] font-medium text-fg transition-colors hover:border-fg/25 hover:bg-bg"
+            class="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-bg px-5 text-[14px] font-medium text-fg transition-colors hover:border-fg/35 hover:bg-panel-2"
           >
             Explore Acestes Cloud <span data-nudge="x" aria-hidden="true">→</span>
           </a>

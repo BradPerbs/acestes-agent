@@ -1,0 +1,98 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { ComparePlans, PricingPlans } from "@/components/pricing-page";
+import { site, siteUrl } from "@/lib/site";
+
+const title = "Pricing | Acestes, the Open Source Grok Bot";
+const description =
+  "Acestes is free and open source on your own computer. Cloud plans add an always-on cloud computer with Claude Opus 5.5 or Gemini Neon included, from $20 a month.";
+
+const faqs = [
+  {
+    q: "Is the desktop app really free?",
+    a: "Yes. Every feature, no limits, and the source is on GitHub. You bring your own AI accounts.",
+  },
+  {
+    q: "Do I need a cloud plan?",
+    a: "No. The cloud plans add a computer that stays on when yours is off, and AI you don't have to set up.",
+  },
+  {
+    q: "What is the cloud computer?",
+    a: "A computer of its own in the cloud, with 2 cores and 4 GB of RAM, where Acestes runs around the clock.",
+  },
+  {
+    q: "Claude Opus 5.5 or Gemini Neon?",
+    a: "Your pick. Pro includes $50 of Claude Opus 5.5 or $60 of Gemini Neon each month, Max $250 or $300.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Pricing", item: `${siteUrl}/pricing` },
+    ],
+  },
+  {
+    "@type": "WebPage",
+    name: title,
+    description,
+    url: `${siteUrl}/pricing`,
+  },
+  {
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout title={title} description={description} canonicalPath="/pricing" activePath="/pricing" jsonLd={jsonLd}>
+  <section aria-label="Plans" class="relative">
+    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
+      <PricingPlans client:load />
+    </div>
+  </section>
+
+  <Gap />
+
+  <section aria-label="Compare plans" class="relative">
+    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
+      <ComparePlans />
+    </div>
+  </section>
+
+  <Gap />
+
+  <section aria-labelledby="pricing-faq" class="relative">
+    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
+      <div class="grid gap-10 px-4 py-14 sm:px-10 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div>
+          <h2 id="pricing-faq" class="font-display text-[32px] leading-none font-medium tracking-[-0.03em] sm:text-[40px]">
+            Questions
+          </h2>
+          <p class="mt-4 text-[15px] text-muted">
+            Something else? <a href={site.issues} class="text-fg underline decoration-line underline-offset-4 hover:decoration-fg">Ask on GitHub</a>.
+          </p>
+        </div>
+        <dl class="divide-y divide-line border-y border-line">
+          {
+            faqs.map((f) => (
+              <div class="grid gap-2 py-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-8">
+                <dt class="text-[16px] font-medium">{f.q}</dt>
+                <dd class="text-[15px] leading-relaxed text-muted">{f.a}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <Gap />
+</BaseLayout>

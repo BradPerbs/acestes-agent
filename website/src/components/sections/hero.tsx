@@ -1,12 +1,13 @@
-import { useRef } from "react";
-import { ArrowRight01Icon, CloudIcon } from "@hugeicons/core-free-icons";
+import { Fragment, useRef } from "react";
+import { CloudIcon } from "@hugeicons/core-free-icons";
+import { AppMock } from "@/components/app-mock";
 import { AppVersion } from "@/components/app-version";
 import { gsap, prefersReducedMotion, SplitText, useGSAP } from "@/lib/gsap";
 import { DownloadButton } from "../download-button";
 import { Container } from "../frame";
 import { HeroScene } from "../hero-scene";
-import { SoundToggle } from "../sound-toggle";
-import { Icon } from "../icon";
+import { BrandIcon, Icon } from "../icon";
+import type { BrandName } from "@/lib/brand-paths";
 
 const DESCENDERS = /[gjpqy]/i;
 const ROOM = 0.15;
@@ -77,6 +78,14 @@ function titleIntro(title: HTMLElement) {
   };
 }
 
+/** The models named in the hero line, each with its mark in its own colour. */
+const MODELS: { name: string; brand: BrandName; tint: string }[] = [
+  { name: "Grok", brand: "grok", tint: "text-white" },
+  { name: "Claude", brand: "claude", tint: "text-[#d97757]" },
+  { name: "Codex", brand: "openai", tint: "text-white" },
+  { name: "Gemini", brand: "gemini", tint: "text-[#7aa7ff]" },
+];
+
 export function Hero() {
   const root = useRef<HTMLElement>(null);
 
@@ -100,15 +109,22 @@ export function Hero() {
 
       gsap.fromTo(
         el.querySelector("[data-panel]"),
-        { clipPath: "inset(4% 2% 4% 2% round 36px)" },
-        { clipPath: "inset(0% 0% 0% 0% round 32px)", duration: 1.35, ease: "expo.out" },
+        { clipPath: "inset(5% 3% 5% 3% round 28px)" },
+        { clipPath: "inset(0% 0% 0% 0% round 20px)", duration: 1.4, ease: "expo.out" },
+      );
+
+      // The app window rises in under the copy, half above the fold.
+      gsap.fromTo(
+        el.querySelector("[data-hero-app]"),
+        { autoAlpha: 0, y: 90 },
+        { autoAlpha: 1, y: 0, duration: 1.5, ease: "expo.out", delay: 0.85, clearProps: "transform" },
       );
 
       gsap.to(el.querySelector("[data-hero-copy]"), {
         y: -60,
         opacity: 0,
         ease: "none",
-        scrollTrigger: { trigger: el, start: 0, end: "bottom 20%", scrub: true },
+        scrollTrigger: { trigger: el, start: 0, end: "+=520", scrub: true },
       });
 
       let intro: { revert: () => void } | undefined;
@@ -125,12 +141,12 @@ export function Hero() {
   );
 
   return (
-    <section id="top" ref={root} aria-labelledby="hero-title" className="relative pt-2 pb-10 sm:pt-3 sm:pb-16">
-      <Container wide>
+    <section id="top" ref={root} aria-labelledby="hero-title" className="relative">
+      <Container className="border-x border-line bg-bg p-2 sm:p-3">
         <div
           data-panel
-          className="@container relative isolate overflow-hidden rounded-[28px] bg-[#07050d] text-white ring-1 ring-black/10 sm:rounded-[32px] dark:ring-white/10"
-          style={{ clipPath: "inset(0% 0% 0% 0% round 32px)" }}
+          className="@container relative isolate overflow-hidden rounded-[20px] bg-[#07050d] text-white"
+          style={{ clipPath: "inset(0% 0% 0% 0% round 20px)" }}
         >
           <div
             aria-hidden="true"
@@ -143,33 +159,17 @@ export function Hero() {
 
           <div
             data-hero-copy
-            className="relative flex min-h-[clamp(620px,calc(100svh-6.75rem),880px)] flex-col items-center justify-center px-5 pt-12 pb-[clamp(220px,24cqw,310px)] text-center sm:px-10 sm:pt-14"
+            className="relative flex flex-col items-center px-5 pt-12 text-center sm:px-10 sm:pt-16"
           >
-            <a
-              data-hero-fade
-              data-reveal
-              data-hover
-              href="/cloud"
-              className="group/ann inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/20 bg-white/[0.06] py-1.5 pr-1.5 pl-4 text-[13px] text-white/90 backdrop-blur-md transition-colors hover:border-white/35 hover:bg-white/10"
-            >
-              <span className="truncate">
-                <span className="font-medium text-[#d8c4ff]">Acestes Cloud</span>
-                <span className="text-white/70"> · coming soon</span>
-              </span>
-              <span
-                data-nudge="x"
-                className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-[#3b0f8f]"
-              >
-                <Icon icon={ArrowRight01Icon} size={14} strokeWidth={2.2} />
-              </span>
-            </a>
-
             <h1
               id="hero-title"
               data-hero-title
               data-reveal
-              className="mt-7 max-w-[1000px] text-[40px] leading-[1.03] font-medium tracking-[-0.035em] [font-kerning:none] min-[400px]:text-[44px] sm:text-[56px] lg:text-[70px]"
+              className="max-w-[1000px] font-display text-[40px] leading-[1.03] font-medium tracking-[-0.035em] [font-kerning:none] min-[400px]:text-[44px] sm:text-[56px] lg:text-[70px]"
             >
+              <span data-hero-fade data-reveal className="mb-5 block font-sans text-[15px] font-medium tracking-normal text-white/60 sm:text-[16px]">
+                Open source Grok bot
+              </span>
               <span data-title-line className="block sm:whitespace-nowrap">
                 Every server. Every screen.
               </span>
@@ -181,9 +181,19 @@ export function Hero() {
             <p
               data-hero-fade
               data-reveal
-              className="mt-5 max-w-[580px] text-[17px] leading-relaxed text-balance text-white/75 sm:text-[19px]"
+              className="mt-5 max-w-[860px] text-[17px] leading-relaxed text-balance text-white/70 sm:text-[19px]"
             >
-              An AI agent that runs your servers and desktop apps, asks before changes, and remembers everything.
+              Run{" "}
+              {MODELS.map((m, i) => (
+                <Fragment key={m.name}>
+                  <span className="font-medium whitespace-nowrap text-white">
+                    <BrandIcon name={m.brand} size={17} className={`mr-1.5 inline-block -translate-y-px align-middle ${m.tint}`} />
+                    {m.name}
+                  </span>
+                  {i < MODELS.length - 1 ? ", " : " "}
+                </Fragment>
+              ))}
+              and your own models as one open source bot that works your servers and desktop apps.
             </p>
 
             <div
@@ -191,7 +201,7 @@ export function Hero() {
               data-reveal
               className="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3.5"
             >
-              <DownloadButton tone="light" other={false} />
+              <DownloadButton tone="light" split />
               <a
                 href="/cloud"
                 data-hover
@@ -207,15 +217,21 @@ export function Hero() {
             </div>
           </div>
 
+          <div data-hero-app className="relative z-10 mx-auto mt-10 w-full max-w-[1240px] px-3 sm:mt-11 sm:px-10">
+            <AppMock
+              replay={false}
+              frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_60px_160px_-40px_rgb(0_0_0/0.9),0_0_120px_-20px_rgb(124_58_237/0.45)]"
+            />
+          </div>
+
           <div
             data-hero-fade
             data-reveal
-            className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-5 pb-4 font-mono text-[11.5px] tracking-wide text-white/60 sm:px-7 sm:pb-5 sm:text-[12px]"
+            className="relative flex items-end justify-between gap-4 px-5 pt-8 pb-4 font-mono text-[11.5px] tracking-wide text-white/60 sm:px-7 sm:pt-10 sm:pb-5 sm:text-[12px]"
           >
             <p>
               v<AppVersion /> · Free Desktop · Cloud coming soon
             </p>
-            <SoundToggle variant="label" className="text-white/70" />
           </div>
         </div>
       </Container>

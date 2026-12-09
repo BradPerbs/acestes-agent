@@ -221,7 +221,7 @@ void main() {
     vec2 c = floor(sp / 11.0);
     vec2 fr = sp - c * 11.0;
     float h = hash12(c);
-    if (h > 0.8) {
+    if (h > 0.85) {
       vec2 o = hash22(c) * 9.0 + 1.0;
       float d = length(fr - o);
       float s = 0.35 + 0.9 * pow(hash12(c + 7.7), 6.0);
@@ -233,7 +233,7 @@ void main() {
     vec2 c = floor(sp / 61.0);
     vec2 fr = sp - c * 61.0;
     float h = hash12(c + 19.0);
-    if (h > 0.74) {
+    if (h > 0.78) {
       vec2 o = hash22(c + 5.0) * 49.0 + 6.0;
       vec2 a = abs(fr - o);
       float d = length(fr - o);
@@ -243,7 +243,7 @@ void main() {
       st += (core + flare) * tw;
     }
   }
-  col += vec3(0.88, 0.86, 1.0) * st * smoothstep(0.2, 0.6, p.y) * uFx.x;
+  col += vec3(0.88, 0.86, 1.0) * st * smoothstep(0.2, 0.6, p.y) * uFx.x * 0.75;
 
   // Aurora: curtains hung from a wavering edge, brightest along it, rising to
   // the left and right of the headline rather than behind it

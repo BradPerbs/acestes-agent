@@ -22,9 +22,9 @@ export function TermWindow({
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-2xl bg-term-bg font-mono text-[12px] leading-[1.75] text-term-fg ring-1 ring-black/10 sm:text-[12.5px] dark:ring-white/10 ${className}`}
+      className={`overflow-hidden rounded-[10px] bg-term-bg font-mono text-[12px] leading-[1.75] text-term-fg ring-1 ring-black/5 sm:text-[12.5px] dark:ring-white/5 ${className}`}
     >
-      <div className="flex items-center gap-2 border-b border-white/[0.06] bg-term-bar/70 px-4 py-3">
+      <div className="flex items-center gap-2 bg-term-bar/60 px-4 py-2.5">
         <span className="size-[11px] rounded-full bg-[#ff5f57]" />
         <span className="size-[11px] rounded-full bg-[#febc2e]" />
         <span className="size-[11px] rounded-full bg-[#28c840]" />

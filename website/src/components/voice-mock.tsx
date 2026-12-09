@@ -42,8 +42,8 @@ const steps: { n: string; title: ReactNode; body: string }[] = [
   },
   {
     n: "03",
-    title: "It asks before a change",
-    body: "Aloud and in the notch. You answer the same way.",
+    title: "Talk back out loud",
+    body: "When it needs you, it asks in the notch. You answer by voice.",
   },
   {
     n: "04",

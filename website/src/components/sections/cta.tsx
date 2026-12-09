@@ -1,9 +1,30 @@
 import type { ShapeId } from "@/lib/face/renderer";
 import { StillFace } from "../still-face";
+import { BlockGrid, type Block } from "../block-grid";
 import { DownloadButton } from "../download-button";
 import { Container } from "../frame";
 import { Reveal } from "../reveal";
 import { ButtonLink } from "../ui";
+
+// Ten columns by seven rows; the panel covers columns 3-8, rows 2-6.
+const blocks: Block[] = [
+  { col: 1, row: 1, span: 2 },
+  { col: 5, row: 1, span: 2, angle: 270 },
+  { col: 9, row: 1, span: 2, angle: 270 },
+  { col: 2, row: 2 },
+  { col: 9, row: 2 },
+  { col: 1, row: 3, span: 2 },
+  { col: 10, row: 3, angle: 270 },
+  { col: 1, row: 4 },
+  { col: 9, row: 4, span: 2, angle: 270 },
+  { col: 2, row: 5 },
+  { col: 10, row: 5 },
+  { col: 1, row: 6, span: 2 },
+  { col: 9, row: 6, angle: 270 },
+  { col: 1, row: 7 },
+  { col: 3, row: 7, span: 3 },
+  { col: 9, row: 7, span: 2, angle: 270 },
+];
 
 const crew: { from: string; to: string; shape: ShapeId }[] = [
   { from: "#7C3AED", to: "#C084FC", shape: "squircle" },
@@ -15,55 +36,44 @@ const crew: { from: string; to: string; shape: ShapeId }[] = [
 
 export function Cta() {
   return (
-    <section aria-labelledby="cta-title" className="relative py-12 sm:py-18">
-      <Container>
-        <div className="surface-card relative overflow-hidden rounded-[36px] px-6 py-16 text-center sm:px-12 sm:py-22">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-28 left-1/2 h-64 w-[520px] -translate-x-1/2 rounded-full bg-accent/[0.1] blur-[100px]"
-          />
-
-          <Reveal className="relative z-10 flex flex-col items-center">
-            <div data-r className="flex items-center">
-              {crew.map((c, i) => (
-                <span
-                  key={c.from}
-                  className="-ml-2.5 grid size-11 place-items-center rounded-full border-2 border-panel bg-panel-2 first:ml-0"
-                  style={{ zIndex: crew.length - i }}
-                >
-                  <StillFace shape={c.shape} from={c.from} to={c.to} size={26} />
+    <section aria-labelledby="cta-title" className="relative">
+      <Container className="border-x border-line">
+        <div data-glow-area className="relative">
+          <BlockGrid cols={10} rows={7} blocks={blocks} tone="mono" className="absolute inset-0 hidden md:grid" />
+          <div className="relative md:grid md:grid-cols-10 md:grid-rows-[repeat(7,88px)]">
+            <Reveal className="relative z-10 flex flex-col items-center justify-center bg-bg px-5 py-16 text-center md:col-span-6 md:col-start-3 md:row-span-5 md:row-start-2 md:border md:border-line md:py-8">
+              <div data-r className="flex items-center">
+                {crew.map((c, i) => (
+                  <span
+                    key={c.from}
+                    className="-ml-2.5 grid size-10 place-items-center rounded-full border-2 border-bg bg-panel-2 first:ml-0"
+                    style={{ zIndex: crew.length - i }}
+                  >
+                    <StillFace shape={c.shape} from={c.from} to={c.to} size={24} />
+                  </span>
+                ))}
+                <span className="-ml-2.5 grid h-10 place-items-center rounded-full border-2 border-bg bg-panel-2 px-3 font-mono text-[12px] text-muted">
+                  + yours
                 </span>
-              ))}
-              <span className="-ml-2.5 grid h-11 place-items-center rounded-full border-2 border-panel bg-panel-2 px-3.5 font-mono text-[12px] text-muted">
-                + yours
-              </span>
-            </div>
-
-            <h2
-              id="cta-title"
-              data-r
-              className="mt-7 max-w-[560px] text-[34px] leading-[1.06] font-medium tracking-[-0.035em] text-balance sm:text-[46px]"
-            >
-              Ready to put Acestes on guard?{" "}
-              <span className="text-muted">Hand it the next audit.</span>
-            </h2>
-
-            <p data-r className="mt-4 max-w-[500px] text-[16px] leading-[1.65] text-muted">
-              Download it, point it at your servers and the apps you work in, and it will be there tomorrow knowing what
-              happened today.
-            </p>
-
-            <div data-r className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
-              <DownloadButton other={false} />
-              <ButtonLink href="/cloud" variant="outline" size="lg">
-                Explore Acestes Cloud
-              </ButtonLink>
-            </div>
-
-            <p data-r className="mt-7 font-mono text-[11px] tracking-[0.16em] text-subtle uppercase">
-              Desktop Free Forever · Windows · macOS · Linux · Cloud Coming Soon
-            </p>
-          </Reveal>
+              </div>
+              <h2
+                id="cta-title"
+                data-r
+                className="mt-7 max-w-[560px] font-display text-[34px] leading-[1.05] font-medium tracking-[-0.035em] sm:text-[44px]"
+              >
+                Hand it the work you keep putting off.
+              </h2>
+              <p data-r className="mt-5 max-w-[520px] text-[16px] leading-relaxed text-muted">
+                Free on Windows, macOS and Linux.
+              </p>
+              <div data-r className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <DownloadButton other={false} />
+                <ButtonLink href="/cloud" variant="outline" size="lg">
+                  Explore Acestes Cloud
+                </ButtonLink>
+              </div>
+            </Reveal>
+          </div>
         </div>
       </Container>
     </section>

@@ -23,6 +23,10 @@ const {
   ogAlt = "Acestes Agent: every server, every screen, one agent on guard.",
   jsonLd = [],
   keywords = [
+    "open source Grok bot",
+    "Grok bot",
+    "Grok AI agent",
+    "open source AI agent",
     "AI agent",
     "Acestes Agent",
     "Acestes Cloud",
@@ -140,6 +144,16 @@ const structuredData = JSON.stringify({
     </a>
     <SiteHeader activePath={activePath} />
     <div class="relative overflow-x-clip">
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 hidden sm:block">
+        <div class="relative mx-auto h-full w-[calc(100%-3rem)] max-w-[1440px]">
+          <div class="dot-strip absolute inset-y-0 right-full w-24">
+            <span class="dash-y absolute inset-y-0 left-0 w-px"></span>
+          </div>
+          <div class="dot-strip absolute inset-y-0 left-full w-24">
+            <span class="dash-y absolute inset-y-0 right-0 w-px"></span>
+          </div>
+        </div>
+      </div>
       <main id="main">
         <slot />
       </main>

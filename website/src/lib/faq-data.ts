@@ -7,32 +7,42 @@ export type FaqItem = {
 export const faqItems: FaqItem[] = [
   {
     category: "general",
+    q: "Is Acestes an open source Grok bot?",
+    a: "Yes. It runs Grok, Claude, Codex, Gemini or local models, and you can chat with it on Telegram, Discord, Slack or Matrix. The source is on GitHub under a fair-code license.",
+  },
+  {
+    category: "general",
+    q: "How do I run my own Grok bot with Acestes?",
+    a: "Install Acestes, sign in to Grok Build or add an OpenRouter key, and pick Grok. Pair a Telegram or Discord bot to reach it from your phone.",
+  },
+  {
+    category: "general",
     q: "What is the difference between Acestes Desktop and Acestes Cloud?",
-    a: "Acestes Desktop is a free local app (Windows, macOS, Linux) that uses your own AI subscriptions or local models. Acestes Cloud (coming soon) is the same workspace hosted in your browser with Spaceyard cloud desktops, bundled frontier models, and 24/7 Telegram bots.",
+    a: "Desktop is a free app that uses your own AI accounts. Cloud (coming soon) runs in your browser with its own cloud computer and models included.",
   },
   {
     category: "general",
     q: "How is Acestes different from Claude Code or Codex?",
-    a: "Acestes runs on top of them, adding persistent memory, SSH and fleet inventory, approval cards, real desktop computer use, Coding and Bots modes, and scheduled jobs.",
+    a: "Acestes runs on top of them and adds memory, server access, computer use, approvals and schedules.",
   },
   {
     category: "security",
     q: "How does it stay safe on real machines?",
-    a: "Every change waits on an approval card showing the exact command or diff. Blocked commands never run, local folders are fenced, computer use pauses when you move the mouse, and secrets are stored encrypted as {{secret:name}} references.",
+    a: "You decide how much it does on its own. Commands you block never run, and secrets stay encrypted.",
   },
   {
     category: "cloud",
     q: "What comes with Acestes Cloud?",
-    a: "One persistent personal Spaceyard VM plus on-demand Linux and Windows sandboxes, an embedded live desktop viewer inside chat, bundled frontier models (Claude, GPT, Gemini, Grok, Kimi) on monthly credits, and 24/7 Telegram bots.",
+    a: "A cloud computer that is always on, extra Linux and Windows sandboxes, AI models included and Telegram bots online 24/7.",
   },
   {
     category: "desktop",
     q: "Do I need a new subscription for Acestes Desktop?",
-    a: "No. Desktop is $0 forever and automatically connects to the runtimes already signed in on your machine, plus local models via Ollama, LM Studio, or vLLM.",
+    a: "No. Desktop is free and uses the AI accounts already signed in on your machine, or local models.",
   },
   {
     category: "general",
     q: "Can I message my agent from my phone?",
-    a: "Yes. Pair your own bot on Telegram, Discord, Slack, or Matrix to run tasks and approve commands from chat. In Acestes Cloud, Telegram bots stay online 24/7.",
+    a: "Yes. Pair your own Telegram, Discord, Slack or Matrix bot to give it tasks and approve changes.",
   },
 ];

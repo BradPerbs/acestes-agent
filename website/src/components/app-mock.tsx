@@ -362,7 +362,7 @@ function PlanMeter({ used }: { used: number }) {
 /* Window                                                              */
 /* ------------------------------------------------------------------ */
 
-export function AppMock() {
+export function AppMock({ replay = true, frameClassName }: { replay?: boolean; frameClassName?: string } = {}) {
   const frame = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1000 / W);
@@ -563,7 +563,7 @@ export function AppMock() {
 
   return (
     <div className="relative w-full">
-      <button
+      {replay && <button
         type="button"
         onClick={() => setRun((r) => r + 1)}
         aria-label="Replay the demo"
@@ -571,10 +571,10 @@ export function AppMock() {
       >
         <Icon icon={RefreshIcon} size={14} />
         Replay
-      </button>
+      </button>}
       <div
         ref={frame}
-        className="relative w-full overflow-hidden rounded-[12px] bg-black shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"
+        className={`relative w-full overflow-hidden bg-black ${frameClassName ?? "rounded-[12px] shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"}`}
         // Sized by CSS rather than by `scale`, so the page below never moves
         // when the script measures the column: a shift there left every
         // scroll trigger further down measured against the old layout.
@@ -592,16 +592,16 @@ export function AppMock() {
           style={{ width: W, height: H, transform: `scale(${scale})`, backgroundImage: GROUND }}
         >
           {/* ---------------- Title bar ---------------- */}
-          <div className="flex h-12 shrink-0 items-center justify-between">
-            <div className="flex h-full min-w-0 flex-1 items-center gap-3 overflow-hidden">
-              <span className="grid size-8 shrink-0 place-items-center rounded-xl">
-                <svg className="size-4 text-gray-400" viewBox="0 0 16 16" fill="currentColor">
-                  <rect y="2" width="16" height="1.5" rx="0.75" />
-                  <rect y="7.25" width="16" height="1.5" rx="0.75" />
-                  <rect y="12.5" width="16" height="1.5" rx="0.75" />
-                </svg>
-              </span>
-              <span className="-ml-2 grid size-8 shrink-0 place-items-center rounded-xl text-gray-400">
+          <div className="relative flex h-12 shrink-0 items-center justify-between">
+            {/* macOS traffic lights (main.js: hiddenInset, x 20), drawn over the row */}
+            <span className="absolute top-1/2 left-[14px] flex -translate-y-1/2 items-center gap-2">
+              <span className="size-3 rounded-full bg-[#ff5f57] ring-[0.5px] ring-black/20 ring-inset" />
+              <span className="size-3 rounded-full bg-[#febc2e] ring-[0.5px] ring-black/20 ring-inset" />
+              <span className="size-3 rounded-full bg-[#28c840] ring-[0.5px] ring-black/20 ring-inset" />
+            </span>
+            {/* TitleBar.jsx leaves 80px for the lights on a Mac */}
+            <div className="flex h-full min-w-0 flex-1 items-center gap-3 overflow-hidden pl-[74px]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-xl text-gray-400">
                 <Icon icon={SidebarLeftIcon} size={16} strokeWidth={1.75} />
               </span>
               <span className="-ml-1.5 flex shrink-0 items-center gap-0.5">
@@ -652,21 +652,6 @@ export function AppMock() {
                   className="absolute top-1.5 right-1.5 size-2 rounded-full bg-blue-500 ring-2 ring-black"
                   style={hidden}
                 />
-              </span>
-              <span className="grid size-8 place-items-center rounded-xl text-gray-400">
-                <svg className="size-3" viewBox="0 0 12 12">
-                  <rect y="5" width="12" height="1" fill="currentColor" />
-                </svg>
-              </span>
-              <span className="grid size-8 place-items-center rounded-xl text-gray-400">
-                <svg className="size-3" viewBox="0 0 12 12">
-                  <rect width="10" height="10" x="1" y="1" rx="1" stroke="currentColor" strokeWidth="1.2" fill="none" />
-                </svg>
-              </span>
-              <span className="grid size-8 place-items-center rounded-xl text-gray-400">
-                <svg className="size-3" viewBox="0 0 12 12">
-                  <path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="1.2" />
-                </svg>
               </span>
             </div>
           </div>

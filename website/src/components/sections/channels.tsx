@@ -1,258 +1,234 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft01Icon, RefreshIcon, SentIcon } from "@hugeicons/core-free-icons";
+import { useRef, type ReactNode } from "react";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { ChannelMark, type ChannelName } from "../channel-mark";
+import { ChannelMark } from "../channel-mark";
 import { Section } from "../frame";
-import { Icon } from "../icon";
 import { SectionHeader } from "../section-header";
-import { Bracket } from "../ui";
 
-type App = {
-  name: ChannelName;
-  label: string;
-  via: string;
-  setup: string;
-  prefix: "/" | "!";
-  buttons: boolean;
-};
+/**
+ * Channels: the agent answering in Telegram, drawn as Telegram for iOS draws
+ * a bot chat in its default day theme: the green wallpaper, white and pale
+ * green bubbles with tails, ticks, an inline keyboard under the bot's
+ * message and the bar with the attachment clip, the field and the mic.
+ * The exchange is a plain one: the site is down, it finds why, you tap
+ * Restart, it is back.
+ */
 
-const apps: App[] = [
-  {
-    name: "telegram",
-    label: "Telegram",
-    via: "bot api · long poll",
-    setup: "A bot from @BotFather. Paste its token and pair.",
-    prefix: "/",
-    buttons: true,
-  },
-  {
-    name: "discord",
-    label: "Discord",
-    via: "gateway · dms only",
-    setup: "A bot from the Developer Portal, in a direct message. It reads no server.",
-    prefix: "/",
-    buttons: true,
-  },
-  {
-    name: "slack",
-    label: "Slack",
-    via: "socket mode",
-    setup: "An app of your own from a manifest, in its Messages tab.",
-    prefix: "!",
-    buttons: true,
-  },
-  {
-    name: "matrix",
-    label: "Matrix",
-    via: "/sync · any homeserver",
-    setup: "An account for the bot on any homeserver, in a room with you.",
-    prefix: "!",
-    buttons: false,
-  },
-];
+const BLUE = "#007aff";
+const OUT = "#e1fec6";
+const TICK = "#4fae4e";
 
-const commands = ["new", "list", "stop", "status", "model", "effort", "mode", "agent"];
+/** Telegram's default wallpaper colours, blended the way its gradient wallpaper is. */
+const WALLPAPER = [
+  "radial-gradient(70% 55% at 8% 6%, #dbddbb 0%, transparent 70%)",
+  "radial-gradient(75% 60% at 95% 22%, #6ba587 0%, transparent 72%)",
+  "radial-gradient(80% 60% at 10% 78%, #88b884 0%, transparent 72%)",
+  "radial-gradient(80% 60% at 92% 96%, #d5d88d 0%, transparent 72%)",
+  "linear-gradient(160deg, #c7d9a7, #9fc492)",
+].join(", ");
 
-/* ------------------------------------------------------------------ */
-/* The phone                                                           */
-/* ------------------------------------------------------------------ */
-
-function Me({ children }: { children: ReactNode }) {
+function Ticks() {
   return (
-    <div data-msg className="flex shrink-0 justify-end">
-      <p className="max-w-[80%] rounded-2xl rounded-br-md bg-term-fg px-3 py-2 text-[13px] leading-snug text-term-bg">
-        {children}
-      </p>
-    </div>
+    <svg width="17" height="11" viewBox="0 0 17 11" fill="none" aria-hidden="true">
+      <path d="M1 6l3.2 3.2L11 2.2" stroke={TICK} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6.8 8.6l.6.6L14.2 2.2" stroke={TICK} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
-function Bot({ children, after }: { children: ReactNode; after?: ReactNode }) {
+/** The bubble's tail, drawn out of its bottom corner. */
+function Tail({ side, color }: { side: "left" | "right"; color: string }) {
   return (
-    <div data-msg className="flex shrink-0 flex-col items-start">
-      <div className="max-w-[88%] rounded-2xl rounded-bl-md bg-term-hl px-3 py-2 text-[13px] leading-snug text-term-fg">
+    <svg
+      aria-hidden="true"
+      width="10"
+      height="17"
+      viewBox="0 0 10 17"
+      className={`absolute bottom-0 ${side === "left" ? "-left-[5px]" : "-right-[5px] -scale-x-100"}`}
+    >
+      <path d="M10 0v17H1.2C.5 17 .2 16.2.7 15.7 4.6 12.2 6.3 8.6 6.6 0z" fill={color} />
+    </svg>
+  );
+}
+
+function Time({ out, children }: { out?: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={`relative top-[5px] float-right ml-2.5 inline-flex items-center gap-0.5 text-[11.5px] ${
+        out ? "text-[#4aa63f]" : "text-[#a3a3a8]"
+      }`}
+    >
+      {children}
+      {out && <Ticks />}
+    </span>
+  );
+}
+
+function Me({ children, time }: { children: ReactNode; time: string }) {
+  return (
+    <div data-msg className="flex shrink-0 justify-end pr-1.5 pl-12">
+      <div className="relative rounded-[17px] px-3 pt-[6px] pb-[7px] text-[15.5px] leading-[1.3] text-black" style={{ background: OUT }}>
         {children}
+        <Time out>{time}</Time>
+        <Tail side="right" color={OUT} />
       </div>
-      {after}
     </div>
   );
 }
 
-const keycap = (i: number) => `${i + 1}️⃣`;
+function Bot({ children, time, keys }: { children: ReactNode; time: string; keys?: ReactNode }) {
+  return (
+    <div data-msg className="flex shrink-0 flex-col items-start pr-12 pl-1.5">
+      <div className="relative rounded-[17px] bg-white px-3 pt-[6px] pb-[7px] text-[15.5px] leading-[1.3] text-black">
+        {children}
+        <Time>{time}</Time>
+        <Tail side="left" color="#ffffff" />
+      </div>
+      {keys}
+    </div>
+  );
+}
 
-function Choices({ app, items, press }: { app: App; items: { emoji?: string; text: string }[]; press?: number }) {
-  if (!app.buttons) {
-    return (
-      <div className="mt-1.5 flex gap-1.5">
-        {items.map((item, i) => (
-          <span
-            key={item.text}
-            {...(i === press ? { "data-press-target": "" } : {})}
-            className="rounded-full border border-white/10 bg-term-hl px-2.5 py-0.5 text-[12px]"
-          >
-            {item.emoji ?? keycap(i)}
+/** Status bar glyphs, iOS style. */
+function StatusIcons() {
+  return (
+    <span className="flex items-center gap-[5px]" aria-hidden="true">
+      <svg width="17" height="11" viewBox="0 0 17 11" fill="#000">
+        <rect x="0" y="7" width="3" height="4" rx="0.8" />
+        <rect x="4.6" y="5" width="3" height="6" rx="0.8" />
+        <rect x="9.2" y="2.6" width="3" height="8.4" rx="0.8" />
+        <rect x="13.8" y="0" width="3" height="11" rx="0.8" />
+      </svg>
+      <svg width="15" height="11" viewBox="0 0 15 11" fill="#000">
+        <path d="M7.5 2.3c2 0 3.9.8 5.3 2.1l1.1-1.1A9 9 0 0 0 7.5.7 9 9 0 0 0 1.1 3.3l1.1 1.1a7.6 7.6 0 0 1 5.3-2.1z" />
+        <path d="M7.5 5.4c1.2 0 2.3.5 3.1 1.2l1.1-1.1a6 6 0 0 0-8.4 0l1.1 1.1c.8-.7 1.9-1.2 3.1-1.2z" />
+        <path d="M7.5 8.4c.4 0 .8.2 1 .4L7.5 10 6.5 8.8c.2-.2.6-.4 1-.4z" />
+      </svg>
+      <svg width="25" height="12" viewBox="0 0 25 12" fill="none">
+        <rect x="0.5" y="0.5" width="21" height="11" rx="3.4" stroke="#000" strokeOpacity="0.35" />
+        <rect x="2" y="2" width="18" height="8" rx="2.2" fill="#000" />
+        <path d="M23 4v4c.8-.3 1.3-1.1 1.3-2S23.8 4.3 23 4z" fill="#000" fillOpacity="0.4" />
+      </svg>
+    </span>
+  );
+}
+
+function Phone() {
+  return (
+    <div className="mx-auto w-full max-w-[360px] rounded-[54px] bg-[#0b0b0c] p-[11px] shadow-[0_40px_100px_-30px_rgb(0_0_0/0.8)] ring-1 ring-white/15">
+      <div className="relative flex h-[720px] flex-col overflow-hidden rounded-[44px] bg-[#f7f7f7] font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Text','Segoe_UI',Roboto,sans-serif] antialiased">
+        {/* Status bar and the island */}
+        <div className="relative flex h-[50px] shrink-0 items-center justify-between px-8 pt-2.5">
+          <span className="text-[15px] font-semibold tracking-[-0.01em] text-black">9:41</span>
+          <span aria-hidden="true" className="absolute top-[11px] left-1/2 h-[30px] w-[102px] -translate-x-1/2 rounded-full bg-black" />
+          <StatusIcons />
+        </div>
+
+        {/* Navigation bar */}
+        <div className="relative z-10 flex h-[52px] shrink-0 items-center border-b border-black/[0.12] bg-[#f7f7f7]/95 px-2 backdrop-blur">
+          <span className="flex items-center gap-0.5 text-[17px]" style={{ color: BLUE }}>
+            <svg width="12" height="20" viewBox="0 0 12 20" fill="none" aria-hidden="true">
+              <path d="M10 2L2.5 10 10 18" stroke={BLUE} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Chats
           </span>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className="mt-1.5 flex w-full max-w-[88%] gap-1.5">
-      {items.map((item, i) => (
-        <span
-          key={item.text}
-          {...(i === press ? { "data-press-target": "" } : {})}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-term-hl/70 px-2 py-1.5 text-[12.5px] text-term-fg"
-        >
-          {item.emoji && <span aria-hidden="true">{item.emoji}</span>}
-          {item.text}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function reactWith(items: { emoji?: string; text: string }[]) {
-  return items.map((item, i) => `${item.emoji ?? keycap(i)} ${item.text}`).join(" · ");
-}
-
-const placeholder: Record<ChannelName, string> = {
-  telegram: "Message",
-  discord: "Message @Acestes",
-  slack: "Message Acestes",
-  matrix: "Send a message…",
-};
-
-const approve = [
-  { emoji: "✅", text: "Approve" },
-  { emoji: "❌", text: "Deny" },
-];
-const settings = [{ text: "Model" }, { text: "Effort" }, { text: "Mode" }];
-
-function Phone({ app }: { app: App }) {
-  return (
-    <div className="mx-auto w-full max-w-[372px] rounded-[34px] bg-term-bg p-[8px] ring-1 ring-black/15 dark:ring-white/10">
-      <div className="overflow-hidden rounded-[26px] bg-[#101012] text-term-fg">
-        {/* Header */}
-        <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 pt-4 pb-3">
-          <Icon icon={ArrowLeft01Icon} size={18} className="text-term-muted" />
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-term-hl text-term-fg">
+          <div className="absolute inset-x-0 flex flex-col items-center leading-tight">
+            <span className="text-[16.5px] font-semibold text-black">Acestes</span>
+            <span className="relative h-[16px] text-[13px]">
+              <span data-sub-idle className="text-[#8e8e93]">
+                bot
+              </span>
+              <span data-sub-typing className="absolute top-0 left-1/2 -translate-x-1/2 whitespace-nowrap opacity-0" style={{ color: BLUE }}>
+                typing…
+              </span>
+            </span>
+          </div>
+          <span className="relative ml-auto grid size-[37px] place-items-center rounded-full bg-gradient-to-b from-[#a78bfa] to-[#7c3aed]">
             <span
-              className="block mask-brand"
+              className="block bg-white"
               style={{
                 maskImage: "url(/brand/mark.png)",
                 WebkitMaskImage: "url(/brand/mark.png)",
-                height: 14,
+                maskSize: "contain",
+                WebkitMaskSize: "contain",
+                maskRepeat: "no-repeat",
+                height: 16,
                 aspectRatio: "352 / 406",
               }}
             />
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[14px] leading-tight font-medium">Acestes</p>
-            <p className="text-[11.5px] text-term-muted">bot · answering from your desk</p>
+        </div>
+
+        {/* The chat, newest at the bottom */}
+        <div className="relative min-h-0 flex-1" style={{ background: WALLPAPER }}>
+          <div data-chat data-reveal className="absolute inset-0 flex flex-col justify-end gap-[7px] overflow-hidden px-1.5 pb-2.5">
+            <div data-msg className="flex shrink-0 justify-center pb-1">
+              <span className="rounded-full bg-black/[0.18] px-2.5 py-[3px] text-[13px] font-medium text-white backdrop-blur">
+                Today
+              </span>
+            </div>
+
+            <Me time="9:41">Is the shop website down? A customer says it won't load</Me>
+
+            <Bot
+              time="9:42"
+              keys={
+                <div data-keys className="mt-[5px] grid w-full grid-cols-2 gap-[5px]">
+                  <span
+                    data-press-target
+                    className="flex h-[38px] items-center justify-center rounded-[11px] bg-black/[0.22] text-[15px] font-medium text-white backdrop-blur"
+                  >
+                    Restart it
+                  </span>
+                  <span className="flex h-[38px] items-center justify-center rounded-[11px] bg-black/[0.22] text-[15px] font-medium text-white backdrop-blur">
+                    Not now
+                  </span>
+                </div>
+              }
+            >
+              It is. The server ran out of memory after last night's update. A restart fixes it.
+            </Bot>
+
+            <Bot time="9:42">Done ✅ The site is back and loading fast. I'll keep an eye on it tonight.</Bot>
+
+            <Me time="9:43">Legend 🙏</Me>
           </div>
-          <ChannelMark name={app.name} tone="color" size={20} className="shrink-0 text-term-fg" />
         </div>
 
-        {/* Messages */}
-        <div data-chat data-reveal className="flex h-[420px] flex-col justify-end gap-2 overflow-hidden p-3">
-          <Me>web-02 is throwing 502s again</Me>
-
-          <Bot>
-            <p className="italic">Working…</p>
-            <p data-step className="font-mono text-[11.5px] text-term-muted">
-              • read nginx error.log on web-02
-            </p>
-            <p data-step className="font-mono text-[11.5px] text-term-muted">
-              • checked php8.2-fpm on web-02
-            </p>
-          </Bot>
-
-          <Bot>
-            Every php-fpm worker on <strong className="font-medium">web-02</strong> has been stuck on one slow query
-            since 14:02, and nginx has logged 37 502s. A restart frees them.
-          </Bot>
-
-          <Bot
-            after={
-              <div data-choices className="w-full">
-                <Choices app={app} items={approve} press={0} />
-              </div>
-            }
-          >
-            <p className="font-medium">Approval needed</p>
-            <p className="mt-0.5">
-              Run a command on <strong className="font-medium">web-02</strong>
-            </p>
-            <code className="mt-1.5 block rounded-lg bg-black/40 px-2.5 py-1.5 font-mono text-[11.5px] text-violet-300">
-              sudo systemctl restart php8.2-fpm
-            </code>
-            {!app.buttons && (
-              <p data-choices className="mt-1.5 text-[12px] text-term-muted italic">
-                React with {reactWith(approve)}
-              </p>
-            )}
-            <p data-settled className="mt-1.5 hidden text-[12px] text-term-muted italic">
-              Approved.
-            </p>
-          </Bot>
-
-          <Bot>Restarted, and no 502s since. Want me to look at that slow query next?</Bot>
-
-          <Me>{app.prefix}status</Me>
-
-          <Bot after={<Choices app={app} items={settings} />}>
-            <p>
-              <strong className="font-medium">Ace</strong> on workstation
-            </p>
-            <p className="text-term-muted">Conversation: web-02 502s · Idle.</p>
-            <p className="mt-1.5">
-              <strong className="font-medium">Model:</strong> Opus 5.5 · High effort
-            </p>
-            <p>
-              <strong className="font-medium">Mode:</strong> Ask every time, every tool call waits for you
-            </p>
-            {!app.buttons && (
-              <p className="mt-1.5 text-[12px] text-term-muted italic">React with {reactWith(settings)}</p>
-            )}
-          </Bot>
-        </div>
-
-        {/* Composer */}
-        <div className="flex items-center gap-2 border-t border-white/[0.06] px-3 py-3">
-          <span className="flex-1 truncate rounded-full bg-term-hl px-4 py-2 text-[13px] text-term-muted">
-            {placeholder[app.name]}
+        {/* Input bar */}
+        <div className="flex shrink-0 items-end gap-2 border-t border-black/[0.1] bg-[#f7f7f7] px-2.5 pt-[7px] pb-[30px]">
+          <svg width="26" height="34" viewBox="0 0 26 34" fill="none" aria-hidden="true" className="shrink-0">
+            <path
+              d="M18 11.5l-7.6 7.6a2.4 2.4 0 0 0 3.4 3.4l8-8a4.6 4.6 0 0 0-6.5-6.5l-8 8a6.8 6.8 0 0 0 9.6 9.6l7-7"
+              stroke="#8e8e93"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span className="flex h-[34px] min-w-0 flex-1 items-center rounded-full border border-black/[0.12] bg-white pr-2 pl-3.5 text-[16px] text-[#b4b4b8]">
+            Message
+            <span className="ml-auto grid size-[22px] place-items-center rounded-[6px] border-[1.6px] border-[#8e8e93] text-[13px] leading-none font-semibold text-[#8e8e93]">
+              /
+            </span>
           </span>
-          <span className="grid size-9 place-items-center rounded-full bg-term-hl text-term-muted">
-            <Icon icon={SentIcon} size={16} />
-          </span>
+          <svg width="26" height="34" viewBox="0 0 26 34" fill="none" aria-hidden="true" className="shrink-0">
+            <rect x="9" y="6" width="8" height="14" rx="4" stroke="#8e8e93" strokeWidth="1.9" />
+            <path d="M5.5 16a7.5 7.5 0 0 0 15 0M13 23.5V28" stroke="#8e8e93" strokeWidth="1.9" strokeLinecap="round" />
+          </svg>
         </div>
+        <span aria-hidden="true" className="absolute bottom-2 left-1/2 h-[5px] w-[134px] -translate-x-1/2 rounded-full bg-black" />
       </div>
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Section                                                             */
-/* ------------------------------------------------------------------ */
-
 export function Channels() {
-  const [active, setActive] = useState(0);
-  const [run, setRun] = useState(0);
   const root = useRef<HTMLDivElement>(null);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const picked = useRef(false);
-  const seen = useRef(false);
-  const app = apps[active];
 
-  const pick = (i: number) => {
-    picked.current = true;
-    setActive(i);
-    setRun((r) => r + 1);
-  };
-
+  // The exchange, message by message, once the section is in view; it
+  // pauses off screen and plays again after a rest.
   useGSAP(
     () => {
       const el = root.current;
@@ -260,191 +236,82 @@ export function Channels() {
       const q = gsap.utils.selector(el);
       const chat = q("[data-chat]")[0] as HTMLElement | undefined;
       if (!chat) return;
+      gsap.set(chat, { autoAlpha: 1 });
       if (prefersReducedMotion()) {
-        gsap.set(chat, { autoAlpha: 1 });
-        gsap.set(q("[data-settled]"), { display: "block" });
-        gsap.set(q("[data-choices]"), { display: "none" });
+        gsap.set(q("[data-keys]"), { display: "none" });
         return;
       }
 
       const msgs = q("[data-msg]");
-      const steps = q("[data-step]");
+      const keys = q("[data-keys]");
       const target = q("[data-press-target]");
-      gsap.set(msgs, { height: 0, autoAlpha: 0, overflow: "hidden" });
-      gsap.set(steps, { autoAlpha: 0 });
-      gsap.set(chat, { autoAlpha: 1 });
+      const idle = q("[data-sub-idle]");
+      const typing = q("[data-sub-typing]");
 
-      const show = (tl: gsap.core.Timeline, m: Element, at: string | number = ">") => {
-        tl.to(m, { height: "auto", autoAlpha: 1, duration: 0.45, ease: "power3.out" }, at);
-        return tl;
+      const tl = gsap.timeline({ paused: true, delay: 0.3, repeat: -1, repeatDelay: 3.5 });
+      tl.set(msgs, { height: 0, autoAlpha: 0, overflow: "hidden" });
+      tl.set(keys, { height: "auto", autoAlpha: 1, marginTop: 5 });
+      tl.set(target, { backgroundColor: "rgba(0,0,0,0.22)" });
+
+      const show = (m: Element, at: string | number = ">") =>
+        tl.fromTo(m, { height: 0, autoAlpha: 0 }, { height: "auto", autoAlpha: 1, duration: 0.45, ease: "power3.out" }, at);
+      const type = (seconds: number) => {
+        tl.to(idle, { autoAlpha: 0, duration: 0.15 });
+        tl.to(typing, { autoAlpha: 1, duration: 0.15 }, "<");
+        tl.to({}, { duration: seconds });
+        tl.to(typing, { autoAlpha: 0, duration: 0.15 });
+        tl.to(idle, { autoAlpha: 1, duration: 0.15 }, "<");
       };
 
-      const tl = gsap.timeline({ paused: true, delay: 0.3 });
-      show(tl, msgs[0], ">");
-      show(tl, msgs[1], "+=0.5");
-      tl.to(steps, { autoAlpha: 1, duration: 0.3, stagger: 0.55 }, ">0.2");
-      const stepsAt = (tl.recent() as gsap.core.Tween).startTime();
-      show(tl, msgs[2], stepsAt + (steps.length - 1) * 0.55 + 0.9);
-      show(tl, msgs[3], "+=0.7");
-      tl.to(target, { scale: 0.94, duration: 0.12, ease: "power2.in" }, "+=1.1")
-        .to(target, { scale: 1, borderColor: "rgba(167,139,250,0.9)", duration: 0.2, ease: "power2.out" })
-        .set(q("[data-settled]"), { display: "block" }, "+=0.35")
-        .to(q("[data-choices]"), { height: 0, marginTop: 0, autoAlpha: 0, duration: 0.3, ease: "power2.inOut" }, "<");
-      show(tl, msgs[4], "+=0.9");
-      show(tl, msgs[5], "+=1.2");
-      show(tl, msgs[6], "+=0.6");
-      tl.to({}, { duration: 3.2 });
-
-      if (!picked.current) {
-        const bar = q(`[data-bar="${active}"]`);
-        tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, duration: tl.duration() - 0.3, ease: "none" }, 0);
-        tl.eventCallback("onComplete", () => setActive((a) => (a + 1) % apps.length));
-      }
+      show(msgs[0], 0.1);
+      show(msgs[1], "+=0.3");
+      type(1.6);
+      show(msgs[2], "<");
+      // The tap on Restart it, then the bot edits its message and the keyboard goes.
+      tl.to(target, { scale: 0.95, backgroundColor: "rgba(0,0,0,0.34)", duration: 0.12, ease: "power2.in" }, "+=1.4")
+        .to(target, { scale: 1, duration: 0.2, ease: "power2.out" })
+        .to(keys, { height: 0, marginTop: 0, autoAlpha: 0, duration: 0.3, ease: "power2.inOut" }, "+=0.4");
+      type(1.4);
+      show(msgs[3], "<");
+      show(msgs[4], "+=1.2");
+      tl.to({}, { duration: 3 });
 
       const st = ScrollTrigger.create({
         trigger: el,
         start: "top 70%",
         end: "bottom 15%",
-        onToggle: (self) => {
-          if (self.isActive) {
-            seen.current = true;
-            tl.play();
-          } else {
-            tl.pause();
-          }
-        },
+        onToggle: (self) => (self.isActive ? tl.play() : tl.pause()),
       });
-      if (seen.current && st.isActive) tl.play();
+      if (st.isActive) tl.play();
     },
-    { scope: root, dependencies: [active, run], revertOnUpdate: true },
+    { scope: root },
   );
-
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
-    if (!keys.includes(e.key)) return;
-    e.preventDefault();
-    const n = apps.length;
-    const next =
-      e.key === "ArrowDown"
-        ? (active + 1) % n
-        : e.key === "ArrowUp"
-          ? (active - 1 + n) % n
-          : e.key === "Home"
-            ? 0
-            : n - 1;
-    pick(next);
-    tabs.current[next]?.focus();
-  };
 
   return (
     <Section id="channels" label="Channels">
       <SectionHeader
-        eyebrow="Channels"
-        title="Away from the desk, still on call."
-        sub="Message your agent and approve changes from Telegram, Discord, Slack, or Matrix. Runs 24/7 in Acestes Cloud."
+        eyebrow="on your phone"
+        title="Message it from anywhere."
+        sub="Send it work from Telegram, Discord, Slack or Matrix, and get answers back."
+        className="border-b border-line"
       />
 
-      <div ref={root} className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)]">
-        {/* Apps & Commands */}
-        <div className="flex flex-col justify-between gap-4">
-          <div
-            role="tablist"
-            aria-label="Chat apps Acestes answers in"
-            aria-orientation="vertical"
-            onKeyDown={onKey}
-            className="flex flex-col gap-2.5"
-          >
-            {apps.map((a, i) => {
-              const on = i === active;
-              return (
-                <button
-                  key={a.name}
-                  ref={(el) => {
-                    tabs.current[i] = el;
-                  }}
-                  role="tab"
-                  id={`channels-tab-${i}`}
-                  aria-selected={on}
-                  aria-controls="channels-panel"
-                  tabIndex={on ? 0 : -1}
-                  onClick={() => pick(i)}
-                  className={`group/t relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border px-5 py-4 text-left transition-colors duration-200 sm:px-6 sm:py-5 ${
-                    on
-                      ? "border-accent/30 bg-panel text-fg"
-                      : "border-transparent bg-panel/40 text-muted hover:border-line hover:bg-panel/80 hover:text-fg"
-                  }`}
-                >
-                  <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-panel-2">
-                    <ChannelMark
-                      name={a.name}
-                      size={22}
-                      className={`transition-opacity duration-300 ${on ? "opacity-0" : "opacity-100 group-hover/t:opacity-0"}`}
-                    />
-                    <ChannelMark
-                      name={a.name}
-                      tone="color"
-                      size={22}
-                      className={`absolute text-fg transition-opacity duration-300 ${
-                        on ? "opacity-100" : "opacity-0 group-hover/t:opacity-100"
-                      }`}
-                    />
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[17px] font-medium tracking-[-0.015em] sm:text-[18px]">
-                      {a.label}
-                      <code className="rounded-full bg-panel-2 px-2 py-0.5 font-mono text-[11px] font-normal text-subtle">
-                        {a.via}
-                      </code>
-                    </span>
-                    <span className="text-[13.5px] leading-snug text-muted">{a.setup}</span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    data-bar={i}
-                    className={`absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-accent ${on ? "" : "opacity-0"}`}
-                  />
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="surface-card flex flex-col gap-3.5 rounded-2xl p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-3">
-              <Bracket>Commands</Bracket>
-              <button
-                type="button"
-                onClick={() => setRun((r) => r + 1)}
-                aria-label="Replay the chat"
-                className="grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-panel-2 hover:text-fg"
-              >
-                <Icon icon={RefreshIcon} size={15} />
-              </button>
-            </div>
-            <ul className="flex flex-wrap gap-1.5" aria-label={`Commands in ${app.label}`}>
-              {commands.map((c) => (
-                <li key={c} className="rounded-full bg-panel-2 px-2.5 py-1 font-mono text-[12px] text-muted">
-                  <span className="text-accent">{app.prefix}</span>
-                  {c}
-                </li>
-              ))}
-            </ul>
-            <p className="text-[13px] leading-relaxed text-muted">
-              {app.prefix === "/"
-                ? `${app.label} lists them as you type /.`
-                : `${app.label} keeps / for its own commands, so these take !.`}{" "}
-              Each chat is a conversation in Acestes, carried on from either side.
-            </p>
-          </div>
-        </div>
-
-        {/* Phone Stage */}
+      <div ref={root} className="relative overflow-hidden px-3 py-12 sm:px-8 sm:py-16">
         <div
-          id="channels-panel"
-          role="tabpanel"
-          aria-labelledby={`channels-tab-${active}`}
-          className="surface-card relative flex items-center justify-center overflow-hidden rounded-[32px] px-4 py-8 sm:px-8 sm:py-10"
-        >
-          <Phone key={`${app.name}-${run}`} app={app} />
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 [background-image:radial-gradient(var(--dot)_1px,transparent_1.4px)] [mask-image:linear-gradient(to_bottom,transparent,#000_70%)] [background-size:16px_16px]"
+        />
+        <div className="relative">
+          <Phone />
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-[14px] text-muted">
+            <span>Also in</span>
+            {(["discord", "slack", "matrix"] as const).map((n) => (
+              <span key={n} className="inline-flex items-center gap-2 text-fg">
+                <ChannelMark name={n} tone="color" size={18} className="text-fg" />
+                <span className="capitalize">{n}</span>
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     </Section>

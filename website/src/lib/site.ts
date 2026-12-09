@@ -4,9 +4,9 @@ export const site = {
   name: "Acestes Agent",
   shortName: "Acestes",
   tagline: "Every server. Every screen. One agent on guard.",
-  title: "Acestes Agent | AI Agent for Servers, Computer Use & Cloud Desktops",
+  title: "Open Source Grok Bot & AI Agent for Your Desktop | Acestes",
   description:
-    "Acestes is an AI agent for security, IT operations, and computer use. Run it free on your desktop with your own AI accounts, or run 24/7 in Acestes Cloud with Spaceyard cloud desktops and bundled frontier models.",
+    "Acestes is a free, open source Grok bot and AI agent. Run Grok, Claude, Codex or Gemini on your servers and desktop apps.",
   version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.4.0",
   released: typeof __APP_RELEASED__ !== "undefined" ? __APP_RELEASED__ : "2026-12-04",
   repo,

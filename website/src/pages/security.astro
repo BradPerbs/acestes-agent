@@ -1,14 +1,15 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
 import { Security as SecurityDemo } from "@/components/sections/security";
 import { site, siteUrl } from "@/lib/site";
 
 const title = "Security & Guardrails | Acestes Agent";
 const description =
-  "Per-command approval cards, one-way encrypted secrets, hard-blocked commands, folder fences, local LLMs, and Spaceyard sandbox isolation.";
+  "Approval cards you control, one-way encrypted secrets, hard-blocked commands, folder fences, local LLMs, and Spaceyard sandbox isolation.";
 
 const layers = [
-  { num: "01", title: "Approval cards", body: "Every write or command shows the exact diff before running." },
+  { num: "01", title: "Approval cards", body: "You choose what needs your OK. Those changes show the exact diff first." },
   { num: "02", title: "One-way secrets", body: "Models only see {{secret:name}}, never passwords or keys." },
   { num: "03", title: "Blocked commands", body: "Patterns like rm -rf are rejected outright with no override." },
   { num: "04", title: "Folder & VM fences", body: "Strict local folder grants, containers, or Spaceyard VMs." },
@@ -34,68 +35,52 @@ const jsonLd = [
 ---
 
 <BaseLayout title={title} description={description} canonicalPath="/security" activePath="/security" jsonLd={jsonLd}>
-  <section class="relative pt-8 pb-12 sm:pt-14 sm:pb-16">
-    <div class="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
-      <div data-reveal-group class="surface-card relative overflow-hidden rounded-[32px] p-7 sm:p-12">
-        <div
-          aria-hidden="true"
-          class="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-accent/[0.08] blur-[100px]"
+  <section class="relative">
+    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg px-5 py-14 sm:w-[calc(100%-3rem)] sm:px-10 sm:py-20">
+      <div data-reveal-group class="max-w-[740px]">
+        <p data-r class="text-[14.5px] font-medium text-accent">Security</p>
+        <h1
+          data-r
+          class="mt-4 font-display text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance sm:text-[54px]"
         >
-        </div>
-        <div class="relative max-w-[740px]">
-          <p
-            data-r
-            class="inline-flex items-center gap-2 rounded-full border border-line bg-panel-2 px-3.5 py-1 text-[12px] font-medium text-accent"
+          Safe by construction.
+        </h1>
+        <p data-r class="mt-5 max-w-[580px] text-[17px] leading-relaxed text-muted">
+          Your exact permissions, visible terminals, one-way encrypted secrets, and hard guardrails enforced in code.
+        </p>
+        <div data-r class="mt-8 flex flex-wrap gap-3.5">
+          <a
+            href="/#download"
+            data-press
+            class="inline-flex h-11 items-center rounded-full bg-accent-strong px-6 text-[14.5px] font-medium text-white transition-colors hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
           >
-            <span aria-hidden="true" class="size-1.5 rounded-full bg-accent"></span>
-            Security
-          </p>
-          <h1
-            data-r
-            class="mt-5 text-[38px] leading-[1.04] font-medium tracking-[-0.035em] text-balance sm:text-[54px]"
+            Download Free
+          </a>
+          <a
+            href={site.repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-hover
+            class="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-[14.5px] font-medium text-fg transition-colors hover:bg-panel-2"
           >
-            Safe by construction.
-          </h1>
-          <p data-r class="mt-5 max-w-[580px] text-[17px] leading-[1.65] text-muted">
-            Your exact permissions, visible terminals, one-way encrypted secrets, and hard guardrails enforced in code.
-          </p>
-          <div data-r class="mt-8 flex flex-wrap gap-3.5">
-            <a
-              href="/#download"
-              data-press
-              class="inline-flex h-11 items-center rounded-full bg-accent-strong px-6 text-[14.5px] font-medium text-white transition-colors hover:bg-accent"
-            >
-              Download Free
-            </a>
-            <a
-              href={site.repo}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-hover
-              class="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-panel-2 px-5 text-[14.5px] font-medium text-fg transition-colors hover:border-fg/25 hover:bg-bg"
-            >
-              Inspect on GitHub <span data-nudge="x" aria-hidden="true">↗</span>
-            </a>
-          </div>
+            Inspect on GitHub <span data-nudge="x" aria-hidden="true">↗</span>
+          </a>
         </div>
       </div>
     </div>
   </section>
 
-  <section aria-label="Guardrails" class="relative py-8 sm:py-14">
-    <div class="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
-      <div data-reveal-group class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+  <Gap />
+
+  <section aria-label="Guardrails" class="relative">
+    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="grid gap-px bg-line md:grid-cols-2 lg:grid-cols-3">
         {
           layers.map((layer) => (
-            <article
-              data-r
-              class="surface-card flex flex-col gap-3 rounded-[24px] p-6 transition-colors hover:border-fg/15 sm:p-7"
-            >
-              <span class="w-fit rounded-full bg-accent/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-accent">
-                {layer.num}
-              </span>
+            <article data-r class="flex flex-col gap-3 bg-bg px-5 py-8 sm:px-9">
+              <span class="font-mono text-[11.5px] text-accent">{layer.num}</span>
               <h2 class="text-[18px] font-medium text-fg">{layer.title}</h2>
-              <p class="text-[14.5px] leading-[1.65] text-muted">{layer.body}</p>
+              <p class="text-[14.5px] leading-relaxed text-muted">{layer.body}</p>
             </article>
           ))
         }
@@ -103,5 +88,9 @@ const jsonLd = [
     </div>
   </section>
 
+  <Gap />
+
   <SecurityDemo client:visible />
+
+  <Gap />
 </BaseLayout>
