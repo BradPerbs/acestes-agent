@@ -1,0 +1,41 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { TemplateDetail } from "@/components/template-detail";
+import { botTemplates, getRelatedTemplates, type BotTemplate } from "@/lib/bot-templates";
+import { siteUrl } from "@/lib/site";
+
+export function getStaticPaths() {
+  return botTemplates.map((template) => ({
+    params: { slug: template.slug },
+    props: { template },
+  }));
+}
+
+interface Props {
+  template: BotTemplate;
+}
+
+const { template } = Astro.props;
+const related = getRelatedTemplates(template.slug, 3);
+
+const title = `${template.title} Agent Template | Acestes`;
+const description = template.summary;
+const canonicalPath = `/templates/${template.slug}`;
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Templates", item: `${siteUrl}/templates` },
+      { "@type": "ListItem", position: 3, name: template.title, item: `${siteUrl}${canonicalPath}` },
+    ],
+  },
+];
+---
+
+<BaseLayout title={title} description={description} canonicalPath={canonicalPath} activePath="/templates" jsonLd={jsonLd}>
+  <TemplateDetail client:load template={template} related={related} />
+  <Gap />
+</BaseLayout>

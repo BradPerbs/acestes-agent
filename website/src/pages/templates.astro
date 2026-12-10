@@ -1,0 +1,40 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { TemplatesDirectory } from "@/components/templates-directory";
+import { Cta } from "@/components/sections/cta";
+import { botTemplates } from "@/lib/bot-templates";
+import { siteUrl } from "@/lib/site";
+
+const title = "Agent Templates | Acestes";
+const description =
+  "Ready-made AI agent templates for IT helpdesk, server maintenance, overnight monitoring, backup checks, coding and morning briefings in Acestes.";
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Templates", item: `${siteUrl}/templates` },
+    ],
+  },
+  {
+    "@type": "ItemList",
+    name: "Acestes Agent Templates",
+    itemListElement: botTemplates.map((t, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: t.title,
+      url: `${siteUrl}/templates/${t.slug}`,
+      description: t.tagline,
+    })),
+  },
+];
+---
+
+<BaseLayout title={title} description={description} canonicalPath="/templates" activePath="/templates" jsonLd={jsonLd}>
+  <TemplatesDirectory client:load />
+  <Gap />
+  <Cta client:visible />
+  <Gap />
+</BaseLayout>
