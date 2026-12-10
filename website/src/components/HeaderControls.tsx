@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Cancel01Icon, Menu01Icon } from "@hugeicons/core-free-icons";
 import { gsap, useGSAP } from "@/lib/gsap";
-import { site } from "@/lib/site";
-import { BrandIcon, Icon } from "./icon";
+import { GitHubStarsLink } from "./github-stars";
+import { Icon } from "./icon";
 import { ThemeToggle } from "./theme-toggle";
 import { buttonClass } from "./ui";
 
@@ -42,15 +42,7 @@ export function HeaderControls({ links }: { links: NavItem[] }) {
 
   return (
     <div ref={wrap} className="flex items-center gap-1.5">
-      <a
-        href={site.repo}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Acestes Agent on GitHub"
-        className="hidden size-9 place-items-center rounded-full text-muted transition-colors hover:bg-panel-2 hover:text-fg sm:grid"
-      >
-        <BrandIcon name="github" size={18} />
-      </a>
+      <GitHubStarsLink />
       <ThemeToggle />
       <a href="/#download" className={`${buttonClass("solid", "sm")} ml-1.5`}>
         Download

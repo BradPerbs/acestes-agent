@@ -9,6 +9,7 @@ export const site = {
     "Acestes is a free, open source Grok bot and AI agent. Run Grok, Claude, Codex or Gemini on your servers and desktop apps.",
   version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.4.0",
   released: typeof __APP_RELEASED__ !== "undefined" ? __APP_RELEASED__ : "2026-12-04",
+  stars: typeof __GITHUB_STARS__ !== "undefined" ? __GITHUB_STARS__ : null,
   repo,
   releases: `${repo}/releases`,
   latest: `${repo}/releases/latest`,

@@ -4,6 +4,7 @@ import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 
 const REPO = "https://github.com/BradPerbs/acestes-agent";
+const REPO_API = "https://api.github.com/repos/BradPerbs/acestes-agent";
 
 /**
  * Reads the latest Acestes release tag and date from GitHub at build time
@@ -25,8 +26,41 @@ async function latestRelease() {
   }
 }
 
-const release = await latestRelease();
-console.log(`Acestes latest release: v${release.version} (${release.released || "date unknown"})`);
+/**
+ * Reads the repository star count from GitHub at build time so the header
+ * renders the count immediately without waiting for a client fetch.
+ */
+async function latestStars() {
+  try {
+    const headers = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "acestes-website",
+    };
+    if (process.env.GITHUB_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
+    const res = await fetch(REPO_API, { headers });
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.stargazers_count === "number") return data.stargazers_count;
+    }
+  } catch {
+    // Fall through to HTML lookup below.
+  }
+
+  try {
+    const html = await (await fetch(REPO, { headers: { "User-Agent": "acestes-website" } })).text();
+    const match = html.match(/"stargazerCount":(\d+)/);
+    if (match) return Number(match[1]);
+  } catch {
+    // Fall through to offline fallback below.
+  }
+
+  return 77;
+}
+
+const [release, stars] = await Promise.all([latestRelease(), latestStars()]);
+console.log(`Acestes latest release: v${release.version} (${release.released || "date unknown"}), stars: ${stars}`);
 
 const siteUrl = (process.env.PUBLIC_SITE_URL || "https://tryacestes.com").replace(/\/$/, "");
 
@@ -48,6 +82,7 @@ export default defineConfig({
     define: {
       __APP_VERSION__: JSON.stringify(release.version),
       __APP_RELEASED__: JSON.stringify(release.released),
+      __GITHUB_STARS__: JSON.stringify(stars),
       __SITE_URL__: JSON.stringify(siteUrl),
     },
   },
