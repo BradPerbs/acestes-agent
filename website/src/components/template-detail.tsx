@@ -11,7 +11,6 @@ import { DownloadButton } from "./download-button";
 import { Container } from "./frame";
 import { Icon } from "./icon";
 import { LiveFace } from "./live-face";
-import { StillFace } from "./still-face";
 import { TemplateToolIcon } from "./template-tool-icon";
 import { ButtonLink } from "./ui";
 
@@ -31,7 +30,7 @@ export function TemplateDetail({
     });
   };
 
-  const heroFaceSize = Math.round(188 * FACE_SCALE[template.shape]);
+  const heroFaceSize = Math.round(216 * FACE_SCALE[template.shape]);
 
   return (
     <article className="relative">
@@ -61,8 +60,8 @@ export function TemplateDetail({
           </nav>
         </div>
 
-        {/* Hero split: copy left, large interactive 3D face right */}
-        <div className="grid grid-cols-1 items-center gap-10 border-b border-line px-5 pt-8 pb-14 sm:px-10 sm:pb-20 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16 lg:px-12">
+        {/* Hero split: copy left, large floating interactive 3D face right */}
+        <div className="grid grid-cols-1 items-center gap-10 border-b border-line px-5 pt-8 pb-14 sm:px-10 sm:pb-20 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-16 lg:px-12">
           <div className="max-w-[600px]">
             <div className="flex flex-wrap items-center gap-2.5 text-[13px] text-muted">
               <span className="rounded-full border border-line bg-panel px-3 py-1 font-medium text-fg">
@@ -85,19 +84,15 @@ export function TemplateDetail({
             </div>
           </div>
 
-          <div className="relative grid aspect-square w-full max-w-[420px] place-items-center overflow-hidden rounded-2xl border border-line bg-panel lg:justify-self-end">
+          <div className="relative grid min-h-[260px] w-full place-items-center py-4 lg:justify-self-end">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 [background-image:radial-gradient(var(--dot)_1px,transparent_1.4px)] [mask-image:radial-gradient(closest-side,#000,transparent)] [background-size:14px_14px]"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-1/2 size-56 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-[0.18] blur-3xl"
+              className="pointer-events-none absolute top-1/2 left-1/2 size-60 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-[0.16] blur-3xl"
               style={{ background: template.from }}
             />
-            <div className="relative grid place-items-center">
+            <span className="agent-float relative grid place-items-center">
               <LiveFace shape={template.shape} from={template.from} to={template.to} size={heroFaceSize} />
-            </div>
+            </span>
           </div>
         </div>
 
@@ -209,26 +204,30 @@ export function TemplateDetail({
           </div>
 
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {related.map((item) => {
-              const faceSize = Math.round(44 * FACE_SCALE[item.shape]);
+            {related.map((item, i) => {
+              const faceSize = Math.round(58 * FACE_SCALE[item.shape]);
               return (
                 <a
                   key={item.slug}
                   href={`/templates/${item.slug}`}
                   className="group/rel flex h-full flex-col rounded-2xl border border-line bg-bg p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-fg/25 hover:bg-panel/40"
                 >
-                  <div className="relative grid size-14 place-items-center overflow-hidden rounded-xl border border-line bg-panel">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 opacity-20 blur-xl transition-opacity duration-300 group-hover/rel:opacity-35"
-                      style={{ background: item.from }}
-                    />
-                    <span className="relative grid place-items-center">
-                      <StillFace shape={item.shape} from={item.from} to={item.to} size={faceSize} />
+                  <div className="flex h-16 items-center">
+                    <span
+                      className="agent-float inline-grid place-items-center"
+                      style={{ animationDelay: `${-(i * 0.9)}s` }}
+                    >
+                      <LiveFace
+                        shape={item.shape}
+                        from={item.from}
+                        to={item.to}
+                        size={faceSize}
+                        delay={0.05 + i * 0.08}
+                      />
                     </span>
                   </div>
 
-                  <div className="mt-5 flex items-center gap-1.5">
+                  <div className="mt-4 flex items-center gap-1.5">
                     <h3 className="text-[17px] font-medium tracking-[-0.015em] text-fg">{item.title}</h3>
                     <Icon
                       icon={ArrowRight01Icon}

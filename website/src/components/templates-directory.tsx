@@ -12,28 +12,32 @@ import {
 } from "@/lib/bot-templates";
 import { Container } from "./frame";
 import { Icon } from "./icon";
-import { StillFace } from "./still-face";
+import { LiveFace } from "./live-face";
 import { TemplateToolIcon } from "./template-tool-icon";
 
-function CompactTemplateCard({ template }: { template: BotTemplate }) {
-  const faceSize = Math.round(44 * FACE_SCALE[template.shape]);
+function CompactTemplateCard({ template, index }: { template: BotTemplate; index: number }) {
+  const faceSize = Math.round(58 * FACE_SCALE[template.shape]);
   return (
     <a
       href={`/templates/${template.slug}`}
       className="group/c flex h-full flex-col rounded-2xl border border-line bg-bg p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-fg/25 hover:bg-panel/40"
     >
-      <div className="relative grid size-14 place-items-center overflow-hidden rounded-xl border border-line bg-panel">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-20 blur-xl transition-opacity duration-300 group-hover/c:opacity-35"
-          style={{ background: template.from }}
-        />
-        <span className="relative grid place-items-center">
-          <StillFace shape={template.shape} from={template.from} to={template.to} size={faceSize} />
+      <div className="flex h-16 items-center">
+        <span
+          className="agent-float inline-grid place-items-center"
+          style={{ animationDelay: `${-(index * 0.7)}s` }}
+        >
+          <LiveFace
+            shape={template.shape}
+            from={template.from}
+            to={template.to}
+            size={faceSize}
+            delay={0.05 + index * 0.05}
+          />
         </span>
       </div>
 
-      <div className="mt-5 flex items-center gap-1.5">
+      <div className="mt-4 flex items-center gap-1.5">
         <h3 className="text-[17px] font-medium tracking-[-0.015em] text-fg">{template.title}</h3>
         <Icon
           icon={ArrowRight01Icon}
@@ -110,32 +114,32 @@ export function TemplatesDirectory() {
         </div>
 
         {/* Featured top 3 */}
-        <div className="border-b border-line px-5 py-10 sm:px-10 sm:py-14 lg:px-12">
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-            {featured.map((t) => {
-              const faceSize = Math.round(138 * FACE_SCALE[t.shape]);
+        <div className="border-b border-line px-5 py-12 sm:px-10 sm:py-16 lg:px-12">
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-3 lg:gap-12">
+            {featured.map((t, i) => {
+              const faceSize = Math.round(132 * FACE_SCALE[t.shape]);
               return (
                 <a
                   key={t.slug}
                   href={`/templates/${t.slug}`}
                   className="group/f flex flex-col transition-transform duration-200 hover:-translate-y-0.5"
                 >
-                  <div className="relative grid aspect-[5/4] w-full place-items-center overflow-hidden rounded-2xl border border-line bg-panel transition-colors duration-300 group-hover/f:border-fg/25">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 [background-image:radial-gradient(var(--dot)_1px,transparent_1.4px)] [mask-image:radial-gradient(closest-side,#000,transparent)] [background-size:14px_14px]"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-1/2 left-1/2 size-40 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-[0.16] blur-3xl transition-opacity duration-500 group-hover/f:opacity-30"
-                      style={{ background: t.from }}
-                    />
-                    <span className="relative grid place-items-center transition-transform duration-300 ease-out group-hover/f:-translate-y-1 group-hover/f:scale-[1.03]">
-                      <StillFace shape={t.shape} from={t.from} to={t.to} size={faceSize} />
+                  <div className="flex h-[156px] items-center">
+                    <span
+                      className="agent-float inline-grid place-items-center"
+                      style={{ animationDelay: `${-(i * 1.1)}s` }}
+                    >
+                      <LiveFace
+                        shape={t.shape}
+                        from={t.from}
+                        to={t.to}
+                        size={faceSize}
+                        delay={0.08 + i * 0.1}
+                      />
                     </span>
                   </div>
 
-                  <div className="mt-5 flex items-center gap-1.5">
+                  <div className="mt-4 flex items-center gap-1.5">
                     <h2 className="text-[18px] font-medium tracking-[-0.015em] text-fg">{t.title}</h2>
                     <Icon
                       icon={ArrowRight01Icon}
@@ -211,8 +215,8 @@ export function TemplatesDirectory() {
             </div>
           ) : (
             <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((t) => (
-                <CompactTemplateCard key={t.slug} template={t} />
+              {filtered.map((t, i) => (
+                <CompactTemplateCard key={t.slug} template={t} index={i} />
               ))}
             </div>
           )}
