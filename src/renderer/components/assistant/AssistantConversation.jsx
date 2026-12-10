@@ -42,6 +42,13 @@ import { agentColor } from '../../lib/agent-colors';
 import { buildWelcomeSubtitle } from '../../lib/welcome-context';
 import { extractTurns, stripPreview } from '../../lib/conversation-rail';
 import { TRANSCRIPT_HOLD } from '../../lib/transcript-find';
+import {
+    syncDrainGate,
+    canDrain,
+    beginDrain,
+    finishDrainSend,
+    isDraining,
+} from '../../lib/message-queue';
 
 /** Cached per-agent memory + recent chats so switching agents paints context immediately. */
 const welcomeCache = new Map();
@@ -567,10 +574,12 @@ export default function AssistantConversation({
      * Shown above the composer, sent in order once the turn ends.
      */
     const [queues, setQueues] = useState({});
-    /** A steered row: jumps the queue the moment the turn stops. */
+    /** A steered row (`{ cid, entry }`): jumps the queue the moment the turn stops. */
     const steerRef = useRef(null);
-    /** A send already in flight from the queue, against double effects. */
-    const sendingRef = useRef(false);
+    /** Drain gate holding the queue until the sent turn actually enters busy. */
+    const drainRef = useRef(null);
+    const drainTokenRef = useRef(0);
+    const [drainTick, setDrainTick] = useState(0);
 
     const matches = useMemo(
         () => (mention ? matchMentions(mentionables, mention.query) : []),
@@ -1165,9 +1174,10 @@ export default function AssistantConversation({
             askAside((asked[1] || '').trim());
             return;
         }
-        // Into a running turn the message waits its turn rather than
-        // joining it: it sits above the composer until the turn ends.
-        if (assistant.busy) {
+        // Into a running turn (or a queued turn just handed off) the message
+        // waits its turn rather than joining it: it sits above the composer
+        // until the turn ends.
+        if (assistant.busy || isDraining(drainRef.current, assistant.conversationId)) {
             const id = assistant.conversationId;
             if (!id) return;
             clearComposer();
@@ -1200,35 +1210,68 @@ export default function AssistantConversation({
         sendNow(launch.text || '', launch.images || [], launch.mentions || [], launch.files || []);
     }, [home, launch, tabId, assistant.starting, assistant.conversationId, sendNow]);
 
-    const queue =(assistant.conversationId && queues[assistant.conversationId]) || [];
+    const queue = (assistant.conversationId && queues[assistant.conversationId]) || [];
+    const liveAssistantRef = useRef({ busy: false, turnEndCount: 0 });
+    liveAssistantRef.current = {
+        busy: assistant.busy,
+        turnEndCount: assistant.turnEndCount,
+    };
 
-    // The queue drains itself: a steered row first, then in order, each
-    // sent once the conversation goes quiet. A send that fails goes back
-    // to the head rather than vanishing; main already says why.
+    // The queue drains itself: a steered row first, then in order, one per
+    // turn. `drainRef` stays closed after `send()` resolves until the runtime
+    // actually enters `busy = true` (or completes the turn in a single batch),
+    // so re-renders before `user-message` flushes cannot dump the rest of the
+    // queue at once. A send that fails before entering the transcript goes
+    // back to the head and pauses draining until the next turn or Steer.
     useEffect(() => {
         const cid = assistant.conversationId;
-        if (!cid || assistant.busy || assistant.starting || sendingRef.current) return;
-        const steered = steerRef.current;
+        drainRef.current = syncDrainGate(drainRef.current, {
+            conversationId: cid,
+            busy: assistant.busy,
+            turnEndCount: assistant.turnEndCount,
+        });
+        if (!canDrain(drainRef.current, {
+            conversationId: cid,
+            busy: assistant.busy,
+            starting: assistant.starting,
+        })) return;
+        const steered = steerRef.current?.cid === cid ? steerRef.current.entry : null;
         const next = steered || queue[0];
         if (!next) return;
         if (steered) steerRef.current = null;
         else {
             setQueues(current => ({ ...current, [cid]: (current[cid] || []).slice(1) }));
         }
-        sendingRef.current = true;
-        assistant.send(
+        const token = drainTokenRef.current + 1;
+        drainTokenRef.current = token;
+        drainRef.current = beginDrain({
+            conversationId: cid,
+            token,
+            turnEndCount: assistant.turnEndCount,
+        });
+        const settle = (ok) => {
+            const outcome = finishDrainSend(drainRef.current, {
+                token,
+                ok,
+                busy: liveAssistantRef.current.busy,
+                turnEndCount: liveAssistantRef.current.turnEndCount,
+            });
+            drainRef.current = outcome.gate;
+            if (outcome.restore) {
+                setQueues(current => ({ ...current, [cid]: [next, ...(current[cid] || [])] }));
+            }
+            if (outcome.wake) setDrainTick(tick => tick + 1);
+        };
+        sendNow(
             next.text,
             next.images,
             (next.mentions || []).map(({ kind, id }) => ({ kind, id })),
             next.files || [],
         ).then(
-            () => { sendingRef.current = false; },
-            () => {
-                setQueues(current => ({ ...current, [cid]: [next, ...(current[cid] || [])] }));
-                sendingRef.current = false;
-            },
+            result => settle(Boolean(result?.success)),
+            () => settle(false),
         );
-    }, [assistant, queue]);
+    }, [assistant.conversationId, assistant.busy, assistant.starting, assistant.turnEndCount, sendNow, queue, drainTick]);
 
     const removeQueued = useCallback((id) => {
         const cid = assistant.conversationId;
@@ -1263,7 +1306,10 @@ export default function AssistantConversation({
         const entry = ((cid && queues[cid]) || []).find(row => row.id === id);
         if (!entry) return;
         removeQueued(id);
-        steerRef.current = entry;
+        steerRef.current = { cid, entry };
+        if (drainRef.current?.cid === cid && drainRef.current.status === 'paused') {
+            drainRef.current = null;
+        }
         if (assistant.busy) assistant.interrupt();
     }, [assistant, queues, removeQueued]);
 

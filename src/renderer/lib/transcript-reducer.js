@@ -133,6 +133,7 @@ function step(state, event, owned) {
     };
     let draft = state.draft;
     let busy = state.busy;
+    let turnEndCount = state.turnEndCount || 0;
     let costUsd = state.costUsd;
     let turnStartAt = state.turnStartAt;
     let turnRates = state.turnRates;
@@ -666,7 +667,8 @@ function step(state, event, owned) {
             break;
     }
 
-    return { ...state, items, draft, busy, costUsd, turnStartAt, turnRates };
+    if (state.busy && !busy) turnEndCount += 1;
+    return { ...state, items, draft, busy, turnEndCount, costUsd, turnStartAt, turnRates };
 }
 
 /**
@@ -717,6 +719,9 @@ export const INITIAL = {
     items: [],
     draft: emptyDraft(),
     busy: false,
+    // Incremented every time a running turn settles back to idle, even when
+    // the start and end events land in the same animation-frame batch.
+    turnEndCount: 0,
     costUsd: 0,
     // When the running turn's first message arrived, and each finished
     // turn's answer rate by that message's id, for the number beside the

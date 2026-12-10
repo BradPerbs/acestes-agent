@@ -109,8 +109,12 @@ export default function useAssistant({
         pending.current = [];
         setState(previous => applyBatch(previous, batch));
     }, []);
-    const dispatch = useCallback((event) => {
+    const dispatch = useCallback((event, { immediate = false } = {}) => {
         pending.current.push(event);
+        if (immediate) {
+            flush();
+            return;
+        }
         if (scheduled.current.frame || scheduled.current.timeout) return;
         scheduled.current = {
             frame: requestAnimationFrame(flush),
@@ -368,7 +372,10 @@ export default function useAssistant({
                 rehydrate(id);
                 return;
             }
-            dispatch(event);
+            // A new user turn marks the conversation busy right away rather
+            // than waiting for the next animation frame (up to 100 ms when
+            // hidden), so queued follow-ups and composer state see it at once.
+            dispatch(event, { immediate: event.type === 'user-message' });
 
             if (ENDS_TURN.has(event.type)) {
                 held.current.clear();
@@ -449,8 +456,9 @@ export default function useAssistant({
         try {
             id = await ensureConversation();
         } catch (error) {
-            setFailure(error.message || 'The assistant could not be started');
-            return;
+            const message = error.message || 'The assistant could not be started';
+            setFailure(message);
+            return { success: false, message };
         }
         const result = await window.api.ai.send(id, text, images, mentions, files);
         if (!result?.success && result?.message) {
@@ -458,6 +466,7 @@ export default function useAssistant({
                 type: 'error', message: result.message, at: Date.now(),
             });
         }
+        return result || { success: false };
     }, [ensureConversation, dispatch]);
 
     /**
@@ -633,6 +642,7 @@ export default function useAssistant({
         items: state.items,
         draft: state.draft,
         busy: state.busy,
+        turnEndCount: state.turnEndCount || 0,
         costUsd: state.costUsd,
         turnRates: state.turnRates,
         account: state.account,
