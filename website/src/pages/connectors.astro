@@ -1,0 +1,47 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { ConnectorsDirectory } from "@/components/connectors-directory";
+import { Cta } from "@/components/sections/cta";
+import { CONNECTOR_STATS, FLAGSHIP_CONNECTORS } from "@/lib/connectors-data";
+import { siteUrl } from "@/lib/site";
+
+const title = `${CONNECTOR_STATS.total.toLocaleString()}+ Connectors | Acestes`;
+const description =
+  `Connect Acestes to ${CONNECTOR_STATS.total.toLocaleString()}+ apps including Gmail, Slack, Notion, Linear, Stripe, Salesforce, HubSpot, Jira and Cloudflare, with ${CONNECTOR_STATS.oauth.toLocaleString()}+ 1-click sign-in connectors.`;
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Connectors", item: `${siteUrl}/connectors` },
+    ],
+  },
+  {
+    "@type": "ItemList",
+    name: "Acestes Connectors",
+    numberOfItems: CONNECTOR_STATS.total,
+    itemListElement: FLAGSHIP_CONNECTORS.slice(0, 48).map((c, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: c.name,
+      description: c.description,
+      url: c.homepage || `${siteUrl}/connectors`,
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonicalPath="/connectors"
+  activePath="/connectors"
+  jsonLd={jsonLd}
+>
+  <ConnectorsDirectory client:load />
+  <Gap />
+  <Cta client:visible />
+  <Gap />
+</BaseLayout>
