@@ -18,7 +18,7 @@ export interface WebsiteConnector {
   name: string;
   category: WebsiteConnectorCategory;
   description: string;
-  transport: "http" | "stdio";
+  transport: "http";
   icon?: string;
   iconUrl?: string;
   domain?: string;
@@ -50,40 +50,31 @@ export const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 export const CONNECTOR_STATS = {
-  total: 2639,
-  oauth: 708,
-  oneClick: 787,
+  total: 2558,
+  oauth: 707,
+  oneClick: 786,
   categories: CONNECTOR_CATEGORIES.length,
 } as const;
 
 export const INITIAL_CATEGORY_COUNTS: Record<string, number> = {
-  "all": 2639,
-  "oauth": 708,
-  "files": 81,
-  "productivity": 139,
-  "communication": 214,
-  "developer": 73,
-  "web": 328,
-  "data": 99,
-  "ops": 184,
-  "sales": 163,
-  "marketing": 283,
-  "finance": 146,
-  "design": 187,
-  "ai": 353,
+  "all": 2558,
+  "oauth": 707,
+  "files": 79,
+  "productivity": 138,
+  "communication": 209,
+  "developer": 60,
+  "web": 317,
+  "data": 81,
+  "ops": 170,
+  "sales": 161,
+  "marketing": 278,
+  "finance": 144,
+  "design": 184,
+  "ai": 348,
   "other": 389
 };
 
 export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
-  {
-    "id": "filesystem",
-    "name": "Filesystem",
-    "category": "files",
-    "description": "Read, write, search and move files under the folders you name. The reference server.",
-    "transport": "stdio",
-    "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
-    "popular": true
-  },
   {
     "id": "google-drive",
     "name": "Google Drive",
@@ -111,18 +102,10 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "id": "box",
     "name": "Box",
     "category": "files",
-    "description": "Search, read and manage files and folders in Box. Needs uv (Python).",
-    "transport": "stdio",
+    "description": "Search, read, and manage files and folders on Box's hosted MCP server.",
+    "transport": "http",
     "icon": "box",
-    "homepage": "https://pypi.org/project/mcp-server-box/"
-  },
-  {
-    "id": "markitdown",
-    "name": "MarkItDown",
-    "category": "files",
-    "description": "Convert PDF, Word, Excel, PowerPoint and HTML files into clean Markdown. Needs uv (Python).",
-    "transport": "stdio",
-    "homepage": "https://github.com/microsoft/markitdown"
+    "homepage": "https://developer.box.com/"
   },
   {
     "id": "notion",
@@ -262,15 +245,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "obsidian",
-    "name": "Obsidian",
-    "category": "productivity",
-    "description": "Search, read and edit Markdown notes inside a local Obsidian vault.",
-    "transport": "stdio",
-    "icon": "obsidian",
-    "homepage": "https://www.npmjs.com/package/mcp-server-obsidian"
-  },
-  {
     "id": "calendly",
     "name": "Calendly",
     "category": "productivity",
@@ -329,7 +303,7 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "id": "slack",
     "name": "Slack",
     "category": "communication",
-    "description": "Read channels, search threads and post messages in Slack.",
+    "description": "Read channels, search threads and post messages with a Slack bot token.",
     "transport": "http",
     "icon": "slack",
     "homepage": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/slack",
@@ -353,10 +327,10 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "id": "discord",
     "name": "Discord",
     "category": "communication",
-    "description": "Read channels, send messages and inspect servers through a Discord bot.",
-    "transport": "stdio",
+    "description": "Read channels, send messages, manage threads, and inspect servers through a Discord bot.",
+    "transport": "http",
     "icon": "discord",
-    "homepage": "https://www.npmjs.com/package/mcp-server-discord",
+    "homepage": "https://discord.com/developers/applications",
     "popular": true
   },
   {
@@ -382,42 +356,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "twilio",
-    "name": "Twilio",
-    "category": "communication",
-    "description": "Send SMS messages, look up phone numbers and manage Twilio communications.",
-    "transport": "stdio",
-    "icon": "twilio",
-    "homepage": "https://github.com/twilio-labs/mcp"
-  },
-  {
-    "id": "sendgrid",
-    "name": "SendGrid",
-    "category": "communication",
-    "description": "Send emails, manage contact lists and check email stats on SendGrid. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "sendgrid",
-    "homepage": "https://docs.sendgrid.com/"
-  },
-  {
-    "id": "mailgun",
-    "name": "Mailgun",
-    "category": "communication",
-    "description": "Send email, inspect delivery events and manage domains on Mailgun.",
-    "transport": "stdio",
-    "icon": "mailgun",
-    "homepage": "https://documentation.mailgun.com/"
-  },
-  {
-    "id": "postmark",
-    "name": "Postmark",
-    "category": "communication",
-    "description": "Send transactional messages and check bounces and templates on Postmark.",
-    "transport": "stdio",
-    "icon": "postmark",
-    "homepage": "https://postmarkapp.com/developer"
-  },
-  {
     "id": "intercom",
     "name": "Intercom",
     "category": "communication",
@@ -438,15 +376,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://developer.zendesk.com/",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "freshdesk",
-    "name": "Freshdesk",
-    "category": "communication",
-    "description": "View support tickets, add replies and look up contacts in Freshdesk.",
-    "transport": "stdio",
-    "icon": "freshdesk",
-    "homepage": "https://developers.freshdesk.com/"
   },
   {
     "id": "telegram",
@@ -486,24 +415,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "icon": "github",
     "homepage": "https://github.com/github/github-mcp-server",
     "popular": true
-  },
-  {
-    "id": "github-local",
-    "name": "GitHub (local, Docker)",
-    "category": "developer",
-    "description": "The same GitHub server run locally in Docker, for a token that must not leave this machine.",
-    "transport": "stdio",
-    "icon": "github",
-    "homepage": "https://github.com/github/github-mcp-server"
-  },
-  {
-    "id": "git",
-    "name": "Git",
-    "category": "developer",
-    "description": "Status, log, diff, commit and branch operations on one repository. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "git",
-    "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/git"
   },
   {
     "id": "context7",
@@ -569,8 +480,7 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "description": "Search up-to-date Cloudflare developer documentation directly from Cloudflare's server.",
     "transport": "http",
     "icon": "cloudflare",
-    "homepage": "https://developers.cloudflare.com/",
-    "oneClick": true
+    "homepage": "https://developers.cloudflare.com/"
   },
   {
     "id": "vercel",
@@ -599,8 +509,8 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "id": "render",
     "name": "Render",
     "category": "developer",
-    "description": "List services, trigger deploys and inspect logs and Postgres instances on Render.",
-    "transport": "stdio",
+    "description": "Inspect services, deployments, logs, and databases on Render's hosted MCP server.",
+    "transport": "http",
     "icon": "render",
     "homepage": "https://render.com/docs/mcp-server"
   },
@@ -627,60 +537,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "fly-io",
-    "name": "Fly.io",
-    "category": "developer",
-    "description": "Manage Fly.io apps, machines, secrets and regions.",
-    "transport": "stdio",
-    "icon": "flydotio",
-    "homepage": "https://fly.io/docs/"
-  },
-  {
-    "id": "docker",
-    "name": "Docker",
-    "category": "developer",
-    "description": "List containers, inspect logs, manage images and run Compose stacks locally.",
-    "transport": "stdio",
-    "icon": "docker",
-    "homepage": "https://www.npmjs.com/package/mcp-server-docker"
-  },
-  {
-    "id": "terraform",
-    "name": "Terraform",
-    "category": "developer",
-    "description": "Search Terraform Registry providers, modules and documentation in Docker.",
-    "transport": "stdio",
-    "icon": "terraform",
-    "homepage": "https://github.com/hashicorp/terraform-mcp-server"
-  },
-  {
-    "id": "pulumi",
-    "name": "Pulumi",
-    "category": "developer",
-    "description": "Inspect Pulumi stacks, previews, updates and registry resources.",
-    "transport": "stdio",
-    "icon": "pulumi",
-    "homepage": "https://github.com/pulumi/mcp-server"
-  },
-  {
-    "id": "circleci",
-    "name": "CircleCI",
-    "category": "developer",
-    "description": "Check failing builds, read job logs and debug flaky tests on CircleCI.",
-    "transport": "stdio",
-    "icon": "circleci",
-    "homepage": "https://github.com/CircleCI-Public/mcp-server-circleci"
-  },
-  {
-    "id": "chrome-devtools",
-    "name": "Chrome DevTools",
-    "category": "developer",
-    "description": "Inspect live console logs, network requests, DOM and performance traces in Chrome.",
-    "transport": "stdio",
-    "icon": "googlechrome",
-    "homepage": "https://github.com/ChromeDevTools/chrome-devtools-mcp"
-  },
-  {
     "id": "browserbase",
     "name": "Browserbase",
     "category": "developer",
@@ -689,14 +545,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://github.com/browserbase/mcp-server-browserbase",
     "auth": "none",
     "oneClick": true
-  },
-  {
-    "id": "e2b",
-    "name": "E2B Sandbox",
-    "category": "developer",
-    "description": "Execute code safely inside isolated E2B cloud sandboxes.",
-    "transport": "stdio",
-    "homepage": "https://github.com/e2b-dev/mcp-server"
   },
   {
     "id": "postman",
@@ -731,42 +579,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "firebase",
-    "name": "Firebase",
-    "category": "developer",
-    "description": "Manage Firebase projects, Firestore data, Auth users and Cloud Functions.",
-    "transport": "stdio",
-    "icon": "firebase",
-    "homepage": "https://firebase.google.com/docs/cli/mcp-server"
-  },
-  {
-    "id": "storybook",
-    "name": "Storybook",
-    "category": "developer",
-    "description": "Discover UI components, props and stories from your Storybook setup.",
-    "transport": "stdio",
-    "icon": "storybook",
-    "homepage": "https://storybook.js.org/"
-  },
-  {
-    "id": "jetbrains",
-    "name": "JetBrains IDE",
-    "category": "developer",
-    "description": "Connect to a running JetBrains IDE to read open files, symbols and run configurations.",
-    "transport": "stdio",
-    "icon": "jetbrains",
-    "homepage": "https://github.com/JetBrains/mcp-jetbrains"
-  },
-  {
-    "id": "snyk",
-    "name": "Snyk",
-    "category": "developer",
-    "description": "Scan code, dependencies and containers for security vulnerabilities with Snyk.",
-    "transport": "stdio",
-    "icon": "snyk",
-    "homepage": "https://docs.snyk.io/"
-  },
-  {
     "id": "semgrep",
     "name": "Semgrep",
     "category": "developer",
@@ -776,33 +588,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://github.com/semgrep/mcp",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "playwright",
-    "name": "Playwright",
-    "category": "web",
-    "description": "Drive a real browser: open pages, click, type, fill forms, read the page and take screenshots.",
-    "transport": "stdio",
-    "homepage": "https://github.com/microsoft/playwright-mcp",
-    "popular": true
-  },
-  {
-    "id": "fetch",
-    "name": "Fetch",
-    "category": "web",
-    "description": "Fetch a web page and hand it back as Markdown. The reference server.",
-    "transport": "stdio",
-    "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch",
-    "popular": true
-  },
-  {
-    "id": "brave-search",
-    "name": "Brave Search",
-    "category": "web",
-    "description": "Web, news, image and local search through the Brave Search API. Needs a key from brave.com/search/api.",
-    "transport": "stdio",
-    "icon": "brave",
-    "homepage": "https://github.com/brave/brave-search-mcp-server"
   },
   {
     "id": "firecrawl",
@@ -836,15 +621,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "perplexity",
-    "name": "Perplexity",
-    "category": "web",
-    "description": "Ask grounded web research questions with live citations using Perplexity Sonar.",
-    "transport": "stdio",
-    "icon": "perplexity",
-    "homepage": "https://github.com/perplexityai/modelcontextprotocol"
-  },
-  {
     "id": "apify",
     "name": "Apify",
     "category": "web",
@@ -854,88 +630,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://mcp.apify.com/",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "puppeteer",
-    "name": "Puppeteer",
-    "category": "web",
-    "description": "Automate headless Chrome to navigate pages, click elements and take screenshots.",
-    "transport": "stdio",
-    "icon": "puppeteer",
-    "homepage": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/puppeteer"
-  },
-  {
-    "id": "duckduckgo",
-    "name": "DuckDuckGo",
-    "category": "web",
-    "description": "Search the web with no API key required through DuckDuckGo. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "duckduckgo",
-    "homepage": "https://pypi.org/project/duckduckgo-mcp-server/"
-  },
-  {
-    "id": "wikipedia",
-    "name": "Wikipedia",
-    "category": "web",
-    "description": "Search and read Wikipedia articles and summaries with no API key. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "wikipedia",
-    "homepage": "https://pypi.org/project/wikipedia-mcp/"
-  },
-  {
-    "id": "arxiv",
-    "name": "arXiv",
-    "category": "web",
-    "description": "Search and read scientific preprints and papers from arXiv. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "arxiv",
-    "homepage": "https://pypi.org/project/arxiv-mcp-server/"
-  },
-  {
-    "id": "google-maps",
-    "name": "Google Maps",
-    "category": "web",
-    "description": "Geocode addresses, search nearby places and compute routes via Google Maps.",
-    "transport": "stdio",
-    "icon": "googlemaps",
-    "homepage": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/google-maps"
-  },
-  {
-    "id": "youtube",
-    "name": "YouTube",
-    "category": "web",
-    "description": "Fetch video metadata, transcripts and captions from YouTube. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "youtube",
-    "homepage": "https://pypi.org/project/mcp-server-youtube/"
-  },
-  {
-    "id": "reddit",
-    "name": "Reddit",
-    "category": "web",
-    "description": "Read hot posts, comments and discussions across subreddits.",
-    "transport": "stdio",
-    "icon": "reddit",
-    "homepage": "https://www.npmjs.com/package/mcp-server-reddit"
-  },
-  {
-    "id": "postgres",
-    "name": "PostgreSQL (read-only)",
-    "category": "data",
-    "description": "Inspect schemas and run read-only queries against one PostgreSQL database.",
-    "transport": "stdio",
-    "icon": "postgresql",
-    "homepage": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/postgres",
-    "popular": true
-  },
-  {
-    "id": "sqlite",
-    "name": "SQLite",
-    "category": "data",
-    "description": "Query and change one SQLite database file. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "sqlite",
-    "homepage": "https://github.com/modelcontextprotocol/servers-archived/tree/main/src/sqlite"
   },
   {
     "id": "supabase",
@@ -960,33 +654,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "mysql",
-    "name": "MySQL",
-    "category": "data",
-    "description": "Inspect tables and run queries against a MySQL or MariaDB database.",
-    "transport": "stdio",
-    "icon": "mysql",
-    "homepage": "https://www.npmjs.com/package/mcp-server-mysql"
-  },
-  {
-    "id": "mongodb",
-    "name": "MongoDB",
-    "category": "data",
-    "description": "Inspect collections, run aggregations and manage Atlas clusters with MongoDB's official server.",
-    "transport": "stdio",
-    "icon": "mongodb",
-    "homepage": "https://github.com/mongodb-js/mongodb-mcp-server"
-  },
-  {
-    "id": "redis",
-    "name": "Redis",
-    "category": "data",
-    "description": "Inspect keys, read values, check TTLs and query Redis structures.",
-    "transport": "stdio",
-    "icon": "redis",
-    "homepage": "https://www.npmjs.com/package/mcp-server-redis"
-  },
-  {
     "id": "upstash",
     "name": "Upstash",
     "category": "data",
@@ -996,15 +663,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://github.com/upstash/mcp-server",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "turso",
-    "name": "Turso",
-    "category": "data",
-    "description": "Manage Turso organizations, libSQL databases and queries.",
-    "transport": "stdio",
-    "icon": "turso",
-    "homepage": "https://github.com/spences10/mcp-turso-cloud"
   },
   {
     "id": "planetscale",
@@ -1029,33 +687,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "snowflake",
-    "name": "Snowflake",
-    "category": "data",
-    "description": "Query Snowflake warehouses, schemas and Cortex services. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "snowflake",
-    "homepage": "https://github.com/Snowflake-Labs/mcp"
-  },
-  {
-    "id": "bigquery",
-    "name": "Google BigQuery",
-    "category": "data",
-    "description": "Explore datasets, inspect schemas and run SQL on Google BigQuery. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "googlebigquery",
-    "homepage": "https://pypi.org/project/mcp-server-bigquery/"
-  },
-  {
-    "id": "duckdb",
-    "name": "DuckDB",
-    "category": "data",
-    "description": "Query local DuckDB databases, Parquet files and CSVs directly. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "duckdb",
-    "homepage": "https://pypi.org/project/mcp-server-duckdb/"
-  },
-  {
     "id": "motherduck",
     "name": "MotherDuck",
     "category": "data",
@@ -1065,57 +696,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://github.com/motherduckdb/mcp-server-motherduck",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "elasticsearch",
-    "name": "Elasticsearch",
-    "category": "data",
-    "description": "Search indices, inspect mappings and run ES|QL queries against Elasticsearch.",
-    "transport": "stdio",
-    "icon": "elasticsearch",
-    "homepage": "https://github.com/elastic/mcp-server-elasticsearch"
-  },
-  {
-    "id": "qdrant",
-    "name": "Qdrant",
-    "category": "data",
-    "description": "Store and search semantic memories and embeddings in Qdrant. Needs uv (Python).",
-    "transport": "stdio",
-    "homepage": "https://github.com/qdrant/mcp-server-qdrant"
-  },
-  {
-    "id": "pinecone",
-    "name": "Pinecone",
-    "category": "data",
-    "description": "Search indexes, upsert vectors and query Pinecone Assistant knowledge bases.",
-    "transport": "stdio",
-    "homepage": "https://docs.pinecone.io/guides/assistant/mcp-server"
-  },
-  {
-    "id": "chroma",
-    "name": "Chroma",
-    "category": "data",
-    "description": "Create collections and query vector documents in Chroma. Needs uv (Python).",
-    "transport": "stdio",
-    "homepage": "https://github.com/chroma-core/chroma-mcp"
-  },
-  {
-    "id": "milvus",
-    "name": "Milvus",
-    "category": "data",
-    "description": "Search collections and manage vector data in Milvus or Zilliz Cloud. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "milvus",
-    "homepage": "https://pypi.org/project/mcp-server-milvus/"
-  },
-  {
-    "id": "neo4j",
-    "name": "Neo4j",
-    "category": "data",
-    "description": "Inspect graph schemas and run Cypher queries against Neo4j. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "neo4j",
-    "homepage": "https://github.com/neo4j-contrib/mcp-neo4j"
   },
   {
     "id": "posthog",
@@ -1150,23 +730,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "dbt",
-    "name": "dbt",
-    "category": "data",
-    "description": "Inspect dbt models, lineage, semantic layer metrics and runs. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "dbt",
-    "homepage": "https://github.com/dbt-labs/dbt-mcp"
-  },
-  {
-    "id": "tinybird",
-    "name": "Tinybird",
-    "category": "data",
-    "description": "Query data sources, endpoints and real-time analytics pipes on Tinybird. Needs uv (Python).",
-    "transport": "stdio",
-    "homepage": "https://github.com/tinybirdco/mcp-tinybird"
-  },
-  {
     "id": "algolia",
     "name": "Algolia",
     "category": "data",
@@ -1176,25 +739,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://www.algolia.com/doc/",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "meilisearch",
-    "name": "Meilisearch",
-    "category": "data",
-    "description": "Search indexes, manage documents and inspect tasks on Meilisearch.",
-    "transport": "stdio",
-    "icon": "meilisearch",
-    "homepage": "https://www.meilisearch.com/docs"
-  },
-  {
-    "id": "kubernetes",
-    "name": "Kubernetes",
-    "category": "ops",
-    "description": "Pods, deployments, services, logs and events through your kubeconfig.",
-    "transport": "stdio",
-    "icon": "kubernetes",
-    "homepage": "https://github.com/Flux159/mcp-server-kubernetes",
-    "popular": true
   },
   {
     "id": "grafana",
@@ -1224,54 +768,10 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "id": "pagerduty",
     "name": "PagerDuty",
     "category": "ops",
-    "description": "Inspect active incidents, on-call schedules and services on PagerDuty.",
+    "description": "Inspect active incidents, on-call schedules, and services on PagerDuty.",
     "transport": "http",
     "icon": "pagerduty",
-    "homepage": "https://www.pagerduty.com",
-    "auth": "oauth",
-    "oneClick": true
-  },
-  {
-    "id": "prometheus",
-    "name": "Prometheus",
-    "category": "ops",
-    "description": "Run PromQL queries, inspect targets and list metrics from Prometheus. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "prometheus",
-    "homepage": "https://pypi.org/project/prometheus-mcp-server/"
-  },
-  {
-    "id": "aws",
-    "name": "AWS",
-    "category": "ops",
-    "description": "Inspect and operate AWS resources using your configured AWS credentials.",
-    "transport": "stdio",
-    "homepage": "https://www.npmjs.com/package/mcp-server-aws"
-  },
-  {
-    "id": "aws-docs",
-    "name": "AWS Documentation",
-    "category": "ops",
-    "description": "Search and read official AWS service documentation with no credentials needed. Needs uv (Python).",
-    "transport": "stdio",
-    "homepage": "https://github.com/awslabs/mcp"
-  },
-  {
-    "id": "google-cloud",
-    "name": "Google Cloud",
-    "category": "ops",
-    "description": "Run gcloud inspections and manage Google Cloud projects via Google's official server.",
-    "transport": "stdio",
-    "icon": "googlecloud",
-    "homepage": "https://github.com/googleapis/gcloud-mcp"
-  },
-  {
-    "id": "azure",
-    "name": "Microsoft Azure",
-    "category": "ops",
-    "description": "Manage Azure resources, storage, Cosmos DB, Monitor logs and AKS through Microsoft's official server.",
-    "transport": "stdio",
-    "homepage": "https://github.com/Azure/azure-mcp"
+    "homepage": "https://developer.pagerduty.com/"
   },
   {
     "id": "digitalocean",
@@ -1285,15 +785,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "hetzner",
-    "name": "Hetzner Cloud",
-    "category": "ops",
-    "description": "Manage Hetzner Cloud servers, firewalls, volumes and networks.",
-    "transport": "stdio",
-    "icon": "hetzner",
-    "homepage": "https://docs.hetzner.cloud/"
-  },
-  {
     "id": "vultr",
     "name": "Vultr",
     "category": "ops",
@@ -1301,42 +792,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "transport": "http",
     "icon": "vultr",
     "homepage": "https://www.vultr.com/api/"
-  },
-  {
-    "id": "tailscale",
-    "name": "Tailscale",
-    "category": "ops",
-    "description": "Inspect devices, keys, DNS settings and ACL policies on your Tailscale tailnet.",
-    "transport": "stdio",
-    "icon": "tailscale",
-    "homepage": "https://tailscale.com/api"
-  },
-  {
-    "id": "1password",
-    "name": "1Password",
-    "category": "ops",
-    "description": "Look up vaults and items through the 1Password CLI or Connect server.",
-    "transport": "stdio",
-    "icon": "1password",
-    "homepage": "https://developer.1password.com/"
-  },
-  {
-    "id": "vault",
-    "name": "HashiCorp Vault",
-    "category": "ops",
-    "description": "Read secret paths, policies and mounts in HashiCorp Vault.",
-    "transport": "stdio",
-    "icon": "vault",
-    "homepage": "https://www.npmjs.com/package/mcp-server-vault"
-  },
-  {
-    "id": "auth0",
-    "name": "Auth0",
-    "category": "ops",
-    "description": "Manage applications, actions, logs and resource servers in Auth0.",
-    "transport": "stdio",
-    "icon": "auth0",
-    "homepage": "https://github.com/auth0/auth0-mcp-server"
   },
   {
     "id": "newrelic",
@@ -1371,14 +826,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "checkly",
-    "name": "Checkly",
-    "category": "ops",
-    "description": "Inspect API and browser checks, alerts and failure traces on Checkly.",
-    "transport": "stdio",
-    "homepage": "https://www.checklyhq.com/docs/"
-  },
-  {
     "id": "virustotal",
     "name": "VirusTotal",
     "category": "ops",
@@ -1388,23 +835,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://www.virustotal.com/",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "shodan",
-    "name": "Shodan",
-    "category": "ops",
-    "description": "Look up exposed services, open ports, DNS records and vulnerabilities via Shodan.",
-    "transport": "stdio",
-    "icon": "shodan",
-    "homepage": "https://developer.shodan.io/"
-  },
-  {
-    "id": "aikido",
-    "name": "Aikido Security",
-    "category": "ops",
-    "description": "Review code, container and cloud security findings from Aikido.",
-    "transport": "stdio",
-    "homepage": "https://www.aikido.dev/"
   },
   {
     "id": "hubspot",
@@ -1431,15 +861,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "pipedrive",
-    "name": "Pipedrive",
-    "category": "sales",
-    "description": "Search deals, contacts, organizations and activities in Pipedrive.",
-    "transport": "stdio",
-    "icon": "pipedrive",
-    "homepage": "https://developers.pipedrive.com/"
-  },
-  {
     "id": "attio",
     "name": "Attio",
     "category": "sales",
@@ -1458,15 +879,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://developers.pandadoc.com/",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "docusign",
-    "name": "DocuSign",
-    "category": "sales",
-    "description": "Manage envelopes, templates and agreement statuses in DocuSign. Needs Docker.",
-    "transport": "stdio",
-    "icon": "docusign",
-    "homepage": "https://developers.docusign.com/"
   },
   {
     "id": "typeform",
@@ -1488,16 +900,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://tally.so/help/developer-resources",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "shopify",
-    "name": "Shopify",
-    "category": "marketing",
-    "description": "Explore Shopify Admin APIs, GraphQL schemas and developer docs.",
-    "transport": "stdio",
-    "icon": "shopify",
-    "homepage": "https://shopify.dev/docs/apps/build/devmcp",
-    "popular": true
   },
   {
     "id": "webflow",
@@ -1531,15 +933,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://www.contentful.com/developers/",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "strapi",
-    "name": "Strapi",
-    "category": "marketing",
-    "description": "Browse content types and manage entries in a Strapi CMS instance.",
-    "transport": "stdio",
-    "icon": "strapi",
-    "homepage": "https://docs.strapi.io/"
   },
   {
     "id": "wordpress",
@@ -1605,14 +998,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://developers.brevo.com/"
   },
   {
-    "id": "activecampaign",
-    "name": "ActiveCampaign",
-    "category": "marketing",
-    "description": "Manage contacts, deals, tags and automations in ActiveCampaign. Needs Docker.",
-    "transport": "stdio",
-    "homepage": "https://developers.activecampaign.com/"
-  },
-  {
     "id": "buffer",
     "name": "Buffer",
     "category": "marketing",
@@ -1622,23 +1007,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://buffer.com/",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "twitter",
-    "name": "X (Twitter)",
-    "category": "marketing",
-    "description": "Search posts, inspect profiles and publish updates on X.",
-    "transport": "stdio",
-    "icon": "x",
-    "homepage": "https://www.npmjs.com/package/mcp-server-twitter"
-  },
-  {
-    "id": "linkedin",
-    "name": "LinkedIn",
-    "category": "marketing",
-    "description": "Inspect profiles, company pages and posts on LinkedIn.",
-    "transport": "stdio",
-    "homepage": "https://www.npmjs.com/package/mcp-server-linkedin"
   },
   {
     "id": "stripe",
@@ -1684,23 +1052,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://developer.paddle.com/mcp",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "lemonsqueezy",
-    "name": "Lemon Squeezy",
-    "category": "finance",
-    "description": "Check stores, products, orders, subscriptions and license keys in Lemon Squeezy.",
-    "transport": "stdio",
-    "icon": "lemonsqueezy",
-    "homepage": "https://docs.lemonsqueezy.com/"
-  },
-  {
-    "id": "chargebee",
-    "name": "Chargebee",
-    "category": "finance",
-    "description": "Search Chargebee documentation, plans, subscriptions and billing operations.",
-    "transport": "stdio",
-    "homepage": "https://www.chargebee.com/docs/"
   },
   {
     "id": "quickbooks",
@@ -1791,16 +1142,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "elevenlabs",
-    "name": "ElevenLabs",
-    "category": "design",
-    "description": "Generate speech, clone voices, transcribe audio and create sound effects with ElevenLabs. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "elevenlabs",
-    "homepage": "https://github.com/elevenlabs/elevenlabs-mcp",
-    "popular": true
-  },
-  {
     "id": "replicate",
     "name": "Replicate",
     "category": "design",
@@ -1812,15 +1153,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "oneClick": true
   },
   {
-    "id": "blender",
-    "name": "Blender",
-    "category": "design",
-    "description": "Create and edit 3D scenes, materials and objects inside a running Blender session. Needs uv (Python).",
-    "transport": "stdio",
-    "icon": "blender",
-    "homepage": "https://github.com/ahujasid/blender-mcp"
-  },
-  {
     "id": "mermaid",
     "name": "Mermaid",
     "category": "design",
@@ -1830,39 +1162,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "homepage": "https://www.npmjs.com/package/mcp-server-mermaid",
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "excalidraw",
-    "name": "Excalidraw",
-    "category": "design",
-    "description": "Generate and edit Excalidraw whiteboard diagrams programmatically.",
-    "transport": "stdio",
-    "icon": "excalidraw",
-    "homepage": "https://excalidraw.com/"
-  },
-  {
-    "id": "memory",
-    "name": "Memory (knowledge graph)",
-    "category": "ai",
-    "description": "A persistent knowledge graph the agent can write entities and relations into. The reference server.",
-    "transport": "stdio",
-    "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/memory"
-  },
-  {
-    "id": "sequential-thinking",
-    "name": "Sequential Thinking",
-    "category": "ai",
-    "description": "A scratchpad for step-by-step reasoning on hard problems. The reference server.",
-    "transport": "stdio",
-    "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking"
-  },
-  {
-    "id": "time",
-    "name": "Time",
-    "category": "ai",
-    "description": "The current time and timezone conversion. The reference server.",
-    "transport": "stdio",
-    "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/time"
   },
   {
     "id": "zapier",
@@ -1886,24 +1185,6 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "popular": true,
     "auth": "oauth",
     "oneClick": true
-  },
-  {
-    "id": "pipedream",
-    "name": "Pipedream",
-    "category": "ai",
-    "description": "Connect to 2,500+ APIs and managed app accounts via Pipedream Connect.",
-    "transport": "stdio",
-    "homepage": "https://pipedream.com/docs/connect/mcp/"
-  },
-  {
-    "id": "n8n",
-    "name": "n8n",
-    "category": "ai",
-    "description": "Build, validate and manage n8n automation workflows and nodes.",
-    "transport": "stdio",
-    "icon": "n8n",
-    "homepage": "https://github.com/czlonkowski/n8n-mcp",
-    "popular": true
   },
   {
     "id": "huggingface",
@@ -1930,9 +1211,12 @@ export const FLAGSHIP_CONNECTORS: WebsiteConnector[] = [
     "id": "langfuse",
     "name": "Langfuse",
     "category": "ai",
-    "description": "Inspect LLM traces, prompts, scores and datasets in Langfuse. Needs uv (Python).",
-    "transport": "stdio",
-    "homepage": "https://langfuse.com/docs"
+    "description": "Search Langfuse documentation and guides on Langfuse's hosted MCP server.",
+    "transport": "http",
+    "icon": "langfuse",
+    "homepage": "https://langfuse.com/docs",
+    "auth": "none",
+    "oneClick": true
   },
   {
     "id": "miro",
@@ -3078,7 +2362,9 @@ export function loadExtendedConnectors(): Promise<WebsiteConnector[]> {
   extPromise = fetch("/connectors-directory.json")
     .then((res) => (res.ok ? res.json() : []))
     .then((data) => {
-      const list = Array.isArray(data) ? (data as WebsiteConnector[]) : [];
+      const list = Array.isArray(data)
+        ? (data as WebsiteConnector[]).filter((item) => item && item.transport === "http")
+        : [];
       extCache = list;
       return list;
     })
