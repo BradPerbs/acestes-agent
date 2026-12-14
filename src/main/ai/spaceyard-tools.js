@@ -86,13 +86,144 @@ function build({ z, ok, fail }) {
             description:
                 'Run a shell command on a Spaceyard sandbox and get its exit code and output: /bin/sh as root on Linux, '
                 + 'PowerShell on Windows. Waits up to 60 seconds; a longer job keeps running there, so start one in the '
-                + 'background with its output in a file. Quicker than the desktop for installing, downloading, reading '
-                + 'files and checking what happened. Never touches this computer.',
+                + 'background with its output in a file (e.g. nohup npm run dev -- --host 0.0.0.0 --port 5173 > /tmp/dev.log 2>&1 &) '
+                + 'and expose its port with expose_sandbox_port. Never touches this computer.',
             shape: {
                 command: z.string().min(1).max(8000).describe('The command line.'),
                 sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
             },
             handler: (input, ctx) => run(ctx, 'command', input),
+        },
+
+        {
+            name: 'list_sandbox_files',
+            title: 'List files in a cloud sandbox',
+            readOnly: true,
+            description:
+                'List files and directories inside a running Spaceyard sandbox via the native Files API (up to 1,000 entries). '
+                + 'Omit path to list the root directory.',
+            shape: {
+                path: z.string().max(1024).optional().describe('Directory path inside the sandbox (e.g. "/workspace").'),
+                sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
+            },
+            handler: (input, ctx) => run(ctx, 'listFiles', input),
+        },
+
+        {
+            name: 'read_sandbox_file',
+            title: 'Read a file in a cloud sandbox',
+            readOnly: true,
+            description:
+                'Read a file from a running Spaceyard sandbox via the native Files API (up to 10 MB). Returns UTF-8 text '
+                + '(optionally sliced by start_line/end_line) or base64 for binary files.',
+            shape: {
+                path: z.string().min(1).max(1024).describe('Absolute file path inside the sandbox.'),
+                start_line: z.number().int().min(1).optional().describe('Optional 1-based start line for reading a text slice.'),
+                end_line: z.number().int().min(1).optional().describe('Optional 1-based end line (inclusive) for reading a text slice.'),
+                encoding: z.enum(['auto', 'base64']).optional().describe('Return format: auto (UTF-8 when valid, else base64) or base64.'),
+                sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
+            },
+            handler: (input, ctx) => run(ctx, 'readFile', input),
+        },
+
+        {
+            name: 'write_sandbox_file',
+            title: 'Write a file in a cloud sandbox',
+            readOnly: false,
+            description:
+                'Create or overwrite a file in a running Spaceyard sandbox via the native Files API (creates missing parent '
+                + 'directories automatically, up to 10 MB). Supports UTF-8 text or base64 binary content.',
+            shape: {
+                path: z.string().min(1).max(1024).describe('Destination file path inside the sandbox.'),
+                content: z.string().describe('Full file content (UTF-8 text or base64 string).'),
+                encoding: z.enum(['utf8', 'base64']).optional().describe('Content encoding (defaults to "utf8").'),
+                mode: z.string().max(8).optional().describe('Optional octal POSIX file mode on Linux (e.g. "0755").'),
+                sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
+            },
+            handler: (input, ctx) => run(ctx, 'writeFile', input),
+        },
+
+        {
+            name: 'edit_sandbox_file',
+            title: 'Edit a file in a cloud sandbox',
+            readOnly: false,
+            description:
+                'Make a targeted search-and-replace edit to a text/code file inside a running Spaceyard sandbox via the native '
+                + 'Files API. Prefer this over rewriting entire files.',
+            shape: {
+                path: z.string().min(1).max(1024).describe('Absolute file path inside the sandbox.'),
+                old_text: z.string().min(1).describe('Exact existing text to replace, including whitespace.'),
+                new_text: z.string().describe('Replacement text.'),
+                replace_all: z.boolean().optional().describe('Replace every occurrence instead of requiring a single match.'),
+                sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
+            },
+            handler: (input, ctx) => run(ctx, 'editFile', input),
+        },
+
+        {
+            name: 'create_sandbox_directory',
+            title: 'Create a directory in a cloud sandbox',
+            readOnly: false,
+            description: 'Create a directory (and any missing parent directories) inside a running Spaceyard sandbox.',
+            shape: {
+                path: z.string().min(1).max(1024).describe('Directory path to create.'),
+                sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
+            },
+            handler: (input, ctx) => run(ctx, 'mkdir', input),
+        },
+
+        {
+            name: 'delete_sandbox_file',
+            title: 'Delete a file or directory in a cloud sandbox',
+            readOnly: false,
+            description:
+                'Delete a file or directory inside a running Spaceyard sandbox. Set recursive: true to remove a non-empty directory.',
+            shape: {
+                path: z.string().min(1).max(1024).describe('Path to delete.'),
+                recursive: z.boolean().optional().describe('Required to delete a non-empty directory (default false).'),
+                sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
+            },
+            handler: (input, ctx) => run(ctx, 'deleteFile', input),
+        },
+
+        {
+            name: 'expose_sandbox_port',
+            title: 'Expose a cloud sandbox port',
+            readOnly: false,
+            description:
+                'Expose a TCP port inside a running Spaceyard sandbox over HTTPS and WebSocket reverse proxy '
+                + '(returns https://<port>-<token>.spaceyard.dev). Supports Vite HMR, Next.js, Astro, Jupyter, Streamlit, etc. '
+                + 'Up to 10 ports per sandbox; revoked automatically when the sandbox stops or is destroyed.',
+            shape: {
+                port: z.number().int().min(1).max(65535).describe('TCP port listening inside the sandbox (e.g. 3000, 5173, 8000).'),
+                ttl: z.number().int().min(60).max(43200).optional().describe('Preview URL lifetime in seconds (60 to 43200, default 3600).'),
+                rotate: z.boolean().optional().describe('Issue a new token and invalidate the previous URL if already exposed.'),
+                sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
+            },
+            handler: (input, ctx) => run(ctx, 'exposePort', input),
+        },
+
+        {
+            name: 'list_sandbox_ports',
+            title: 'List exposed cloud sandbox ports',
+            readOnly: true,
+            description: 'List all currently active exposed ports and live preview URLs for a running Spaceyard sandbox.',
+            shape: {
+                sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
+            },
+            handler: (input, ctx) => run(ctx, 'listPorts', input),
+        },
+
+        {
+            name: 'revoke_sandbox_port',
+            title: 'Revoke an exposed cloud sandbox port',
+            readOnly: false,
+            description: 'Revoke an exposed port preview URL on a Spaceyard sandbox immediately.',
+            shape: {
+                port: z.number().int().min(1).max(65535).describe('TCP port number to revoke.'),
+                sandbox: sandbox.optional().describe('Its id from list_sandboxes. Defaults to the one in use.'),
+            },
+            handler: (input, ctx) => run(ctx, 'revokePort', input),
         },
 
         {
@@ -113,6 +244,21 @@ function build({ z, ok, fail }) {
     return tools.map(tool => ({ ...tool, group: 'computer' }));
 }
 
-const NAMES = ['list_sandboxes', 'start_sandbox', 'stop_sandbox', 'sandbox_command', 'use_computer'];
+const NAMES = [
+    'list_sandboxes',
+    'start_sandbox',
+    'stop_sandbox',
+    'sandbox_command',
+    'list_sandbox_files',
+    'read_sandbox_file',
+    'write_sandbox_file',
+    'edit_sandbox_file',
+    'create_sandbox_directory',
+    'delete_sandbox_file',
+    'expose_sandbox_port',
+    'list_sandbox_ports',
+    'revoke_sandbox_port',
+    'use_computer',
+];
 
 module.exports = { build, NAMES };

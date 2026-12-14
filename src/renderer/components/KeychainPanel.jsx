@@ -395,8 +395,8 @@ function KeychainPanel({
     const confirmDeleteSecret = useCallback((secret) => {
         setConfirming({
             title: 'Delete this secret?',
-            message: `“${secret.name}” will be removed. Anything still referring to ${secret.reference} — a host’s `
-                + 'password, an MCP server, a proxy — will stop working until it is given another value. '
+            message: `“${secret.name}” will be removed. Anything still referring to ${secret.reference} (a host’s `
+                + 'password, a connector, or a proxy) will stop working until it is given another value. '
                 + 'The stored value cannot be recovered.',
             confirmLabel: 'Delete secret',
             onConfirm: async () => {

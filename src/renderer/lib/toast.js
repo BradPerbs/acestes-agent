@@ -1,26 +1,25 @@
-import { currentAppColor } from './app-colors';
+export const TOAST_CLASS = 'acestes-toast';
 
 /**
- * Toast chrome that follows the app theme, resolved at call time.
- *
- * The dark colours are read off the document rather than written here, so a
- * custom palette reaches the toasts too; a bubble in last year's navy over a
- * green app is exactly the sort of thing a themeable shell must not do.
+ * Toast chrome that follows the app theme via CSS variables (see `.acestes-toast`
+ * in input.css). Using variables rather than snapshotting computed RGB at call
+ * time means a toast raised on the same click that switches themes or palettes
+ * always paints in the new palette, and any visible toast adapts live.
  */
 export function toastStyle() {
-    const isDark = document.documentElement.classList.contains('dark');
     return {
         borderRadius: '12px',
         padding: '12px 16px',
         // Inherited rather than restated, so the toasts keep whatever stack the
         // shell is set to instead of drifting out of step with it.
         fontFamily: 'inherit',
-        fontSize: '14px',
+        fontSize: '13.5px',
+        lineHeight: '1.4',
         maxWidth: '32rem',
-        background: isDark ? currentAppColor('raised') : '#fff',
-        color: isDark ? '#fafafa' : '#111827',
-        border: `1px solid ${isDark ? currentAppColor('control') : '#e5e7eb'}`,
-        boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+        background: 'var(--toast-bg)',
+        color: 'var(--toast-fg)',
+        border: '1px solid var(--toast-border)',
+        boxShadow: 'var(--toast-shadow)',
     };
 }
 
@@ -45,10 +44,32 @@ export const MAX_TOAST_MS = 1500;
  */
 export const TOAST_EXIT_MS = 400;
 
+/** Default options passed to `<Toaster>` so every toast matches the active theme. */
+export const TOASTER_OPTIONS = {
+    className: TOAST_CLASS,
+    duration: DEFAULT_TOAST_MS,
+    removeDelay: TOAST_EXIT_MS,
+    style: toastStyle(),
+    success: {
+        iconTheme: {
+            primary: '#10b981',
+            secondary: '#ffffff',
+        },
+    },
+    error: {
+        duration: MAX_TOAST_MS,
+        iconTheme: {
+            primary: '#ef4444',
+            secondary: '#ffffff',
+        },
+    },
+};
+
 export const toastOptions = (extra = {}) => {
-    const { duration = DEFAULT_TOAST_MS, ...rest } = extra;
+    const { duration = DEFAULT_TOAST_MS, className, style, ...rest } = extra;
     return {
-        style: toastStyle(),
+        className: className ? `${TOAST_CLASS} ${className}` : TOAST_CLASS,
+        style: style ? { ...toastStyle(), ...style } : toastStyle(),
         ...rest,
         duration: typeof duration === 'number' ? Math.min(duration, MAX_TOAST_MS) : duration,
     };

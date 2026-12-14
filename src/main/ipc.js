@@ -1973,10 +1973,19 @@ function register(getWindow) {
         jobTemplates.instantiate(template, values || {}, { tz, agentId, name })
     ));
 
-    /* ---------------- MCP library ---------------- */
+    /* ---------------- Connectors library (MCP) ---------------- */
 
     handle('mcp-library-list', (event, filter) => mcpLibrary.list(filter || {}));
-    handle('mcp-library-search', (event, query) => mcpLibrary.search(query || ''));
+    handle('mcp-library-search', (event, payload) => {
+        if (payload && typeof payload === 'object') {
+            return mcpLibrary.search(payload.query || '', {
+                limit: payload.limit,
+                cursor: payload.cursor,
+                browse: Boolean(payload.browse),
+            });
+        }
+        return mcpLibrary.search(payload || '');
+    });
     // A template plus its values to a server record, without saving it: the
     // page saves through agents-save like any other edit.
     handle('mcp-library-instantiate', async (event, { template, values, name, fallback, agentId } = {}) => {
@@ -2025,6 +2034,57 @@ function register(getWindow) {
         if (!result.ok && (result.status === 404 || result.status === 409)) {
             assistant.sandboxGone(uuid);
         }
+        return result;
+    });
+    handle('spaceyard-files-list', async (event, { uuid, path: dirPath, agentId } = {}) => {
+        const key = aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId));
+        const result = await spaceyard.listFiles(key, uuid, { path: dirPath });
+        if (!result.ok && result.status === 409) assistant.sandboxGone(uuid);
+        return result;
+    });
+    handle('spaceyard-files-read', async (event, { uuid, path: filePath, forceBase64 = false, agentId } = {}) => {
+        const key = aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId));
+        const result = await spaceyard.readFile(key, uuid, { path: filePath, forceBase64: Boolean(forceBase64) });
+        if (!result.ok && result.status === 409) assistant.sandboxGone(uuid);
+        return result;
+    });
+    handle('spaceyard-files-write', async (event, { uuid, path: filePath, content, encoding = 'utf8', mode, agentId } = {}) => {
+        const key = aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId));
+        const result = await spaceyard.writeFile(key, uuid, { path: filePath, content, encoding, mode });
+        if (!result.ok && result.status === 409) assistant.sandboxGone(uuid);
+        return result;
+    });
+    handle('spaceyard-files-mkdir', async (event, { uuid, path: dirPath, agentId } = {}) => {
+        const key = aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId));
+        const result = await spaceyard.mkdir(key, uuid, { path: dirPath });
+        if (!result.ok && result.status === 409) assistant.sandboxGone(uuid);
+        return result;
+    });
+    handle('spaceyard-files-delete', async (event, { uuid, path: targetPath, recursive = false, agentId } = {}) => {
+        const key = aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId));
+        const result = await spaceyard.deleteFile(key, uuid, { path: targetPath, recursive: Boolean(recursive) });
+        if (!result.ok && result.status === 409) assistant.sandboxGone(uuid);
+        return result;
+    });
+    handle('spaceyard-ports-list', async (event, { uuid, agentId } = {}) => {
+        const key = aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId));
+        const result = await spaceyard.listPorts(key, uuid);
+        if (result.ok) assistant.setSandboxPorts(uuid, result.ports);
+        else if (result.status === 409) assistant.sandboxGone(uuid);
+        return result;
+    });
+    handle('spaceyard-ports-expose', async (event, { uuid, port, ttl, rotate, agentId } = {}) => {
+        const key = aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId));
+        const result = await spaceyard.exposePort(key, uuid, { port, ttl, rotate });
+        if (result.ok) assistant.upsertSandboxPort(uuid, result);
+        else if (result.status === 409) assistant.sandboxGone(uuid);
+        return result;
+    });
+    handle('spaceyard-ports-revoke', async (event, { uuid, port, agentId } = {}) => {
+        const key = aiSecrets.read(spaceyard.KEY_NAME, secretOwner(agentId));
+        const result = await spaceyard.revokePort(key, uuid, { port });
+        if (result.ok) assistant.removeSandboxPort(uuid, port);
+        else if (result.status === 409) assistant.sandboxGone(uuid);
         return result;
     });
 

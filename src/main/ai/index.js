@@ -3347,9 +3347,58 @@ function computerApiFor(conversation) {
 
 // conversationId -> Map(uuid -> sandbox screen entry)
 const conversationSandboxes = new Map();
+// uuid -> Array<{ port, url, token?, expiresAt? }>
+const sandboxPorts = new Map();
 // Sandboxes confirmed stopped or destroyed, so a persisted computerTarget does
 // not reopen a dead screen after a restart (cleared if the sandbox starts again).
 const stoppedSandboxes = new Set();
+
+function notifySandboxWatchers(uuid) {
+    const id = String(uuid || '').trim();
+    if (!id) return;
+    const affected = [];
+    for (const [conversationId, tracked] of conversationSandboxes.entries()) {
+        if (tracked.has(id)) {
+            const conv = conversations.get(conversationId);
+            if (conv) affected.push(...sandboxAncestors(conv));
+        }
+    }
+    for (const conv of conversations.values()) {
+        if (conv.computerTarget?.uuid === id) affected.push(...sandboxAncestors(conv));
+    }
+    if (affected.length > 0) notifySandboxes(affected);
+}
+
+function setSandboxPorts(uuid, ports) {
+    const id = String(uuid || '').trim();
+    if (!id) return;
+    const clean = spaceyard.pruneExpiredPorts(
+        (Array.isArray(ports) ? ports : []).map(spaceyard.normalizePort).filter(Boolean),
+    );
+    if (clean.length > 0) sandboxPorts.set(id, clean);
+    else sandboxPorts.delete(id);
+    notifySandboxWatchers(id);
+}
+
+function upsertSandboxPort(uuid, entry) {
+    const id = String(uuid || '').trim();
+    const norm = spaceyard.normalizePort(entry);
+    if (!id || !norm) return;
+    const current = spaceyard.pruneExpiredPorts(sandboxPorts.get(id)).filter(p => p.port !== norm.port);
+    current.push(norm);
+    sandboxPorts.set(id, spaceyard.pruneExpiredPorts(current));
+    notifySandboxWatchers(id);
+}
+
+function removeSandboxPort(uuid, port) {
+    const id = String(uuid || '').trim();
+    const portNum = Math.round(Number(port));
+    if (!id || !Number.isInteger(portNum)) return;
+    const next = spaceyard.pruneExpiredPorts(sandboxPorts.get(id)).filter(p => p.port !== portNum);
+    if (next.length > 0) sandboxPorts.set(id, next);
+    else sandboxPorts.delete(id);
+    notifySandboxWatchers(id);
+}
 
 /** This conversation and every ancestor that spawned or delegated to it. */
 function sandboxAncestors(conversation) {
@@ -3399,6 +3448,7 @@ function sandboxes(conversationId) {
             image: entry.image || existing?.image || '',
             status: entry.status || existing?.status || 'running',
             watchUrl: entry.watchUrl || existing?.watchUrl || spaceyard.watchUrl(entry.uuid),
+            exposedPorts: spaceyard.pruneExpiredPorts(sandboxPorts.get(entry.uuid)),
             primary: isRoot ? Boolean(entry.primary) : Boolean(existing?.primary),
             fromSubagent: existing ? (existing.fromSubagent && !isRoot) : !isRoot,
             sourceTitle: isRoot ? '' : (existing?.sourceTitle || owner.title || ''),
@@ -3450,6 +3500,7 @@ function sandboxGone(uuid) {
     const id = String(uuid || '').trim();
     if (!id) return;
     stoppedSandboxes.add(id);
+    sandboxPorts.delete(id);
     const affected = [];
     for (const [conversationId, tracked] of conversationSandboxes.entries()) {
         if (tracked.delete(id)) {
@@ -3481,6 +3532,26 @@ function noteSandbox(conversation, payload = {}) {
             for (const entry of tracked.values()) entry.primary = false;
         }
         notifySandboxes(sandboxAncestors(conversation));
+        return;
+    }
+
+    if (event === 'port-exposed' && uuid && payload.port) {
+        const norm = spaceyard.normalizePort(payload.port);
+        if (norm) {
+            const current = spaceyard.pruneExpiredPorts(sandboxPorts.get(uuid)).filter(p => p.port !== norm.port);
+            current.push(norm);
+            sandboxPorts.set(uuid, spaceyard.pruneExpiredPorts(current));
+        }
+    } else if (event === 'ports' && uuid && Array.isArray(payload.ports)) {
+        const clean = spaceyard.pruneExpiredPorts(payload.ports.map(spaceyard.normalizePort).filter(Boolean));
+        if (clean.length > 0) sandboxPorts.set(uuid, clean);
+        else sandboxPorts.delete(uuid);
+    } else if (event === 'port-revoked' && uuid) {
+        const portNum = Math.round(Number(payload.port));
+        const next = spaceyard.pruneExpiredPorts(sandboxPorts.get(uuid)).filter(p => p.port !== portNum);
+        if (next.length > 0) sandboxPorts.set(uuid, next);
+        else sandboxPorts.delete(uuid);
+        notifySandboxWatchers(uuid);
         return;
     }
 
@@ -6028,6 +6099,9 @@ module.exports = {
     historyImage,
     sandboxes,
     sandboxGone,
+    setSandboxPorts,
+    upsertSandboxPort,
+    removeSandboxPort,
     turnChanges,
     revertTurn,
     branch,

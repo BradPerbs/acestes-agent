@@ -53,6 +53,65 @@ const DESTROY_DEFAULT = 1440;
 
 /** How much of a long text one answer carries, as in computer.js. */
 const TEXT_PAGE = 30000;
+const MAX_INLINE_UTF8_BYTES = 524288;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+function isValidUtf8Text(buf) {
+    if (!buf || buf.length > MAX_INLINE_UTF8_BYTES || buf.includes(0)) return false;
+    try {
+        new TextDecoder('utf-8', { fatal: true }).decode(buf);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function normalizePort(raw) {
+    const port = Number(raw?.port);
+    const url = typeof raw?.url === 'string' ? raw.url.trim() : '';
+    if (!Number.isInteger(port) || port < 1 || port > 65535 || !url) return null;
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    } catch {
+        return null;
+    }
+    const token = typeof raw?.token === 'string' && raw.token ? raw.token : undefined;
+    const expiresAt = typeof raw?.expires_at === 'string' && raw.expires_at
+        ? raw.expires_at
+        : (typeof raw?.expiresAt === 'string' && raw.expiresAt ? raw.expiresAt : undefined);
+    return {
+        port,
+        url,
+        ...(token ? { token } : {}),
+        ...(expiresAt ? { expiresAt } : {}),
+    };
+}
+
+function pruneExpiredPorts(ports) {
+    if (!Array.isArray(ports) || ports.length === 0) return [];
+    const now = hooks.now();
+    return ports
+        .filter((item) => {
+            if (!item || !item.url) return false;
+            if (!item.expiresAt) return true;
+            const ms = Date.parse(item.expiresAt);
+            return Number.isNaN(ms) || ms > now;
+        })
+        .sort((a, b) => a.port - b.port);
+}
+
+function buildQuery(path, query = null) {
+    if (!query || typeof query !== 'object') return path;
+    const params = new URLSearchParams();
+    for (const [k, value] of Object.entries(query)) {
+        if (value !== undefined && value !== null && value !== '') {
+            params.set(k, String(value));
+        }
+    }
+    const qs = params.toString();
+    return qs ? `${path}?${qs}` : path;
+}
 
 const STOPPED = 'The user stopped this turn, so this was not done. Stop here and wait for them.';
 
@@ -108,11 +167,12 @@ class SpaceyardError extends Error {
  * sandbox that has only just started and does not answer yet (503).
  */
 function client(key) {
-    const call = async (method, path, body = null, { raw = false, retry = true } = {}) => {
+    const call = async (method, path, body = null, { raw = false, retry = true, query = null } = {}) => {
+        const fullPath = buildQuery(path, query);
         for (let attempt = 0; ; attempt += 1) {
             let response;
             try {
-                response = await hooks.fetch(API + path, {
+                response = await hooks.fetch(API + fullPath, {
                     method,
                     headers: {
                         Authorization: `Bearer ${key}`,
@@ -125,6 +185,7 @@ function client(key) {
             } catch (error) {
                 throw new SpaceyardError(`Spaceyard could not be reached: ${error.message}`);
             }
+            if (response.status === 204) return { ok: true };
             let json = null;
             try {
                 json = await response.json();
@@ -134,6 +195,57 @@ function client(key) {
             if (response.ok) return raw ? json : json?.data;
             const { status } = response;
             if ((status === 429 || (status === 503 && retry)) && attempt < 3) {
+                const after = Number(response.headers?.get?.('retry-after'));
+                await hooks.sleep((status === 429 && after > 0 ? Math.min(after, 20) : 2) * 1000);
+                continue;
+            }
+            throw new SpaceyardError(json?.error?.message || `Spaceyard answered ${status}.`, {
+                status,
+                code: json?.error?.code || '',
+                data: json?.data ?? null,
+            });
+        }
+    };
+    const download = async (path, { query = null, forceBase64 = false } = {}) => {
+        const fullPath = buildQuery(path, query);
+        for (let attempt = 0; ; attempt += 1) {
+            let response;
+            try {
+                response = await hooks.fetch(API + fullPath, {
+                    method: 'GET',
+                    headers: {
+                        Authorization: `Bearer ${key}`,
+                        Accept: 'application/octet-stream, application/json',
+                    },
+                    signal: AbortSignal.timeout(120000),
+                });
+            } catch (error) {
+                throw new SpaceyardError(`Spaceyard could not be reached: ${error.message}`);
+            }
+            if (response.ok) {
+                const rawBytes = typeof response.arrayBuffer === 'function'
+                    ? Buffer.from(await response.arrayBuffer())
+                    : Buffer.from(String(await response.text?.() || ''), 'utf8');
+                if (rawBytes.length > MAX_FILE_BYTES) {
+                    throw new SpaceyardError('File exceeds the 10 MB transfer limit.', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
+                }
+                const resolvedPath = response.headers?.get?.('x-sandbox-file-path') || String(query?.path || '');
+                const utf8 = !forceBase64 && isValidUtf8Text(rawBytes);
+                return {
+                    path: resolvedPath,
+                    bytes: rawBytes.length,
+                    encoding: utf8 ? 'utf8' : 'base64',
+                    content: utf8 ? rawBytes.toString('utf8') : rawBytes.toString('base64'),
+                };
+            }
+            let json = null;
+            try {
+                json = await response.json();
+            } catch {
+                // Non-JSON error body.
+            }
+            const { status } = response;
+            if ((status === 429 || status === 503) && attempt < 3) {
                 const after = Number(response.headers?.get?.('retry-after'));
                 await hooks.sleep((status === 429 && after > 0 ? Math.min(after, 20) : 2) * 1000);
                 continue;
@@ -157,6 +269,15 @@ function client(key) {
         exec: (uuid, command) => call('POST', `${at(uuid)}/exec`, { command }, { retry: false }),
         computer: (uuid, action, { retry = false } = {}) => call('POST', `${at(uuid)}/computer`, action, { retry }),
         stream: (uuid, body = {}) => call('POST', `${at(uuid)}/stream`, body, { retry: true }),
+        listFiles: (uuid, path) => call('GET', `${at(uuid)}/files`, null, { query: path ? { path } : null }),
+        readFile: (uuid, path, { forceBase64 = false } = {}) => download(`${at(uuid)}/files/content`, { query: { path }, forceBase64 }),
+        writeFile: (uuid, body) => call('PUT', `${at(uuid)}/files/content`, body, { retry: false }),
+        mkdir: (uuid, path) => call('POST', `${at(uuid)}/files/mkdir`, { path }, { retry: false }),
+        deleteFile: (uuid, path, { recursive = false } = {}) =>
+            call('DELETE', `${at(uuid)}/files`, null, { retry: false, query: { path, ...(recursive ? { recursive: true } : {}) } }),
+        listPorts: uuid => call('GET', `${at(uuid)}/ports`),
+        exposePort: (uuid, body) => call('POST', `${at(uuid)}/ports`, body, { retry: false }),
+        revokePort: (uuid, port) => call('DELETE', `${at(uuid)}/ports/${encodeURIComponent(String(port))}`, null, { retry: false }),
     };
 }
 
@@ -277,8 +398,10 @@ function pointedNote(target) {
         + (target.os === 'windows'
             ? 'Its controls are listed without where they are, so click by x and y from a screenshot. '
             : 'Its controls are numbered afresh with every read: act on the numbers from the latest one. ')
-        + 'sandbox_command runs a shell command on it. It is billed by the minute while it runs, so stop_sandbox it when '
-        + 'the work is done. The user can watch it, or take over, at the watch link.';
+        + 'sandbox_command runs a shell command on it. Native file tools (list_sandbox_files, read_sandbox_file, '
+        + 'write_sandbox_file, edit_sandbox_file, create_sandbox_directory, delete_sandbox_file) manage files directly, '
+        + 'and expose_sandbox_port creates HTTPS/WebSocket preview URLs for running dev servers. '
+        + 'It is billed by the minute while it runs, so stop_sandbox it when the work is done. The user can watch it, or take over, at the watch link.';
 }
 
 /* ------------------------------------------------------------------ *
@@ -1384,6 +1507,298 @@ function managerFor(state) {
                 return { error: explain(error) };
             }
         },
+
+        async listFiles({ path: dirPath, sandbox } = {}) {
+            const refused = refusal();
+            if (refused) return { error: refused };
+            const current = state.target();
+            const uuid = String(sandbox || current?.uuid || '');
+            if (!uuid) return { error: 'No sandbox selected: start_sandbox starts one, or name one from list_sandboxes.' };
+            try {
+                const data = await api().listFiles(uuid, typeof dirPath === 'string' && dirPath.trim() ? dirPath.trim() : '');
+                state.onSandbox?.({
+                    event: 'used',
+                    uuid,
+                    sandbox: current?.uuid === uuid ? screenInfo(current, 'running') : null,
+                });
+                return {
+                    path: String(data?.path || dirPath || '/'),
+                    entries: Array.isArray(data?.entries)
+                        ? data.entries.map(entry => ({
+                            name: String(entry?.name || ''),
+                            path: String(entry?.path || ''),
+                            type: String(entry?.type || 'other'),
+                            size: Number(entry?.size || 0),
+                            modifiedAt: entry?.modified_at ? String(entry.modified_at) : null,
+                        }))
+                        : [],
+                    truncated: Boolean(data?.truncated),
+                };
+            } catch (error) {
+                if (error instanceof SpaceyardError && (error.status === 404 || error.status === 409) && !dirPath) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
+                return { error: explain(error, current?.uuid === uuid ? current : null) };
+            }
+        },
+
+        async readFile({ path: filePath, start_line, end_line, encoding, sandbox } = {}) {
+            const refused = refusal();
+            if (refused) return { error: refused };
+            const targetPath = String(filePath || '').trim();
+            if (!targetPath) return { error: 'path is required.' };
+            const current = state.target();
+            const uuid = String(sandbox || current?.uuid || '');
+            if (!uuid) return { error: 'No sandbox selected: start_sandbox starts one, or name one from list_sandboxes.' };
+            try {
+                const out = await api().readFile(uuid, targetPath, { forceBase64: encoding === 'base64' });
+                state.onSandbox?.({
+                    event: 'used',
+                    uuid,
+                    sandbox: current?.uuid === uuid ? screenInfo(current, 'running') : null,
+                });
+                const text = out.encoding === 'utf8' ? state.scrub(out.content) : out.content;
+                if (out.encoding === 'utf8' && (Number.isFinite(Number(start_line)) || Number.isFinite(Number(end_line)))) {
+                    const lines = text.split(/\r?\n/);
+                    const totalLines = lines.length;
+                    const start = Math.max(1, Math.floor(Number(start_line || 1)));
+                    const end = Math.min(totalLines, Math.max(start, Math.floor(Number(end_line || totalLines))));
+                    const sliced = lines.slice(start - 1, end).map((line, idx) => `${start + idx}: ${line}`).join('\n');
+                    return {
+                        path: out.path,
+                        bytes: out.bytes,
+                        encoding: out.encoding,
+                        startLine: start,
+                        endLine: end,
+                        totalLines,
+                        content: sliced,
+                    };
+                }
+                return { ...out, content: text };
+            } catch (error) {
+                if (error instanceof SpaceyardError && error.status === 409) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
+                return { error: explain(error, current?.uuid === uuid ? current : null) };
+            }
+        },
+
+        async writeFile({ path: filePath, content, encoding = 'utf8', mode, sandbox } = {}) {
+            const refused = refusal();
+            if (refused) return { error: refused };
+            const targetPath = String(filePath || '').trim();
+            if (!targetPath) return { error: 'path is required.' };
+            const current = state.target();
+            const uuid = String(sandbox || current?.uuid || '');
+            if (!uuid) return { error: 'No sandbox selected: start_sandbox starts one, or name one from list_sandboxes.' };
+            try {
+                const body = {
+                    path: targetPath,
+                    content: String(content ?? ''),
+                    encoding: encoding === 'base64' ? 'base64' : 'utf8',
+                    ...(typeof mode === 'string' && /^[0-7]{3,4}$/.test(mode.trim()) ? { mode: mode.trim() } : {}),
+                };
+                const data = await api().writeFile(uuid, body);
+                state.onSandbox?.({
+                    event: 'used',
+                    uuid,
+                    sandbox: current?.uuid === uuid ? screenInfo(current, 'running') : null,
+                });
+                return {
+                    path: String(data?.path || targetPath),
+                    bytes: Number(data?.bytes || 0),
+                };
+            } catch (error) {
+                if (error instanceof SpaceyardError && error.status === 409) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
+                return { error: explain(error, current?.uuid === uuid ? current : null) };
+            }
+        },
+
+        async editFile({ path: filePath, old_text, new_text, replace_all = false, sandbox } = {}) {
+            const refused = refusal();
+            if (refused) return { error: refused };
+            const targetPath = String(filePath || '').trim();
+            if (!targetPath) return { error: 'path is required.' };
+            const oldText = String(old_text ?? '');
+            if (!oldText) return { error: 'old_text must be a non-empty string.' };
+            const newText = String(new_text ?? '');
+            const current = state.target();
+            const uuid = String(sandbox || current?.uuid || '');
+            if (!uuid) return { error: 'No sandbox selected: start_sandbox starts one, or name one from list_sandboxes.' };
+            try {
+                const yard = api();
+                const file = await yard.readFile(uuid, targetPath, { forceBase64: false });
+                if (file.encoding !== 'utf8') {
+                    return { error: `Cannot perform text edit on binary file "${targetPath}".` };
+                }
+                const occurrences = file.content.split(oldText).length - 1;
+                if (occurrences === 0) {
+                    return { error: `Could not find exact old_text in "${targetPath}". Read the file first and match whitespace exactly.` };
+                }
+                if (occurrences > 1 && !replace_all) {
+                    return { error: `old_text matched ${occurrences} times in "${targetPath}". Include more surrounding context or pass replace_all: true.` };
+                }
+                const updated = replace_all
+                    ? file.content.split(oldText).join(newText)
+                    : file.content.replace(oldText, newText);
+                const data = await yard.writeFile(uuid, { path: targetPath, content: updated, encoding: 'utf8' });
+                state.onSandbox?.({
+                    event: 'used',
+                    uuid,
+                    sandbox: current?.uuid === uuid ? screenInfo(current, 'running') : null,
+                });
+                return {
+                    path: String(data?.path || targetPath),
+                    bytes: Number(data?.bytes || 0),
+                    replacements: replace_all ? occurrences : 1,
+                };
+            } catch (error) {
+                if (error instanceof SpaceyardError && error.status === 409) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
+                return { error: explain(error, current?.uuid === uuid ? current : null) };
+            }
+        },
+
+        async mkdir({ path: dirPath, sandbox } = {}) {
+            const refused = refusal();
+            if (refused) return { error: refused };
+            const targetPath = String(dirPath || '').trim();
+            if (!targetPath) return { error: 'path is required.' };
+            const current = state.target();
+            const uuid = String(sandbox || current?.uuid || '');
+            if (!uuid) return { error: 'No sandbox selected: start_sandbox starts one, or name one from list_sandboxes.' };
+            try {
+                const data = await api().mkdir(uuid, targetPath);
+                state.onSandbox?.({
+                    event: 'used',
+                    uuid,
+                    sandbox: current?.uuid === uuid ? screenInfo(current, 'running') : null,
+                });
+                return {
+                    path: String(data?.path || targetPath),
+                    type: String(data?.type || 'directory'),
+                };
+            } catch (error) {
+                if (error instanceof SpaceyardError && error.status === 409) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
+                return { error: explain(error, current?.uuid === uuid ? current : null) };
+            }
+        },
+
+        async deleteFile({ path: targetPathRaw, recursive = false, sandbox } = {}) {
+            const refused = refusal();
+            if (refused) return { error: refused };
+            const targetPath = String(targetPathRaw || '').trim();
+            if (!targetPath) return { error: 'path is required.' };
+            const current = state.target();
+            const uuid = String(sandbox || current?.uuid || '');
+            if (!uuid) return { error: 'No sandbox selected: start_sandbox starts one, or name one from list_sandboxes.' };
+            try {
+                const data = await api().deleteFile(uuid, targetPath, { recursive: Boolean(recursive) });
+                state.onSandbox?.({
+                    event: 'used',
+                    uuid,
+                    sandbox: current?.uuid === uuid ? screenInfo(current, 'running') : null,
+                });
+                return {
+                    path: String(data?.path || targetPath),
+                    deleted: data?.deleted !== false,
+                };
+            } catch (error) {
+                if (error instanceof SpaceyardError && error.status === 409) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
+                return { error: explain(error, current?.uuid === uuid ? current : null) };
+            }
+        },
+
+        async exposePort({ port, ttl, rotate, sandbox } = {}) {
+            const refused = refusal();
+            if (refused) return { error: refused };
+            const portNum = Math.round(Number(port));
+            if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+                return { error: 'port must be an integer between 1 and 65535.' };
+            }
+            const current = state.target();
+            const uuid = String(sandbox || current?.uuid || '');
+            if (!uuid) return { error: 'No sandbox selected: start_sandbox starts one, or name one from list_sandboxes.' };
+            try {
+                const body = {
+                    port: portNum,
+                    ...(ttl !== undefined ? { ttl: Math.round(clamp(ttl, 60, 43200, 3600)) } : {}),
+                    ...(rotate !== undefined ? { rotate: Boolean(rotate) } : {}),
+                };
+                const data = await api().exposePort(uuid, body);
+                const entry = normalizePort(data);
+                if (!entry) return { error: 'Spaceyard did not return a valid preview URL for that port.' };
+                state.onSandbox?.({
+                    event: 'port-exposed',
+                    uuid,
+                    port: entry,
+                    sandbox: current?.uuid === uuid ? screenInfo(current, 'running') : null,
+                });
+                return entry;
+            } catch (error) {
+                if (error instanceof SpaceyardError && error.status === 409) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
+                return { error: explain(error, current?.uuid === uuid ? current : null) };
+            }
+        },
+
+        async listPorts({ sandbox } = {}) {
+            const refused = refusal();
+            if (refused) return { error: refused };
+            const current = state.target();
+            const uuid = String(sandbox || current?.uuid || '');
+            if (!uuid) return { error: 'No sandbox selected: start_sandbox starts one, or name one from list_sandboxes.' };
+            try {
+                const data = await api().listPorts(uuid);
+                const ports = pruneExpiredPorts((Array.isArray(data) ? data : []).map(normalizePort).filter(Boolean));
+                state.onSandbox?.({
+                    event: 'ports',
+                    uuid,
+                    ports,
+                    sandbox: current?.uuid === uuid ? screenInfo(current, 'running') : null,
+                });
+                return { ports };
+            } catch (error) {
+                if (error instanceof SpaceyardError && error.status === 409) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
+                return { error: explain(error, current?.uuid === uuid ? current : null) };
+            }
+        },
+
+        async revokePort({ port, sandbox } = {}) {
+            const refused = refusal();
+            if (refused) return { error: refused };
+            const portNum = Math.round(Number(port));
+            if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+                return { error: 'port must be an integer between 1 and 65535.' };
+            }
+            const current = state.target();
+            const uuid = String(sandbox || current?.uuid || '');
+            if (!uuid) return { error: 'No sandbox selected: start_sandbox starts one, or name one from list_sandboxes.' };
+            try {
+                await api().revokePort(uuid, portNum);
+                state.onSandbox?.({
+                    event: 'port-revoked',
+                    uuid,
+                    port: portNum,
+                });
+                return { ok: true, port: portNum };
+            } catch (error) {
+                if (error instanceof SpaceyardError && error.status === 409) {
+                    state.onSandbox?.({ event: 'stopped', uuid });
+                }
+                return { error: explain(error, current?.uuid === uuid ? current : null) };
+            }
+        },
     };
 }
 
@@ -1447,6 +1862,139 @@ async function stream(key, uuid, { viewOnly = false, ttl = 3600 } = {}) {
     }
 }
 
+async function listFiles(key, uuid, { path: dirPath } = {}) {
+    if (!key) return { ok: false, error: 'No Spaceyard API key.', status: 0 };
+    const id = String(uuid || '').trim();
+    if (!id) return { ok: false, error: 'No sandbox specified.', status: 0 };
+    try {
+        const data = await client(key).listFiles(id, typeof dirPath === 'string' && dirPath.trim() ? dirPath.trim() : '');
+        return {
+            ok: true,
+            path: String(data?.path || dirPath || '/'),
+            entries: Array.isArray(data?.entries)
+                ? data.entries.map(entry => ({
+                    name: String(entry?.name || ''),
+                    path: String(entry?.path || ''),
+                    type: String(entry?.type || 'other'),
+                    size: Number(entry?.size || 0),
+                    modifiedAt: entry?.modified_at ? String(entry.modified_at) : null,
+                }))
+                : [],
+            truncated: Boolean(data?.truncated),
+        };
+    } catch (error) {
+        return { ok: false, error: explain(error), status: error instanceof SpaceyardError ? error.status : 0 };
+    }
+}
+
+async function readFile(key, uuid, { path: filePath, forceBase64 = false } = {}) {
+    if (!key) return { ok: false, error: 'No Spaceyard API key.', status: 0 };
+    const id = String(uuid || '').trim();
+    const targetPath = String(filePath || '').trim();
+    if (!id || !targetPath) return { ok: false, error: 'Sandbox and file path are required.', status: 0 };
+    try {
+        const data = await client(key).readFile(id, targetPath, { forceBase64: Boolean(forceBase64) });
+        return { ok: true, ...data };
+    } catch (error) {
+        return { ok: false, error: explain(error), status: error instanceof SpaceyardError ? error.status : 0 };
+    }
+}
+
+async function writeFile(key, uuid, { path: filePath, content, encoding = 'utf8', mode } = {}) {
+    if (!key) return { ok: false, error: 'No Spaceyard API key.', status: 0 };
+    const id = String(uuid || '').trim();
+    const targetPath = String(filePath || '').trim();
+    if (!id || !targetPath) return { ok: false, error: 'Sandbox and file path are required.', status: 0 };
+    try {
+        const body = {
+            path: targetPath,
+            content: String(content ?? ''),
+            encoding: encoding === 'base64' ? 'base64' : 'utf8',
+            ...(typeof mode === 'string' && /^[0-7]{3,4}$/.test(mode.trim()) ? { mode: mode.trim() } : {}),
+        };
+        const data = await client(key).writeFile(id, body);
+        return { ok: true, path: String(data?.path || targetPath), bytes: Number(data?.bytes || 0) };
+    } catch (error) {
+        return { ok: false, error: explain(error), status: error instanceof SpaceyardError ? error.status : 0 };
+    }
+}
+
+async function mkdir(key, uuid, { path: dirPath } = {}) {
+    if (!key) return { ok: false, error: 'No Spaceyard API key.', status: 0 };
+    const id = String(uuid || '').trim();
+    const targetPath = String(dirPath || '').trim();
+    if (!id || !targetPath) return { ok: false, error: 'Sandbox and directory path are required.', status: 0 };
+    try {
+        const data = await client(key).mkdir(id, targetPath);
+        return { ok: true, path: String(data?.path || targetPath), type: String(data?.type || 'directory') };
+    } catch (error) {
+        return { ok: false, error: explain(error), status: error instanceof SpaceyardError ? error.status : 0 };
+    }
+}
+
+async function deleteFile(key, uuid, { path: targetPathRaw, recursive = false } = {}) {
+    if (!key) return { ok: false, error: 'No Spaceyard API key.', status: 0 };
+    const id = String(uuid || '').trim();
+    const targetPath = String(targetPathRaw || '').trim();
+    if (!id || !targetPath) return { ok: false, error: 'Sandbox and path are required.', status: 0 };
+    try {
+        const data = await client(key).deleteFile(id, targetPath, { recursive: Boolean(recursive) });
+        return { ok: true, path: String(data?.path || targetPath), deleted: data?.deleted !== false };
+    } catch (error) {
+        return { ok: false, error: explain(error), status: error instanceof SpaceyardError ? error.status : 0 };
+    }
+}
+
+async function listPorts(key, uuid) {
+    if (!key) return { ok: false, error: 'No Spaceyard API key.', status: 0, ports: [] };
+    const id = String(uuid || '').trim();
+    if (!id) return { ok: false, error: 'No sandbox specified.', status: 0, ports: [] };
+    try {
+        const data = await client(key).listPorts(id);
+        const ports = pruneExpiredPorts((Array.isArray(data) ? data : []).map(normalizePort).filter(Boolean));
+        return { ok: true, ports };
+    } catch (error) {
+        return { ok: false, error: explain(error), status: error instanceof SpaceyardError ? error.status : 0, ports: [] };
+    }
+}
+
+async function exposePort(key, uuid, { port, ttl, rotate } = {}) {
+    if (!key) return { ok: false, error: 'No Spaceyard API key.', status: 0 };
+    const id = String(uuid || '').trim();
+    const portNum = Math.round(Number(port));
+    if (!id || !Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+        return { ok: false, error: 'Valid sandbox and port (1 to 65535) are required.', status: 0 };
+    }
+    try {
+        const body = {
+            port: portNum,
+            ...(ttl !== undefined ? { ttl: Math.round(clamp(ttl, 60, 43200, 3600)) } : {}),
+            ...(rotate !== undefined ? { rotate: Boolean(rotate) } : {}),
+        };
+        const data = await client(key).exposePort(id, body);
+        const entry = normalizePort(data);
+        if (!entry) return { ok: false, error: 'Spaceyard did not return a valid preview URL.', status: 0 };
+        return { ok: true, ...entry };
+    } catch (error) {
+        return { ok: false, error: explain(error), status: error instanceof SpaceyardError ? error.status : 0 };
+    }
+}
+
+async function revokePort(key, uuid, { port } = {}) {
+    if (!key) return { ok: false, error: 'No Spaceyard API key.', status: 0 };
+    const id = String(uuid || '').trim();
+    const portNum = Math.round(Number(port));
+    if (!id || !Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+        return { ok: false, error: 'Valid sandbox and port (1 to 65535) are required.', status: 0 };
+    }
+    try {
+        await client(key).revokePort(id, portNum);
+        return { ok: true, port: portNum };
+    } catch (error) {
+        return { ok: false, error: explain(error), status: error instanceof SpaceyardError ? error.status : 0 };
+    }
+}
+
 module.exports = {
     KEY_NAME,
     IDLE_DEFAULT,
@@ -1457,6 +2005,16 @@ module.exports = {
     managerFor,
     check,
     stream,
+    listFiles,
+    readFile,
+    writeFile,
+    mkdir,
+    deleteFile,
+    listPorts,
+    exposePort,
+    revokePort,
+    normalizePort,
+    pruneExpiredPorts,
     watchUrl,
     screenInfo,
     readTarget,

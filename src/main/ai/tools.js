@@ -1602,11 +1602,7 @@ const BUNDLE_OF = {
     hold_key: 'desktop',
     read_clipboard: 'desktop',
     // Cloud sandboxes: the same hands, on a computer of the agent's own.
-    list_sandboxes: 'desktop',
-    start_sandbox: 'desktop',
-    stop_sandbox: 'desktop',
-    sandbox_command: 'desktop',
-    use_computer: 'desktop',
+    ...Object.fromEntries(spaceyardTools.NAMES.map(name => [name, 'desktop'])),
     // Inventory: hosts, keys, proxies, snippets, files, folders, agents.
     list_hosts: 'inventory',
     list_snippets: 'inventory',

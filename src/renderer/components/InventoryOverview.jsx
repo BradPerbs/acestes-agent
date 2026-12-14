@@ -15,6 +15,7 @@ import {
 } from 'hugeicons-react';
 import AgentMark from './assistant/AgentMark';
 import { FileGlyph, sizeLabel } from './FilesPanel';
+import ConnectorMark from '../lib/connector-marks';
 import { OsIcon, hostOs } from '../lib/os-icons';
 import { isPackage, isSpec } from '../lib/snippets';
 import { useProxies } from '../hooks/useProxies';
@@ -384,7 +385,7 @@ function InventoryOverview({ isActive = true, hosts = [], keys = [], agentId = '
                 key: server.id,
                 label: server.name,
                 title: server.transport === 'http' ? server.url : [server.command, ...(server.args || [])].join(' '),
-                icon: <PlugSocketIcon size={20} strokeWidth={1.5} />,
+                icon: <ConnectorMark id={server.template || server.name} name={server.name} size={20} />,
             })),
         },
     ];

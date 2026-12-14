@@ -873,6 +873,14 @@ contextBridge.exposeInMainWorld('api', {
         check: (agentId) => ipcRenderer.invoke('spaceyard-check', agentId),
         sandboxes: (conversationId) => ipcRenderer.invoke('spaceyard-sandboxes', conversationId),
         stream: (uuid, options = {}) => ipcRenderer.invoke('spaceyard-stream', { uuid, ...options }),
+        listFiles: (uuid, path, agentId) => ipcRenderer.invoke('spaceyard-files-list', { uuid, path, agentId }),
+        readFile: (uuid, path, options = {}) => ipcRenderer.invoke('spaceyard-files-read', { uuid, path, ...options }),
+        writeFile: (uuid, path, content, options = {}) => ipcRenderer.invoke('spaceyard-files-write', { uuid, path, content, ...options }),
+        mkdir: (uuid, path, agentId) => ipcRenderer.invoke('spaceyard-files-mkdir', { uuid, path, agentId }),
+        deleteFile: (uuid, path, options = {}) => ipcRenderer.invoke('spaceyard-files-delete', { uuid, path, ...options }),
+        listPorts: (uuid, agentId) => ipcRenderer.invoke('spaceyard-ports-list', { uuid, agentId }),
+        exposePort: (uuid, port, options = {}) => ipcRenderer.invoke('spaceyard-ports-expose', { uuid, port, ...options }),
+        revokePort: (uuid, port, agentId) => ipcRenderer.invoke('spaceyard-ports-revoke', { uuid, port, agentId }),
         onSandboxes: (callback) => subscribe('ai-sandboxes', callback),
     },
 
@@ -1011,10 +1019,10 @@ contextBridge.exposeInMainWorld('api', {
         serverStatuses: (agentId) => ipcRenderer.invoke('agents-server-statuses', agentId),
         checkServer: (payload) => ipcRenderer.invoke('agents-server-check', payload || {}),
         onServerStatus: (callback) => subscribe('mcp-status', callback),
-        // The MCP library: curated templates, the official registry, and a
-        // template filled in as a server record ready to put on the agent.
+        // The connectors library: curated templates, the official MCP registry,
+        // and a template filled in as a server record ready to put on the agent.
         library: (filter) => ipcRenderer.invoke('mcp-library-list', filter || {}),
-        librarySearch: (query) => ipcRenderer.invoke('mcp-library-search', query || ''),
+        librarySearch: (queryOrOpts) => ipcRenderer.invoke('mcp-library-search', queryOrOpts || ''),
         libraryInstantiate: (payload) => ipcRenderer.invoke('mcp-library-instantiate', payload || {}),
         // The sandbox: whether Docker can run this agent's container, a
         // reset of it, and the folder picker that grants a local folder.

@@ -3,7 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import App from './App';
 import LockScreen from './components/LockScreen';
 import { dismissBootSplash } from './lib/boot-splash';
-import { DEFAULT_TOAST_MS, MAX_TOAST_MS, TOAST_EXIT_MS } from './lib/toast';
+import { TOASTER_OPTIONS } from './lib/toast';
 import './lib/mono-fonts';
 
 /**
@@ -51,11 +51,7 @@ export default function AppRoot() {
                 which clamps to the same ceiling. */}
             <Toaster
                 position="bottom-right"
-                toastOptions={{
-                    duration: DEFAULT_TOAST_MS,
-                    removeDelay: TOAST_EXIT_MS,
-                    error: { duration: MAX_TOAST_MS },
-                }}
+                toastOptions={TOASTER_OPTIONS}
             />
         </>
     );

@@ -187,6 +187,25 @@ export function describeCall(name, input = {}) {
             return { mono: false, text: [input.sandbox, input.destroy ? 'destroy' : ''].filter(Boolean).join(' · ') };
         case 'sandbox_command':
             return { mono: true, text: input.command || '' };
+        case 'list_sandbox_files':
+        case 'read_sandbox_file':
+        case 'write_sandbox_file':
+        case 'create_sandbox_directory':
+        case 'delete_sandbox_file':
+            return { mono: true, text: input.path || '' };
+        case 'edit_sandbox_file':
+            return {
+                mono: true,
+                text: input.path || '',
+                detail: input.old_text !== undefined
+                    ? `- ${String(input.old_text)}\n+ ${String(input.new_text ?? '')}`
+                    : '',
+            };
+        case 'expose_sandbox_port':
+        case 'revoke_sandbox_port':
+            return { mono: true, text: input.port ? `:${input.port}` : '' };
+        case 'list_sandbox_ports':
+            return { mono: false, text: input.sandbox || '' };
         case 'use_computer':
             return { mono: false, text: input.target || '' };
         case 'solve_captcha':

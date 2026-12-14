@@ -525,17 +525,18 @@ function build({ z, ok, fail, hostInScope, publicHost, agentHosts }) {
 
         {
             name: 'list_mcp_library',
-            title: 'Browse the MCP library',
+            title: 'Browse Connectors',
             readOnly: true,
             description:
-                'The library of MCP servers ready to switch on: the reference servers (filesystem, git, '
-                + 'fetch, memory, time), GitHub, Playwright, Brave Search, Context7, PostgreSQL, SQLite, '
-                + 'Kubernetes, Grafana, Slack and more, each with the fields it needs (a folder, a token). '
-                + 'Pass a query to also search the official MCP registry. Switch one on with '
+                'The Connectors library of MCP servers ready to switch on: over 180 curated connectors '
+                + '(Notion, Linear, GitHub, Slack, Gmail, Google Calendar, Playwright, Stripe, Supabase, '
+                + 'PostgreSQL, Kubernetes, Grafana, HubSpot, Figma, Zapier and more), each with the fields '
+                + 'it needs. Pass a query to also search the official MCP registry. Switch one on with '
                 + 'save_mcp_server, giving its template id and the field values.',
             shape: {
                 query: z.string().max(120).optional().describe('Words to filter by, and to search the registry with.'),
-                category: z.enum(mcpLibrary.CATEGORIES).optional().describe('Only this shelf of the curated library.'),
+                category: z.enum([...mcpLibrary.CATEGORIES, ...Object.keys(mcpLibrary.CATEGORY_ALIASES)]).optional()
+                    .describe('Only this shelf of the curated library.'),
                 registry: z.boolean().optional().describe('Also search the official registry. Defaults to true when a query is given.'),
             },
             handler: async (input) => {

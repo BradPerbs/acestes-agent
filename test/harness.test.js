@@ -564,9 +564,15 @@ const check = async (label, fn) => {
 
     await check('the curated shelf lists, filters and hides nothing secret', () => {
         const all = library.list();
-        assert.ok(all.length >= 12);
+        assert.ok(all.length >= 150, `expected a large curated catalog, got ${all.length}`);
+        assert.strictEqual(new Set(all.map(t => t.id)).size, all.length, 'curated connector ids are unique');
         assert.ok(all.every(template => template.fields.every(field => !('prefix' in field))), 'fields carry no values');
-        assert.deepStrictEqual(library.list({ category: 'web' }).map(t => t.id).sort(), ['brave-search', 'fetch', 'playwright']);
+        const webIds = library.list({ category: 'web' }).map(t => t.id);
+        for (const id of ['brave-search', 'fetch', 'playwright']) {
+            assert.ok(webIds.includes(id), `web category includes ${id}`);
+        }
+        assert.ok(library.list({ popular: true }).length >= 20, 'popular shelf has featured connectors');
+        assert.ok(library.list({ category: 'code' }).some(t => t.id === 'github'), 'legacy category aliases resolve');
         assert.strictEqual(library.list({ query: 'kube' })[0].id, 'kubernetes');
         assert.strictEqual(library.get('nope'), null);
     });

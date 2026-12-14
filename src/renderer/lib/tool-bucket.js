@@ -50,6 +50,7 @@ export function verbFor(name = '') {
 const CHIP_TOOLS = new Set([
     'read_file', 'write_file', 'edit_file',
     'read_local_file', 'write_local_file', 'edit_local_file',
+    'read_sandbox_file', 'write_sandbox_file', 'edit_sandbox_file', 'delete_sandbox_file',
 ]);
 const NATIVE_FILE_TOOLS = new Set([
     'read', 'write', 'edit', 'multiedit', 'notebookedit', 'notebookread',

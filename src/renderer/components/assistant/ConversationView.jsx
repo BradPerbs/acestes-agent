@@ -4,6 +4,8 @@ import {
     CommandLineIcon,
     ComputerIcon,
     Copy01Icon,
+    Folder01Icon,
+    Globe02Icon,
     LinkSquare02Icon,
     MoreHorizontalIcon,
     Search01Icon,
@@ -334,6 +336,25 @@ function ConversationView({
     const sandboxes = useSandboxScreens(tab.conversationId, {
         onAutoOpen: () => terminalsHideRef.current?.(),
     });
+    const [sandboxMode, setSandboxMode] = useState('desktop');
+    const activeSandboxPorts = useMemo(() => {
+        const activeBox = sandboxes.items.find(item => item.uuid === sandboxes.activeUuid) || sandboxes.items[0];
+        return Array.isArray(activeBox?.exposedPorts) ? activeBox.exposedPorts : [];
+    }, [sandboxes.items, sandboxes.activeUuid]);
+    const seenPortsRef = useRef(new Set());
+    useEffect(() => {
+        const current = new Set(activeSandboxPorts.map(p => `${p.port}:${p.url}`));
+        let fresh = false;
+        for (const key of current) {
+            if (!seenPortsRef.current.has(key)) fresh = true;
+        }
+        seenPortsRef.current = current;
+        if (fresh && activeSandboxPorts.length > 0) {
+            setSandboxMode('preview');
+            if (terminals.open) terminals.hide();
+            sandboxes.show();
+        }
+    }, [activeSandboxPorts, sandboxes, terminals]);
     const activeDock = sandboxes.open ? 'sandbox' : (terminals.open ? 'terminal' : null);
     const [lastDock, setLastDock] = useState(activeDock || 'terminal');
     useEffect(() => {
@@ -394,6 +415,16 @@ function ConversationView({
             sandboxes.show();
         }
     }, [sandboxes, terminals]);
+
+    const openSandboxMode = useCallback((nextMode, toggleIfSame = false) => {
+        if (toggleIfSame && sandboxes.open && sandboxMode === nextMode) {
+            sandboxes.hide();
+            return;
+        }
+        if (terminals.open) terminals.hide();
+        setSandboxMode(nextMode);
+        sandboxes.show();
+    }, [sandboxes, sandboxMode, terminals]);
 
     const [copied, setCopied] = useState(false);
     const copyTimer = useRef(0);
@@ -460,6 +491,18 @@ function ConversationView({
 
         if (sandboxes.items.length > 0) {
             items.push({
+                label: activeSandboxPorts.length > 0
+                    ? `Live preview (${activeSandboxPorts.map(p => `:${p.port}`).join(', ')})`
+                    : 'Live preview & ports',
+                icon: <Globe02Icon size={15} strokeWidth={1.75} />,
+                onSelect: () => openSandboxMode('preview', false),
+            });
+            items.push({
+                label: 'Sandbox files',
+                icon: <Folder01Icon size={15} strokeWidth={1.75} />,
+                onSelect: () => openSandboxMode('files', false),
+            });
+            items.push({
                 label: sandboxes.open
                     ? t('assistant.sandboxHide')
                     : t('assistant.sandboxShow', { count: sandboxes.items.length }),
@@ -511,6 +554,8 @@ function ConversationView({
         copyConversation,
         sandboxes.items.length,
         sandboxes.open,
+        activeSandboxPorts,
+        openSandboxMode,
         toggleSandboxes,
         activeDock,
         toggleTerminals,
@@ -607,8 +652,25 @@ function ConversationView({
                         </div>
                     ) : null}
 
-                    {/* Top-right three-dots menu holding all conversation actions. */}
-                    <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1">
+                    {/* Top-right live preview pill (when ports are exposed) + three-dots menu. */}
+                    <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1.5">
+                        {activeSandboxPorts.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => openSandboxMode('preview', true)}
+                                title={`Open live preview (${activeSandboxPorts.map(p => `:${p.port}`).join(', ')})`}
+                                className={`h-7 px-2.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition-colors outline-none ${
+                                    sandboxes.open && sandboxMode === 'preview'
+                                        ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                        : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'
+                                }`}
+                            >
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                <span className="tabular-nums">
+                                    {activeSandboxPorts.length === 1 ? `:${activeSandboxPorts[0].port}` : `Preview (${activeSandboxPorts.length})`}
+                                </span>
+                            </button>
+                        )}
                         <MenuButton
                             icon={<MoreHorizontalIcon size={17} strokeWidth={2} />}
                             title={t('jobs.more')}
@@ -672,6 +734,8 @@ function ConversationView({
                                         settled={dock.expanded && !dock.animating}
                                         direction={direction}
                                         resizing={dockResizing}
+                                        mode={sandboxMode}
+                                        onModeChange={setSandboxMode}
                                     />
                                 ) : (
                                     <LocalTerminalPanel

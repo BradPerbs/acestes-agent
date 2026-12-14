@@ -52,12 +52,20 @@ function fakeYard({ os: system = 'linux', screen = { width: 1280, height: 800 },
     const calls = [];
     const overrides = [];
     const sandboxes = new Map();
+    const filesBySandbox = new Map();
+    const portsBySandbox = new Map();
     let made = 0;
     const reply = (status, body, headers = {}) => ({
         ok: status >= 200 && status < 300,
         status,
         headers: { get: name => headers[name.toLowerCase()] ?? null },
         json: async () => body,
+    });
+    const binaryReply = (status, buf, headers = {}) => ({
+        ok: status >= 200 && status < 300,
+        status,
+        headers: { get: name => headers[name.toLowerCase()] ?? null },
+        arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
     });
     const sandboxOf = (fields = {}) => ({
         uuid: 'sb-1',
@@ -187,6 +195,68 @@ function fakeYard({ os: system = 'linux', screen = { width: 1280, height: 800 },
                         login_password: 'os-login-secret',
                     },
                 });
+            }
+        }
+        const parsedUrl = new URL(url);
+        const sub = parsedUrl.pathname.replace(/^\/v1\/sandboxes\/([^/]+)\/(.+)$/, '$1::$2');
+        if (sub.includes('::')) {
+            const [uuid, rest] = sub.split('::');
+            const sandbox = sandboxes.get(uuid);
+            if (!sandbox) return reply(404, { error: { code: 'NOT_FOUND', message: 'No such sandbox.' } });
+            if (sandbox.status !== 'running') return reply(409, { error: { code: 'CONFLICT', message: 'The sandbox is not running.' } });
+            if (!filesBySandbox.has(uuid)) filesBySandbox.set(uuid, new Map([['/workspace/app.js', Buffer.from('console.log("hello hunter2");\n', 'utf8')]]));
+            if (!portsBySandbox.has(uuid)) portsBySandbox.set(uuid, new Map());
+            const files = filesBySandbox.get(uuid);
+            const ports = portsBySandbox.get(uuid);
+
+            if (rest === 'files' && init.method === 'GET') {
+                const dir = parsedUrl.searchParams.get('path') || '/';
+                const entries = [...files.entries()].map(([p, buf]) => ({
+                    name: p.split('/').pop(),
+                    path: p,
+                    type: 'file',
+                    size: buf.length,
+                    modified_at: '2026-12-11T10:15:00+00:00',
+                }));
+                return reply(200, { data: { path: dir, entries, truncated: false } });
+            }
+            if (rest === 'files/content' && init.method === 'GET') {
+                const p = parsedUrl.searchParams.get('path') || '';
+                const buf = files.get(p);
+                if (!buf) return reply(404, { error: { code: 'NOT_FOUND', message: 'File not found.' } });
+                return binaryReply(200, buf, { 'content-type': 'application/octet-stream', 'x-sandbox-file-path': p });
+            }
+            if (rest === 'files/content' && init.method === 'PUT') {
+                const buf = body.encoding === 'base64' ? Buffer.from(body.content || '', 'base64') : Buffer.from(String(body.content || ''), 'utf8');
+                files.set(body.path, buf);
+                return reply(200, { data: { path: body.path, bytes: buf.length } });
+            }
+            if (rest === 'files/mkdir' && init.method === 'POST') {
+                return reply(201, { data: { path: body.path, type: 'directory' } });
+            }
+            if (rest === 'files' && init.method === 'DELETE') {
+                const p = parsedUrl.searchParams.get('path') || '';
+                files.delete(p);
+                return reply(200, { data: { path: p, deleted: true } });
+            }
+            if (rest === 'ports' && init.method === 'GET') {
+                return reply(200, { data: [...ports.values()] });
+            }
+            if (rest === 'ports' && init.method === 'POST') {
+                const port = Number(body.port);
+                const entry = {
+                    port,
+                    url: `https://${port}-abc123token.spaceyard.dev`,
+                    token: 'abc123token',
+                    expires_at: '2099-01-01T00:00:00+00:00',
+                };
+                ports.set(port, entry);
+                return reply(201, { data: entry });
+            }
+            const portDel = rest.match(/^ports\/(\d+)$/);
+            if (portDel && init.method === 'DELETE') {
+                ports.delete(Number(portDel[1]));
+                return reply(204, null);
             }
         }
         return reply(404, { error: { code: 'NOT_FOUND', message: `No route ${route}` } });
@@ -789,7 +859,110 @@ const linuxTarget = (fields = {}) => ({ kind: 'spaceyard', uuid: 'sb-1', name: '
         const after = assistant.sandboxes(parent.conversationId);
         assert.deepStrictEqual(after.sandboxes.map(item => item.uuid), ['sb-b']);
         assert.strictEqual(assistant._test.conversation(parent.conversationId).computerTarget.uuid, 'sb-a');
+
+        // Exposed ports update reactively on sandboxes() and clear when revoked or stopped.
+        assistant.upsertSandboxPort('sb-b', {
+            port: 5173,
+            url: 'https://5173-tok.spaceyard.dev',
+            expiresAt: '2099-01-01T00:00:00+00:00',
+        });
+        const withPort = assistant.sandboxes(parent.conversationId);
+        assert.strictEqual(withPort.sandboxes[0].exposedPorts.length, 1);
+        assert.strictEqual(withPort.sandboxes[0].exposedPorts[0].port, 5173);
+        assistant.removeSandboxPort('sb-b', 5173);
+        assert.strictEqual(assistant.sandboxes(parent.conversationId).sandboxes[0].exposedPorts.length, 0);
+
         await assistant.shutdown();
+    });
+
+    console.log('\nnative files and port reverse proxy');
+
+    await check('list/read/write/edit/mkdir/delete work over the native Files API and scrub secrets', async () => {
+        const yard = fakeYard();
+        use(yard);
+        yard.running({ uuid: 'sb-files' });
+        const chat = conversation('c-files', { target: linuxTarget({ uuid: 'sb-files' }) });
+
+        const listed = await chat.manager.listFiles({ path: '/workspace' });
+        assert.ok(!listed.error);
+        assert.strictEqual(listed.path, '/workspace');
+        assert.strictEqual(listed.entries[0].name, 'app.js');
+
+        const read = await chat.manager.readFile({ path: '/workspace/app.js' });
+        assert.ok(!read.error);
+        assert.strictEqual(read.encoding, 'utf8');
+        assert.ok(!read.content.includes('hunter2'), 'secret should be scrubbed from read output');
+        assert.ok(read.content.includes('••••'));
+
+        const wrote = await chat.manager.writeFile({ path: '/workspace/new.txt', content: 'line1\nline2\nline3\n' });
+        assert.ok(!wrote.error);
+        assert.strictEqual(wrote.bytes, 18);
+
+        const sliced = await chat.manager.readFile({ path: '/workspace/new.txt', start_line: 2, end_line: 3 });
+        assert.strictEqual(sliced.content, '2: line2\n3: line3');
+
+        const edited = await chat.manager.editFile({ path: '/workspace/new.txt', old_text: 'line2', new_text: 'LINE_TWO' });
+        assert.ok(!edited.error);
+        assert.strictEqual(edited.replacements, 1);
+
+        const afterEdit = await chat.manager.readFile({ path: '/workspace/new.txt' });
+        assert.ok(afterEdit.content.includes('LINE_TWO'));
+
+        const dir = await chat.manager.mkdir({ path: '/workspace/src' });
+        assert.strictEqual(dir.type, 'directory');
+
+        const removed = await chat.manager.deleteFile({ path: '/workspace/new.txt' });
+        assert.strictEqual(removed.deleted, true);
+    });
+
+    await check('expose/list/revoke ports emit lifecycle events and handle 204 No Content', async () => {
+        const yard = fakeYard();
+        use(yard);
+        yard.running({ uuid: 'sb-ports' });
+        const seen = [];
+        const chat = conversation('c-ports', {
+            target: linuxTarget({ uuid: 'sb-ports' }),
+            onSandbox: (entry) => seen.push(entry),
+        });
+
+        const exposed = await chat.manager.exposePort({ port: 5173, ttl: 3600 });
+        assert.ok(!exposed.error);
+        assert.strictEqual(exposed.port, 5173);
+        assert.strictEqual(exposed.url, 'https://5173-abc123token.spaceyard.dev');
+        assert.strictEqual(seen[seen.length - 1].event, 'port-exposed');
+
+        const listed = await chat.manager.listPorts({});
+        assert.strictEqual(listed.ports.length, 1);
+        assert.strictEqual(listed.ports[0].port, 5173);
+
+        const revoked = await chat.manager.revokePort({ port: 5173 });
+        assert.strictEqual(revoked.ok, true);
+        assert.strictEqual(seen[seen.length - 1].event, 'port-revoked');
+
+        const after = await chat.manager.listPorts({});
+        assert.strictEqual(after.ports.length, 0);
+    });
+
+    await check('new file and port tools are offered only when spaceyard is on with expected readOnly flags', () => {
+        const offered = names({ computerUse: false, spaceyard: true });
+        for (const name of [
+            'list_sandbox_files', 'read_sandbox_file', 'write_sandbox_file', 'edit_sandbox_file',
+            'create_sandbox_directory', 'delete_sandbox_file',
+            'expose_sandbox_port', 'list_sandbox_ports', 'revoke_sandbox_port',
+        ]) {
+            assert.ok(offered.includes(name), `missing ${name}`);
+        }
+        assert.strictEqual(tools.BY_NAME.get('list_sandbox_files').readOnly, true);
+        assert.strictEqual(tools.BY_NAME.get('read_sandbox_file').readOnly, true);
+        assert.strictEqual(tools.BY_NAME.get('list_sandbox_ports').readOnly, true);
+        assert.strictEqual(tools.BY_NAME.get('write_sandbox_file').readOnly, false);
+        assert.strictEqual(tools.BY_NAME.get('edit_sandbox_file').readOnly, false);
+        assert.strictEqual(tools.BY_NAME.get('expose_sandbox_port').readOnly, false);
+        assert.strictEqual(tools.BY_NAME.get('revoke_sandbox_port').readOnly, false);
+
+        const off = names({ computerUse: true, spaceyard: false });
+        assert.ok(!off.includes('expose_sandbox_port'));
+        assert.ok(!off.includes('read_sandbox_file'));
     });
 
     console.log(`\n${passed} passed, ${failed} failed`);
