@@ -181,6 +181,7 @@ export function CloudPhoneMock({
           style={{
             width: CHASSIS_W,
             height: CHASSIS_H,
+            clipPath: "inset(0 round 68px)",
             background:
               "linear-gradient(142deg, #c2c5ce 0%, #7d808a 10%, #464850 24%, #2d2e34 45%, #5b5e67 66%, #9fa2ac 82%, #686b74 92%, #b4b7c0 100%)",
             boxShadow:
@@ -215,8 +216,9 @@ export function CloudPhoneMock({
 
           {/* Inner Titanium Chamfer Gasket + Jet-Black Ceramic Shield OLED Bezel */}
           <div
-            className="relative flex h-full w-full items-center justify-center rounded-[62.5px] bg-[#000000] p-[10.5px]"
+            className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[62.5px] bg-[#000000] p-[10.5px]"
             style={{
+              clipPath: "inset(0 round 62.5px)",
               boxShadow:
                 "0 0 0 1px rgba(0,0,0,0.92), inset 0 0 0 1px rgba(255,255,255,0.085), inset 0 1px 2px rgba(255,255,255,0.14)",
             }}
@@ -231,7 +233,10 @@ export function CloudPhoneMock({
             />
 
             {/* Real 393 x 852 Super Retina XDR OLED Display (52px concentric corners) */}
-            <div className="relative flex h-[852px] w-[393px] flex-col overflow-hidden rounded-[52px] bg-black font-sans text-white">
+            <div
+              className="relative isolate flex h-[852px] w-[393px] flex-col overflow-hidden rounded-[52px] bg-black font-sans text-white"
+              style={{ clipPath: "inset(0 round 52px)", transform: "translateZ(0)" }}
+            >
               {/* Sleek iPhone 18 Pro Dynamic Island with Face ID window & sapphire camera optics */}
               <div
                 aria-hidden="true"
@@ -656,7 +661,7 @@ export function CloudPhoneMock({
 
               {/* Authentic iOS Safari Mobile Browser Bottom Bar */}
               <div
-                className={`relative z-30 shrink-0 border-t border-white/[0.08] bg-[#161619]/95 px-4 pt-2.5 pb-2 backdrop-blur-xl ${IOS_SANS}`}
+                className={`relative z-30 shrink-0 rounded-b-[52px] border-t border-white/[0.08] bg-[#161619] px-5 pt-2.5 pb-2.5 ${IOS_SANS}`}
               >
                 {/* Floating Safari Address Pill */}
                 <div
