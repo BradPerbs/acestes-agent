@@ -61,7 +61,7 @@ const ringFill = (percent: number) => `${(percent / 100) * RING} ${RING}`;
 
 const PREVIEW_SERVICES = [
   { name: "API Gateway", latency: "18 ms" },
-  { name: "Spaceyard VMs", latency: "42 ms" },
+  { name: "Cloud Computers", latency: "42 ms" },
   { name: "Telegram Relay", latency: "24 ms" },
   { name: "Model Router", latency: "31 ms" },
 ];
@@ -354,7 +354,7 @@ export function CloudPhoneMock({
                       className="flex h-7 items-center gap-1.5 rounded-lg border border-white/[0.08] px-2 text-xs font-medium text-gray-300 transition-colors hover:bg-[#141414]"
                     >
                       <span className="size-1.5 rounded-full bg-emerald-500" />
-                      <span>Spaceyard</span>
+                      <span>Computer</span>
                       <span className="text-neutral-500 tabular-nums">1 preview</span>
                     </button>
 
@@ -391,22 +391,22 @@ export function CloudPhoneMock({
                       </span>
                     </div>
 
-                    {/* Exact top-right CloudConversationView controls (Sandbox + More) */}
+                    {/* Exact top-right CloudConversationView controls (Computer + More) */}
                     <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => setDockOpen((v) => !v)}
-                        className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                        className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium transition-colors ${
                           dockOpen
-                            ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
-                            : "border-white/[0.08] bg-[#141414]/70 text-gray-200 hover:bg-[#141414]"
+                            ? "border-white/[0.16] bg-white/[0.11] text-white"
+                            : "border-white/[0.09] bg-transparent text-neutral-300 hover:bg-white/[0.07] hover:text-white"
                         }`}
                       >
                         <span className="size-1.5 rounded-full bg-emerald-500" />
-                        <span>Sandbox</span>
+                        <span>Computer</span>
                       </button>
 
-                      <span className="grid size-6 place-items-center rounded-lg bg-black/45 text-gray-400">
+                      <span className="grid size-6 place-items-center rounded-lg text-neutral-400">
                         <Icon icon={MoreHorizontalIcon} size={15} strokeWidth={2} />
                       </span>
                     </div>
@@ -529,13 +529,13 @@ export function CloudPhoneMock({
                   {/* Exact Real Mobile Column-Docked CloudSandboxWorkspace (when :5173 or Sandbox tapped) */}
                   {dockOpen && (
                     <div className="flex h-[320px] shrink-0 flex-col border-t border-white/[0.06]" style={{ background: RAISED }}>
-                      <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-2">
-                        <div className="inline-flex items-center rounded-xl bg-[#141414]/80 p-0.5">
+                      <div className="flex h-10 shrink-0 items-center gap-3.5 border-b border-white/[0.06] px-3.5">
+                        <div className="inline-flex items-center gap-3.5">
                           {(
                             [
-                              { id: "preview", label: "Preview", icon: Globe02Icon, badge: 1 },
-                              { id: "files", label: "Files", icon: Folder01Icon, badge: 0 },
-                              { id: "desktop", label: "Desktop", icon: ComputerIcon, badge: 0 },
+                              { id: "desktop", label: "Computer", badge: 0 },
+                              { id: "files", label: "Files", badge: 0 },
+                              { id: "preview", label: "Preview", badge: 1 },
                             ] as const
                           ).map((item) => {
                             const active = dockTab === item.id;
@@ -544,26 +544,21 @@ export function CloudPhoneMock({
                                 key={item.id}
                                 type="button"
                                 onClick={() => setDockTab(item.id)}
-                                className={`inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors ${
-                                  active ? "bg-black text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                                className={`inline-flex items-center gap-1.5 text-[12.5px] transition-colors ${
+                                  active ? "font-medium text-white" : "font-normal text-neutral-500 hover:text-neutral-200"
                                 }`}
                               >
-                                <Icon icon={item.icon} size={12} strokeWidth={1.8} />
                                 <span>{item.label}</span>
-                                {item.badge > 0 && (
-                                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-500/20 px-1 text-[10px] font-semibold text-emerald-300 tabular-nums">
-                                    {item.badge}
-                                  </span>
-                                )}
+                                {item.badge > 0 && <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />}
                               </button>
                             );
                           })}
                         </div>
                         <button
                           type="button"
-                          aria-label="Hide workspace drawer"
+                          aria-label="Hide computer drawer"
                           onClick={() => setDockOpen(false)}
-                          className="ml-auto grid size-7 place-items-center rounded-lg text-neutral-400 transition-colors hover:bg-[#141414] hover:text-white"
+                          className="ml-auto grid size-7 place-items-center rounded-lg text-neutral-500 transition-colors hover:bg-white/[0.06] hover:text-white"
                         >
                           <Icon icon={Cancel01Icon} size={14} strokeWidth={1.8} />
                         </button>
@@ -573,7 +568,7 @@ export function CloudPhoneMock({
                         {dockTab === "preview" && (
                           <div className="flex h-full flex-col">
                             <div className="flex items-center justify-between rounded-lg border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-neutral-400">
-                              <span className={`truncate ${MONO}`}>https://5173-sbx-4f2a.spaceyard.dev</span>
+                              <span className={`truncate ${MONO}`}>https://5173-app.tryacestes.dev</span>
                               <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
                                 200 OK
                               </span>
@@ -620,7 +615,7 @@ export function CloudPhoneMock({
                             <div className="flex items-center justify-between text-[11.5px] text-neutral-300">
                               <span className="flex items-center gap-1.5">
                                 <span className="size-2 rounded-full bg-emerald-400" />
-                                <span>win11-cloud · Spaceyard VM</span>
+                                <span>win11-cloud · Cloud computer</span>
                               </span>
                               <span className={`text-neutral-500 ${MONO}`}>Windows 11</span>
                             </div>

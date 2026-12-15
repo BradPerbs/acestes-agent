@@ -68,6 +68,12 @@ type ChatMessage = {
   content: ReactNode;
 };
 
+type BotRoutine = {
+  name: string;
+  schedule: string;
+  active: boolean;
+};
+
 type CloudBot = {
   id: string;
   name: string;
@@ -81,6 +87,7 @@ type CloudBot = {
   messages: ChatMessage[];
   model: { brand: "claude" | "grok" | "gemini"; label: string; effort: string };
   defaultTab: WorkspaceTab;
+  routines: BotRoutine[];
 };
 
 const BOTS: CloudBot[] = [
@@ -116,14 +123,19 @@ const BOTS: CloudBot[] = [
         role: "assistant",
         content: (
           <>
-            Done. Added region latency badges and left the dev server running on your persistent Spaceyard VM so the
-            preview stays up anytime you open it.
+            Done. Added region latency badges and left the dev server running on your cloud computer so the preview
+            stays up anytime you open it.
           </>
         ),
       },
     ],
     model: { brand: "claude", label: "Opus 5.5", effort: "High" },
     defaultTab: "desktop",
+    routines: [
+      { name: "Morning health check", schedule: "Every day at 8:00 AM", active: true },
+      { name: "Latency & SSL audit", schedule: "Weekdays at 6:00 PM", active: true },
+      { name: "Weekly dependency check", schedule: "Paused", active: false },
+    ],
   },
   {
     id: "watch",
@@ -166,6 +178,11 @@ const BOTS: CloudBot[] = [
     ],
     model: { brand: "grok", label: "Grok", effort: "High" },
     defaultTab: "desktop",
+    routines: [
+      { name: "Disk & memory sweep", schedule: "Every 5 minutes", active: true },
+      { name: "Log rotation check", schedule: "Every day at 3:00 AM", active: true },
+      { name: "Weekly backup verify", schedule: "Paused", active: false },
+    ],
   },
   {
     id: "brief",
@@ -207,6 +224,11 @@ const BOTS: CloudBot[] = [
     ],
     model: { brand: "gemini", label: "Gemini Neon", effort: "Medium" },
     defaultTab: "files",
+    routines: [
+      { name: "Morning briefing", schedule: "Weekdays at 8:00 AM", active: true },
+      { name: "Inbox cleanup", schedule: "Weekdays at 6:00 PM", active: true },
+      { name: "Weekly team update", schedule: "Paused", active: false },
+    ],
   },
   {
     id: "telegram",
@@ -235,6 +257,10 @@ const BOTS: CloudBot[] = [
     ],
     model: { brand: "claude", label: "Opus 5.5", effort: "High" },
     defaultTab: "desktop",
+    routines: [
+      { name: "Deploy status ping", schedule: "Every hour", active: true },
+      { name: "Nightly summary", schedule: "Every day at 9:00 PM", active: true },
+    ],
   },
   {
     id: "research",
@@ -262,6 +288,10 @@ const BOTS: CloudBot[] = [
     ],
     model: { brand: "gemini", label: "Gemini Neon", effort: "High" },
     defaultTab: "files",
+    routines: [
+      { name: "Pricing page watch", schedule: "Mondays at 9:00 AM", active: true },
+      { name: "Changelog digest", schedule: "Fridays at 5:00 PM", active: true },
+    ],
   },
   {
     id: "docs",
@@ -289,12 +319,16 @@ const BOTS: CloudBot[] = [
     ],
     model: { brand: "claude", label: "Opus 5.5", effort: "Medium" },
     defaultTab: "files",
+    routines: [
+      { name: "Release draft check", schedule: "Fridays at 4:00 PM", active: true },
+      { name: "Docs link audit", schedule: "Paused", active: false },
+    ],
   },
 ];
 
 const SERVICES = [
   { name: "API Gateway", region: "eu-west", latency: "18 ms", uptime: "99.99%" },
-  { name: "Spaceyard VMs", region: "eu-central", latency: "42 ms", uptime: "99.98%" },
+  { name: "Cloud Computers", region: "eu-central", latency: "42 ms", uptime: "99.98%" },
   { name: "Telegram Relay", region: "global", latency: "24 ms", uptime: "100.0%" },
   { name: "Model Router", region: "us-east", latency: "31 ms", uptime: "99.97%" },
   { name: "Billing & Auth", region: "global", latency: "15 ms", uptime: "100.0%" },
@@ -504,14 +538,14 @@ function PreviewPane() {
   return (
     <div className="flex h-full flex-col bg-[#08080b]">
       {/* Exposed port + URL bar */}
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-white/[0.06] bg-[#0c0c10] px-2.5">
-        <span className="inline-flex h-5 items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/15 px-1.5 text-[10.5px] font-medium text-emerald-300 tabular-nums">
-          <span className="size-1.5 rounded-full bg-emerald-400" />
+      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-white/[0.06] px-3">
+        <span className="inline-flex h-5 items-center gap-1 rounded-full border border-white/[0.14] bg-white/[0.08] px-2 text-[10.5px] font-medium text-white tabular-nums">
+          <span className="size-1.5 rounded-full bg-emerald-500" />
           :5173
         </span>
-        <div className="flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-white/[0.07] bg-black/50 px-2 text-[11px] text-neutral-400">
-          <Icon icon={LockIcon} size={11} strokeWidth={2} className="shrink-0 text-emerald-400" />
-          <span className={`truncate ${MONO}`}>5173-sbx-4f2a.spaceyard.dev</span>
+        <div className="flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 text-[11px] text-neutral-400">
+          <Icon icon={LockIcon} size={10} strokeWidth={2} className="shrink-0 text-emerald-500" />
+          <span className={`truncate ${MONO}`}>5173-app.tryacestes.dev</span>
         </div>
         <span className="grid size-6 place-items-center rounded-md text-neutral-500">
           <Icon icon={RefreshIcon} size={12} strokeWidth={2} />
@@ -641,35 +675,60 @@ function FilesPane() {
   );
 }
 
-function DesktopPane() {
+function ComputerPane({ bot }: { bot: CloudBot }) {
   return (
-    <div className="flex h-full flex-col bg-black">
-      {/* Spaceyard Live VM Header Bar */}
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0c0c10] px-3 text-[11px]">
-        <div className="flex items-center gap-2 text-neutral-300">
-          <span className="size-1.5 rounded-full bg-emerald-400" />
-          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0">
-            <rect x="1" y="1" width="6.5" height="6.5" rx="0.6" fill="#38bdf8" />
-            <rect x="8.5" y="1" width="6.5" height="6.5" rx="0.6" fill="#38bdf8" />
-            <rect x="1" y="8.5" width="6.5" height="6.5" rx="0.6" fill="#0ea5e9" />
-            <rect x="8.5" y="8.5" width="6.5" height="6.5" rx="0.6" fill="#0ea5e9" />
-          </svg>
-          <span className="font-medium text-white">win11-cloud</span>
-          <span className="text-neutral-500">4 vCPU · 8 GB</span>
-        </div>
-        <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-white">
-          Live stream
-        </span>
-      </div>
-
-      {/* 1:1 Windows 11 Pro Desktop Live Stream */}
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
+    <div className="flex h-full flex-col overflow-hidden px-4 pt-1 pb-5">
+      {/* Rounded 16:10 live computer screen card */}
+      <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-neutral-950">
         <img
           src="/cloud-win11-desktop.jpg"
-          alt="Windows 11 Pro cloud desktop running Chrome and Windows PowerShell inside Acestes Cloud"
+          alt="Windows 11 Pro cloud computer running Chrome and Windows PowerShell inside Acestes Cloud"
           draggable={false}
           className="h-full w-full object-cover object-bottom"
         />
+      </div>
+
+      {/* Centered quiet screen caption */}
+      <p className="mt-2.5 text-center text-[12px] text-neutral-500">
+        {bot.name}&apos;s screen
+      </p>
+
+      {/* Routines list underneath */}
+      <div className="mt-6 min-h-0 flex-1">
+        <div className="mb-3 text-[12px] text-neutral-500">Routines</div>
+        <div className="space-y-3">
+          {bot.routines.map((routine) => (
+            <div key={routine.name} className="flex items-start gap-2.5">
+              <span
+                className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border ${
+                  routine.active
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                    : "border-white/[0.14] bg-white/[0.04] text-neutral-500"
+                }`}
+              >
+                {routine.active ? (
+                  <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="8" cy="8" r="6" />
+                    <path d="M8 4.8v3.3l2.2 1.3" />
+                  </svg>
+                ) : (
+                  <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                    <line x1="6" y1="4" x2="6" y2="12" />
+                    <line x1="10" y1="4" x2="10" y2="12" />
+                  </svg>
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[12.5px] leading-snug font-medium text-neutral-100">
+                  {routine.name}
+                </span>
+                <span className="block truncate text-[11.5px] leading-snug text-neutral-500">
+                  {routine.schedule}
+                </span>
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -738,7 +797,7 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                 className="flex h-7 items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 text-xs font-medium text-gray-300 transition-colors hover:bg-[#141414]"
               >
                 <span className="size-1.5 rounded-full bg-emerald-500" />
-                <span>Spaceyard</span>
+                <span>Computer</span>
                 <span className="text-neutral-500 tabular-nums">1 preview</span>
               </button>
 
@@ -886,7 +945,7 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                   </span>
                 </div>
 
-                {/* Top-right exact CloudConversationView controls: :5173 pill + Sandbox pill + More (...) */}
+                {/* Top-right exact CloudConversationView controls: :5173 pill + Computer pill + More (...) */}
                 <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1">
                   <button
                     type="button"
@@ -894,10 +953,10 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                       setSandboxOpen(true);
                       setTab("preview");
                     }}
-                    className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium transition-colors ${
                       sandboxOpen && tab === "preview"
-                        ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
-                        : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                        ? "border-white/[0.16] bg-white/[0.11] text-white"
+                        : "border-white/[0.09] bg-transparent text-neutral-300 hover:bg-white/[0.07] hover:text-white"
                     }`}
                   >
                     <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -907,17 +966,17 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                   <button
                     type="button"
                     onClick={() => setSandboxOpen((v) => !v)}
-                    className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium transition-colors ${
                       sandboxOpen
-                        ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
-                        : "border-white/[0.08] bg-[#141414]/70 text-gray-200 hover:bg-[#141414]"
+                        ? "border-white/[0.16] bg-white/[0.11] text-white"
+                        : "border-white/[0.09] bg-transparent text-neutral-300 hover:bg-white/[0.07] hover:text-white"
                     }`}
                   >
                     <span className="size-1.5 rounded-full bg-emerald-500" />
-                    <span>Sandbox</span>
+                    <span>Computer</span>
                   </button>
 
-                  <span className="grid size-6 place-items-center rounded-lg bg-black/45 text-gray-400">
+                  <span className="grid size-6 place-items-center rounded-lg text-neutral-400">
                     <Icon icon={MoreHorizontalIcon} size={15} strokeWidth={2} />
                   </span>
                 </div>
@@ -1038,21 +1097,21 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                 </div>
               </div>
 
-              {/* Right: Docked CloudSandboxWorkspace inside the SAME #0a0a0a panel, separated by hairline */}
+              {/* Right: Minimal Docked Computer Drawer inside the SAME #0a0a0a panel, separated by hairline */}
               {sandboxOpen && (
-                <div className="flex w-[436px] shrink-0 flex-col border-l border-white/[0.06]" style={{ background: RAISED }}>
-                  {/* Exact CloudSandboxWorkspace top mode bar (lines 1064-1140) */}
-                  <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-2">
+                <div className="flex w-[348px] shrink-0 flex-col border-l border-white/[0.06]" style={{ background: RAISED }}>
+                  {/* Single minimal workspace header */}
+                  <div className={`flex h-11 shrink-0 items-center gap-4 pr-3 pl-4 ${tab !== "desktop" ? "border-b border-white/[0.06]" : ""}`}>
                     <div
                       role="tablist"
-                      aria-label="Sandbox workspace views"
-                      className="inline-flex items-center rounded-xl bg-[#141414]/80 p-0.5"
+                      aria-label="Computer workspace views"
+                      className="inline-flex items-center gap-3.5"
                     >
                       {(
                         [
-                          { id: "preview", label: "Preview", icon: Globe02Icon, badge: 1 },
-                          { id: "files", label: "Files", icon: Folder01Icon, badge: 0 },
-                          { id: "desktop", label: "Desktop", icon: ComputerIcon, badge: 0 },
+                          { id: "desktop", label: "Computer", badge: 0 },
+                          { id: "files", label: "Files", badge: 0 },
+                          { id: "preview", label: "Preview", badge: 1 },
                         ] as const
                       ).map((item) => {
                         const active = tab === item.id;
@@ -1063,31 +1122,36 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                             role="tab"
                             aria-selected={active}
                             onClick={() => setTab(item.id)}
-                            className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${
-                              active ? "bg-black text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                            className={`inline-flex items-center gap-1.5 text-[12.5px] transition-colors ${
+                              active ? "font-medium text-white" : "font-normal text-neutral-500 hover:text-neutral-200"
                             }`}
                           >
-                            <Icon icon={item.icon} size={13} strokeWidth={1.8} />
                             <span>{item.label}</span>
-                            {item.badge > 0 && (
-                              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-500/20 px-1 text-[10px] font-semibold text-emerald-300 tabular-nums">
-                                {item.badge}
-                              </span>
-                            )}
+                            {item.badge > 0 && <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />}
                           </button>
                         );
                       })}
                     </div>
 
-                    <div className="ml-auto flex items-center gap-1 text-neutral-400">
+                    <div className="ml-auto flex items-center gap-0.5 text-neutral-500">
+                      {tab === "desktop" && (
+                        <>
+                          <span className="grid size-7 place-items-center rounded-lg">
+                            <Icon icon={RefreshIcon} size={13} strokeWidth={1.8} />
+                          </span>
+                          <span className="grid size-7 place-items-center rounded-lg">
+                            <Icon icon={LinkSquare02Icon} size={13} strokeWidth={1.8} />
+                          </span>
+                        </>
+                      )}
                       <span className="grid size-7 place-items-center rounded-lg">
                         <Icon icon={Maximize01Icon} size={13} strokeWidth={1.8} />
                       </span>
                       <button
                         type="button"
-                        aria-label="Hide workspace drawer"
+                        aria-label="Hide computer drawer"
                         onClick={() => setSandboxOpen(false)}
-                        className="grid size-7 place-items-center rounded-lg transition-colors hover:bg-[#141414] hover:text-white"
+                        className="grid size-7 place-items-center rounded-lg transition-colors hover:bg-white/[0.06] hover:text-white"
                       >
                         <Icon icon={Cancel01Icon} size={14} strokeWidth={1.8} />
                       </button>
@@ -1098,7 +1162,7 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                   <div className="min-h-0 flex-1">
                     {tab === "preview" && <PreviewPane />}
                     {tab === "files" && <FilesPane />}
-                    {tab === "desktop" && <DesktopPane />}
+                    {tab === "desktop" && <ComputerPane bot={activeBot} />}
                   </div>
                 </div>
               )}
