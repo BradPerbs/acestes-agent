@@ -734,7 +734,19 @@ function ComputerPane({ bot }: { bot: CloudBot }) {
   );
 }
 
-export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string }) {
+export function CloudAppMock({
+  frameClassName = "",
+  showPhone = true,
+  phoneClassName = "pointer-events-auto absolute -right-2 bottom-0 z-20 hidden w-[224px] md:block lg:-right-8 lg:w-[256px] xl:-right-12 xl:w-[276px]",
+  wrapperClassName = "relative md:pb-8 lg:pb-12",
+  children,
+}: {
+  frameClassName?: string;
+  showPhone?: boolean;
+  phoneClassName?: string;
+  wrapperClassName?: string;
+  children?: ReactNode;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [botId, setBotId] = useState<string>(BOTS[0].id);
@@ -759,7 +771,7 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
   };
 
   return (
-    <div className="relative md:pb-8 lg:pb-12">
+    <div className={wrapperClassName}>
       <div ref={host} className="w-full" style={{ height: H * scale }}>
         <div
           className={`relative flex origin-top-left flex-col overflow-hidden rounded-[12px] bg-black font-sans text-white ring-1 ring-white/[0.16] antialiased select-none ${frameClassName}`}
@@ -1172,10 +1184,15 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
         </div>
       </div>
 
+      {/* Optional extra layered slot (e.g. Desktop App in homepage 3-platform composition) */}
+      {children}
+
       {/* Overlapping iPhone 18 Pro showing mobile Safari on cloud.tryacestes.com */}
-      <div className="pointer-events-auto absolute -right-2 bottom-0 z-20 hidden w-[224px] md:block lg:-right-8 lg:w-[256px] xl:-right-12 xl:w-[276px]">
-        <CloudPhoneMock bot={activeBot} />
-      </div>
+      {showPhone && (
+        <div className={phoneClassName}>
+          <CloudPhoneMock bot={activeBot} />
+        </div>
+      )}
     </div>
   );
 }

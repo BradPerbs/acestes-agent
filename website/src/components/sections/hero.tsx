@@ -2,6 +2,7 @@ import { Fragment, useRef } from "react";
 import { CloudIcon } from "@hugeicons/core-free-icons";
 import { AppMock } from "@/components/app-mock";
 import { AppVersion } from "@/components/app-version";
+import { CloudAppMock } from "@/components/cloud-app-mock";
 import { gsap, prefersReducedMotion, SplitText, useGSAP } from "@/lib/gsap";
 import { DownloadButton } from "../download-button";
 import { Container } from "../frame";
@@ -214,11 +215,34 @@ export function Hero() {
             </div>
           </div>
 
-          <div data-hero-app className="relative z-10 mx-auto mt-10 w-full max-w-[1240px] px-3 sm:mt-11 sm:px-10">
-            <AppMock
-              replay={false}
-              frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_60px_160px_-40px_rgb(0_0_0/0.9),0_0_120px_-20px_rgb(124_58_237/0.45)]"
-            />
+          <div data-hero-app className="relative z-10 mx-auto mt-10 w-full max-w-[1280px] px-3 sm:mt-11 sm:px-8">
+            {/* Mobile (< md): clean single Desktop App preview */}
+            <div className="md:hidden">
+              <AppMock
+                replay={false}
+                frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_60px_160px_-40px_rgb(0_0_0/0.9),0_0_120px_-20px_rgb(124_58_237/0.45)]"
+              />
+            </div>
+
+            {/* Desktop (md+): 3-platform composition (Cloud Safari + Desktop App bottom-left + iPhone bottom-right) */}
+            <div className="relative hidden md:block md:pb-[10%] lg:pb-[9.5%]">
+              {/* Layer 1 (Back upper-center): Acestes Cloud in macOS Safari + synced iPhone bottom-right */}
+              <div className="ml-[12%] w-[79%]">
+                <CloudAppMock
+                  wrapperClassName="static"
+                  frameClassName="shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_50px_140px_-35px_rgb(0_0_0/0.9),0_0_120px_-25px_rgb(124_58_237/0.42)]"
+                  phoneClassName="pointer-events-auto absolute right-[1%] bottom-0 z-30 w-[19%] lg:w-[18.5%]"
+                >
+                  {/* Layer 2 (Front bottom-left): Native Acestes Desktop App */}
+                  <div className="pointer-events-auto absolute bottom-0 left-0 z-20 w-[53%] lg:w-[52%]">
+                    <AppMock
+                      replay={false}
+                      frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.18),0_36px_96px_-14px_rgb(0_0_0/0.96),0_12px_36px_-6px_rgb(0_0_0/0.85)]"
+                    />
+                  </div>
+                </CloudAppMock>
+              </div>
+            </div>
           </div>
 
           <div
