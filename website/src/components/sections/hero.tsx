@@ -215,7 +215,7 @@ export function Hero() {
             </div>
           </div>
 
-          <div data-hero-app className="relative z-10 mx-auto mt-10 w-full max-w-[1280px] px-3 sm:mt-11 sm:px-8">
+          <div data-hero-app className="relative z-10 mx-auto mt-10 w-full max-w-[1320px] px-3 sm:mt-11 sm:px-8">
             {/* Mobile (< md): clean single Desktop App preview */}
             <div className="md:hidden">
               <AppMock
@@ -224,17 +224,17 @@ export function Hero() {
               />
             </div>
 
-            {/* Desktop (md+): 3-platform composition (Cloud Safari + Desktop App bottom-left + iPhone bottom-right) */}
-            <div className="relative hidden md:block md:pb-[10%] lg:pb-[9.5%]">
-              {/* Layer 1 (Back upper-center): Acestes Cloud in macOS Safari + synced iPhone bottom-right */}
-              <div className="ml-[12%] w-[79%]">
+            {/* Desktop (md+): centered 3-platform composition (Cloud Safari dead-center + Desktop App left + iPhone right) */}
+            <div className="relative hidden md:block md:pb-[3%] lg:pb-[2.5%]">
+              {/* Layer 1 (Back dead-center): Acestes Cloud in macOS Safari + synced iPhone right */}
+              <div className="mx-auto w-[78%]">
                 <CloudAppMock
                   wrapperClassName="static"
                   frameClassName="shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_50px_140px_-35px_rgb(0_0_0/0.9),0_0_120px_-25px_rgb(124_58_237/0.42)]"
-                  phoneClassName="pointer-events-auto absolute right-[1%] bottom-0 z-30 w-[19%] lg:w-[18.5%]"
+                  phoneClassName="pointer-events-auto absolute right-0 bottom-[5%] z-30 w-[18.5%] lg:w-[18%]"
                 >
-                  {/* Layer 2 (Front bottom-left): Native Acestes Desktop App */}
-                  <div className="pointer-events-auto absolute bottom-0 left-0 z-20 w-[53%] lg:w-[52%]">
+                  {/* Layer 2 (Front left): Native Acestes Desktop App */}
+                  <div className="pointer-events-auto absolute bottom-[5%] left-0 z-20 w-[49%] lg:w-[47.5%]">
                     <AppMock
                       replay={false}
                       frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.18),0_36px_96px_-14px_rgb(0_0_0/0.96),0_12px_36px_-6px_rgb(0_0_0/0.85)]"
