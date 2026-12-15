@@ -13,9 +13,9 @@ export const STALE_AFTER = 15 * 60 * 1000;
  * The runtimes whose plan reports its own windows. The rest are counted here
  * (turns, tokens) but have no limit of theirs to show.
  */
-export const PLAN_RUNTIMES = new Set(['claude-code', 'claude-desktop', 'codex', 'muse', 'antigravity', 'grok']);
+export const PLAN_RUNTIMES = new Set(['acestes-cloud', 'claude-code', 'claude-desktop', 'codex', 'muse', 'antigravity', 'grok']);
 
-const WINDOW_ORDER = ['five_hour', 'seven_day', 'seven_day_opus', 'seven_day_sonnet', 'seven_day_oauth_apps'];
+const WINDOW_ORDER = ['five_hour', 'seven_day', 'plan_usage', 'seven_day_opus', 'seven_day_sonnet', 'seven_day_oauth_apps'];
 
 export const keyOf = (provider, accountId) => `${provider}:${accountId || 'default'}`;
 
@@ -40,6 +40,7 @@ export function windowLabel(window, t) {
     else if (base === 'seven_day_opus') name = t('settings.accounts.window.weekModel', { model: 'Opus' });
     else if (base === 'seven_day_sonnet') name = t('settings.accounts.window.weekModel', { model: 'Sonnet' });
     else if (base === 'seven_day_oauth_apps') name = t('settings.accounts.window.weekModel', { model: t('settings.accounts.window.apps') });
+    else if (base === 'plan_usage') name = t('settings.accounts.window.planUsage');
     else if (base === 'extra_usage') name = t('settings.accounts.window.extra');
     else if (window.id.startsWith('model:')) name = t('settings.accounts.window.weekModel', { model: window.label });
     else if (window.minutes) name = t('settings.accounts.window.span', { span: span(window.minutes * 60000) });
@@ -52,6 +53,7 @@ export function windowLabel(window, t) {
 export function windowShort(window) {
     const base = baseOf(window);
     if (base === 'five_hour') return '5h';
+    if (base === 'plan_usage') return 'Plan';
     if (base.startsWith('seven_day') || window.id.startsWith('model:')) return '7d';
     if (window.minutes) return span(window.minutes * 60000).split(' ')[0];
     return '';
@@ -112,7 +114,7 @@ export function groupExtraWindows(windows, labelFor = (window) => window.label |
 export function headlineWindows(windows) {
     const list = sortWindows(windows).filter(window => window.used !== null && window.used !== undefined);
     const short = list.find(window => baseOf(window) === 'five_hour');
-    const week = list.find(window => baseOf(window) === 'seven_day')
+    const week = list.find(window => baseOf(window) === 'seven_day' || baseOf(window) === 'plan_usage')
         || list.filter(window => windowShort(window) === '7d').sort((a, b) => b.used - a.used)[0];
     return [short, week].filter(Boolean);
 }

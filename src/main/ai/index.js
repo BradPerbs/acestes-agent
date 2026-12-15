@@ -79,6 +79,7 @@ const liveMetrics = require('./live-metrics');
 // Loaded on demand per runtime so startup does not pull in every provider SDK
 // (Claude, Codex, OpenCode, etc.) when zero tabs are open.
 const PROVIDER_PATHS = {
+    'acestes-cloud': './providers/acestes-cloud',
     'claude-code': './providers/claude-code',
     'claude-desktop': './providers/claude-desktop',
     codex: './providers/codex',
@@ -4964,6 +4965,16 @@ async function send(conversationId, text, attachments = [], tagged = [], attache
     const timer = sendTiming.createTimer();
     const cold = !conversation.session;
 
+    const rawReply = options?.replyTo && typeof options.replyTo === 'object' ? options.replyTo : null;
+    const replyText = rawReply && typeof rawReply.text === 'string' ? rawReply.text.trim().slice(0, 2000) : '';
+    const replyTo = replyText
+        ? {
+            id: String(rawReply.id || '').slice(0, 120),
+            role: rawReply.role === 'user' ? 'user' : 'assistant',
+            text: replyText,
+        }
+        : null;
+
     // The transcript keeps what was tagged and not what it said: the records
     // are in the inventory, and a chip is what the bubble draws for them.
     emit(conversation, {
@@ -4972,6 +4983,7 @@ async function send(conversationId, text, attachments = [], tagged = [], attache
         ...(images.length ? { images } : {}),
         ...(files.length ? { files } : {}),
         ...(mentions.length ? { mentions: stripMentions(mentions) } : {}),
+        ...(replyTo ? { replyTo } : {}),
         // Where it was written, when not in the app: the bubble says so.
         ...(channel ? { channel } : {}),
         // Said to the buddy rather than typed.
@@ -5095,6 +5107,11 @@ async function send(conversationId, text, attachments = [], tagged = [], attache
 
         if (files.length > 0) parts.push(fileBlock(files));
         if (mentions.length > 0) parts.push(mentionBlock(mentions));
+        if (replyTo) {
+            const speaker = replyTo.role === 'user' ? 'their own earlier message' : 'your earlier message';
+            const quoted = replyTo.text.split(/\r?\n/).map(line => `> ${line}`).join('\n');
+            parts.push(`[Replying specifically to ${speaker}]:\n${quoted}`);
+        }
         if (body) parts.push(body);
 
         // Kept until the turn ends, so a run whose sign-in is refused can go

@@ -33,7 +33,7 @@ const CONFIG_VERSION = 3;
 const BUDDY_ON_FROM = 3;
 
 const PROVIDERS = new Set([
-    'claude-code', 'claude-desktop', 'codex', 'cursor', 'antigravity', 'muse', 'opencode', 'grok', 'kimi',
+    'acestes-cloud', 'claude-code', 'claude-desktop', 'codex', 'cursor', 'antigravity', 'muse', 'opencode', 'grok', 'kimi',
     'qwen', 'vibe', 'pi', 'local', 'openai',
 ]);
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     ArrowDown01Icon,
+    ArrowTurnBackwardIcon,
     Copy01Icon,
     GitBranchIcon,
     PlusMinusSquare01Icon,
@@ -302,7 +303,7 @@ function ActionButton({ label, hint, onClick, disabled = false, children }) {
  * answer; what it said on the way there, between tool calls, is narration.
  * How fast it was written is on the chat's stats line, not here: see ChatStats.
  */
-export function TurnActions({ text, onBranch }) {
+export function TurnActions({ text, onReply = null, onBranch }) {
     const t = useT();
     const [copied, setCopied] = useState(false);
     const [branching, setBranching] = useState(false);
@@ -337,6 +338,11 @@ export function TurnActions({ text, onBranch }) {
 
     return (
         <div className="flex items-center gap-0.5 select-none">
+            {text && onReply && (
+                <ActionButton label={t('assistant.reply')} onClick={onReply}>
+                    <ArrowTurnBackwardIcon size={15} strokeWidth={1.75} />
+                </ActionButton>
+            )}
             {text && (
                 <ActionButton label={copied ? t('assistant.copied') : t('assistant.copyResponse')} onClick={copy}>
                     {copied

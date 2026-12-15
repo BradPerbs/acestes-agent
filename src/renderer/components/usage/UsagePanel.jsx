@@ -109,7 +109,7 @@ function splitWindows(windows) {
     const sorted = sortWindows(windows);
     const base = (window) => (window.id.includes(':') && !window.id.startsWith('model:') ? window.id.split(':').pop() : window.id);
     const short = sorted.find(window => base(window) === 'five_hour');
-    const week = sorted.find(window => base(window) === 'seven_day' || base(window) === 'seven_day_overage_included');
+    const week = sorted.find(window => base(window) === 'seven_day' || base(window) === 'seven_day_overage_included' || base(window) === 'plan_usage');
     const extra = sorted.filter(window => window !== short && window !== week);
     return { short, week, extra };
 }
@@ -295,8 +295,14 @@ function AgentBlock({ row, overview, settings, now, first, wide = false }) {
                         <span className={`text-[11px] ${MUTED}`}>{t('statusBar.accounts', { count: accounts.length })}</span>
                     )}
                 </div>
-                <span className={HEADING}>{t('settings.accounts.window.fiveHour')}</span>
-                <span className={HEADING}>{t('settings.accounts.window.week')}</span>
+                <span className={HEADING}>
+                    {provider === 'acestes-cloud' ? '' : t('settings.accounts.window.fiveHour')}
+                </span>
+                <span className={HEADING}>
+                    {provider === 'acestes-cloud'
+                        ? t('settings.accounts.window.planUsage')
+                        : t('settings.accounts.window.week')}
+                </span>
             </div>
 
             <div className="space-y-0.5">

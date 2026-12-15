@@ -1,5 +1,12 @@
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Cancel01Icon, Image01Icon, LinkSquare02Icon, Loading03Icon, Mic01Icon } from 'hugeicons-react';
+import {
+    ArrowTurnBackwardIcon,
+    Cancel01Icon,
+    Image01Icon,
+    LinkSquare02Icon,
+    Loading03Icon,
+    Mic01Icon,
+} from 'hugeicons-react';
 import Button from '../ui/Button';
 import { PROVIDER_NAMES } from '../../lib/ai-catalog';
 import Markdown from '../../lib/markdown';
@@ -281,91 +288,192 @@ function SignInAction({ provider, accountId }) {
     );
 }
 
-export function Notice({ item }) {
-    const tone = item.tone === 'error'
+export function Notice({ item, onDismiss = null }) {
+    const t = useT();
+    const isError = item.tone === 'error';
+    const tone = isError
         ? 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300'
         : item.tone === 'warn'
             ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300'
             : 'bg-gray-50 dark:bg-white/[0.035] text-gray-500 dark:text-gray-400';
 
     return (
-        <div className={`rounded-lg px-2.5 py-2 text-[11px] leading-relaxed ${tone}`}>
-            {item.text}
+        <div className={`relative rounded-lg px-2.5 py-2 text-[11px] leading-relaxed ${isError && onDismiss ? 'pr-8' : ''} ${tone}`}>
+            <div className="break-words">{item.text}</div>
             {item.signIn?.provider && <SignInAction provider={item.signIn.provider} accountId={item.signIn.accountId} />}
+            {isError && onDismiss && (
+                <button
+                    type="button"
+                    data-find-skip=""
+                    aria-label={t('assistant.dismissError')}
+                    title={t('assistant.dismissError')}
+                    onClick={() => onDismiss(item)}
+                    className="absolute top-1.5 right-1.5 w-5 h-5 flex items-center justify-center rounded-md select-none
+                        text-red-500/75 dark:text-red-300/75
+                        hover:text-red-800 dark:hover:text-red-100
+                        hover:bg-red-500/10 dark:hover:bg-red-400/15 transition-colors"
+                >
+                    <Cancel01Icon size={11} strokeWidth={2.25} />
+                </button>
+            )}
         </div>
     );
 }
 
+
+/** Compact single-block preview of a quoted message for reply cards. */
+function compactQuoteText(raw) {
+    return String(raw || '')
+        .replace(/```[\s\S]*?```/g, '[code]')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
 
 /**
  * The agent's reply as a left-aligned message bubble, mirroring the user's
  * bubble on the right. Shared with live streaming text so there is no jump
  * when a streamed reply settles into the transcript.
  */
-export function AssistantBubble({ children, innerRef = null }) {
+export function AssistantBubble({ children, innerRef = null, onReply = null, highlighted = false }) {
+    const t = useT();
     return (
-        <div ref={innerRef} className="flex flex-col items-start">
+        <div ref={innerRef} className="group/msg flex items-end gap-1.5 max-w-full">
             <div
-                className="max-w-[90%] min-w-0 px-3.5 py-2 rounded-[20px] rounded-bl-md
-                    bg-gray-100/85 dark:bg-white/[0.055]"
+                className={`max-w-[90%] min-w-0 px-3.5 py-2 rounded-[20px] rounded-bl-md
+                    bg-gray-100/85 dark:bg-white/[0.055] transition-shadow duration-300
+                    ${highlighted ? 'ring-2 ring-violet-500/50 dark:ring-violet-400/50' : ''}`}
             >
                 {children}
             </div>
+            {onReply && (
+                <button
+                    type="button"
+                    data-find-skip=""
+                    aria-label={t('assistant.reply')}
+                    title={t('assistant.reply')}
+                    onClick={onReply}
+                    className="mb-0.5 w-7 h-7 shrink-0 flex items-center justify-center rounded-full select-none
+                        text-gray-400 dark:text-neutral-500
+                        hover:bg-gray-100 hover:text-gray-900
+                        dark:hover:bg-white/[0.08] dark:hover:text-white
+                        opacity-0 group-hover/msg:opacity-100 focus-visible:opacity-100 transition-all"
+                >
+                    <ArrowTurnBackwardIcon size={14} strokeWidth={1.85} />
+                </button>
+            )}
         </div>
     );
 }
 
 /** What one item draws as, or null for one that is shown elsewhere. */
-function RowContent({ item, conversationId, botMode = false, onRespond, onAnswer, onRevert, onOpenConversation }) {
+function RowContent({
+    item,
+    conversationId,
+    botMode = false,
+    agentName = '',
+    highlighted = false,
+    onReply,
+    onJumpToMessage,
+    onDismissNotice,
+    onRespond,
+    onAnswer,
+    onRevert,
+    onOpenConversation,
+}) {
     const t = useT();
     if (item.kind === 'user') {
+        const canReply = Boolean(onReply && String(item.text || '').trim());
         return (
             <div key={item.id} className="flex flex-col items-end">
-                <div className="assistant-bubble max-w-[88%] px-3 py-2 rounded-2xl rounded-br-md
-                    bg-gray-900 dark:bg-white text-white dark:text-black
-                    text-[13px] leading-relaxed whitespace-pre-wrap break-words">
-                    {/* The pictures, or a chip naming each one for a
-                        message read back from disk, which keeps the
-                        name and not the bytes. */}
-                    {/* What the message tagged, by name. The
-                        records are in the inventory, and a
-                        bubble holding a runbook would be the
-                        whole panel. */}
-                    {item.files?.length > 0 && (
-                        <div className={`flex flex-wrap gap-1.5 ${item.text || item.images?.length || item.mentions?.length ? 'mb-1.5' : ''}`}>
-                            {item.files.map((file, index) => (
-                                <span
-                                    key={file.name || index}
-                                    title={file.name}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md
-                                        text-xs bg-white/15 dark:bg-black/10"
-                                >
-                                    {file.name}
-                                </span>
-                            ))}
-                        </div>
+                <div className="group/msg flex items-end justify-end gap-1.5 max-w-full">
+                    {canReply && (
+                        <button
+                            type="button"
+                            data-find-skip=""
+                            aria-label={t('assistant.reply')}
+                            title={t('assistant.reply')}
+                            onClick={() => onReply({ id: String(item.id), role: 'user', text: String(item.text || '') })}
+                            className="mb-0.5 w-7 h-7 shrink-0 flex items-center justify-center rounded-full select-none
+                                text-gray-400 dark:text-neutral-500
+                                hover:bg-gray-100 hover:text-gray-900
+                                dark:hover:bg-white/[0.08] dark:hover:text-white
+                                opacity-0 group-hover/msg:opacity-100 focus-visible:opacity-100 transition-all"
+                        >
+                            <ArrowTurnBackwardIcon size={14} strokeWidth={1.85} />
+                        </button>
                     )}
-                    {item.mentions?.length > 0 && (
-                        <div className={`flex flex-wrap gap-1.5 ${item.text || item.images?.length ? 'mb-1.5' : ''}`}>
-                            {item.mentions.map((entry, index) => (
-                                <span
-                                    key={`${entry.kind}:${entry.id}` || index}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md
-                                        text-xs bg-white/15 dark:bg-black/10"
-                                >
-                                    {entry.kind === 'skill' ? `/${entry.name}` : `@${entry.name}`}
-                                </span>
-                            ))}
-                        </div>
-                    )}
-                    {item.images?.length > 0 && (
-                        <div className={`flex flex-wrap gap-1.5 ${item.text ? 'mb-1.5' : ''}`}>
-                            {item.images.map((image, index) => (
-                                <HistoryImage key={image.file || index} image={image} />
-                            ))}
-                        </div>
-                    )}
-                    {item.text}
+                    <div className={`assistant-bubble max-w-[88%] px-3 py-2 rounded-2xl rounded-br-md
+                        bg-gray-900 dark:bg-white text-white dark:text-black
+                        text-[13px] leading-relaxed whitespace-pre-wrap break-words transition-shadow duration-300
+                        ${highlighted ? 'ring-2 ring-violet-500/60 dark:ring-violet-400/60' : ''}`}>
+                        {item.replyTo?.text && (
+                            <button
+                                type="button"
+                                data-find-skip=""
+                                title={t('assistant.jumpToReply')}
+                                onClick={() => onJumpToMessage?.(item.replyTo)}
+                                className="w-full text-left mb-1.5 px-2.5 py-1.5 rounded-xl border-l-2 transition-colors select-none cursor-pointer
+                                    bg-white/10 hover:bg-white/15 border-white/60 text-white/85
+                                    dark:bg-black/[0.07] dark:hover:bg-black/[0.12] dark:border-black/40 dark:text-black/75"
+                            >
+                                <div className="flex items-center gap-1 text-[10.5px] font-medium opacity-80 leading-tight">
+                                    <ArrowTurnBackwardIcon size={11} strokeWidth={2} className="shrink-0" />
+                                    <span className="truncate">
+                                        {item.replyTo.role === 'user'
+                                            ? t('assistant.replyYou')
+                                            : (agentName || t('assistant.replyAgent'))}
+                                    </span>
+                                </div>
+                                <div className="mt-0.5 text-[11.5px] leading-snug opacity-85 line-clamp-2 break-words whitespace-normal">
+                                    {compactQuoteText(item.replyTo.text)}
+                                </div>
+                            </button>
+                        )}
+                        {/* The pictures, or a chip naming each one for a
+                            message read back from disk, which keeps the
+                            name and not the bytes. */}
+                        {/* What the message tagged, by name. The
+                            records are in the inventory, and a
+                            bubble holding a runbook would be the
+                            whole panel. */}
+                        {item.files?.length > 0 && (
+                            <div className={`flex flex-wrap gap-1.5 ${item.text || item.images?.length || item.mentions?.length ? 'mb-1.5' : ''}`}>
+                                {item.files.map((file, index) => (
+                                    <span
+                                        key={file.name || index}
+                                        title={file.name}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md
+                                            text-xs bg-white/15 dark:bg-black/10"
+                                    >
+                                        {file.name}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                        {item.mentions?.length > 0 && (
+                            <div className={`flex flex-wrap gap-1.5 ${item.text || item.images?.length ? 'mb-1.5' : ''}`}>
+                                {item.mentions.map((entry, index) => (
+                                    <span
+                                        key={`${entry.kind}:${entry.id}` || index}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md
+                                            text-xs bg-white/15 dark:bg-black/10"
+                                    >
+                                        {entry.kind === 'skill' ? `/${entry.name}` : `@${entry.name}`}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                        {item.images?.length > 0 && (
+                            <div className={`flex flex-wrap gap-1.5 ${item.text ? 'mb-1.5' : ''}`}>
+                                {item.images.map((image, index) => (
+                                    <HistoryImage key={image.file || index} image={image} />
+                                ))}
+                            </div>
+                        )}
+                        {item.text}
+                    </div>
                 </div>
                 {/* Sent from a chat app: said under the bubble, so a turn that
                     ran while nobody was at the desk reads as what it was. */}
@@ -403,9 +511,12 @@ function RowContent({ item, conversationId, botMode = false, onRespond, onAnswer
         );
     }
     if (item.kind === 'assistant') {
+        const replyAction = onReply && String(item.text || '').trim()
+            ? () => onReply({ id: String(item.id), role: 'assistant', text: String(item.text || '') })
+            : null;
         if (botMode) {
             return String(item.text || '').trim() ? (
-                <AssistantBubble key={item.id}>
+                <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted}>
                     <Markdown text={item.text} />
                 </AssistantBubble>
             ) : null;
@@ -415,14 +526,14 @@ function RowContent({ item, conversationId, botMode = false, onRespond, onAnswer
         const thinking = String(item.thinking || '').trim();
         if (!String(item.text || '').trim()) {
             return thinking ? <Thought key={item.id} item={item} /> : (
-                <AssistantBubble key={item.id}>
+                <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted}>
                     <Markdown text={item.text} />
                 </AssistantBubble>
             );
         }
         if (!thinking) {
             return (
-                <AssistantBubble key={item.id}>
+                <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted}>
                     <Markdown text={item.text} />
                 </AssistantBubble>
             );
@@ -430,7 +541,7 @@ function RowContent({ item, conversationId, botMode = false, onRespond, onAnswer
         return (
             <div key={item.id} className="space-y-1.5">
                 <Thought item={{ id: item.id, thinking: item.thinking }} />
-                <AssistantBubble>
+                <AssistantBubble onReply={replyAction} highlighted={highlighted}>
                     <Markdown text={item.text} />
                 </AssistantBubble>
             </div>
@@ -479,7 +590,7 @@ function RowContent({ item, conversationId, botMode = false, onRespond, onAnswer
     }
     if (item.kind === 'divider') return <Divider key={item.id} item={item} />;
     if (item.kind === 'metric') return <LiveMetric key={item.id} item={item} />;
-    return <Notice key={item.id} item={item} />;
+    return <Notice key={item.id} item={item} onDismiss={onDismissNotice} />;
 }
 
 /** A thin rule with a few words on it: the chat moved to another model, effort or account. */
@@ -509,7 +620,23 @@ function enterKindFor(item) {
  * or the turn ending on it, changes.
  */
 const Row = memo(function Row({
-    item, enter = null, endTurnId, endText, conversationId, botMode = false, onRespond, onAnswer, onRevert, onBranch, onOpenConversation,
+    item,
+    enter = null,
+    endTurnId,
+    endItemId = '',
+    endText,
+    highlighted = false,
+    conversationId,
+    botMode = false,
+    agentName = '',
+    onReply,
+    onJumpToMessage,
+    onDismissNotice,
+    onRespond,
+    onAnswer,
+    onRevert,
+    onBranch,
+    onOpenConversation,
 }) {
     // Capture the entrance once on mount so rapid follow-up messages never cut
     // short a bubble's arrival mid-flight.
@@ -530,6 +657,7 @@ const Row = memo(function Row({
     if (waiting && !ends) return null;
 
     const minimalStep = item.kind === 'tool' || item.kind === 'tools' || item.kind === 'subagents';
+    const hasMsgId = item.kind === 'user' || item.kind === 'assistant';
 
     return (
         // Never squeezed by the column it sits in: a flex column would
@@ -539,12 +667,18 @@ const Row = memo(function Row({
             className={`shrink-0 ${minimalStep ? '-mt-1.5' : ''}`}
             style={ROW_STYLE}
             data-turn-id={item.kind === 'user' ? String(item.id) : undefined}
+            data-msg-id={hasMsgId ? String(item.id) : undefined}
         >
             {!waiting && (
                 <RowContent
                     item={item}
                     conversationId={conversationId}
                     botMode={botMode}
+                    agentName={agentName}
+                    highlighted={highlighted}
+                    onReply={onReply}
+                    onJumpToMessage={onJumpToMessage}
+                    onDismissNotice={onDismissNotice}
                     onRespond={onRespond}
                     onAnswer={onAnswer}
                     onRevert={onRevert}
@@ -555,6 +689,7 @@ const Row = memo(function Row({
                 <div ref={endRef} className="mt-1.5 pl-1">
                     <TurnActions
                         text={endText}
+                        onReply={onReply && endText ? () => onReply({ id: String(endItemId || endTurnId), role: 'assistant', text: endText }) : null}
                         onBranch={onBranch ? () => onBranch(endTurnId) : null}
                     />
                 </div>
@@ -577,14 +712,17 @@ function findTurnEnds(items, busy) {
     items.forEach((item, index) => {
         if (item.kind === 'user') {
             close();
-            turn = { turnId: item.id, text: '', last: index, worked: false };
+            turn = { turnId: item.id, itemId: '', text: '', last: index, worked: false };
             return;
         }
         if (!turn) return;
         // A divider is between turns, not the end of one: the turn's row
         // stays above it.
         if (item.kind === 'divider') return;
-        if (item.kind === 'assistant' && item.text) turn.text = item.text;
+        if (item.kind === 'assistant' && item.text) {
+            turn.text = item.text;
+            turn.itemId = String(item.id);
+        }
         if (item.kind !== 'notice') turn.worked = true;
         turn.last = index;
     });
@@ -631,29 +769,37 @@ function rowKeys(items) {
  * object as last time and no turn has started or stopped ending in it, which
  * is every segment but the last while a turn is streaming in.
  */
-const Segment = memo(function Segment({ items, keys, ends, entering, from, to, rowProps }) {
+const Segment = memo(function Segment({ items, keys, ends, entering, from, to, highlightMsgId, rowProps }) {
     const rows = [];
     for (let index = from; index < to; index += 1) {
         const end = ends.get(index);
+        const item = items[index];
         rows.push(
             <Row
                 key={keys[index]}
-                item={items[index]}
+                item={item}
                 enter={entering.get(keys[index]) || null}
                 endTurnId={end ? end.turnId : undefined}
+                endItemId={end ? end.itemId : ''}
                 endText={end ? end.text : ''}
+                highlighted={Boolean(highlightMsgId && String(item.id) === String(highlightMsgId))}
                 {...rowProps}
             />,
         );
     }
     return rows;
 }, (previous, next) => {
-    if (previous.from !== next.from || previous.to !== next.to || previous.rowProps !== next.rowProps) return false;
+    if (
+        previous.from !== next.from
+        || previous.to !== next.to
+        || previous.rowProps !== next.rowProps
+        || previous.highlightMsgId !== next.highlightMsgId
+    ) return false;
     for (let index = next.from; index < next.to; index += 1) {
         if (previous.items[index] !== next.items[index] || previous.keys[index] !== next.keys[index]) return false;
         const before = previous.ends.get(index);
         const after = next.ends.get(index);
-        if (before?.turnId !== after?.turnId || before?.text !== after?.text) return false;
+        if (before?.turnId !== after?.turnId || before?.itemId !== after?.itemId || before?.text !== after?.text) return false;
     }
     return true;
 });
@@ -680,6 +826,10 @@ function Transcript({
     scrollRef = null,
     visible = true,
     expandAll = false,
+    agentName = '',
+    onReply = null,
+    onJumpToMessage = null,
+    onDismissNotice = null,
     onRespond,
     onAnswer,
     onRevert,
@@ -694,6 +844,10 @@ function Transcript({
     botMode = false,
     /** Ensure a specific user turn id is mounted immediately (for jumping from the rail). */
     revealTurnId = '',
+    /** Ensure a specific quoted message id is mounted immediately (for jumping from a reply quote). */
+    revealMsgId = '',
+    /** Briefly highlight a jumped-to message bubble. */
+    highlightMsgId = '',
     /** Ref holding text that already animated in via StreamingText, to skip re-animating on settle. */
     streamedTextRef = null,
 }) {
@@ -740,6 +894,14 @@ function Transcript({
             setFrom(targetIndex);
         }
     }, [revealTurnId, items, from]);
+
+    useEffect(() => {
+        if (!revealMsgId || from <= 0) return;
+        const targetIndex = items.findIndex(item => String(item.id) === String(revealMsgId));
+        if (targetIndex >= 0 && targetIndex < from) {
+            setFrom(targetIndex);
+        }
+    }, [revealMsgId, items, from]);
 
     // Pull in older rows seamlessly when the user scrolls near the top.
     useEffect(() => {
@@ -836,8 +998,20 @@ function Transcript({
     // One object for the props every row shares, so a segment can tell they
     // have not changed with one comparison.
     const rowProps = useMemo(
-        () => ({ conversationId, botMode, onRespond, onAnswer, onRevert, onBranch, onOpenConversation }),
-        [conversationId, botMode, onRespond, onAnswer, onRevert, onBranch, onOpenConversation],
+        () => ({
+            conversationId,
+            botMode,
+            agentName,
+            onReply,
+            onJumpToMessage,
+            onDismissNotice,
+            onRespond,
+            onAnswer,
+            onRevert,
+            onBranch,
+            onOpenConversation,
+        }),
+        [conversationId, botMode, agentName, onReply, onJumpToMessage, onDismissNotice, onRespond, onAnswer, onRevert, onBranch, onOpenConversation],
     );
 
     const start = Math.min(from, items.length);
@@ -854,6 +1028,7 @@ function Transcript({
                 entering={entering}
                 from={segmentFrom}
                 to={segmentTo}
+                highlightMsgId={highlightMsgId}
                 rowProps={rowProps}
             />,
         );

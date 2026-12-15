@@ -105,6 +105,8 @@ const RUNTIMES = {
     // The Claude desktop app's Claude Code, signed in once in the standard
     // Claude Code folder, which is where that copy reads its settings from.
     'claude-desktop': { single: true },
+    // Acestes Cloud account: one OAuth session per desktop installation.
+    'acestes-cloud': { single: true },
 };
 
 const DEFAULT_ID = 'default';

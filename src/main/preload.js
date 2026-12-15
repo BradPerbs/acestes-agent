@@ -708,8 +708,8 @@ contextBridge.exposeInMainWorld('api', {
         // Main reads each record itself rather than taking it from here.
         // `files` is optional: `[{ name, mediaType, text }]` with plain files
         // as words, which travel in the prompt and work on every agent.
-        send: (conversationId, text, images, mentions, files) =>
-            ipcRenderer.invoke('ai-send', { conversationId, text, images, mentions, files }),
+        send: (conversationId, text, images, mentions, files, replyTo) =>
+            ipcRenderer.invoke('ai-send', { conversationId, text, images, mentions, files, replyTo }),
         // A `/btw` side question: `{ success, answer }` or `{ success: false,
         // message }`. Nothing of it goes into the conversation.
         btw: (conversationId, question) => ipcRenderer.invoke('ai-btw', { conversationId, question }),
@@ -1029,6 +1029,18 @@ contextBridge.exposeInMainWorld('api', {
         sandboxStatus: (id) => ipcRenderer.invoke('sandbox-status', id),
         sandboxReset: (id) => ipcRenderer.invoke('sandbox-reset', id),
         chooseFolder: () => ipcRenderer.invoke('sandbox-choose-folder'),
+    },
+
+    // Acestes Cloud OAuth session, synced models, cloud agents, and plan usage.
+    cloud: {
+        status: () => ipcRenderer.invoke('cloud-status'),
+        login: (options) => ipcRenderer.invoke('cloud-login', options || {}),
+        cancelLogin: () => ipcRenderer.invoke('cloud-login-cancel'),
+        sync: (options) => ipcRenderer.invoke('cloud-sync', options || {}),
+        logout: () => ipcRenderer.invoke('cloud-logout'),
+        setConfig: (patch) => ipcRenderer.invoke('cloud-config', patch || {}),
+        open: (subpath) => ipcRenderer.invoke('cloud-open', subpath || ''),
+        onStatus: (callback) => subscribe('cloud-status', callback),
     },
 
     // Which OS this is, for the handful of places the interface has to differ:

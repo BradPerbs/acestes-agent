@@ -15,6 +15,7 @@ const limits = require('./limits');
  */
 
 const RUNNER_PATHS = {
+    'acestes-cloud': './providers/acestes-cloud',
     'claude-code': './providers/claude-code',
     'claude-desktop': './providers/claude-desktop',
     codex: './providers/codex',

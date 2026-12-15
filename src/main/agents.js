@@ -312,10 +312,12 @@ function normalizeAgent(raw) {
         hooks: Array.isArray(raw.hooks) ? raw.hooks.map(normalizeHook).filter(Boolean).slice(0, MAX_HOOKS) : [],
         // The ongoing conversation pinned to this agent in Bots mode, if any.
         botConversationId: clean(raw.botConversationId, 120),
+        // Linked Acestes Cloud agent id when synced from Acestes Cloud.
+        cloudId: clean(raw.cloudId, 120),
     };
 }
 
-function fresh({ name = DEFAULT_NAME, description = '', color, shape, finish } = {}) {
+function fresh({ name = DEFAULT_NAME, description = '', color, shape, finish, cloudId = '' } = {}) {
     return {
         id: nextId('agent'),
         name,
@@ -329,6 +331,7 @@ function fresh({ name = DEFAULT_NAME, description = '', color, shape, finish } =
         sandbox: sandboxModule.normalize(),
         hooks: [],
         botConversationId: '',
+        cloudId: clean(cloudId, 120),
     };
 }
 
@@ -388,6 +391,7 @@ function publicAgent(agent) {
         sandbox: sandboxModule.normalize(agent.sandbox),
         hooks: (agent.hooks || []).map(hook => ({ ...hook, tools: [...hook.tools] })),
         botConversationId: agent.botConversationId || '',
+        cloudId: agent.cloudId || '',
     };
 }
 
@@ -580,6 +584,84 @@ function importAll(payload, { overwrite = false } = {}) {
     return result;
 }
 
+/**
+ * Sync agents pulled from Acestes Cloud into the local registry.
+ * Matches by `cloudId`, or adopts an untouched default "Acestes" agent on the
+ * first sync so the user is not left with duplicate Acestes entries.
+ * Local-only fields (sandbox folders, hooks, stdio MCP servers) are preserved.
+ */
+function syncCloudAgents(cloudAgents) {
+    const current = load();
+    const list = Array.isArray(cloudAgents) ? cloudAgents : [];
+    let added = 0;
+    let updated = 0;
+    const mapped = [];
+
+    const hasAnyCloudAgent = current.agents.some(agent => Boolean(agent.cloudId));
+    const singleUntouchedDefault =
+        !hasAnyCloudAgent
+        && current.agents.length === 1
+        && current.agents[0].name === DEFAULT_NAME
+        && !current.agents[0].cloudId;
+
+    for (const remote of list) {
+        const cloudId = clean(remote?.id, 120);
+        if (!cloudId) continue;
+
+        let target = current.agents.find(agent => agent.cloudId === cloudId) || null;
+        if (!target && singleUntouchedDefault && clean(remote?.name) === DEFAULT_NAME) {
+            target = current.agents[0];
+            target.cloudId = cloudId;
+        }
+
+        const remoteHttpServers = (Array.isArray(remote?.mcpServers) ? remote.mcpServers : [])
+            .filter(server => server && server.transport === 'http' && /^https?:\/\//i.test(String(server.url || '')))
+            .map(server => normalizeServer(server, target?.id || ''))
+            .filter(Boolean);
+
+        if (target) {
+            if (remote?.name) target.name = clean(remote.name) || target.name;
+            if (remote?.description !== undefined) target.description = clean(remote.description, MAX_DESCRIPTION);
+            if (colorOf(remote?.color)) target.color = colorOf(remote.color);
+            if (SHAPES.includes(remote?.shape)) target.shape = remote.shape;
+            if (FINISHES.includes(remote?.finish)) target.finish = remote.finish;
+            if (remoteHttpServers.length > 0) {
+                const existingUrls = new Set(target.mcpServers.map(s => s.url).filter(Boolean));
+                for (const srv of remoteHttpServers) {
+                    if (!existingUrls.has(srv.url) && target.mcpServers.length < MAX_SERVERS) {
+                        target.mcpServers.push(srv);
+                        existingUrls.add(srv.url);
+                    }
+                }
+            }
+            updated += 1;
+            mapped.push({ cloudId, localId: target.id, remote });
+        } else if (current.agents.length < MAX_AGENTS) {
+            const created = fresh({
+                name: clean(remote?.name) || DEFAULT_NAME,
+                description: remote?.description || '',
+                color: remote?.color,
+                shape: remote?.shape,
+                finish: remote?.finish,
+                cloudId,
+            });
+            if (remoteHttpServers.length > 0) {
+                created.mcpServers = remoteHttpServers.slice(0, MAX_SERVERS);
+            }
+            current.agents.push(created);
+            added += 1;
+            mapped.push({ cloudId, localId: created.id, remote });
+        }
+    }
+
+    if (added > 0 || updated > 0) {
+        persist();
+        notify('agents-changed', snapshot());
+    }
+
+    return { added, updated, mapped };
+}
+
 module.exports = {
     setNotifier,
     watch,
@@ -595,6 +677,7 @@ module.exports = {
     remove,
     exportAll,
     importAll,
+    syncCloudAgents,
     vaultCredentials,
     migratedCredentials,
     DEFAULT_NAME,

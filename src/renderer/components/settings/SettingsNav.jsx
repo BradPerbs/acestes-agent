@@ -1,6 +1,7 @@
 import { Fragment, memo, useCallback, useRef } from 'react';
 import {
     SlidersHorizontalIcon,
+    CloudIcon,
     PaintBoardIcon,
     ServerStack01Icon,
     ShieldKeyIcon,
@@ -22,6 +23,7 @@ import { useT } from '../../i18n';
  */
 export const SETTINGS_CATEGORIES = [
     { id: 'general', icon: SlidersHorizontalIcon, group: 'app' },
+    { id: 'cloud', icon: CloudIcon, group: 'app' },
     { id: 'runtimes', icon: CpuIcon, group: 'ai' },
     { id: 'chat', icon: BubbleChatIcon, group: 'ai' },
     // Buddy: the desktop notch, spoken voice (TTS) and voice input (STT).
@@ -42,6 +44,7 @@ export const SETTINGS_CATEGORIES = [
  * Which page a jump into App Settings for one card lands on.
  */
 const FOCUS_CATEGORY = {
+    cloud: 'cloud',
     runtimes: 'runtimes',
     accounts: 'runtimes',
     chat: 'chat',

@@ -43,6 +43,7 @@ import { useT } from '../../i18n';
  */
 
 const HINT_KEYS = {
+    'acestes-cloud': 'settings.assistant.provider.acestesCloud',
     'claude-code': 'settings.assistant.provider.claudeCode',
     'claude-desktop': 'settings.assistant.provider.claudeDesktop',
     codex: 'settings.assistant.provider.codex',

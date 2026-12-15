@@ -10,6 +10,7 @@ import Reveal from '../ui/Reveal';
 import AccountsCard from './AccountsCard';
 import ModelsCard from './ModelsCard';
 import useAssistantSettings, { FIELD_CLASS } from './useAssistantSettings';
+import useCloud from '../../hooks/useCloud';
 import { useT } from '../../i18n';
 
 /**
@@ -61,6 +62,7 @@ export default function AssistantSection() {
     // changes the model, the effort and the approvals from its own controls
     // while this page is open behind it, and the hook follows those.
     const { settings, providers, update } = useAssistantSettings();
+    const { cloud, login: loginCloud, cancelLogin: cancelCloudLogin } = useCloud();
     /** The agent being looked for right now, so its card can say so. */
     const [checking, setChecking] = useState('');
     /** The agent whose tick was refused, and why: `{ provider, reason }`. */
@@ -244,6 +246,35 @@ export default function AssistantSection() {
                     is the only thing that can answer one: a server listening on
                     some other port is refused for an address the user cannot
                     reach, which is a dead end rather than a check. */}
+                <Reveal open={rejected?.provider === 'acestes-cloud' && !cloud.signedIn}>
+                    <SettingRow
+                        className={DIVIDED}
+                        title={t('settings.cloud.title')}
+                        description={t('settings.cloud.runtimesSignInDesc')}
+                    >
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            {cloud.signingIn ? (
+                                <>
+                                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                                        {t('settings.cloud.waitingBrowser')}
+                                    </span>
+                                    <Button size="sm" variant="ghost" onClick={() => cancelCloudLogin()}>
+                                        {t('common.cancel')}
+                                    </Button>
+                                </>
+                            ) : (
+                                <Button
+                                    size="md"
+                                    variant="primary"
+                                    onClick={() => loginCloud()}
+                                >
+                                    {t('settings.cloud.signIn')}
+                                </Button>
+                            )}
+                        </div>
+                    </SettingRow>
+                </Reveal>
+
                 <Reveal open={activated.includes('local') || rejected?.provider === 'local'}>
                     <SettingRow
                         className={DIVIDED}

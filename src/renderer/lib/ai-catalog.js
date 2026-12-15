@@ -46,6 +46,7 @@ export const effortLabel = (stop) => (stop ? translate(stop.labelKey) : '');
 
 /** What each agent is called, for the rows that have to name one. */
 export const PROVIDER_NAMES = {
+    'acestes-cloud': 'Acestes Cloud',
     'claude-code': 'Claude Code',
     'claude-desktop': 'Claude Desktop',
     codex: 'Codex',

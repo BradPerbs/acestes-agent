@@ -3,6 +3,7 @@ import SettingsNav, { SETTINGS_CATEGORIES, SETTINGS_JUMP } from './SettingsNav';
 import { StackedProvider } from './ui/stacked';
 import useNarrow from '../../hooks/useNarrow';
 import GeneralPage from './pages/GeneralPage';
+import CloudPage from './pages/CloudPage';
 import RuntimesPage from './pages/RuntimesPage';
 import ChatPage from './pages/ChatPage';
 import BuddyPage from './pages/BuddyPage';
@@ -17,6 +18,7 @@ import AboutPage from './pages/AboutPage';
 /** Keyed by the ids in SETTINGS_CATEGORIES, so every category needs an entry. */
 const PAGES = {
     general: GeneralPage,
+    cloud: CloudPage,
     runtimes: RuntimesPage,
     chat: ChatPage,
     buddy: BuddyPage,

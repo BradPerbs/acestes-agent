@@ -67,6 +67,7 @@ const jobTemplates = lazy('./runs/job-templates');
 const scheduler = require('./runs/scheduler');
 const channels = require('./channels');
 const fleet = require('./fleet');
+const cloud = require('./cloud');
 const mcpLibrary = lazy('./ai/mcp-library');
 const mcpProbe = require('./ai/mcp-probe');
 const proxy = lazy('./proxy');
@@ -487,6 +488,22 @@ function register(getWindow) {
     // Accounts and their limits are drawn on the settings page and in the
     // composer, which can be in different windows.
     accountActions.setNotifier(broadcast);
+    cloud.setHooks({
+        notify: broadcast,
+        focusWindow: () => {
+            const win = getWindow();
+            if (win && !win.isDestroyed()) {
+                if (win.isMinimized()) win.restore();
+                win.show();
+                win.focus();
+            }
+        },
+        onModelsChanged: (provider) => {
+            broadcast('ai-settings', assistant.settings.get());
+            assistant.models({ provider, refresh: true }).catch(() => {});
+        },
+    });
+    cloud.init();
     mcpProbe.setNotifier(broadcast);
     memory.setNotifier(notify);
     procedures.setNotifier(notify);
@@ -1796,7 +1813,7 @@ function register(getWindow) {
             payload?.images,
             payload?.mentions,
             payload?.files,
-            { interactive: true },
+            { interactive: true, replyTo: payload?.replyTo || null },
         );
         // What a person sends with is what they are using: the next
         // conversation they open starts there, unless a model is starred.
@@ -2454,6 +2471,23 @@ function register(getWindow) {
         return { success: true };
     });
 
+    /* ---------------- Acestes Cloud ---------------- */
+
+    handle('cloud-status', () => cloud.status());
+    handle('cloud-login', async (event, options) => {
+        const result = await cloud.startLogin(options || {});
+        return {
+            started: Boolean(result?.started),
+            already: Boolean(result?.already),
+            authUrl: result?.authUrl || '',
+        };
+    });
+    handle('cloud-login-cancel', () => cloud.cancelLogin());
+    handle('cloud-sync', (event, options) => cloud.sync(options || {}));
+    handle('cloud-logout', () => cloud.logout());
+    handle('cloud-config', (event, patch) => cloud.setConfig(patch || {}));
+    handle('cloud-open', (event, subpath) => cloud.openCloud(subpath || ''));
+
     /* ---------------- Startup ---------------- */
 
     // Read from the system on every call rather than cached, because the user
@@ -2512,6 +2546,7 @@ function cancelPendingPrompts() {
     assistant.shutdown();
     // A sign-in waiting on a browser holds a listener open; it goes too.
     accountActions.shutdown();
+    cloud.cancelLogin();
 }
 
 module.exports = { register, cancelPendingPrompts };

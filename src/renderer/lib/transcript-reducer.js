@@ -174,6 +174,15 @@ function step(state, event, owned) {
                 files: event.files || [],
                 mentions: event.mentions
                     || (event.specs || []).map(spec => ({ ...spec, kind: 'snippet' })),
+                // Quoted message this message replies to, when the user replied
+                // to a specific bubble in the thread.
+                replyTo: event.replyTo && typeof event.replyTo === 'object' && event.replyTo.text
+                    ? {
+                        id: String(event.replyTo.id || ''),
+                        role: event.replyTo.role === 'user' ? 'user' : 'assistant',
+                        text: String(event.replyTo.text),
+                    }
+                    : null,
                 // Written somewhere other than the app (a chat app), when it was.
                 channel: event.channel || '',
                 // Said to the buddy rather than typed.
@@ -576,6 +585,7 @@ function step(state, event, owned) {
             edit().push({
                 kind: 'notice',
                 id: `e-${event.at}`,
+                ...(event.seq !== undefined ? { seq: event.seq } : {}),
                 tone: 'error',
                 text: event.message,
                 // A runtime that is not signed in: the notice carries a Sign
@@ -586,6 +596,14 @@ function step(state, event, owned) {
             });
             draft = emptyDraft();
             break;
+
+        case 'dismiss-notice': {
+            const targetId = String(event.id || '');
+            if (!targetId) break;
+            const at = items.findIndex(item => item.kind === 'notice' && String(item.id) === targetId);
+            if (at >= 0) edit().splice(at, 1);
+            break;
+        }
 
         // A line the app wrote into the transcript itself, rather than anything
         // the model said. The main process uses it to close out a conversation

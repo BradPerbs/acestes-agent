@@ -3,15 +3,20 @@ import { createPortal } from 'react-dom';
 import {
     ArrowLeft01Icon,
     CircleArrowUp02Icon,
+    CloudIcon,
+    LinkSquare02Icon,
     Loading03Icon,
+    Logout01Icon,
     Refresh01Icon,
     Settings01Icon,
 } from 'hugeicons-react';
 import Tooltip from './ui/Tooltip';
 import useUpdate from '../hooks/useUpdate';
+import useCloud from '../hooks/useCloud';
 import { useAgentSettings } from '../hooks/useUsageLimits';
 import { useEnterOn } from '../hooks/useEnter';
 import { formatRelativeTime } from '../lib/format';
+import { SETTINGS_JUMP } from './settings/SettingsNav';
 import { useT } from '../i18n';
 
 const PANEL_WIDTH = 288;
@@ -83,6 +88,262 @@ function SidebarUsageButton({ agentId, onOpen, tooltipPlacement = 'top' }) {
                 <UsageBarsIcon size={17} strokeWidth={1.8} />
             </button>
         </Tooltip>
+    );
+}
+
+/**
+ * The Acestes Cloud button in the sidebar footer: one-click OAuth sign-in when
+ * signed out, or a compact account + plan usage popover when signed in.
+ */
+function SidebarCloudButton({ onOpenSettings, tooltipPlacement = 'top', popoverSide = 'top' }) {
+    const t = useT();
+    const { cloud, login, cancelLogin, sync, logout, open: openWeb } = useCloud();
+    const [open, setOpen] = useState(false);
+    const [pos, setPos] = useState(null);
+    const btnRef = useRef(null);
+    const panelRef = useRef(null);
+
+    useEnterOn(panelRef, open && 'fade');
+
+    const close = useCallback(() => setOpen(false), []);
+
+    useLayoutEffect(() => {
+        if (!open || !btnRef.current) return;
+        const rect = btnRef.current.getBoundingClientRect();
+        if (popoverSide === 'right') {
+            setPos({
+                bottom: Math.max(EDGE, window.innerHeight - rect.bottom),
+                left: Math.max(EDGE, Math.min(rect.right + 8, window.innerWidth - PANEL_WIDTH - EDGE)),
+            });
+            return;
+        }
+        setPos({
+            bottom: window.innerHeight - rect.top + 8,
+            left: Math.max(EDGE, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - EDGE)),
+        });
+    }, [open, popoverSide]);
+
+    useEffect(() => {
+        if (!open) return;
+        const handlePointer = (event) => {
+            if (panelRef.current?.contains(event.target)) return;
+            if (btnRef.current?.contains(event.target)) return;
+            close();
+        };
+        const handleKey = (event) => { if (event.key === 'Escape') close(); };
+        document.addEventListener('mousedown', handlePointer);
+        document.addEventListener('keydown', handleKey);
+        window.addEventListener('resize', close);
+        window.addEventListener('blur', close);
+        return () => {
+            document.removeEventListener('mousedown', handlePointer);
+            document.removeEventListener('keydown', handleKey);
+            window.removeEventListener('resize', close);
+            window.removeEventListener('blur', close);
+        };
+    }, [open, close]);
+
+    if (!cloud.supported) return null;
+
+    const user = cloud.user;
+    const remainingPct = user?.usageRemainingPct ?? 100;
+    const isExhausted = Boolean(user?.isExhausted);
+    const isLow = Boolean(user?.isLowUsage || isExhausted);
+
+    const openCloudSettings = () => {
+        close();
+        try {
+            localStorage.setItem('settings.category', 'cloud');
+            window.dispatchEvent(new Event(SETTINGS_JUMP));
+        } catch {
+            // Ignore storage errors.
+        }
+        onOpenSettings?.();
+    };
+
+    const label = cloud.signedIn
+        ? `${user?.displayName || user?.email || 'Acestes Cloud'} (${remainingPct}%)`
+        : t('settings.cloud.signInTooltip');
+
+    const dotClass = !cloud.signedIn
+        ? ''
+        : isExhausted
+            ? 'bg-red-500'
+            : isLow
+                ? 'bg-amber-500'
+                : 'bg-emerald-500';
+
+    return (
+        <>
+            <Tooltip label={label} placement={tooltipPlacement} enabled={!open}>
+                <button
+                    ref={btnRef}
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-expanded={open}
+                    aria-label={label}
+                    onClick={() => setOpen(prev => !prev)}
+                    className={`relative w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${FOCUS} ${
+                        open ? ACTIVE : IDLE
+                    }`}
+                >
+                    {cloud.signingIn || cloud.syncing
+                        ? <Loading03Icon size={16} strokeWidth={2} className="animate-spin text-violet-500" />
+                        : <CloudIcon size={17} strokeWidth={1.75} className={cloud.signedIn ? 'text-violet-500 dark:text-violet-400' : undefined} />}
+                    {dotClass && (
+                        <span
+                            aria-hidden="true"
+                            className={`absolute top-1 right-1 w-2 h-2 rounded-full ${dotClass} ring-2 ring-white dark:ring-surface-base`}
+                        />
+                    )}
+                </button>
+            </Tooltip>
+
+            {open && createPortal(
+                <div
+                    ref={panelRef}
+                    role="dialog"
+                    aria-label={t('settings.cloud.title')}
+                    className="fixed p-2 rounded-xl bg-white dark:bg-neutral-900 border border-gray-200
+                        dark:border-neutral-700 shadow-xl z-[9999] app-no-drag"
+                    style={{
+                        bottom: pos?.bottom ?? -9999,
+                        left: pos?.left ?? EDGE,
+                        width: PANEL_WIDTH,
+                        visibility: pos ? 'visible' : 'hidden',
+                    }}
+                >
+                    {!cloud.signedIn ? (
+                        <div className="p-1.5 space-y-2.5">
+                            <div className="flex items-center gap-2">
+                                <CloudIcon size={16} strokeWidth={1.8} className="text-violet-500 shrink-0" />
+                                <span className="text-xs font-semibold text-gray-900 dark:text-white">
+                                    {t('settings.cloud.title')}
+                                </span>
+                            </div>
+                            <p className="text-[11px] leading-relaxed text-gray-500 dark:text-neutral-400">
+                                {t('settings.cloud.popoverSignedOut')}
+                            </p>
+                            {cloud.signingIn ? (
+                                <div className="flex items-center justify-between gap-2 pt-0.5">
+                                    <span className="inline-flex items-center gap-1.5 text-[11px] text-gray-600 dark:text-neutral-300">
+                                        <Loading03Icon size={12} className="animate-spin text-violet-500" />
+                                        {t('settings.cloud.waitingShort')}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => cancelLogin()}
+                                        className="text-[11px] font-medium text-gray-500 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white"
+                                    >
+                                        {t('common.cancel')}
+                                    </button>
+                                </div>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => { login(); }}
+                                    className="w-full h-8 rounded-lg text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white transition-colors"
+                                >
+                                    {t('settings.cloud.signIn')}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={openCloudSettings}
+                                className="w-full flex items-center justify-center h-7 rounded-lg text-[11px] text-gray-500 dark:text-neutral-400 hover:bg-gray-100 dark:hover:bg-neutral-800 hover:text-gray-900 dark:hover:text-white transition-colors"
+                            >
+                                {t('settings.cloud.cloudSettings')}
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="space-y-1">
+                            <div className="px-2 py-1.5 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <div className="text-xs font-semibold text-gray-900 dark:text-white truncate">
+                                            {user?.displayName || user?.username}
+                                        </div>
+                                        {user?.email && (
+                                            <div className="text-[11px] text-gray-500 dark:text-neutral-400 truncate">
+                                                {user.email}
+                                            </div>
+                                        )}
+                                    </div>
+                                    {user?.planName && (
+                                        <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/15 text-violet-600 dark:text-violet-300">
+                                            {user.planName}
+                                        </span>
+                                    )}
+                                </div>
+
+                                <div className="space-y-1">
+                                    <div className="flex items-center justify-between text-[11px] tabular-nums">
+                                        <span className="text-gray-500 dark:text-neutral-400">
+                                            {t('settings.cloud.planUsageTitle')}
+                                        </span>
+                                        <span className="font-semibold text-gray-900 dark:text-white">
+                                            {remainingPct}% {t('settings.cloud.left')}
+                                        </span>
+                                    </div>
+                                    <div className="h-1.5 w-full rounded-full bg-gray-100 dark:bg-white/[0.08] overflow-hidden">
+                                        <div
+                                            className={`h-full rounded-full ${
+                                                isExhausted ? 'bg-red-500' : isLow ? 'bg-amber-500' : 'bg-violet-500'
+                                            }`}
+                                            style={{ width: `${Math.max(remainingPct > 0 ? 4 : 0, remainingPct)}%` }}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="-mx-2 my-1 border-t border-gray-100 dark:border-neutral-800" />
+
+                            <button
+                                type="button"
+                                disabled={cloud.syncing}
+                                onClick={() => { sync({ importAgents: true }); }}
+                                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-800 disabled:opacity-60"
+                            >
+                                {cloud.syncing
+                                    ? <Loading03Icon size={13} className="animate-spin" />
+                                    : <Refresh01Icon size={13} strokeWidth={2} />}
+                                <span>{t('settings.cloud.syncNow')}</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={openCloudSettings}
+                                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-800"
+                            >
+                                <Settings01Icon size={13} strokeWidth={1.8} />
+                                <span>{t('settings.cloud.cloudSettings')}</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => { close(); openWeb(''); }}
+                                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-800"
+                            >
+                                <LinkSquare02Icon size={13} strokeWidth={1.8} />
+                                <span>{t('settings.cloud.openWeb')}</span>
+                            </button>
+
+                            <div className="-mx-2 my-1 border-t border-gray-100 dark:border-neutral-800" />
+
+                            <button
+                                type="button"
+                                onClick={() => { close(); logout(); }}
+                                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-500 dark:text-neutral-400 hover:bg-gray-100 dark:hover:bg-neutral-800 hover:text-gray-900 dark:hover:text-white"
+                            >
+                                <Logout01Icon size={13} strokeWidth={1.8} />
+                                <span>{t('settings.cloud.signOut')}</span>
+                            </button>
+                        </div>
+                    )}
+                </div>,
+                document.body
+            )}
+        </>
     );
 }
 
@@ -412,6 +673,12 @@ function SidebarFooter({ activeNav, onNavChange, onNavBack, activeAgent, vertica
                     tooltipPlacement={tooltipPlacement}
                 />
 
+                <SidebarCloudButton
+                    onOpenSettings={() => onNavChange('settings')}
+                    tooltipPlacement={tooltipPlacement}
+                    popoverSide={popoverSide}
+                />
+
                 <SidebarUpdateButton tooltipPlacement={tooltipPlacement} popoverSide={popoverSide} />
             </div>
         );
@@ -459,6 +726,10 @@ function SidebarFooter({ activeNav, onNavChange, onNavBack, activeAgent, vertica
                 <SidebarUsageButton
                     agentId={activeAgent?.id}
                     onOpen={() => onNavChange('usage')}
+                />
+
+                <SidebarCloudButton
+                    onOpenSettings={() => onNavChange('settings')}
                 />
             </div>
 

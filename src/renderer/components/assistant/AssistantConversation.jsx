@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+    ArrowTurnBackwardIcon,
     Cancel01Icon,
     ArrowUp01Icon,
     StopCircleIcon,
@@ -336,8 +337,13 @@ function MessageQueue({ queue, onSteer, onEdit, onRemove }) {
                             <span key={dot} className="w-[3px] h-[3px] rounded-full bg-current text-gray-500" />
                         ))}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[12px] text-gray-700 dark:text-gray-300">
-                        {entry.text || t('assistant.queuedAttachments', { count: entry.images.length + (entry.files || []).length + entry.mentions.length })}
+                    <span className="min-w-0 flex-1 flex items-center gap-1.5 truncate text-[12px] text-gray-700 dark:text-gray-300">
+                        {entry.replyTo?.text && (
+                            <ArrowTurnBackwardIcon size={12} strokeWidth={2} className="shrink-0 text-violet-500 dark:text-violet-400" />
+                        )}
+                        <span className="truncate">
+                            {entry.text || t('assistant.queuedAttachments', { count: entry.images.length + (entry.files || []).length + entry.mentions.length })}
+                        </span>
                     </span>
                     <button
                         type="button"
@@ -536,6 +542,8 @@ export default function AssistantConversation({
      * rather than from a copy the panel took when it was tagged.
      */
     const [mentions, setMentions] = useState([]);
+    /** Quoted message the next send is replying to: `{ id, role, text }`, or null. */
+    const [replyTo, setReplyTo] = useState(null);
     /**
      * The hosts in this conversation's agent's inventory, and the ones that
      * belong to no agent. Filtered here, by the conversation's own agent,
@@ -984,6 +992,11 @@ export default function AssistantConversation({
     }
     const [revealTurnId, setRevealTurnId] = useState('');
     const pendingJumpRef = useRef('');
+    const [revealMsgId, setRevealMsgId] = useState('');
+    const [highlightMsgId, setHighlightMsgId] = useState('');
+    const pendingMsgJumpRef = useRef('');
+    const highlightTimerRef = useRef(0);
+    useEffect(() => () => clearTimeout(highlightTimerRef.current), []);
     const baseTurns = useMemo(
         () => extractTurns(assistant.items, { busy: assistant.busy }),
         [assistant.items, assistant.busy],
@@ -1035,6 +1048,49 @@ export default function AssistantConversation({
         setRevealTurnId(turn.id);
     }, [scrollTurnIntoView]);
 
+    const scrollMsgIntoView = useCallback((msgId) => {
+        const scroller = scrollRef.current;
+        if (!scroller || !msgId) return false;
+        const escaped = typeof CSS !== 'undefined' && CSS.escape
+            ? CSS.escape(String(msgId))
+            : String(msgId).replace(/"/g, '\\"');
+        const target = scroller.querySelector(`[data-msg-id="${escaped}"]`);
+        if (!target) return false;
+        stickToBottom.current = false;
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        setHighlightMsgId(String(msgId));
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = setTimeout(() => setHighlightMsgId(''), 1600);
+        return true;
+    }, []);
+
+    const jumpToMessage = useCallback((quoted) => {
+        if (!quoted) return;
+        let resolvedId = quoted.id ? String(quoted.id) : '';
+        const items = assistant.items || [];
+        const hasExact = resolvedId && items.some(item => String(item.id) === resolvedId);
+        if (!hasExact && quoted.text) {
+            const prefix = String(quoted.text).trim().slice(0, 80);
+            const wantedKind = quoted.role === 'user' ? 'user' : 'assistant';
+            for (let idx = items.length - 1; idx >= 0; idx -= 1) {
+                const candidate = items[idx];
+                if (candidate.kind === wantedKind && String(candidate.text || '').trim().startsWith(prefix)) {
+                    resolvedId = String(candidate.id);
+                    break;
+                }
+            }
+        }
+        if (!resolvedId) return;
+        stickToBottom.current = false;
+        if (scrollMsgIntoView(resolvedId)) {
+            pendingMsgJumpRef.current = '';
+            return;
+        }
+        pendingMsgJumpRef.current = resolvedId;
+        setRevealMsgId(resolvedId);
+    }, [assistant.items, scrollMsgIntoView]);
+
     useLayoutEffect(() => {
         if (!pendingJumpRef.current) return;
         if (scrollTurnIntoView(pendingJumpRef.current)) {
@@ -1042,9 +1098,20 @@ export default function AssistantConversation({
         }
     }, [revealTurnId, assistant.items, scrollTurnIntoView]);
 
+    useLayoutEffect(() => {
+        if (!pendingMsgJumpRef.current) return;
+        if (scrollMsgIntoView(pendingMsgJumpRef.current)) {
+            pendingMsgJumpRef.current = '';
+        }
+    }, [revealMsgId, assistant.items, scrollMsgIntoView]);
+
     useEffect(() => {
         setRevealTurnId('');
         pendingJumpRef.current = '';
+        setRevealMsgId('');
+        pendingMsgJumpRef.current = '';
+        setHighlightMsgId('');
+        setReplyTo(null);
     }, [assistant.conversationId]);
 
     const draftQuiet = useQuiet(assistant.draft.text);
@@ -1127,12 +1194,26 @@ export default function AssistantConversation({
         setMentions([]);
         setMention(null);
         setSlash(null);
+        setReplyTo(null);
         stickToBottom.current = true;
         if (inputRef.current) inputRef.current.style.height = 'auto';
         // Gone with the send, before the render that says so: Home reads
         // this the moment the message is handed over.
         if (draftRef) draftRef.current = null;
     }, [draftRef]);
+
+    const startReply = useCallback((target) => {
+        const cleanText = String(target?.text || '').trim();
+        if (!cleanText) return;
+        setReplyTo({
+            id: String(target?.id || ''),
+            role: target?.role === 'user' ? 'user' : 'assistant',
+            text: cleanText.slice(0, 2000),
+        });
+        requestAnimationFrame(() => {
+            inputRef.current?.focus({ preventScroll: true });
+        });
+    }, []);
 
     const launchingRef = useRef(false);
     const submit = useCallback(() => {
@@ -1143,6 +1224,7 @@ export default function AssistantConversation({
             images: images.map(({ name, mediaType, data }) => ({ name, mediaType, data })),
             files: files.map(({ name, mediaType, text: content }) => ({ name, mediaType, text: content })),
             mentions: mentions.map(({ kind, id, name }) => ({ kind, id, name })),
+            replyTo: replyTo ? { id: replyTo.id, role: replyTo.role, text: replyTo.text } : null,
         };
         // On Home the message goes to a tab of its own. The conversation is
         // made here (usually already, by the typing, so its runtime is warm
@@ -1194,8 +1276,9 @@ export default function AssistantConversation({
             payload.images,
             payload.mentions.map(({ kind, id }) => ({ kind, id })),
             payload.files,
+            payload.replyTo,
         );
-    }, [text, images, files, mentions, assistant, dictating, clearComposer, home, onLaunch, agentId, canBtw, askAside]);
+    }, [text, images, files, mentions, replyTo, assistant, dictating, clearComposer, home, onLaunch, agentId, canBtw, askAside]);
 
     // The first message from Home, sent once this tab is on the conversation
     // Home made for it. Once per tab for the life of the window, so a tab
@@ -1267,6 +1350,7 @@ export default function AssistantConversation({
             next.images,
             (next.mentions || []).map(({ kind, id }) => ({ kind, id })),
             next.files || [],
+            next.replyTo || null,
         ).then(
             result => settle(Boolean(result?.success)),
             () => settle(false),
@@ -1295,6 +1379,7 @@ export default function AssistantConversation({
             id: `q-${Date.now()}-f-${index}`,
         })));
         setMentions(entry.mentions || []);
+        setReplyTo(entry.replyTo || null);
         requestAnimationFrame(() => inputRef.current?.focus());
     }, [assistant.conversationId, queues, removeQueued]);
 
@@ -1614,6 +1699,12 @@ export default function AssistantConversation({
             setMention(null);
             return;
         }
+        if (replyTo && event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            setReplyTo(null);
+            return;
+        }
 
         if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
@@ -1795,7 +1886,12 @@ export default function AssistantConversation({
                     className="assistant-prose chat-top-fade flex-1 min-h-0 overflow-y-auto"
                 >
                     <div ref={transcriptColumnRef} className="w-full max-w-3xl mx-auto px-3 pt-24 pb-3 flex flex-col gap-3">
-                        {assistant.failure && <Notice item={{ tone: 'error', text: assistant.failure }} />}
+                        {assistant.failure && (
+                            <Notice
+                                item={{ tone: 'error', text: assistant.failure }}
+                                onDismiss={assistant.clearFailure}
+                            />
+                        )}
 
                         <Transcript
                             key={assistant.conversationId || 'new'}
@@ -1805,6 +1901,10 @@ export default function AssistantConversation({
                             scrollRef={scrollRef}
                             visible={visible}
                             expandAll={findOpen}
+                            agentName={agentLook?.name || ''}
+                            onReply={!assistant.subagent ? startReply : null}
+                            onJumpToMessage={jumpToMessage}
+                            onDismissNotice={assistant.dismissNotice}
                             onRespond={assistant.respond}
                             onAnswer={assistant.answer}
                             onRevert={assistant.revertTurn}
@@ -1814,6 +1914,8 @@ export default function AssistantConversation({
                             groupTools={settings ? settings.groupToolCalls !== false : true}
                             botMode={botMode}
                             revealTurnId={revealTurnId}
+                            revealMsgId={revealMsgId}
+                            highlightMsgId={highlightMsgId}
                             streamedTextRef={streamedTextRef}
                         />
 
@@ -2015,6 +2117,42 @@ export default function AssistantConversation({
                             onPick={pickMention}
                             onHover={setActiveRow}
                         />
+                    )}
+
+                    {/* Quoted message being replied to. Dismissible with the X
+                        button or Escape. */}
+                    {replyTo && (
+                        <div className="px-2.5 pt-2">
+                            <div className="flex items-start gap-2 pl-2.5 pr-1.5 py-1.5 rounded-xl border-l-2 border-violet-500/80
+                                bg-gray-100/80 dark:bg-white/[0.05]">
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1 text-[11px] font-medium text-violet-700 dark:text-violet-300 leading-tight">
+                                        <ArrowTurnBackwardIcon size={12} strokeWidth={2} className="shrink-0" />
+                                        <span className="truncate">
+                                            {t('assistant.replyingTo', {
+                                                name: replyTo.role === 'user'
+                                                    ? t('assistant.replyYou')
+                                                    : (agentLook?.name || t('assistant.replyAgent')),
+                                            })}
+                                        </span>
+                                    </div>
+                                    <div className="mt-0.5 text-[12px] text-gray-500 dark:text-neutral-400 truncate">
+                                        {replyTo.text.replace(/\s+/g, ' ')}
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    aria-label={t('assistant.cancelReply')}
+                                    onClick={() => setReplyTo(null)}
+                                    className="w-5 h-5 shrink-0 flex items-center justify-center rounded-full
+                                        text-gray-400 dark:text-neutral-500
+                                        hover:bg-black/[0.06] dark:hover:bg-white/10
+                                        hover:text-gray-900 dark:hover:text-white transition-colors"
+                                >
+                                    <Cancel01Icon size={11} strokeWidth={2.25} />
+                                </button>
+                            </div>
+                        </div>
                     )}
 
                     {/* What the message tags, as chips. Each can be taken back

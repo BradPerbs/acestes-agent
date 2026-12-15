@@ -417,6 +417,37 @@ async function main() {
         assert.strictEqual(speaking.draft.activity, null, 'words arriving are no longer thinking');
     });
 
+    check('a user message replying to an earlier bubble keeps its quoted replyTo metadata', () => {
+        const state = replay([
+            { type: 'user-message', text: 'First question', at: 1 },
+            { type: 'assistant-text', text: 'First answer', at: 2 },
+            {
+                type: 'user-message',
+                text: 'Do that option',
+                replyTo: { id: 'a-2-1', role: 'assistant', text: 'First answer' },
+                at: 3,
+            },
+        ]);
+        assert.strictEqual(state.items[0].replyTo, null);
+        assert.deepStrictEqual(state.items[2].replyTo, {
+            id: 'a-2-1',
+            role: 'assistant',
+            text: 'First answer',
+        });
+    });
+
+    check('dismiss-notice removes an error banner by id', () => {
+        const withErr = replay([
+            { type: 'user-message', text: 'hi', at: 1 },
+            { type: 'error', message: 'Rate limited (HTTP 429)', seq: 2, at: 2 },
+        ]);
+        assert.strictEqual(withErr.items.length, 2);
+        assert.strictEqual(withErr.items[1].seq, 2);
+        const dismissed = applyEvent(withErr, { type: 'dismiss-notice', id: 'e-2' });
+        assert.strictEqual(dismissed.items.length, 1);
+        assert.strictEqual(dismissed.items[0].kind, 'user');
+    });
+
     console.log(`\n${passed} passed, ${failed} failed`);
     if (failed > 0) process.exit(1);
 }

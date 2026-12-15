@@ -1,4 +1,4 @@
-import { ChatGptIcon, CpuIcon, GlobalIcon } from 'hugeicons-react';
+import { ChatGptIcon, CloudIcon, CpuIcon, GlobalIcon } from 'hugeicons-react';
 import openCodeLogoDark from '../assets/icons/opencode-logo-dark-square.png';
 import openCodeLogoLight from '../assets/icons/opencode-logo-light-square.png';
 
@@ -154,6 +154,7 @@ function PiMark({ size = 22 }) {
 }
 
 const MARKS = {
+    'acestes-cloud': ({ size = 22 }) => <CloudIcon size={size} strokeWidth={1.6} />,
     'claude-code': ClaudeCodeMark,
     'claude-desktop': (props) => <PathMark {...props} d={CLAUDE_PATH} />,
     // Meta's mark (Simple Icons, CC0 path data) for Meta's agent.

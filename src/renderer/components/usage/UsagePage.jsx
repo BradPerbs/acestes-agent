@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown01Icon, Loading03Icon, Refresh01Icon, Settings02Icon } from 'hugeicons-react';
+import { ArrowDown01Icon, CloudIcon, LinkSquare02Icon, Loading03Icon, Refresh01Icon, Settings02Icon } from 'hugeicons-react';
 import PanelMenu from '../assistant/PanelMenu';
 import Tooltip from '../ui/Tooltip';
 import ProviderMark from '../../lib/provider-marks';
@@ -9,6 +9,7 @@ import {
     RANGES, aggregate, formatShare, formatTokens, formatUsd, metricOf, monotonePath, niceTicks, processed, sourcesOf,
 } from '../../lib/usage-history';
 import useUsageLimits, { useAgentSettings, useUsageRows } from '../../hooks/useUsageLimits';
+import useCloud from '../../hooks/useCloud';
 import { LimitsSections } from './UsagePanel';
 import { localeTag, useT } from '../../i18n';
 
@@ -29,6 +30,7 @@ const RANGE_KEY = 'usage.range';
 
 /** A colour per runtime, close to its own brand where it has one. */
 const COLORS = {
+    'acestes-cloud': '#8B5CF6',
     'claude-code': '#D97757',
     'claude-desktop': '#E9A07A',
     codex: '#6E9CF7',
@@ -514,6 +516,7 @@ function UsagePage({ agentId, agentName, onOpenSettings }) {
 
     const settings = useAgentSettings(agentId);
     const { overview, checking, check } = useUsageLimits();
+    const { cloud, sync: syncCloud, open: openCloud } = useCloud();
     const rows = useUsageRows(overview, settings);
 
     const load = useCallback(async () => {
@@ -578,6 +581,7 @@ function UsagePage({ agentId, agentName, onOpenSettings }) {
     const refresh = () => {
         if (view === 'limits') {
             for (const { provider: p, account: a } of every) check(p, a.id);
+            if (cloud.signedIn) syncCloud({ importAgents: false });
         } else {
             load();
         }
@@ -686,6 +690,60 @@ function UsagePage({ agentId, agentName, onOpenSettings }) {
                                 </button>
                             </div>
                             <div className="mt-2">
+                                {cloud.signedIn && cloud.user && (
+                                    <div className={`mb-5 p-4 rounded-xl border ${RULE} bg-gray-50/70 dark:bg-white/[0.025] space-y-3`}>
+                                        <div className="flex flex-wrap items-center justify-between gap-3">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <span className="w-7 h-7 rounded-lg bg-violet-500/12 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                                                    <CloudIcon size={15} strokeWidth={1.8} />
+                                                </span>
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className={`text-[13px] font-semibold ${STRONG} truncate`}>
+                                                            Acestes Cloud · {cloud.user.planName || cloud.user.plan}
+                                                        </span>
+                                                        {cloud.user.extraUsagePct > 0 && (
+                                                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300 tabular-nums">
+                                                                +{cloud.user.extraUsagePct}% {t('settings.cloud.boost')}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className={`text-[11px] ${MUTED} truncate`}>
+                                                        {cloud.user.email || cloud.user.username}
+                                                        {cloud.user.currentPeriodEnd
+                                                            ? ` · ${t('settings.cloud.resetsOn', { date: new Date(cloud.user.currentPeriodEnd).toLocaleDateString() })}`
+                                                            : ''}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-3 shrink-0">
+                                                <span className={`text-sm font-semibold tabular-nums ${STRONG}`}>
+                                                    {cloud.user.usageRemainingPct ?? 100}% {t('settings.cloud.left')}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openCloud('')}
+                                                    className={`inline-flex items-center gap-1 text-xs font-medium ${MUTED} hover:text-gray-900 dark:hover:text-white transition-colors`}
+                                                >
+                                                    <span>{cloud.user.isFreePlan ? t('settings.cloud.upgradePlan') : t('settings.cloud.managePlan')}</span>
+                                                    <LinkSquare02Icon size={12} strokeWidth={1.8} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div className="h-1.5 w-full rounded-full bg-gray-200/80 dark:bg-white/[0.08] overflow-hidden">
+                                            <div
+                                                className={`h-full rounded-full transition-[width] duration-500 ${
+                                                    cloud.user.isExhausted
+                                                        ? 'bg-red-500'
+                                                        : cloud.user.isLowUsage
+                                                            ? 'bg-amber-500'
+                                                            : 'bg-violet-500'
+                                                }`}
+                                                style={{ width: `${Math.max((cloud.user.usageRemainingPct ?? 100) > 0 ? 4 : 0, cloud.user.usageRemainingPct ?? 100)}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                                 <LimitsSections rows={rows} overview={overview} settings={settings} now={now} wide />
                             </div>
                             {agentName && <p className={`mt-4 text-xs ${FAINT}`}>{t('statusBar.forAgent', { name: agentName })}</p>}

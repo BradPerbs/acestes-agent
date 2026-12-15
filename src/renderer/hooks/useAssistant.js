@@ -47,14 +47,46 @@ function fallbackTitleOf(items) {
     ).replace(/\s+/g, ' ').trim().slice(0, 60);
 }
 
+const DISMISSED_ERRORS_KEY = 'acestes.dismissedErrors.v1';
+
+function readDismissedErrors(cid) {
+    if (!cid || typeof localStorage === 'undefined') return new Set();
+    try {
+        const all = JSON.parse(localStorage.getItem(DISMISSED_ERRORS_KEY) || '{}');
+        const list = all?.[cid];
+        return Array.isArray(list) ? new Set(list.map(String)) : new Set();
+    } catch {
+        return new Set();
+    }
+}
+
+function rememberDismissedError(cid, id) {
+    if (!cid || !id || typeof localStorage === 'undefined') return;
+    try {
+        const all = JSON.parse(localStorage.getItem(DISMISSED_ERRORS_KEY) || '{}');
+        const current = Array.isArray(all?.[cid]) ? all[cid].map(String) : [];
+        if (!current.includes(String(id))) {
+            all[cid] = [...current, String(id)].slice(-100);
+            localStorage.setItem(DISMISSED_ERRORS_KEY, JSON.stringify(all));
+        }
+    } catch {
+        // Ignore storage quota / private-mode errors.
+    }
+}
+
 /**
  * A conversation read back, named the way the list names it. The log is
  * capped, so a long chat has lost its first message and the event that
  * named it, and the tab would otherwise fall back to a recent message.
  */
-function restore(past) {
+function restore(past, cid = '') {
     const state = replay(past.events);
-    return past.title ? { ...state, title: past.title } : state;
+    const dismissed = readDismissedErrors(cid);
+    const items = dismissed.size > 0
+        ? state.items.filter(item => !(item.kind === 'notice' && item.tone === 'error' && dismissed.has(String(item.id))))
+        : state.items;
+    const base = items === state.items ? state : { ...state, items };
+    return past.title ? { ...base, title: past.title } : base;
 }
 
 /**
@@ -214,7 +246,7 @@ export default function useAssistant({
                     if (cancelled) return;
                     if (past?.found) {
                         adopt(given);
-                        replaceState(restore(past));
+                        replaceState(restore(past, given));
                         setPinned(past.pinned || null);
                         setRunPolicy(past.runPolicy || null);
                         setSubagent(past.subagent || null);
@@ -451,7 +483,7 @@ export default function useAssistant({
     }, [adopt]);
 
     /** `mentions` are `{ kind, id }`; main reads each record itself. Files are `{ name, mediaType, text }`. */
-    const send = useCallback(async (text, images = [], mentions = [], files = []) => {
+    const send = useCallback(async (text, images = [], mentions = [], files = [], replyTo = null) => {
         let id;
         try {
             id = await ensureConversation();
@@ -460,7 +492,7 @@ export default function useAssistant({
             setFailure(message);
             return { success: false, message };
         }
-        const result = await window.api.ai.send(id, text, images, mentions, files);
+        const result = await window.api.ai.send(id, text, images, mentions, files, replyTo || null);
         if (!result?.success && result?.message) {
             dispatch({
                 type: 'error', message: result.message, at: Date.now(),
@@ -565,7 +597,7 @@ export default function useAssistant({
         suspendedRef.current = false;
         setSuspended(false);
         adopt(id);
-        replaceState(restore(past));
+        replaceState(restore(past, id));
         setPinned(past.pinned || null);
         setRunPolicy(past.runPolicy || null);
         setSubagent(past.subagent || null);
@@ -634,11 +666,26 @@ export default function useAssistant({
         return window.api.ai.branch(conversationId, turnId);
     }, [conversationId]);
 
+    /** Dismiss an error banner from the transcript (and persist in cloud/local storage). */
+    const dismissNotice = useCallback((item) => {
+        if (!item?.id) return;
+        const cid = conversationRef.current;
+        dispatch({ type: 'dismiss-notice', id: item.id }, { immediate: true });
+        if (cid) {
+            rememberDismissedError(cid, item.id);
+            window.api?.ai?.dismissError?.(cid, item.seq, item.id)?.catch?.(() => {});
+        }
+    }, [dispatch]);
+
+    const clearFailure = useCallback(() => setFailure(''), []);
+
     sendRef.current = send;
 
     return {
         revertTurn,
         branchTurn,
+        dismissNotice,
+        clearFailure,
         items: state.items,
         draft: state.draft,
         busy: state.busy,
