@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ShapeId } from "@/lib/face/renderer";
 import { Section } from "../frame";
 import { StillFace } from "../still-face";
@@ -75,6 +75,7 @@ function AppMark({ slug, size = 16 }: { slug: AppSlug; size?: number }) {
 
 type RoutineItem = {
   id: string;
+  time: string;
   name: string;
   schedule: string;
   paused?: boolean;
@@ -89,6 +90,7 @@ type RoutineItem = {
 const ROUTINES: RoutineItem[] = [
   {
     id: "morning",
+    time: "08:00",
     name: "Morning briefing",
     schedule: "Every day at 8:00 AM",
     bot: { name: "Chief of Staff", shape: "halo", from: "#D97706", to: "#FBBF24" },
@@ -104,11 +106,12 @@ const ROUTINES: RoutineItem[] = [
   },
   {
     id: "leads",
+    time: "08:15",
     name: "Inbox & leads",
     schedule: "Every 15 minutes",
     bot: { name: "Sales Desk", shape: "squircle", from: "#7C3AED", to: "#C084FC" },
     apps: ["gmail", "hubspot", "slack"],
-    ranAt: "4m ago",
+    ranAt: "Today, 8:15 AM",
     headline: "Qualified inbound from Brightside Health and prepared a tailored reply.",
     rows: [
       { app: "gmail", label: "Gmail", detail: "Flagged enterprise pilot request from Dana Kim (VP Ops)." },
@@ -119,6 +122,7 @@ const ROUTINES: RoutineItem[] = [
   },
   {
     id: "metrics",
+    time: "09:00",
     name: "Revenue & releases",
     schedule: "Weekdays at 9:00 AM",
     bot: { name: "Product Ops", shape: "triangle", from: "#059669", to: "#34D399" },
@@ -134,6 +138,7 @@ const ROUTINES: RoutineItem[] = [
   },
   {
     id: "research",
+    time: "Mon",
     name: "Competitor watch",
     schedule: "Mondays at 8:00 AM",
     paused: true,
@@ -165,9 +170,35 @@ const HIGHLIGHTS = [
   },
 ];
 
+const STEP_MS = 4400;
+
 export function Security() {
-  const [activeId, setActiveId] = useState<string>(ROUTINES[0].id);
-  const current = ROUTINES.find((r) => r.id === activeId) ?? ROUTINES[0];
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [pausedLoop, setPausedLoop] = useState(false);
+  const [inView, setInView] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => setInView(Boolean(entries[0]?.isIntersecting)),
+      { threshold: 0.25 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!inView || pausedLoop) return;
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % ROUTINES.length);
+    }, STEP_MS);
+    return () => window.clearInterval(id);
+  }, [inView, pausedLoop]);
+
+  const current = ROUTINES[activeIndex] ?? ROUTINES[0];
 
   return (
     <Section id="security" label="Routines">
@@ -187,62 +218,98 @@ export function Security() {
         </div>
       </div>
 
-      {/* Minimal 2-column split: quiet routines list on left, real run output on right */}
-      <div className="grid lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:divide-x lg:divide-line">
-        {/* Left: Routines list */}
-        <div className="flex flex-col divide-y divide-line border-b border-line lg:border-b-0">
-          {ROUTINES.map((item) => {
-            const active = item.id === current.id;
+      {/* Minimal 2-column split: vertical day timeline on left, clean run output on right */}
+      <div
+        ref={panelRef}
+        onMouseEnter={() => setPausedLoop(true)}
+        onMouseLeave={() => setPausedLoop(false)}
+        className="grid lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:divide-x lg:divide-line"
+      >
+        {/* Left: Minimal vertical timeline */}
+        <div className="flex flex-col border-b border-line px-5 py-6 sm:px-10 sm:py-8 lg:border-b-0 lg:px-12">
+          {ROUTINES.map((item, idx) => {
+            const active = idx === activeIndex;
+            const passed = idx < activeIndex;
+            const isFirst = idx === 0;
+            const isLast = idx === ROUTINES.length - 1;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveId(item.id)}
+                onClick={() => {
+                  setActiveIndex(idx);
+                  setPausedLoop(true);
+                }}
                 aria-pressed={active}
-                className={`group flex w-full flex-1 items-center gap-4 px-5 py-5 text-left transition-colors sm:px-10 sm:py-6 lg:px-12 ${
-                  active ? "bg-panel/70" : "bg-bg hover:bg-panel/35"
-                }`}
+                className="group relative flex flex-1 items-stretch text-left outline-none"
               >
+                {/* Timestamp column */}
                 <span
-                  aria-hidden="true"
-                  className={`grid size-7 shrink-0 place-items-center rounded-full border ${
-                    item.paused
-                      ? "border-line text-subtle"
-                      : "border-emerald-500/35 bg-emerald-500/10 text-emerald-500"
+                  className={`w-12 shrink-0 self-center font-mono text-[12px] tabular-nums transition-colors ${
+                    active ? "text-fg" : "text-subtle group-hover:text-muted"
                   }`}
                 >
-                  {item.paused ? (
-                    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                      <line x1="6" y1="4" x2="6" y2="12" />
-                      <line x1="10" y1="4" x2="10" y2="12" />
-                    </svg>
-                  ) : (
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="8" cy="8" r="6" />
-                      <path d="M8 4.8v3.3l2.2 1.3" />
-                    </svg>
-                  )}
+                  {item.time}
                 </span>
 
-                <span className="min-w-0 flex-1">
+                {/* Continuous vertical timeline rail + precision node */}
+                <span className="relative mx-3 flex w-4 shrink-0 flex-col items-center sm:mx-4" aria-hidden="true">
+                  {/* Upper rail segment */}
                   <span
-                    className={`block truncate text-[15.5px] font-medium tracking-[-0.01em] transition-colors ${
-                      active ? "text-fg" : "text-fg/80 group-hover:text-fg"
+                    className={`w-px flex-1 transition-colors duration-300 ${
+                      isFirst ? "bg-transparent" : passed || active ? "bg-fg/45" : "bg-line"
+                    }`}
+                  />
+                  {/* Node */}
+                  <span
+                    className={`relative z-10 shrink-0 rounded-full transition-all duration-300 ${
+                      active
+                        ? "size-2 bg-fg ring-4 ring-fg/12"
+                        : item.paused
+                          ? "size-[7px] border border-subtle/70 bg-bg group-hover:border-fg/60"
+                          : passed
+                            ? "size-[6px] bg-fg/55"
+                            : "size-[6px] bg-subtle/45 group-hover:bg-fg/60"
+                    }`}
+                  />
+                  {/* Lower rail segment */}
+                  <span
+                    className={`w-px flex-1 transition-colors duration-300 ${
+                      isLast ? "bg-transparent" : passed ? "bg-fg/45" : "bg-line"
+                    }`}
+                  />
+                </span>
+
+                {/* Routine content */}
+                <span
+                  className={`my-1.5 flex min-w-0 flex-1 items-center justify-between gap-4 rounded-xl px-3.5 py-3.5 transition-colors ${
+                    active ? "bg-panel/80" : "group-hover:bg-panel/35"
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span
+                      className={`block truncate text-[15px] font-medium tracking-[-0.01em] transition-colors ${
+                        active ? "text-fg" : "text-fg/70 group-hover:text-fg"
+                      }`}
+                    >
+                      {item.name}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[13px] text-muted">
+                      {item.paused ? "Paused" : item.schedule}
+                    </span>
+                  </span>
+
+                  <span
+                    className={`flex shrink-0 items-center gap-2 transition-opacity ${
+                      active ? "opacity-95" : "opacity-55 group-hover:opacity-85"
                     }`}
                   >
-                    {item.name}
+                    {item.apps.map((slug) => (
+                      <span key={slug} className="inline-flex size-5 items-center justify-center">
+                        <AppMark slug={slug} size={15} />
+                      </span>
+                    ))}
                   </span>
-                  <span className="mt-0.5 block truncate text-[13.5px] text-muted">
-                    {item.paused ? "Paused" : item.schedule}
-                  </span>
-                </span>
-
-                <span className="flex shrink-0 items-center gap-2 opacity-80">
-                  {item.apps.map((slug) => (
-                    <span key={slug} className="inline-flex size-5 items-center justify-center">
-                      <AppMark slug={slug} size={15} />
-                    </span>
-                  ))}
                 </span>
               </button>
             );
@@ -251,7 +318,7 @@ export function Security() {
 
         {/* Right: Clean output preview for selected routine */}
         <div className="flex flex-col justify-between bg-panel/25 px-5 py-8 sm:px-10 sm:py-10 lg:px-12">
-          <div>
+          <div key={current.id} className="animate-[fadeIn_240ms_ease-out]">
             {/* Bot + status meta */}
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
