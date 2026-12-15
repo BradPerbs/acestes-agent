@@ -9,7 +9,6 @@ import {
   BrainIcon,
   Calendar03Icon,
   Cancel01Icon,
-  CircleArrowUp02Icon,
   CommandLineIcon,
   ComputerIcon,
   CreditCardIcon,
@@ -19,7 +18,9 @@ import {
   Globe02Icon,
   Home01Icon,
   ImageAdd01Icon,
+  KanbanIcon,
   Key01Icon,
+  Layers01Icon,
   LinkSquare02Icon,
   LockIcon,
   Maximize01Icon,
@@ -32,28 +33,37 @@ import {
   Settings01Icon,
   Shield01Icon,
   SidebarLeftIcon,
+  SlidersHorizontalIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import type { ShapeId } from "@/lib/face/renderer";
-import { site } from "@/lib/site";
 import { BrandIcon, Icon } from "./icon";
 import { LiveFace } from "./live-face";
 import { StillFace } from "./still-face";
 
 /*
- * Interactive replica of the live Acestes Cloud browser panel
- * (cloud.tryacestes.com), drawn at the app's native 1200x760 canvas and scaled
- * to fit cleanly inside the /cloud hero just like AppMock on the homepage.
+ * Pixel-faithful replica of Acestes Cloud (cloud.tryacestes.com) inside a real
+ * dark-mode macOS Safari window. Built directly from acestes-cloud's real
+ * shell components: CloudTitleBar, CloudSidebar (Bots mode with left 46px icon
+ * rail + Bots column + vertical CloudSidebarFooter), CloudConversationView
+ * (unified #0a0a0a card holding chat + docked CloudSandboxWorkspace separated
+ * by a hairline), and CloudStatusBar (omitted on Cloud).
  */
 
 const W = 1200;
-const H = 760;
+const H = 800;
 
 const RAISED = "#0a0a0a";
 const CONTROL = "#141414";
 const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
+const LIST_FADE =
+  "linear-gradient(to bottom, #000 calc(100% - 56px), rgb(0 0 0 / 0.85) calc(100% - 36px), rgb(0 0 0 / 0.35) calc(100% - 16px), transparent)";
 const MONO = "font-[family-name:var(--font-app-mono)]";
+const SAFARI_SANS = "font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Text',var(--font-sans)]";
+
+const RING = 2 * Math.PI * 7;
+const ringFill = (percent: number) => `${(percent / 100) * RING} ${RING}`;
 
 type WorkspaceTab = "preview" | "files" | "desktop";
 
@@ -67,15 +77,16 @@ type BotStep = {
 type CloudBot = {
   id: string;
   name: string;
-  subtitle: string;
+  preview: string;
+  time: string;
+  finished?: boolean;
   shape: ShapeId;
   from: string;
   to: string;
-  online?: boolean;
   userPrompt: string;
   steps: BotStep[];
   reply: ReactNode;
-  model: { brand: "claude" | "grok" | "gemini"; label: string };
+  model: { brand: "claude" | "grok" | "gemini"; label: string; effort: string };
   defaultTab: WorkspaceTab;
 };
 
@@ -83,12 +94,12 @@ const BOTS: CloudBot[] = [
   {
     id: "builder",
     name: "App Builder",
-    subtitle: "Preview live on :5173",
+    preview: "Live on port 5173. All 5 endpoints healthy.",
+    time: "16:14",
     shape: "squircle",
     from: "#7C3AED",
     to: "#C084FC",
-    online: true,
-    userPrompt: "Build a live status page for our API endpoints, start the dev server and share the preview link.",
+    userPrompt: "Build a live status page for our API endpoints, start the dev server and expose the preview.",
     steps: [
       { icon: ComputerIcon, label: "Start sandbox", detail: "linux-main · Spaceyard VM" },
       { icon: Edit02Icon, label: "Write", detail: "src/App.tsx, src/endpoints.ts", mono: true },
@@ -98,21 +109,22 @@ const BOTS: CloudBot[] = [
     reply: (
       <>
         <strong className="font-semibold text-white">Live on port 5173.</strong> All 5 endpoints are healthy and
-        refreshing every 30 seconds. Open the <strong className="font-medium text-white">Preview</strong> tab on the
+        refreshing every 30 seconds. Check the <strong className="font-medium text-white">Preview</strong> tab on the
         right or share the HTTPS link.
       </>
     ),
-    model: { brand: "claude", label: "Opus 5.5" },
+    model: { brand: "claude", label: "Opus 5.5", effort: "High" },
     defaultTab: "preview",
   },
   {
     id: "watch",
     name: "Server Watch",
-    subtitle: "03:16 · shop-1 recovered",
+    preview: "Cleared 14 GB logs on shop-1, back to 200 OK.",
+    time: "03:16",
+    finished: true,
     shape: "triangle",
     from: "#059669",
     to: "#34D399",
-    online: true,
     userPrompt: "Watch prod servers overnight. Clear old logs if disk passes 90% and message me on Telegram.",
     steps: [
       { icon: Calendar03Icon, label: "Schedule", detail: "Every 5 min · 24/7 cloud job" },
@@ -121,24 +133,26 @@ const BOTS: CloudBot[] = [
     ],
     reply: (
       <>
-        At <strong className="font-semibold text-white">03:12</strong>, <code className={`rounded bg-white/10 px-1 py-0.5 ${MONO} text-[0.85em]`}>shop-1</code> hit 94% disk. I
-        cleared 14 GB of old logs, confirmed HTTP 200 and sent a summary to your Telegram.
+        At <strong className="font-semibold text-white">03:12</strong>,{" "}
+        <code className={`rounded bg-white/10 px-1 py-0.5 ${MONO} text-[0.85em]`}>shop-1</code> hit 94% disk. I cleared
+        14 GB of old logs, verified HTTP 200 and sent a summary to your Telegram.
       </>
     ),
-    model: { brand: "grok", label: "Grok" },
+    model: { brand: "grok", label: "Grok", effort: "High" },
     defaultTab: "desktop",
   },
   {
     id: "brief",
     name: "Morning Brief",
-    subtitle: "08:00 · 4 PRs summarized",
+    preview: "4 PRs merged, $4,280 Stripe (+18%), 2 tickets.",
+    time: "08:00",
     shape: "halo",
     from: "#D97706",
     to: "#FBBF24",
     userPrompt: "Every weekday at 08:00 check GitHub PRs, Stripe revenue and open Linear tickets.",
     steps: [
       { icon: PlugSocketIcon, label: "Connectors", detail: "GitHub · Stripe · Linear" },
-      { icon: BrainIcon, label: "Memory", detail: "Saved weekday 08:00 digest layout" },
+      { icon: BrainIcon, label: "Memory", detail: "Saved weekday 08:00 brief layout" },
       { icon: File01Icon, label: "Write", detail: "/workspace/briefs/2026-12-15.md", mono: true },
     ],
     reply: (
@@ -147,17 +161,17 @@ const BOTS: CloudBot[] = [
         $4,280 in new Stripe subscriptions (+18%), and 2 priority tickets waiting in Linear.
       </>
     ),
-    model: { brand: "gemini", label: "Gemini Neon" },
+    model: { brand: "gemini", label: "Gemini Neon", effort: "Medium" },
     defaultTab: "files",
   },
   {
     id: "telegram",
     name: "Telegram Ops",
-    subtitle: "Online 24/7 on Telegram",
+    preview: "Paired with @acestes_ops_bot and online 24/7.",
+    time: "Yesterday",
     shape: "spark",
     from: "#307AF0",
     to: "#38D2F2",
-    online: true,
     userPrompt: "Pair this bot with @acestes_ops_bot so I can run tasks and check deploys from my phone.",
     steps: [
       { icon: Key01Icon, label: "Secret", detail: "Encrypted TELEGRAM_BOT_TOKEN" },
@@ -170,8 +184,52 @@ const BOTS: CloudBot[] = [
         anytime, even while your laptop is closed.
       </>
     ),
-    model: { brand: "claude", label: "Opus 5.5" },
+    model: { brand: "claude", label: "Opus 5.5", effort: "High" },
     defaultTab: "desktop",
+  },
+  {
+    id: "research",
+    name: "Competitor Desk",
+    preview: "Updated pricing comparison in Notion.",
+    time: "Mon",
+    shape: "orb",
+    from: "#E11D48",
+    to: "#FB7185",
+    userPrompt: "Track competitor pricing changes every Monday morning and update our Notion comparison sheet.",
+    steps: [
+      { icon: Globe02Icon, label: "Browse", detail: "Checked 6 competitor pricing pages" },
+      { icon: PlugSocketIcon, label: "Notion", detail: "Updated Pricing Matrix 2026" },
+    ],
+    reply: (
+      <>
+        <strong className="font-semibold text-white">Matrix updated.</strong> Two competitors raised team tiers by 15%
+        this week; notes and screenshots are saved in Notion.
+      </>
+    ),
+    model: { brand: "gemini", label: "Gemini Neon", effort: "High" },
+    defaultTab: "files",
+  },
+  {
+    id: "docs",
+    name: "Release Notes",
+    preview: "Drafted v3.4.8 changelog from 14 commits.",
+    time: "Sun",
+    shape: "squircle",
+    from: "#0EA5E9",
+    to: "#7DD3FC",
+    userPrompt: "Draft clean release notes for v3.4.8 from the commits merged since last Friday.",
+    steps: [
+      { icon: CommandLineIcon, label: "Run", detail: "git log v3.4.7..HEAD --oneline", mono: true },
+      { icon: File01Icon, label: "Write", detail: "RELEASE_NOTES.md", mono: true },
+    ],
+    reply: (
+      <>
+        <strong className="font-semibold text-white">Draft ready.</strong> Grouped 14 commits into Highlights, Cloud
+        Sync, and Fixes in plain language.
+      </>
+    ),
+    model: { brand: "claude", label: "Opus 5.5", effort: "Medium" },
+    defaultTab: "files",
   },
 ];
 
@@ -192,9 +250,190 @@ const SANDBOX_FILES = [
   { name: "vite.config.ts", kind: "file" as const, size: "428 B" },
 ];
 
+/* ------------------------------------------------------------------ */
+/* Authentic macOS Safari Dark Mode Window Chrome                      */
+/* ------------------------------------------------------------------ */
+
+function SafariChrome({ activeTitle }: { activeTitle: string }) {
+  return (
+    <div className={`shrink-0 ${SAFARI_SANS}`}>
+      {/* Primary Safari Unified Toolbar (macOS Sequoia/Sonoma Dark) */}
+      <div
+        className="relative flex h-[44px] items-center justify-between border-b border-black/60 px-3.5"
+        style={{
+          background: "linear-gradient(180deg, #323236 0%, #27272a 100%)",
+          boxShadow: "inset 0 1px 0 rgb(255 255 255 / 0.11)",
+        }}
+      >
+        {/* Left: macOS traffic lights + Safari sidebar + Back/Forward */}
+        <div className="flex items-center">
+          <div className="flex items-center gap-[8px]">
+            <span
+              className="size-[12px] rounded-full bg-[#ff5f57]"
+              style={{ boxShadow: "inset 0 0 0 0.5px rgba(0,0,0,0.28)" }}
+            />
+            <span
+              className="size-[12px] rounded-full bg-[#febc2e]"
+              style={{ boxShadow: "inset 0 0 0 0.5px rgba(0,0,0,0.25)" }}
+            />
+            <span
+              className="size-[12px] rounded-full bg-[#28c840]"
+              style={{ boxShadow: "inset 0 0 0 0.5px rgba(0,0,0,0.25)" }}
+            />
+          </div>
+
+          {/* Safari Sidebar toggle + Tab Groups chevron */}
+          <div className="ml-5 flex items-center gap-0.5 text-[#a1a1a8]">
+            <svg width="17" height="15" viewBox="0 0 18 15" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+              <rect x="1.25" y="1.5" width="15.5" height="12" rx="2.5" />
+              <line x1="6" y1="1.5" x2="6" y2="13.5" />
+              <line x1="3" y1="4.5" x2="4.5" y2="4.5" strokeLinecap="round" />
+              <line x1="3" y1="7" x2="4.5" y2="7" strokeLinecap="round" />
+              <line x1="3" y1="9.5" x2="4.5" y2="9.5" strokeLinecap="round" />
+            </svg>
+            <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2.5 3.75 5 6.25l2.5-2.5" />
+            </svg>
+          </div>
+
+          {/* Safari Back / Forward */}
+          <div className="ml-4 flex items-center gap-3 text-[#a1a1a8]">
+            <svg width="9" height="14" viewBox="0 0 9 15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M7.5 1.5 1.75 7.5 7.5 13.5" />
+            </svg>
+            <svg width="9" height="14" viewBox="0 0 9 15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="opacity-35" aria-hidden="true">
+              <path d="M1.5 1.5 7.25 7.5 1.5 13.5" />
+            </svg>
+          </div>
+        </div>
+
+        {/* Center: Privacy Report shield + Smart Search / URL bar */}
+        <div className="flex items-center gap-2.5">
+          {/* Safari Privacy Shield */}
+          <svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="#98989f" strokeWidth="1.25" strokeLinejoin="round" aria-hidden="true">
+            <path d="M7 1.25 1.75 3.35v4.3c0 3.35 2.25 5.95 5.25 7.1 3-1.15 5.25-3.75 5.25-7.1v-4.3L7 1.25Z" />
+            <path d="M7 1.5v13" strokeOpacity="0.45" />
+          </svg>
+
+          {/* Smart Search Field */}
+          <div
+            className="flex h-[28px] w-[468px] items-center justify-between rounded-[8px] border border-white/[0.08] bg-[#1a1a1d] px-2.5"
+            style={{ boxShadow: "inset 0 1px 1px rgb(0 0 0 / 0.35)" }}
+          >
+            {/* Safari Page Menu icon */}
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="#8e8e95" strokeWidth="1.2" strokeLinecap="round" aria-hidden="true">
+              <rect x="2" y="2" width="10" height="5.5" rx="1.2" />
+              <line x1="2.5" y1="10" x2="11.5" y2="10" />
+              <line x1="2.5" y1="12.2" x2="8.5" y2="12.2" />
+            </svg>
+
+            {/* Lock + Domain */}
+            <div className="flex items-center gap-1.5">
+              <svg width="9" height="11" viewBox="0 0 10 12" fill="#8e8e95" aria-hidden="true">
+                <path d="M5 1a2.5 2.5 0 0 0-2.5 2.5V5H2a1 1 0 0 0-1 1v4.5a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-.5V3.5A2.5 2.5 0 0 0 5 1Zm-1.3 4V3.5a1.3 1.3 0 1 1 2.6 0V5H3.7Z" />
+              </svg>
+              <span className="text-[12.5px] font-normal tracking-[-0.005em] text-[#ebebef]">
+                cloud.tryacestes.com
+              </span>
+            </div>
+
+            {/* Safari Reload */}
+            <svg width="12" height="13" viewBox="0 0 14 14" fill="none" stroke="#8e8e95" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M11.3 7.35a4.35 4.35 0 1 1-1.15-3.35" />
+              <path d="M10.4 1.8v2.55H7.85" />
+            </svg>
+          </div>
+        </div>
+
+        {/* Right: Share + New Tab + Tab Overview */}
+        <div className="flex items-center gap-4 text-[#a1a1a8]">
+          {/* Share */}
+          <svg width="14" height="16" viewBox="0 0 15 17" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M7.5 10.5V1.5" />
+            <path d="M4.5 4.25 7.5 1.25l3 3" />
+            <path d="M4.75 6.25H3a1.5 1.5 0 0 0-1.5 1.5v6.5A1.5 1.5 0 0 0 3 15.75h9a1.5 1.5 0 0 0 1.5-1.5v-6.5a1.5 1.5 0 0 0-1.5-1.5h-1.75" />
+          </svg>
+
+          {/* New Tab (+) */}
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" aria-hidden="true">
+            <line x1="7" y1="2" x2="7" y2="12" />
+            <line x1="2" y1="7" x2="12" y2="7" />
+          </svg>
+
+          {/* Tab Overview (double squares) */}
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+            <rect x="2" y="4.5" width="9" height="9" rx="1.8" />
+            <path d="M5 4.5V3.5A1.8 1.8 0 0 1 6.8 1.7h5.7a1.8 1.8 0 0 1 1.8 1.8v5.7a1.8 1.8 0 0 1-1.8 1.8h-1" />
+          </svg>
+        </div>
+      </div>
+
+      {/* Safari Tab Bar */}
+      <div className="grid h-[28px] grid-cols-3 border-b border-black/80 bg-[#1c1c1f] text-[11.5px]">
+        {/* Active Safari Tab */}
+        <div
+          className="relative flex items-center justify-center gap-1.5 bg-[#2d2d31] px-3 font-medium text-[#f2f2f7]"
+          style={{ boxShadow: "inset 0 1px 0 rgb(255 255 255 / 0.08)" }}
+        >
+          <span
+            aria-hidden="true"
+            className="inline-block shrink-0 bg-white/90"
+            style={{
+              maskImage: "url(/brand/mark.png)",
+              WebkitMaskImage: "url(/brand/mark.png)",
+              maskSize: "contain",
+              WebkitMaskSize: "contain",
+              maskRepeat: "no-repeat",
+              WebkitMaskRepeat: "no-repeat",
+              maskPosition: "center",
+              WebkitMaskPosition: "center",
+              width: 12,
+              height: 14,
+            }}
+          />
+          <span className="truncate">{activeTitle} - Acestes Cloud</span>
+        </div>
+
+        {/* Inactive Tab 2 */}
+        <div className="flex items-center justify-center gap-1.5 border-l border-white/[0.06] px-3 text-[#8e8e95]">
+          <span
+            aria-hidden="true"
+            className="inline-block shrink-0 bg-[#8e8e95]"
+            style={{
+              maskImage: "url(/brand/mark.png)",
+              WebkitMaskImage: "url(/brand/mark.png)",
+              maskSize: "contain",
+              WebkitMaskSize: "contain",
+              maskRepeat: "no-repeat",
+              WebkitMaskRepeat: "no-repeat",
+              maskPosition: "center",
+              WebkitMaskPosition: "center",
+              width: 11,
+              height: 13,
+            }}
+          />
+          <span className="truncate">Acestes · Your personal AI bots.</span>
+        </div>
+
+        {/* Inactive Tab 3 */}
+        <div className="flex items-center justify-center gap-1.5 border-l border-white/[0.06] px-3 text-[#8e8e95]">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+          </svg>
+          <span className="truncate">BradPerbs/acestes-agent</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Exact Acestes Cloud Pieces                                          */
+/* ------------------------------------------------------------------ */
+
 function UsageBarsGlyph() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
       <line x1="6.5" y1="19" x2="6.5" y2="14" />
       <line x1="12" y1="19" x2="12" y2="5.5" />
       <line x1="17.5" y1="19" x2="17.5" y2="10.5" />
@@ -224,7 +463,7 @@ function PreviewPane() {
       </div>
 
       {/* Rendered live web app inside the Preview tab */}
-      <div className="flex-1 overflow-hidden p-4">
+      <div className="flex-1 overflow-hidden p-3.5">
         <div className="flex h-full flex-col rounded-xl border border-white/[0.08] bg-[#0d0d12] p-4">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -239,9 +478,9 @@ function PreviewPane() {
             </span>
           </div>
 
-          <div className="mt-4 flex-1 space-y-2.5">
+          <div className="mt-4 flex-1 space-y-2">
             {SERVICES.map((svc, idx) => (
-              <div key={svc.name} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+              <div key={svc.name} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
                 <div className="flex items-center justify-between gap-2 text-[11.5px]">
                   <div className="flex items-center gap-2">
                     <span className="size-1.5 rounded-full bg-emerald-400" />
@@ -253,13 +492,13 @@ function PreviewPane() {
                     <span className="text-[10.5px] font-medium text-emerald-400">{svc.uptime}</span>
                   </div>
                 </div>
-                <div className="mt-2 flex gap-[2px]" aria-hidden="true">
+                <div className="mt-1.5 flex gap-[2px]" aria-hidden="true">
                   {Array.from({ length: 36 }, (_, i) => {
                     const blip = idx === 3 && i === 21;
                     return (
                       <span
                         key={i}
-                        className={`h-3 flex-1 rounded-[1.5px] ${blip ? "bg-amber-400/80" : "bg-emerald-500/70"}`}
+                        className={`h-2.5 flex-1 rounded-[1.5px] ${blip ? "bg-amber-400/80" : "bg-emerald-500/70"}`}
                       />
                     );
                   })}
@@ -268,7 +507,7 @@ function PreviewPane() {
             ))}
           </div>
 
-          <div className="mt-3 flex items-center justify-between text-[10.5px] text-neutral-500 tabular-nums">
+          <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-neutral-500 tabular-nums">
             <span>Auto-refreshing every 30s</span>
             <span className={MONO}>Updated 2s ago</span>
           </div>
@@ -357,17 +596,14 @@ function DesktopPane() {
         </span>
       </div>
 
-      {/* Embedded Spaceyard Linux desktop stream */}
       <div className="relative flex-1 overflow-hidden p-3">
         <div className="relative h-full w-full overflow-hidden rounded-xl border border-white/[0.09] bg-[radial-gradient(110%_85%_at_25%_15%,#4c1d95_0%,#1b1035_45%,#09090d_100%)]">
-          {/* Ubuntu top panel */}
           <div className="flex h-6 items-center justify-between bg-black/55 px-3 text-[10px] text-white/75 backdrop-blur-sm">
             <span>Activities</span>
             <span className="tabular-nums">Tue 16:14</span>
             <span>Spaceyard</span>
           </div>
 
-          {/* Browser window inside the cloud desktop */}
           <div className="absolute top-10 right-6 left-4 h-[52%] overflow-hidden rounded-lg border border-white/15 bg-[#0e0e13] shadow-2xl">
             <div className="flex h-6 items-center gap-1.5 border-b border-white/[0.08] bg-[#16161d] px-2.5">
               <span className="size-2 rounded-full bg-[#ff5f57]" />
@@ -389,7 +625,6 @@ function DesktopPane() {
             </div>
           </div>
 
-          {/* Terminal window inside the cloud desktop */}
           <div className="absolute right-4 bottom-8 left-12 h-[35%] overflow-hidden rounded-lg border border-white/15 bg-black/95 shadow-2xl">
             <div className="flex h-5 items-center gap-1.5 border-b border-white/[0.08] bg-[#141418] px-2.5">
               <span className="size-1.5 rounded-full bg-neutral-600" />
@@ -404,7 +639,6 @@ function DesktopPane() {
             </div>
           </div>
 
-          {/* Agent cursor over the live desktop */}
           <span className="pointer-events-none absolute top-[44%] left-[56%] z-10" aria-hidden="true">
             <span className="absolute -top-2 -left-2 size-6 rounded-full bg-violet-500/30 ring-1 ring-violet-400/80" />
             <svg width="15" height="18" viewBox="0 0 11 14" className="relative drop-shadow">
@@ -422,6 +656,7 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
   const [scale, setScale] = useState(1);
   const [botId, setBotId] = useState<string>(BOTS[0].id);
   const [tab, setTab] = useState<WorkspaceTab>("preview");
+  const [sandboxOpen, setSandboxOpen] = useState(true);
 
   const activeBot = BOTS.find((b) => b.id === botId) ?? BOTS[0];
 
@@ -443,325 +678,407 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
   return (
     <div ref={host} className="w-full" style={{ height: H * scale }}>
       <div
-        className={`relative origin-top-left overflow-hidden rounded-[14px] bg-black font-sans text-white antialiased select-none ${frameClassName}`}
+        className={`relative flex origin-top-left flex-col overflow-hidden rounded-[12px] bg-black font-sans text-white ring-1 ring-white/[0.16] antialiased select-none ${frameClassName}`}
         style={{ width: W, height: H, transform: `scale(${scale})` }}
       >
-        {/* Subtle browser bar showing cloud.tryacestes.com */}
-        <div className="flex h-9 items-center justify-between border-b border-white/[0.07] bg-[#09090b] px-3.5">
-          <div className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-white/15" />
-            <span className="size-2.5 rounded-full bg-white/15" />
-            <span className="size-2.5 rounded-full bg-white/15" />
-          </div>
+        {/* Authentic macOS Safari Window Chrome */}
+        <SafariChrome activeTitle={activeBot.name} />
 
-          <div className="flex h-6 w-[280px] items-center justify-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 text-[11.5px] text-neutral-300">
-            <Icon icon={LockIcon} size={11} strokeWidth={2} className="text-emerald-400" />
-            <span className={MONO}>cloud.tryacestes.com</span>
-          </div>
-
-          <a
-            href={site.cloud}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.12] hover:text-white"
-          >
-            Open live app
-            <span aria-hidden="true">↗</span>
-          </a>
-        </div>
-
-        {/* Cloud AppShell */}
-        <div className="flex h-[calc(100%-36px)] w-full flex-col gap-2 px-3 pt-1.5 pb-3" style={{ backgroundImage: GROUND }}>
-          {/* CloudTitleBar */}
-          <div className="flex h-9 shrink-0 items-center justify-between px-0.5">
-            <div className="flex items-center gap-1">
+        {/* Real Acestes Cloud Viewport (.app-ground) */}
+        <div
+          className="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-1 pb-3"
+          style={{ backgroundColor: "#000", backgroundImage: GROUND }}
+        >
+          {/* Real CloudTitleBar (h-10) */}
+          <header className="flex h-10 shrink-0 items-center justify-between px-0.5">
+            <div className="flex items-center gap-0.5">
               {[SidebarLeftIcon, ArrowLeft02Icon, ArrowRight02Icon].map((ic, i) => (
-                <span key={i} className="grid size-7 place-items-center rounded-lg text-neutral-400">
-                  <Icon icon={ic} size={15} strokeWidth={1.75} />
+                <span key={i} className="grid size-8 place-items-center rounded-xl text-gray-400">
+                  <Icon icon={ic} size={i === 0 ? 16 : 15} strokeWidth={1.75} />
                 </span>
               ))}
-              <span className="mx-1 h-4 w-px bg-white/10" />
-              <span className="grid size-7 place-items-center rounded-lg text-neutral-400">
+              <span className="mx-1 h-4 w-px bg-white/[0.1]" />
+              <span className="grid size-8 place-items-center rounded-xl text-gray-400">
                 <Icon icon={Home01Icon} size={15} strokeWidth={1.75} />
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setTab("desktop")}
-                className="flex h-7 items-center gap-2 rounded-lg border border-white/[0.09] bg-white/[0.02] px-2.5 text-[12px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.06]"
+                onClick={() => {
+                  setSandboxOpen(true);
+                  setTab("desktop");
+                }}
+                className="flex h-7 items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 text-xs font-medium text-gray-300 transition-colors hover:bg-[#141414]"
               >
-                <span className="size-1.5 rounded-full bg-emerald-400" />
+                <span className="size-1.5 rounded-full bg-emerald-500" />
                 <span>Spaceyard</span>
-                <span className="text-neutral-400 tabular-nums">1 preview</span>
+                <span className="text-neutral-500 tabular-nums">1 preview</span>
               </button>
 
-              <div className="flex h-7 items-center gap-1.5 rounded-lg bg-white/[0.04] pr-2.5 pl-1.5 text-[12px] font-medium text-neutral-200">
+              <div className="flex h-7 items-center gap-1.5 rounded-lg pr-2.5 pl-1.5 text-xs font-medium text-gray-200">
                 <span className="grid size-5 place-items-center rounded-md bg-white text-[10px] font-semibold text-black">
                   B
                 </span>
                 <span>Brad</span>
               </div>
             </div>
-          </div>
+          </header>
 
-          {/* Main 3-column Cloud Workspace */}
-          <div className="flex min-h-0 flex-1 gap-2.5">
-            {/* CloudSidebar (Bots mode) */}
-            <aside className="flex w-[224px] shrink-0 flex-col rounded-[16px] p-2" style={{ background: RAISED }}>
-              <div className="flex items-center justify-between px-2 pt-1 pb-2">
-                <span className="text-[12.5px] font-semibold text-white">Your bots</span>
-                <div className="flex items-center gap-1">
-                  <span className="grid size-6 place-items-center rounded-lg text-neutral-400">
-                    <Icon icon={Search01Icon} size={13} strokeWidth={1.8} />
-                  </span>
-                  <span className="grid size-6 place-items-center rounded-lg bg-white/[0.07] text-white">
-                    <Icon icon={PlusSignIcon} size={13} strokeWidth={2} />
-                  </span>
-                </div>
-              </div>
-
-              {/* Bot list */}
-              <div className="space-y-1">
-                {BOTS.map((bot) => {
-                  const active = bot.id === activeBot.id;
-                  return (
-                    <button
-                      key={bot.id}
-                      type="button"
-                      onClick={() => handleSelectBot(bot)}
-                      className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
-                        active ? "bg-[#16161a] text-white" : "text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-200"
-                      }`}
+          {/* Main Shell: Real 2-column CloudSidebar (on flat black ground) + Unified #0a0a0a Conversation & Workspace Card */}
+          <div className="flex min-h-0 flex-1 gap-3">
+            {/* Real CloudSidebar (mode="bots", NO card background, stands on .app-ground) */}
+            <nav className="flex w-[258px] shrink-0 flex-row overflow-hidden">
+              {/* Left 46px Icon Rail (exact Sidebar.jsx lines 916-1015) */}
+              <div className="flex w-[46px] shrink-0 flex-col items-center border-r border-white/[0.08] pr-1.5">
+                {/* Primary inventory (Hosts hidden on Cloud per cloud.css) */}
+                <div className="flex flex-col items-center gap-1">
+                  {[Layers01Icon, KanbanIcon, PlugSocketIcon, MoreHorizontalIcon].map((ic, i) => (
+                    <span
+                      key={i}
+                      className="grid size-9 place-items-center rounded-xl text-neutral-400"
                     >
-                      <span className="relative grid size-7 shrink-0 place-items-center">
-                        <StillFace shape={bot.shape} from={bot.from} to={bot.to} size={26} />
-                        {bot.online && (
-                          <span className="absolute right-0 bottom-0 size-2 rounded-full border border-[#0a0a0a] bg-emerald-400" />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12.5px] font-medium text-inherit">{bot.name}</span>
-                        <span className="block truncate text-[11px] text-neutral-500">{bot.subtitle}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Cloud navigation links */}
-              <div className="mt-4 border-t border-white/[0.06] pt-3">
-                <div className="space-y-0.5 text-[12px] text-neutral-400">
-                  {[
-                    { icon: PlugSocketIcon, label: "Connectors", badge: "2,600+" },
-                    { icon: Calendar03Icon, label: "Schedules", badge: "4 live" },
-                    { icon: Key01Icon, label: "Secrets" },
-                    { icon: BrainIcon, label: "Memory" },
-                  ].map((item) => (
-                    <div key={item.label} className="flex h-8 items-center gap-2.5 rounded-lg px-2.5">
-                      <Icon icon={item.icon} size={14} strokeWidth={1.75} className="text-neutral-500" />
-                      <span className="flex-1">{item.label}</span>
-                      {item.badge && <span className="text-[10.5px] text-neutral-500 tabular-nums">{item.badge}</span>}
-                    </div>
+                      <Icon icon={ic} size={18} strokeWidth={1.65} />
+                    </span>
                   ))}
                 </div>
-              </div>
 
-              {/* Plan usage card + CloudSidebarFooter */}
-              <div className="mt-auto space-y-2 pt-3">
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5">
-                  <div className="flex items-center justify-between text-[11.5px]">
-                    <span className="font-medium text-white">Pro plan</span>
-                    <span className="text-emerald-400 tabular-nums">84% left</span>
-                  </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-                    <div className="h-full w-[16%] rounded-full bg-violet-400" />
-                  </div>
-                  <p className="mt-1.5 text-[10.5px] text-neutral-500">Shared with Acestes Desktop</p>
+                <div className="my-2 w-5 border-t border-white/[0.08]" />
+
+                {/* Secondary agent-scoped inventory */}
+                <div className="flex flex-col items-center gap-1">
+                  {[BrainIcon, File01Icon, SlidersHorizontalIcon].map((ic, i) => (
+                    <span
+                      key={i}
+                      className="grid size-9 place-items-center rounded-xl text-neutral-400"
+                    >
+                      <Icon icon={ic} size={18} strokeWidth={1.65} />
+                    </span>
+                  ))}
                 </div>
 
-                <div className="flex items-center justify-between px-1">
-                  <div className="flex items-center gap-1">
-                    <span className="grid size-7 place-items-center rounded-lg text-neutral-400">
-                      <Icon icon={Settings01Icon} size={15} strokeWidth={1.75} />
-                    </span>
-                    <span className="grid size-7 place-items-center rounded-lg text-neutral-400">
-                      <UsageBarsGlyph />
-                    </span>
-                  </div>
-                  <span className="grid size-7 place-items-center rounded-lg text-neutral-400">
-                    <Icon icon={CreditCardIcon} size={15} strokeWidth={1.75} />
+                <div className="min-h-2 flex-1" />
+
+                {/* Vertical CloudSidebarFooter: Billing, Plan & Usage, Settings */}
+                <div className="flex shrink-0 flex-col items-center gap-1 pt-2 pb-1">
+                  <span className="grid size-8 place-items-center rounded-lg text-gray-400">
+                    <Icon icon={CreditCardIcon} size={17} strokeWidth={1.75} />
+                  </span>
+                  <span className="grid size-8 place-items-center rounded-lg text-gray-400">
+                    <UsageBarsGlyph />
+                  </span>
+                  <span className="grid size-8 place-items-center rounded-lg text-gray-400">
+                    <Icon icon={Settings01Icon} size={17} strokeWidth={1.75} />
                   </span>
                 </div>
               </div>
-            </aside>
 
-            {/* Center Conversation Pane */}
-            <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[16px]" style={{ background: RAISED }}>
-              {/* Floating bot header */}
-              <div className="pointer-events-none absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
-                <span className="flex drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
-                  <LiveFace shape={activeBot.shape} from={activeBot.from} to={activeBot.to} size={36} />
-                </span>
-                <span className="-mt-1 rounded-full bg-white/[0.09] px-2.5 py-0.5 text-[12px] font-medium text-white backdrop-blur-md">
-                  {activeBot.name}
-                </span>
-              </div>
-
-              <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1">
-                <span className="grid size-7 place-items-center rounded-lg bg-black/45 text-neutral-400">
-                  <Icon icon={MoreHorizontalIcon} size={16} strokeWidth={2} />
-                </span>
-              </div>
-
-              {/* Conversation messages */}
-              <div className="flex-1 overflow-hidden px-4 pt-20 pb-3">
-                <div className="mx-auto flex max-w-[500px] flex-col gap-3">
-                  {/* User message */}
-                  <div className="flex justify-end">
-                    <div className="max-w-[90%] rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[12.5px] leading-relaxed text-black">
-                      {activeBot.userPrompt}
-                    </div>
-                  </div>
-
-                  {/* Tool steps */}
-                  <div className="space-y-1 pt-0.5">
-                    {activeBot.steps.map((step) => (
-                      <div
-                        key={step.label + step.detail}
-                        className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md pr-2 pl-1.5 text-neutral-400"
-                      >
-                        <Icon icon={step.icon} size={13} strokeWidth={1.85} className="shrink-0 text-neutral-500" />
-                        <span className="shrink-0 text-[11.5px] font-medium text-neutral-300">{step.label}</span>
-                        <span className={`truncate text-[11px] text-neutral-500 ${step.mono ? MONO : ""}`}>
-                          {step.detail}
-                        </span>
-                        <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="shrink-0 text-neutral-600" />
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Assistant bubble */}
-                  <div className="flex flex-col items-start">
-                    <div className="max-w-[94%] rounded-[18px] rounded-bl-md bg-white/[0.055] px-3.5 py-2.5 text-[12.5px] leading-[1.6] text-neutral-200">
-                      {activeBot.reply}
-                    </div>
-                  </div>
+              {/* Right Bots Column (exact Sidebar.jsx lines 1019-1074) */}
+              <div className="flex min-w-0 flex-1 flex-col pl-2">
+                {/* ConversationsHeader in Bots mode: "Bots" + Plus + Search (mode switcher hidden in Cloud) */}
+                <div className="mx-1 flex h-9 shrink-0 items-center gap-0.5">
+                  <span className="flex-1 truncate px-1.5 text-[15px] leading-5 font-semibold tracking-[-0.015em] text-white">
+                    Bots
+                  </span>
+                  <span className="grid size-7 place-items-center rounded-full text-gray-400">
+                    <Icon icon={PlusSignIcon} size={15} strokeWidth={2} />
+                  </span>
+                  <span className="grid size-7 place-items-center rounded-full text-gray-400">
+                    <Icon icon={Search01Icon} size={15} strokeWidth={2} />
+                  </span>
                 </div>
-              </div>
 
-              {/* Cloud Composer */}
-              <div className="shrink-0 px-3 pb-3">
-                <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.025] p-1">
-                  <div className="flex items-center justify-between px-2.5 pt-0.5 pb-1 text-[11px]">
-                    <span className="rounded-md bg-violet-500/15 px-1.5 py-0.5 font-medium text-violet-300">
-                      Spaceyard VM
-                    </span>
-                    <span className="text-neutral-400 tabular-nums">84% left this month</span>
-                  </div>
-                  <div className="rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
-                    <div className="min-h-[2.4rem] px-3.5 pt-2.5 pb-1 text-[12.5px] text-neutral-500">
-                      Message {activeBot.name}...
-                    </div>
-                    <div className="flex items-center gap-1 px-2 pb-1.5">
-                      <span className="grid size-7 place-items-center rounded-full text-neutral-500">
-                        <Icon icon={Shield01Icon} size={14} strokeWidth={1.6} />
-                      </span>
-                      <span className="grid size-7 place-items-center rounded-full text-neutral-400">
-                        <Icon icon={Attachment01Icon} size={14} strokeWidth={1.9} />
-                      </span>
-                      <span className="grid size-7 place-items-center rounded-full text-neutral-400">
-                        <Icon icon={ImageAdd01Icon} size={14} strokeWidth={1.9} />
-                      </span>
-                      <div className="ml-auto flex items-center gap-1">
-                        <span className="flex h-7 items-center gap-1.5 rounded-xl px-2 text-[11px] text-neutral-300">
-                          <BrandIcon
-                            name={activeBot.model.brand}
-                            size={13}
-                            className={
-                              activeBot.model.brand === "claude"
-                                ? "text-[#d97757]"
-                                : activeBot.model.brand === "gemini"
-                                  ? "text-[#7aa7ff]"
-                                  : "text-white"
-                            }
-                          />
-                          <span className="font-medium">{activeBot.model.label}</span>
-                          <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
-                        </span>
-                        <span className="grid size-7 place-items-center rounded-full text-neutral-400">
-                          <Icon icon={Mic01Icon} size={14} strokeWidth={1.9} />
-                        </span>
-                        <span className="grid size-7 place-items-center rounded-full bg-white text-black">
-                          <Icon icon={CircleArrowUp02Icon} size={16} strokeWidth={2} />
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Docked CloudSandboxWorkspace (Preview | Files | Desktop) */}
-            <div
-              className="flex w-[420px] shrink-0 flex-col overflow-hidden rounded-[16px] border border-white/[0.06]"
-              style={{ background: RAISED }}
-            >
-              {/* Workspace mode bar matching CloudSandboxWorkspace.tsx */}
-              <div className="flex h-10 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0e0e11] px-2">
+                {/* Real BotRow List */}
                 <div
-                  role="tablist"
-                  aria-label="Cloud sandbox views"
-                  className="inline-flex items-center rounded-xl bg-white/[0.06] p-0.5"
+                  className="mt-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pb-4"
+                  style={{ WebkitMaskImage: LIST_FADE, maskImage: LIST_FADE }}
                 >
-                  {(
-                    [
-                      { id: "preview", label: "Preview", icon: Globe02Icon, badge: 1 },
-                      { id: "files", label: "Files", icon: Folder01Icon, badge: 0 },
-                      { id: "desktop", label: "Desktop", icon: ComputerIcon, badge: 0 },
-                    ] as const
-                  ).map((item) => {
-                    const active = tab === item.id;
+                  {BOTS.map((bot) => {
+                    const active = bot.id === activeBot.id;
                     return (
                       <button
-                        key={item.id}
+                        key={bot.id}
                         type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setTab(item.id)}
-                        className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-medium transition-colors ${
-                          active ? "bg-black text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                        onClick={() => handleSelectBot(bot)}
+                        className={`flex w-full items-center gap-2.5 rounded-[12px] px-2 py-2 text-left transition-colors ${
+                          active ? "bg-[#141414]/85 text-white" : "text-gray-400 hover:bg-[#141414]/50 hover:text-gray-200"
                         }`}
                       >
-                        <Icon icon={item.icon} size={13} strokeWidth={1.8} />
-                        <span>{item.label}</span>
-                        {item.badge > 0 && (
-                          <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-500/20 px-1 text-[10px] font-semibold text-emerald-300 tabular-nums">
-                            {item.badge}
+                        <span className="flex shrink-0 items-center justify-center">
+                          <StillFace shape={bot.shape} from={bot.from} to={bot.to} size={34} />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="flex min-w-0 items-center justify-between gap-2">
+                            <span
+                              className={`truncate text-[13px] leading-[18px] font-semibold ${
+                                active ? "text-white" : "text-gray-100"
+                              }`}
+                            >
+                              {bot.name}
+                            </span>
+                            <span className="shrink-0 text-[11px] leading-4 text-neutral-500 tabular-nums">
+                              {bot.time}
+                            </span>
                           </span>
-                        )}
+                          <span className="mt-0.5 flex min-w-0 items-center justify-between gap-1.5">
+                            <span className="truncate text-[12px] leading-4 text-neutral-400">{bot.preview}</span>
+                            {bot.finished && (
+                              <span className="flex size-3 shrink-0 items-center justify-center">
+                                <span className="size-2 rounded-full bg-blue-400" />
+                              </span>
+                            )}
+                          </span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
+              </div>
+            </nav>
 
-                <div className="flex items-center gap-1 text-neutral-500">
-                  <span className="grid size-7 place-items-center rounded-lg">
-                    <Icon icon={Maximize01Icon} size={13} strokeWidth={1.8} />
+            {/* Unified #0a0a0a Main Panel: CloudConversationView + Docked CloudSandboxWorkspace */}
+            <div
+              className="relative flex min-w-0 flex-1 overflow-hidden rounded-[16px]"
+              style={{ background: RAISED }}
+            >
+              {/* Left: Conversation Pane */}
+              <div className="relative flex min-w-0 flex-1 flex-col">
+                {/* Progressive blur veil under floating bot header */}
+                <div className="app-chat-top-veil" aria-hidden="true">
+                  <div className="app-chat-top-veil-blur app-chat-top-veil-blur-1" />
+                  <div className="app-chat-top-veil-blur app-chat-top-veil-blur-2" />
+                  <div className="app-chat-top-veil-scrim" />
+                </div>
+
+                {/* Floating top-center AgentMark + name pill (exact CloudConversationView.tsx lines 633-650) */}
+                <div className="pointer-events-none absolute top-2.5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
+                  <span className="flex drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
+                    <LiveFace shape={activeBot.shape} from={activeBot.from} to={activeBot.to} size={36} />
                   </span>
-                  <span className="grid size-7 place-items-center rounded-lg">
-                    <Icon icon={Cancel01Icon} size={14} strokeWidth={1.8} />
+                  <span className="-mt-1 max-w-[11rem] truncate rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-md">
+                    {activeBot.name}
                   </span>
+                </div>
+
+                {/* Top-right exact CloudConversationView controls: :5173 pill + Sandbox pill + More (...) */}
+                <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSandboxOpen(true);
+                      setTab("preview");
+                    }}
+                    className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                      sandboxOpen && tab === "preview"
+                        ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
+                        : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                    }`}
+                  >
+                    <span className="size-1.5 rounded-full bg-emerald-500" />
+                    <span className="tabular-nums">:5173</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSandboxOpen((v) => !v)}
+                    className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                      sandboxOpen
+                        ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
+                        : "border-white/[0.08] bg-[#141414]/70 text-gray-200 hover:bg-[#141414]"
+                    }`}
+                  >
+                    <span className="size-1.5 rounded-full bg-emerald-500" />
+                    <span>Sandbox</span>
+                  </button>
+
+                  <span className="grid size-6 place-items-center rounded-lg bg-black/45 text-gray-400">
+                    <Icon icon={MoreHorizontalIcon} size={15} strokeWidth={2} />
+                  </span>
+                </div>
+
+                {/* Transcript */}
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                  <div className="app-chat-top-fade relative min-h-0 flex-1 overflow-hidden">
+                    <div className="mx-auto flex w-full max-w-[560px] flex-col gap-3 px-4 pt-24 pb-3">
+                      <div className="flex justify-end">
+                        <div className="max-w-[88%] rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[13px] leading-relaxed text-black">
+                          {activeBot.userPrompt}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        {activeBot.steps.map((step) => (
+                          <div
+                            key={step.label + step.detail}
+                            className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md pr-1.5 pl-2 text-neutral-400"
+                          >
+                            <Icon icon={step.icon} size={13} strokeWidth={1.85} className="shrink-0 text-neutral-500" />
+                            <span className="shrink-0 text-[11.5px] font-medium">{step.label}</span>
+                            <span className={`truncate text-[11px] text-neutral-500 ${step.mono ? MONO : ""}`}>
+                              {step.detail}
+                            </span>
+                            <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-neutral-600" />
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-col items-start">
+                        <div className="max-w-[94%] rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2.5 text-[13px] leading-[1.65] text-gray-200">
+                          {activeBot.reply}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Exact Acestes Composer */}
+                <div className="mx-auto w-full max-w-[560px] shrink-0 px-3 pt-1.5 pb-3">
+                  <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
+                    <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5">
+                      <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">
+                        Cloud sandbox
+                      </span>
+                      <div className="ml-auto flex items-center gap-2">
+                        <span className="flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
+                          <span className="text-neutral-500">Plan</span>
+                          <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
+                            <span className="absolute inset-y-0 left-0 w-[16%] rounded-full bg-neutral-300/80" />
+                          </span>
+                          <span className="text-neutral-400">84%</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
+                      <div className="min-h-[2.6rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-gray-600">
+                        Message {activeBot.name}...
+                      </div>
+                      <div className="flex items-center gap-1 px-2 pb-1.5">
+                        <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-gray-600">
+                          <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
+                          <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                        </span>
+                        <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
+                          /
+                        </span>
+                        <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
+                          @
+                        </span>
+                        <span className="grid size-7 place-items-center rounded-full text-gray-400">
+                          <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
+                        </span>
+                        <span className="grid size-7 place-items-center rounded-full text-gray-400">
+                          <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
+                        </span>
+
+                        <div className="ml-auto flex items-center gap-1">
+                          <span className="grid size-7 shrink-0 place-items-center text-gray-400">
+                            <svg width="16" height="16" viewBox="0 0 16 16">
+                              <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2" />
+                              <circle
+                                cx="8"
+                                cy="8"
+                                r="7"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeDasharray={ringFill(24)}
+                                transform="rotate(-90 8 8)"
+                              />
+                            </svg>
+                          </span>
+                          <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
+                            <BrandIcon
+                              name={activeBot.model.brand}
+                              size={13}
+                              className={
+                                activeBot.model.brand === "claude"
+                                  ? "text-[#d97757]"
+                                  : activeBot.model.brand === "gemini"
+                                    ? "text-[#7aa7ff]"
+                                    : "text-white"
+                              }
+                            />
+                            <span className="font-medium text-gray-300">{activeBot.model.label}</span>
+                            <span className="opacity-60">{activeBot.model.effort}</span>
+                            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                          </span>
+                          <span className="grid size-7 place-items-center rounded-full text-gray-400">
+                            <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Active tab content */}
-              <div className="min-h-0 flex-1">
-                {tab === "preview" && <PreviewPane />}
-                {tab === "files" && <FilesPane />}
-                {tab === "desktop" && <DesktopPane />}
-              </div>
+              {/* Right: Docked CloudSandboxWorkspace inside the SAME #0a0a0a panel, separated by hairline */}
+              {sandboxOpen && (
+                <div className="flex w-[392px] shrink-0 flex-col border-l border-white/[0.06]" style={{ background: RAISED }}>
+                  {/* Exact CloudSandboxWorkspace top mode bar (lines 1064-1140) */}
+                  <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-white/[0.06] px-2">
+                    <div
+                      role="tablist"
+                      aria-label="Sandbox workspace views"
+                      className="inline-flex items-center rounded-xl bg-[#141414]/80 p-0.5"
+                    >
+                      {(
+                        [
+                          { id: "preview", label: "Preview", icon: Globe02Icon, badge: 1 },
+                          { id: "files", label: "Files", icon: Folder01Icon, badge: 0 },
+                          { id: "desktop", label: "Desktop", icon: ComputerIcon, badge: 0 },
+                        ] as const
+                      ).map((item) => {
+                        const active = tab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setTab(item.id)}
+                            className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${
+                              active ? "bg-black text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                            }`}
+                          >
+                            <Icon icon={item.icon} size={13} strokeWidth={1.8} />
+                            <span>{item.label}</span>
+                            {item.badge > 0 && (
+                              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-500/20 px-1 text-[10px] font-semibold text-emerald-300 tabular-nums">
+                                {item.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="ml-auto flex items-center gap-1 text-neutral-400">
+                      <span className="grid size-7 place-items-center rounded-lg">
+                        <Icon icon={Maximize01Icon} size={13} strokeWidth={1.8} />
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Hide workspace drawer"
+                        onClick={() => setSandboxOpen(false)}
+                        className="grid size-7 place-items-center rounded-lg transition-colors hover:bg-[#141414] hover:text-white"
+                      >
+                        <Icon icon={Cancel01Icon} size={14} strokeWidth={1.8} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Active workspace pane */}
+                  <div className="min-h-0 flex-1">
+                    {tab === "preview" && <PreviewPane />}
+                    {tab === "files" && <FilesPane />}
+                    {tab === "desktop" && <DesktopPane />}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
