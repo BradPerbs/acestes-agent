@@ -7,19 +7,15 @@ import {
   ArrowRight02Icon,
   Attachment01Icon,
   BrainIcon,
-  Calendar03Icon,
   Cancel01Icon,
-  CommandLineIcon,
   ComputerIcon,
   CreditCardIcon,
-  Edit02Icon,
   File01Icon,
   Folder01Icon,
   Globe02Icon,
   Home01Icon,
   ImageAdd01Icon,
   KanbanIcon,
-  Key01Icon,
   Layers01Icon,
   LinkSquare02Icon,
   LockIcon,
@@ -36,7 +32,6 @@ import {
   SlidersHorizontalIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
-import type { IconSvgElement } from "@hugeicons/react";
 import type { ShapeId } from "@/lib/face/renderer";
 import { BrandIcon, Icon } from "./icon";
 import { CloudPhoneMock } from "./cloud-phone-mock";
@@ -68,11 +63,9 @@ const ringFill = (percent: number) => `${(percent / 100) * RING} ${RING}`;
 
 type WorkspaceTab = "preview" | "files" | "desktop";
 
-type BotStep = {
-  icon: IconSvgElement;
-  label: string;
-  detail: string;
-  mono?: boolean;
+type ChatMessage = {
+  role: "user" | "assistant";
+  content: ReactNode;
 };
 
 type CloudBot = {
@@ -84,9 +77,8 @@ type CloudBot = {
   shape: ShapeId;
   from: string;
   to: string;
-  userPrompt: string;
-  steps: BotStep[];
-  reply: ReactNode;
+  mode: { label: "Yolo Mode" | "Full Access" | "Workspace only"; loud: boolean };
+  messages: ChatMessage[];
   model: { brand: "claude" | "grok" | "gemini"; label: string; effort: string };
   defaultTab: WorkspaceTab;
 };
@@ -100,20 +92,36 @@ const BOTS: CloudBot[] = [
     shape: "squircle",
     from: "#7C3AED",
     to: "#C084FC",
-    userPrompt: "Build a live status page for our API endpoints, start the dev server and expose the preview.",
-    steps: [
-      { icon: ComputerIcon, label: "Start sandbox", detail: "linux-main · Spaceyard VM" },
-      { icon: Edit02Icon, label: "Write", detail: "src/App.tsx, src/endpoints.ts", mono: true },
-      { icon: CommandLineIcon, label: "Run", detail: "npm run dev -- --host 0.0.0.0", mono: true },
-      { icon: Globe02Icon, label: "Expose port", detail: "5173 -> 5173-sbx-4f2a.spaceyard.dev", mono: true },
+    mode: { label: "Yolo Mode", loud: true },
+    messages: [
+      {
+        role: "user",
+        content: "Build a live status page for our API endpoints, start the dev server and expose the preview.",
+      },
+      {
+        role: "assistant",
+        content: (
+          <>
+            <strong className="font-semibold text-white">Live on port 5173.</strong> All 5 endpoints are healthy and
+            refreshing every 30 seconds. Check the <strong className="font-medium text-white">Preview</strong> tab on
+            the right or share the HTTPS link.
+          </>
+        ),
+      },
+      {
+        role: "user",
+        content: "Add latency pills for each region and keep it running overnight.",
+      },
+      {
+        role: "assistant",
+        content: (
+          <>
+            Done. Added region latency badges and left the dev server running on your persistent Spaceyard VM so the
+            preview stays up anytime you open it.
+          </>
+        ),
+      },
     ],
-    reply: (
-      <>
-        <strong className="font-semibold text-white">Live on port 5173.</strong> All 5 endpoints are healthy and
-        refreshing every 30 seconds. Check the <strong className="font-medium text-white">Preview</strong> tab on the
-        right or share the HTTPS link.
-      </>
-    ),
     model: { brand: "claude", label: "Opus 5.5", effort: "High" },
     defaultTab: "preview",
   },
@@ -126,19 +134,36 @@ const BOTS: CloudBot[] = [
     shape: "triangle",
     from: "#059669",
     to: "#34D399",
-    userPrompt: "Watch prod servers overnight. Clear old logs if disk passes 90% and message me on Telegram.",
-    steps: [
-      { icon: Calendar03Icon, label: "Schedule", detail: "Every 5 min · 24/7 cloud job" },
-      { icon: CommandLineIcon, label: "Run", detail: "df -h /var/log && journalctl --vacuum-size=500M", mono: true },
-      { icon: Tick02Icon, label: "Verify", detail: "https://shop.example.com returned 200 OK" },
+    mode: { label: "Full Access", loud: true },
+    messages: [
+      {
+        role: "user",
+        content: "Watch prod servers overnight. Clear old logs if disk passes 90% and message me on Telegram.",
+      },
+      {
+        role: "assistant",
+        content: (
+          <>
+            At <strong className="font-semibold text-white">03:12</strong>,{" "}
+            <code className={`rounded bg-white/10 px-1 py-0.5 ${MONO} text-[0.85em]`}>shop-1</code> hit 94% disk. I
+            cleared 14 GB of old logs, verified HTTP 200 and sent a summary to your Telegram.
+          </>
+        ),
+      },
+      {
+        role: "user",
+        content: "How is disk usage looking now?",
+      },
+      {
+        role: "assistant",
+        content: (
+          <>
+            Sitting at <strong className="font-semibold text-white">61%</strong> across all three nodes. I will keep
+            checking every 5 minutes.
+          </>
+        ),
+      },
     ],
-    reply: (
-      <>
-        At <strong className="font-semibold text-white">03:12</strong>,{" "}
-        <code className={`rounded bg-white/10 px-1 py-0.5 ${MONO} text-[0.85em]`}>shop-1</code> hit 94% disk. I cleared
-        14 GB of old logs, verified HTTP 200 and sent a summary to your Telegram.
-      </>
-    ),
     model: { brand: "grok", label: "Grok", effort: "High" },
     defaultTab: "desktop",
   },
@@ -150,18 +175,36 @@ const BOTS: CloudBot[] = [
     shape: "halo",
     from: "#D97706",
     to: "#FBBF24",
-    userPrompt: "Every weekday at 08:00 check GitHub PRs, Stripe revenue and open Linear tickets.",
-    steps: [
-      { icon: PlugSocketIcon, label: "Connectors", detail: "GitHub · Stripe · Linear" },
-      { icon: BrainIcon, label: "Memory", detail: "Saved weekday 08:00 brief layout" },
-      { icon: File01Icon, label: "Write", detail: "/workspace/briefs/2026-12-15.md", mono: true },
+    mode: { label: "Workspace only", loud: false },
+    messages: [
+      {
+        role: "user",
+        content: "Every weekday at 08:00 check GitHub PRs, Stripe revenue and open Linear tickets.",
+      },
+      {
+        role: "assistant",
+        content: (
+          <>
+            <strong className="font-semibold text-white">Today&apos;s brief is ready:</strong> 4 PRs merged overnight,
+            $4,280 in new Stripe subscriptions (+18%), and 2 priority tickets waiting in Linear.
+          </>
+        ),
+      },
+      {
+        role: "user",
+        content: "Save a copy in our briefs folder too.",
+      },
+      {
+        role: "assistant",
+        content: (
+          <>
+            Saved to{" "}
+            <code className={`rounded bg-white/10 px-1 py-0.5 ${MONO} text-[0.85em]`}>briefs/2026-12-15.md</code> and
+            scheduled the same format for tomorrow at 08:00.
+          </>
+        ),
+      },
     ],
-    reply: (
-      <>
-        <strong className="font-semibold text-white">Today&apos;s brief is ready:</strong> 4 PRs merged overnight,
-        $4,280 in new Stripe subscriptions (+18%), and 2 priority tickets waiting in Linear.
-      </>
-    ),
     model: { brand: "gemini", label: "Gemini Neon", effort: "Medium" },
     defaultTab: "files",
   },
@@ -173,18 +216,23 @@ const BOTS: CloudBot[] = [
     shape: "spark",
     from: "#307AF0",
     to: "#38D2F2",
-    userPrompt: "Pair this bot with @acestes_ops_bot so I can run tasks and check deploys from my phone.",
-    steps: [
-      { icon: Key01Icon, label: "Secret", detail: "Encrypted TELEGRAM_BOT_TOKEN" },
-      { icon: PlugSocketIcon, label: "Channel", detail: "Telegram webhook active 24/7" },
+    mode: { label: "Yolo Mode", loud: true },
+    messages: [
+      {
+        role: "user",
+        content: "Pair this bot with @acestes_ops_bot so I can run tasks and check deploys from my phone.",
+      },
+      {
+        role: "assistant",
+        content: (
+          <>
+            <strong className="font-semibold text-white">Paired and online 24/7.</strong> Message{" "}
+            <code className={`rounded bg-white/10 px-1 py-0.5 ${MONO} text-[0.85em]`}>@acestes_ops_bot</code> from your
+            phone anytime, even while your laptop is closed.
+          </>
+        ),
+      },
     ],
-    reply: (
-      <>
-        <strong className="font-semibold text-white">Paired and online 24/7.</strong> Message{" "}
-        <code className={`rounded bg-white/10 px-1 py-0.5 ${MONO} text-[0.85em]`}>@acestes_ops_bot</code> from your phone
-        anytime, even while your laptop is closed.
-      </>
-    ),
     model: { brand: "claude", label: "Opus 5.5", effort: "High" },
     defaultTab: "desktop",
   },
@@ -196,17 +244,22 @@ const BOTS: CloudBot[] = [
     shape: "orb",
     from: "#E11D48",
     to: "#FB7185",
-    userPrompt: "Track competitor pricing changes every Monday morning and update our Notion comparison sheet.",
-    steps: [
-      { icon: Globe02Icon, label: "Browse", detail: "Checked 6 competitor pricing pages" },
-      { icon: PlugSocketIcon, label: "Notion", detail: "Updated Pricing Matrix 2026" },
+    mode: { label: "Workspace only", loud: false },
+    messages: [
+      {
+        role: "user",
+        content: "Track competitor pricing changes every Monday morning and update our Notion comparison sheet.",
+      },
+      {
+        role: "assistant",
+        content: (
+          <>
+            <strong className="font-semibold text-white">Matrix updated.</strong> Two competitors raised team tiers by
+            15% this week; notes and screenshots are saved in Notion.
+          </>
+        ),
+      },
     ],
-    reply: (
-      <>
-        <strong className="font-semibold text-white">Matrix updated.</strong> Two competitors raised team tiers by 15%
-        this week; notes and screenshots are saved in Notion.
-      </>
-    ),
     model: { brand: "gemini", label: "Gemini Neon", effort: "High" },
     defaultTab: "files",
   },
@@ -218,17 +271,22 @@ const BOTS: CloudBot[] = [
     shape: "squircle",
     from: "#0EA5E9",
     to: "#7DD3FC",
-    userPrompt: "Draft clean release notes for v3.4.8 from the commits merged since last Friday.",
-    steps: [
-      { icon: CommandLineIcon, label: "Run", detail: "git log v3.4.7..HEAD --oneline", mono: true },
-      { icon: File01Icon, label: "Write", detail: "RELEASE_NOTES.md", mono: true },
+    mode: { label: "Workspace only", loud: false },
+    messages: [
+      {
+        role: "user",
+        content: "Draft clean release notes for v3.4.8 from the commits merged since last Friday.",
+      },
+      {
+        role: "assistant",
+        content: (
+          <>
+            <strong className="font-semibold text-white">Draft ready.</strong> Grouped 14 commits into Highlights, Cloud
+            Sync, and Fixes in plain language.
+          </>
+        ),
+      },
     ],
-    reply: (
-      <>
-        <strong className="font-semibold text-white">Draft ready.</strong> Grouped 14 commits into Highlights, Cloud
-        Sync, and Fixes in plain language.
-      </>
-    ),
     model: { brand: "claude", label: "Opus 5.5", effort: "Medium" },
     defaultTab: "files",
   },
@@ -899,37 +957,25 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                   </span>
                 </div>
 
-                {/* Transcript */}
+                {/* Transcript (Bots mode: clean messaging bubbles, no tool steps) */}
                 <div className="relative flex min-h-0 flex-1 flex-col">
                   <div className="app-chat-top-fade relative min-h-0 flex-1 overflow-hidden">
                     <div className="mx-auto flex w-full max-w-[560px] flex-col gap-3 px-4 pt-24 pb-3">
-                      <div className="flex justify-end">
-                        <div className="max-w-[88%] rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[13px] leading-relaxed text-black">
-                          {activeBot.userPrompt}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        {activeBot.steps.map((step) => (
-                          <div
-                            key={step.label + step.detail}
-                            className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md pr-1.5 pl-2 text-neutral-400"
-                          >
-                            <Icon icon={step.icon} size={13} strokeWidth={1.85} className="shrink-0 text-neutral-500" />
-                            <span className="shrink-0 text-[11.5px] font-medium">{step.label}</span>
-                            <span className={`truncate text-[11px] text-neutral-500 ${step.mono ? MONO : ""}`}>
-                              {step.detail}
-                            </span>
-                            <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-neutral-600" />
+                      {activeBot.messages.map((msg, idx) =>
+                        msg.role === "user" ? (
+                          <div key={idx} className="flex justify-end">
+                            <div className="max-w-[85%] rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[13px] leading-relaxed text-black">
+                              {msg.content}
+                            </div>
                           </div>
-                        ))}
-                      </div>
-
-                      <div className="flex flex-col items-start">
-                        <div className="max-w-[94%] rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2.5 text-[13px] leading-[1.65] text-gray-200">
-                          {activeBot.reply}
-                        </div>
-                      </div>
+                        ) : (
+                          <div key={idx} className="flex flex-col items-start">
+                            <div className="max-w-[92%] rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2.5 text-[13px] leading-[1.65] text-gray-200">
+                              {msg.content}
+                            </div>
+                          </div>
+                        ),
+                      )}
                     </div>
                   </div>
                 </div>
@@ -938,8 +984,14 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                 <div className="mx-auto w-full max-w-[560px] shrink-0 px-3 pt-1.5 pb-3">
                   <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
                     <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5">
-                      <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">
-                        Cloud sandbox
+                      <span
+                        className={`shrink-0 rounded-md px-1.5 text-[11px] font-medium ${
+                          activeBot.mode.loud
+                            ? "bg-amber-500/10 text-amber-400"
+                            : "bg-violet-500/10 text-violet-300"
+                        }`}
+                      >
+                        {activeBot.mode.label}
                       </span>
                       <div className="ml-auto flex items-center gap-2">
                         <span className="flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
@@ -957,7 +1009,11 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                         Message {activeBot.name}...
                       </div>
                       <div className="flex items-center gap-1 px-2 pb-1.5">
-                        <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-gray-600">
+                        <span
+                          className={`flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 ${
+                            activeBot.mode.loud ? "text-amber-400" : "text-gray-600"
+                          }`}
+                        >
                           <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
                           <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
                         </span>

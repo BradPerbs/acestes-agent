@@ -18,16 +18,13 @@ import {
   SidebarLeftIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
-import type { IconSvgElement } from "@hugeicons/react";
 import type { ShapeId } from "@/lib/face/renderer";
 import { BrandIcon, Icon } from "./icon";
 import { LiveFace } from "./live-face";
 
-export type PhoneBotStep = {
-  icon: IconSvgElement;
-  label: string;
-  detail: string;
-  mono?: boolean;
+export type PhoneChatMessage = {
+  role: "user" | "assistant";
+  content: ReactNode;
 };
 
 export type PhoneBotData = {
@@ -36,9 +33,8 @@ export type PhoneBotData = {
   shape: ShapeId;
   from: string;
   to: string;
-  userPrompt: string;
-  steps: PhoneBotStep[];
-  reply: ReactNode;
+  mode: { label: "Yolo Mode" | "Full Access" | "Workspace only"; loud: boolean };
+  messages: PhoneChatMessage[];
   model: { brand: "claude" | "grok" | "gemini"; label: string; effort: string };
 };
 
@@ -415,37 +411,25 @@ export function CloudPhoneMock({
                       </span>
                     </div>
 
-                    {/* Exact Real Transcript */}
+                    {/* Exact Real Transcript (Bots mode: clean messaging bubbles, no tool steps) */}
                     <div className="relative flex min-h-0 flex-1 flex-col">
                       <div className="app-chat-top-fade relative min-h-0 flex-1 overflow-hidden">
-                        <div className="flex w-full flex-col gap-3 px-3.5 pt-[98px] pb-3">
-                          <div className="flex justify-end">
-                            <div className="max-w-[88%] rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[13px] leading-relaxed text-black">
-                              {bot.userPrompt}
-                            </div>
-                          </div>
-
-                          <div className="space-y-0.5">
-                            {bot.steps.map((step) => (
-                              <div
-                                key={step.label + step.detail}
-                                className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md pr-1.5 pl-1.5 text-neutral-400"
-                              >
-                                <Icon icon={step.icon} size={13} strokeWidth={1.85} className="shrink-0 text-neutral-500" />
-                                <span className="shrink-0 text-[11.5px] font-medium">{step.label}</span>
-                                <span className={`truncate text-[11px] text-neutral-500 ${step.mono ? MONO : ""}`}>
-                                  {step.detail}
-                                </span>
-                                <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-neutral-600" />
+                        <div className="flex w-full flex-col gap-2.5 px-3.5 pt-[98px] pb-3">
+                          {bot.messages.map((msg, idx) =>
+                            msg.role === "user" ? (
+                              <div key={idx} className="flex justify-end">
+                                <div className="max-w-[86%] rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[13px] leading-relaxed text-black">
+                                  {msg.content}
+                                </div>
                               </div>
-                            ))}
-                          </div>
-
-                          <div className="flex flex-col items-start">
-                            <div className="max-w-[95%] rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2.5 text-[13px] leading-[1.6] text-gray-200">
-                              {bot.reply}
-                            </div>
-                          </div>
+                            ) : (
+                              <div key={idx} className="flex flex-col items-start">
+                                <div className="max-w-[94%] rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2.5 text-[13px] leading-[1.6] text-gray-200">
+                                  {msg.content}
+                                </div>
+                              </div>
+                            ),
+                          )}
                         </div>
                       </div>
                     </div>
@@ -455,8 +439,14 @@ export function CloudPhoneMock({
                       <div className="w-full shrink-0 px-2.5 pt-1 pb-2.5">
                         <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
                           <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5">
-                            <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">
-                              Cloud sandbox
+                            <span
+                              className={`shrink-0 rounded-md px-1.5 text-[11px] font-medium ${
+                                bot.mode.loud
+                                  ? "bg-amber-500/10 text-amber-400"
+                                  : "bg-violet-500/10 text-violet-300"
+                              }`}
+                            >
+                              {bot.mode.label}
                             </span>
                             <div className="ml-auto flex items-center gap-2">
                               <span className="flex h-5 shrink-0 items-center gap-1.5 px-1 text-[11px] leading-none font-medium tabular-nums">
@@ -474,7 +464,11 @@ export function CloudPhoneMock({
                               Message {bot.name}...
                             </div>
                             <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
-                              <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-gray-600">
+                              <span
+                                className={`flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 ${
+                                  bot.mode.loud ? "text-amber-400" : "text-gray-600"
+                                }`}
+                              >
                                 <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
                                 <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
                               </span>
