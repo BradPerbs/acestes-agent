@@ -5,9 +5,7 @@ import { createPortal } from "react-dom";
 import { ArrowDown01Icon, Download04Icon } from "@hugeicons/core-free-icons";
 import { builds, downloadUrl, osLabel, primaryBuild, site } from "@/lib/site";
 import { useOS } from "@/lib/use-client-info";
-import { gsap, useGSAP } from "@/lib/gsap";
 import { Icon } from "./icon";
-import { Turn } from "./motion-fx";
 import { OSIcon } from "./os-icons";
 
 const MENU_W = 272;
@@ -91,11 +89,10 @@ export function DownloadButton({
     document.addEventListener("keydown", onKey);
     window.addEventListener("scroll", close, { passive: true });
     window.addEventListener("resize", close);
-    // Wait a beat: the menu is invisible until its fade-in starts, and
-    // invisible elements can't take focus.
+    // Focus the first menu item once the portal mounts.
     const t = window.setTimeout(
       () => menu.current?.querySelector<HTMLAnchorElement>("[role=menuitem]")?.focus({ preventScroll: true }),
-      60,
+      30,
     );
     return () => {
       window.clearTimeout(t);
@@ -105,19 +102,6 @@ export function DownloadButton({
       window.removeEventListener("resize", close);
     };
   }, [open]);
-
-  useGSAP(
-    () => {
-      if (!open || !menu.current) return;
-      const up = pos.bottom !== undefined;
-      gsap.fromTo(
-        menu.current,
-        { autoAlpha: 0, y: up ? 4 : -4 },
-        { autoAlpha: 1, y: 0, duration: 0.18, ease: "power2.out" },
-      );
-    },
-    { dependencies: [open, pos] },
-  );
 
   const lg = size === "lg";
   const pill = lg ? "h-[52px] gap-3 px-7 text-[16px]" : "h-11 gap-2.5 px-5 text-[15px]";
@@ -136,7 +120,7 @@ export function DownloadButton({
         role="menu"
         aria-label="Other downloads"
         style={{ ...pos, width: MENU_W }}
-        className="invisible fixed z-[60] rounded-xl border border-line bg-bg p-1 text-[13.5px] leading-none text-fg"
+        className="fixed z-[60] rounded-xl border border-line bg-bg p-1 text-[13.5px] leading-none text-fg shadow-xl"
       >
         {builds.map((b) => (
           <a
@@ -199,9 +183,9 @@ export function DownloadButton({
           onClick={() => setOpen((v) => !v)}
           className={`grid place-items-center transition-colors duration-200 ${lg ? "pr-5 pl-4" : "pr-4 pl-3"} ${seg}`}
         >
-          <Turn open={open}>
+          <span className={`inline-flex transition-transform duration-200 ${open ? "rotate-180" : ""}`}>
             <Icon icon={ArrowDown01Icon} size={16} strokeWidth={2.2} />
-          </Turn>
+          </span>
         </button>
         {menuNode}
       </div>
@@ -234,9 +218,9 @@ export function DownloadButton({
           className={`inline-flex items-center gap-1.5 text-[15px] font-medium transition-colors ${quiet}`}
         >
           Other platforms
-          <Turn open={open}>
+          <span className={`inline-flex transition-transform duration-200 ${open ? "rotate-180" : ""}`}>
             <Icon icon={ArrowDown01Icon} size={15} strokeWidth={2} />
-          </Turn>
+          </span>
         </button>
       )}
 

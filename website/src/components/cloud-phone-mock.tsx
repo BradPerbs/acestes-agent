@@ -86,7 +86,6 @@ export function CloudPhoneMock({
   className?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(268 / TOTAL_W);
   const [dockOpen, setDockOpen] = useState(false);
   const [dockTab, setDockTab] = useState<DockTab>("preview");
 
@@ -95,7 +94,7 @@ export function CloudPhoneMock({
     if (!el) return;
     const fit = () => {
       const w = el.clientWidth;
-      if (w > 0) setScale(w / TOTAL_W);
+      if (w > 0) el.style.setProperty("--mock-scale", String(w / TOTAL_W));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -114,19 +113,27 @@ export function CloudPhoneMock({
     <div
       ref={host}
       aria-label="Acestes Cloud running in Safari on iPhone 18 Pro"
-      className={`relative w-full select-none ${className}`}
-      style={{ height: TOTAL_H * scale }}
+      className={`mock-stage relative w-full select-none ${className}`}
+      style={{ aspectRatio: `${TOTAL_W} / ${TOTAL_H}` }}
     >
       <div
-        className="relative origin-top-left antialiased"
+        className="mock-scale-433 absolute top-0 left-0 origin-top-left antialiased"
         style={{
           width: TOTAL_W,
           height: TOTAL_H,
-          transform: `scale(${scale})`,
-          filter:
-            "drop-shadow(0 4px 12px rgba(0,0,0,0.42)) drop-shadow(-12px 22px 38px rgba(0,0,0,0.48)) drop-shadow(-22px 46px 86px rgba(0,0,0,0.58))",
         }}
       >
+        {/* Fast hardware box-shadow backdrop behind the rounded titanium chassis */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-[4px] rounded-[68px]"
+          style={{
+            width: CHASSIS_W,
+            height: CHASSIS_H,
+            boxShadow:
+              "0 14px 36px -6px rgba(0,0,0,0.72), -14px 28px 56px -10px rgba(0,0,0,0.58)",
+          }}
+        />
         {/* Left hardware buttons: Action, Volume Up, Volume Down */}
         <div
           aria-hidden="true"
@@ -383,10 +390,10 @@ export function CloudPhoneMock({
 
                     {/* Exact floating top-center AgentMark + name pill (CloudConversationView.tsx lines 633-650) */}
                     <div className="pointer-events-none absolute top-2.5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
-                      <span className="flex drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
+                      <span className="flex">
                         <LiveFace shape={bot.shape} from={bot.from} to={bot.to} size={36} />
                       </span>
-                      <span className="-mt-1 max-w-[11rem] truncate rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-md">
+                      <span className="-mt-1 max-w-[11rem] truncate rounded-full bg-white/[0.1] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white">
                         {bot.name}
                       </span>
                     </div>

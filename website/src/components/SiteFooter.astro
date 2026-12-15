@@ -1,6 +1,5 @@
 ---
 import { site } from "@/lib/site";
-import { AppVersion } from "./app-version";
 import { DotWave } from "./dot-wave";
 import { ThemeSwitch } from "./theme-toggle";
 
@@ -92,9 +91,9 @@ const year = new Date().getFullYear();
           rel="noopener noreferrer"
           class="hidden items-center gap-1.5 font-mono text-[12px] hover:text-fg sm:flex"
         >
-          v<AppVersion client:idle />
+          v{site.version}
         </a>
-        <ThemeSwitch client:load />
+        <ThemeSwitch client:visible />
       </div>
     </div>
   </div>

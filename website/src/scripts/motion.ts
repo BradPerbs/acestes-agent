@@ -1,13 +1,16 @@
-import { gsap, prefersReducedMotion, ScrollTrigger } from "@/lib/gsap";
-
 /**
  * Global GSAP motion controller for static Astro markup:
  * - [data-reveal-group]: scroll-triggered stagger reveal of [data-r] children
  *   (optional data-y, data-stagger, data-start, data-draw="true")
  * - [data-hover] + [data-nudge="x|y"]: crisp pointer/focus nudge
  * - [data-press]: tactile button press micro-scale
+ *
+ * GSAP is imported dynamically only when static [data-reveal-group] elements
+ * exist on the page or once the user interacts, keeping pages without static
+ * reveal groups free of eager GSAP execution during initial load.
  */
-export function initAstroMotion() {
+async function initAstroMotion() {
+  const { gsap, prefersReducedMotion, ScrollTrigger } = await import("@/lib/gsap");
   const reduced = prefersReducedMotion();
 
   // 1. Scroll reveals for static Astro sections (zero React hydration needed)
@@ -126,10 +129,26 @@ export function initAstroMotion() {
   document.fonts?.ready?.then(() => ScrollTrigger.refresh());
 }
 
+function boot() {
+  if (document.querySelector("[data-reveal-group]")) {
+    void initAstroMotion();
+    return;
+  }
+  let started = false;
+  const wake = () => {
+    if (started) return;
+    started = true;
+    events.forEach((ev) => window.removeEventListener(ev, wake));
+    void initAstroMotion();
+  };
+  const events = ["pointermove", "pointerdown", "keydown", "touchstart", "scroll"] as const;
+  events.forEach((ev) => window.addEventListener(ev, wake, { passive: true }));
+}
+
 if (typeof window !== "undefined") {
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initAstroMotion, { once: true });
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
   } else {
-    initAstroMotion();
+    boot();
   }
 }

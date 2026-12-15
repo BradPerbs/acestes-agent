@@ -1,5 +1,8 @@
 ---
-import { HeaderControls, type NavItem } from "./HeaderControls";
+import { CloudIcon, Menu01Icon, Moon02Icon, StarIcon, Sun03Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { BrandIcon, Icon } from "./icon";
+import { site } from "@/lib/site";
+import { buttonClass } from "./ui";
 
 interface Props {
   activePath?: string;
@@ -7,7 +10,7 @@ interface Props {
 
 const { activePath = "/" } = Astro.props;
 
-const links: NavItem[] = [
+const links = [
   { href: "/desktop", label: "Desktop" },
   { href: "/cloud", label: "Cloud" },
   { href: "/connectors", label: "Connectors" },
@@ -16,11 +19,16 @@ const links: NavItem[] = [
   { href: "/pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
 ];
+
+const formattedStars =
+  site.stars >= 1000
+    ? `${site.stars >= 10000 ? Math.round(site.stars / 1000) : (site.stars / 1000).toFixed(1).replace(/\.0$/, "")}k`
+    : String(site.stars);
 ---
 
-<header class="sticky top-0 z-50 border-b border-line bg-bg/80 backdrop-blur-xl">
+<header class="sticky top-0 z-50 border-b border-line bg-bg/95">
   <div
-    class="mx-auto flex h-16 w-[calc(100%-1.5rem)] max-w-[1392px] items-center justify-between gap-4 sm:w-[calc(100%-3rem)] md:h-[76px]"
+    class="relative mx-auto flex h-16 w-[calc(100%-1.5rem)] max-w-[1392px] items-center justify-between gap-4 sm:w-[calc(100%-3rem)] md:h-[76px]"
   >
     <a href="/" aria-label="Acestes Agent home" class="flex items-center gap-2.5 rounded-lg">
       <span
@@ -35,7 +43,7 @@ const links: NavItem[] = [
       ></span>
     </a>
 
-    <nav aria-label="Main" class="hidden items-center lg:flex">
+    <nav aria-label="Main" class="hidden items-center lg:absolute lg:left-1/2 lg:flex lg:-translate-x-1/2">
       <ul class="flex items-center gap-1">
         {
           links.map((l) => {
@@ -50,11 +58,6 @@ const links: NavItem[] = [
                   }`}
                 >
                   {l.label}
-                  {l.badge && (
-                    <span class="rounded-full bg-accent/15 px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-accent">
-                      {l.badge}
-                    </span>
-                  )}
                 </a>
               </li>
             );
@@ -63,6 +66,159 @@ const links: NavItem[] = [
       </ul>
     </nav>
 
-    <HeaderControls client:load links={links} />
+    <div class="flex items-center gap-1.5">
+      <a
+        href={site.repo}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-gh-stars-link
+        title={`${site.stars.toLocaleString()} stars on GitHub`}
+        class="group hidden h-9 items-center gap-2 rounded-full border border-line px-3 text-[13.5px] font-medium text-muted transition-colors hover:border-fg/25 hover:bg-panel-2 hover:text-fg sm:inline-flex"
+      >
+        <BrandIcon name="github" size={16} className="shrink-0 text-fg" />
+        <span class="sr-only">Acestes Agent on GitHub</span>
+        <span class="inline-flex items-center gap-1 tabular-nums">
+          <Icon
+            icon={StarIcon}
+            size={13}
+            strokeWidth={2}
+            className="shrink-0 text-subtle transition-colors group-hover:text-amber-500 dark:group-hover:text-amber-400"
+          />
+          <span data-gh-stars-count>{formattedStars}</span>
+          <span class="sr-only"> stars</span>
+        </span>
+      </a>
+
+      <button
+        type="button"
+        data-theme-toggle
+        aria-label="Toggle color theme"
+        title="Toggle color theme"
+        class="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-panel-2 hover:text-fg"
+      >
+        <span class="hidden dark:inline-flex">
+          <Icon icon={Sun03Icon} size={18} strokeWidth={1.7} />
+        </span>
+        <span class="inline-flex dark:hidden">
+          <Icon icon={Moon02Icon} size={18} strokeWidth={1.7} />
+        </span>
+      </button>
+
+      {/* Paired dual-action capsule: Acestes Cloud + Download */}
+      <div class="ml-1 inline-flex h-10 items-center rounded-full border border-line bg-panel/80 p-1 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]">
+        <a
+          href={site.cloud}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open Acestes Cloud"
+          data-press
+          class="group/cloud inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-fg/85 transition-colors hover:bg-accent/15 hover:text-fg sm:px-3"
+        >
+          <Icon
+            icon={CloudIcon}
+            size={15}
+            strokeWidth={1.9}
+            className="shrink-0 text-accent transition-transform duration-200 group-hover/cloud:scale-105"
+          />
+          <span class="hidden sm:inline">
+            <span class="hidden xl:inline">Acestes </span>Cloud
+          </span>
+        </a>
+        <a
+          href="/#download"
+          data-press
+          class="inline-flex h-8 items-center justify-center rounded-full bg-fg px-3.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-bg transition-colors hover:bg-fg/85"
+        >
+          Download
+        </a>
+      </div>
+
+      <button
+        type="button"
+        data-mobile-menu-btn
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="mobile-nav"
+        class="grid size-9 place-items-center rounded-full text-fg transition-colors hover:bg-panel-2 lg:hidden"
+      >
+        <span data-menu-open-icon class="inline-flex">
+          <Icon icon={Menu01Icon} size={20} />
+        </span>
+        <span data-menu-close-icon class="hidden">
+          <Icon icon={Cancel01Icon} size={20} />
+        </span>
+      </button>
+
+      <div
+        id="mobile-nav"
+        data-mobile-nav
+        hidden
+        class="fixed inset-x-0 top-16 z-50 overflow-hidden border-b border-line bg-bg/95 backdrop-blur-md md:top-[76px] lg:hidden"
+      >
+        <nav aria-label="Mobile" class="mx-auto w-[calc(100%-1.5rem)] py-2 sm:w-[calc(100%-3rem)]">
+          {
+            links.map((l) => (
+              <a
+                href={l.href}
+                data-mobile-nav-link
+                class="flex items-center justify-between border-b border-line py-3.5 text-[17px] last:border-0"
+              >
+                <span>{l.label}</span>
+                <span class="font-mono text-[11px] text-subtle">→</span>
+              </a>
+            ))
+          }
+          <div class="my-3 flex flex-col gap-2">
+            <a href="/#download" data-mobile-nav-link class={`${buttonClass("solid", "md")} w-full`}>
+              Download Free Desktop App
+            </a>
+            <a
+              href={site.cloud}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-mobile-nav-link
+              class={`${buttonClass("outline", "md")} w-full`}
+            >
+              Open Acestes Cloud ↗
+            </a>
+          </div>
+        </nav>
+      </div>
+    </div>
   </div>
 </header>
+
+<script>
+  const themeBtn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+  themeBtn?.addEventListener("click", () => {
+    const root = document.documentElement;
+    const nextLight = root.classList.contains("dark");
+    root.classList.toggle("dark", !nextLight);
+    root.style.colorScheme = nextLight ? "light" : "dark";
+    try {
+      localStorage.setItem("theme", nextLight ? "light" : "dark");
+    } catch {}
+  });
+
+  const menuBtn = document.querySelector<HTMLButtonElement>("[data-mobile-menu-btn]");
+  const mobileNav = document.querySelector<HTMLDivElement>("[data-mobile-nav]");
+  const openIcon = menuBtn?.querySelector("[data-menu-open-icon]");
+  const closeIcon = menuBtn?.querySelector("[data-menu-close-icon]");
+  const setMenuOpen = (open: boolean) => {
+    if (!menuBtn || !mobileNav) return;
+    mobileNav.hidden = !open;
+    menuBtn.setAttribute("aria-expanded", String(open));
+    menuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    openIcon?.classList.toggle("hidden", open);
+    openIcon?.classList.toggle("inline-flex", !open);
+    closeIcon?.classList.toggle("hidden", !open);
+    closeIcon?.classList.toggle("inline-flex", open);
+  };
+  menuBtn?.addEventListener("click", () => setMenuOpen(mobileNav?.hidden ?? false));
+  mobileNav?.querySelectorAll("[data-mobile-nav-link]").forEach((a) => {
+    a.addEventListener("click", () => setMenuOpen(false));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && mobileNav && !mobileNav.hidden) setMenuOpen(false);
+  });
+</script>

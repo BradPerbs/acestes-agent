@@ -76,8 +76,7 @@ const structuredData = JSON.stringify({
 <!doctype html>
 <html lang="en" class="dark antialiased">
   <head>
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-9EZ8J95P12"></script>
+    <!-- Google tag (gtag.js) deferred past initial load to keep TBT at zero -->
     <script is:inline>
       window.dataLayer = window.dataLayer || [];
       function gtag() {
@@ -85,6 +84,20 @@ const structuredData = JSON.stringify({
       }
       gtag("js", new Date());
       gtag("config", "G-9EZ8J95P12");
+      (function () {
+        var loaded = false;
+        function loadGtag() {
+          if (loaded) return;
+          loaded = true;
+          var s = document.createElement("script");
+          s.async = true;
+          s.src = "https://www.googletagmanager.com/gtag/js?id=G-9EZ8J95P12";
+          document.head.appendChild(s);
+        }
+        ["pointerdown", "pointermove", "keydown", "scroll", "touchstart"].forEach(function (ev) {
+          window.addEventListener(ev, loadGtag, { once: true, passive: true });
+        });
+      })();
     </script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -101,6 +114,7 @@ const structuredData = JSON.stringify({
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="ard" href="/.well-known/ard.json" />
     <link rel="alternate" type="application/atom+xml" title="Acestes Agent Releases" href={site.feed} />
 
     <!-- OpenGraph -->
@@ -121,8 +135,15 @@ const structuredData = JSON.stringify({
     <meta name="twitter:image" content={ogImageUrl} />
     <meta name="twitter:image:alt" content={ogAlt} />
 
-    <!-- Preconnect for Gilroy display webfont -->
+    <!-- Preconnect + preload for Gilroy display webfont used in the hero headline -->
     <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff"
+      href="https://fonts.cdnfonts.com/s/16219/Gilroy-Medium.woff"
+      crossorigin
+    />
 
     <!-- Structured data -->
     <script type="application/ld+json" set:html={structuredData} />
@@ -167,7 +188,7 @@ const structuredData = JSON.stringify({
       <main id="main">
         <slot />
       </main>
-      <SiteFooter />
+      <div class="cv-auto"><SiteFooter /></div>
     </div>
     <script src="../scripts/motion.ts"></script>
   </body>

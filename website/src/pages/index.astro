@@ -1,7 +1,7 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Gap from "@/components/Gap.astro";
-import { Hero } from "@/components/sections/hero";
+import Hero from "@/components/sections/Hero.astro";
 import { Roles } from "@/components/sections/roles";
 import { Security } from "@/components/sections/security";
 import { ScreenAndVoice } from "@/components/ScreenAndVoice";
@@ -52,24 +52,24 @@ const jsonLd = [
 ---
 
 <BaseLayout title={site.title} description={site.description} canonicalPath="/" activePath="/" jsonLd={jsonLd}>
-  <Hero client:load />
+  <Hero />
   <Gap />
-  <Roles client:visible={{ rootMargin: "400px" }} />
+  <div class="cv-auto"><Roles client:visible={{ rootMargin: "50px" }} /></div>
   <Gap />
-  <Security client:idle />
+  <div class="cv-auto"><Security client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />
-  <ScreenAndVoice client:visible={{ rootMargin: "400px" }} />
+  <div class="cv-auto"><ScreenAndVoice client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />
-  <Devices client:visible={{ rootMargin: "400px" }} />
+  <div class="cv-auto"><Devices client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />
-  <Channels client:visible={{ rootMargin: "400px" }} />
+  <div class="cv-auto"><Channels client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />
-  <Runtimes client:idle />
+  <div class="cv-auto"><Runtimes client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />
-  <Pricing client:idle />
+  <div class="cv-auto"><Pricing client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />
-  <Faq client:idle />
+  <div class="cv-auto"><Faq client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />
-  <Cta client:idle />
+  <div class="cv-auto"><Cta client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />
 </BaseLayout>

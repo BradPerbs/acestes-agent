@@ -45,19 +45,16 @@ export function GitHubStarsLink({ className = "" }: { className?: string }) {
     };
   }, []);
 
-  const label =
-    stars !== null ? `Acestes Agent on GitHub (${stars.toLocaleString()} stars)` : "Acestes Agent on GitHub";
-
   return (
     <a
       href={site.repo}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={label}
       title={stars !== null ? `${stars.toLocaleString()} stars on GitHub` : "Acestes Agent on GitHub"}
       className={`group hidden h-9 items-center gap-2 rounded-full border border-line px-3 text-[13.5px] font-medium text-muted transition-colors hover:border-fg/25 hover:bg-panel-2 hover:text-fg sm:inline-flex ${className}`}
     >
       <BrandIcon name="github" size={16} className="shrink-0 text-fg" />
+      <span className="sr-only">Acestes Agent on GitHub</span>
       {stars !== null && (
         <span className="inline-flex items-center gap-1 tabular-nums">
           <Icon
@@ -67,6 +64,7 @@ export function GitHubStarsLink({ className = "" }: { className?: string }) {
             className="shrink-0 text-subtle transition-colors group-hover:text-amber-500 dark:group-hover:text-amber-400"
           />
           <span>{formatStars(stars)}</span>
+          <span className="sr-only"> stars</span>
         </span>
       )}
     </a>

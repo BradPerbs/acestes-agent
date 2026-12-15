@@ -33,6 +33,8 @@ export function StillFace({
     whenFaceReady().then((ok) => {
       const node = canvas.current;
       if (!current || !ok || !node) return;
+      const host = node.parentElement;
+      if (host && host.offsetWidth === 0 && host.offsetHeight === 0) return;
       const ratio = Math.min(3, (window.devicePixelRatio || 1) * 1.5);
       node.width = Math.max(12, Math.round(size * ratio));
       node.height = Math.max(12, Math.round(size * ratio));

@@ -1,0 +1,158 @@
+---
+import { ArrowDown01Icon, Download04Icon } from "@hugeicons/core-free-icons";
+import { builds, downloadUrl, site } from "@/lib/site";
+import { Icon } from "./icon";
+import { OSIcon } from "./os-icons";
+
+const ext = (file: string) => file.slice(file.lastIndexOf("."));
+---
+
+<div
+  data-hero-dl-wrap
+  class="inline-flex h-[52px] items-stretch overflow-hidden rounded-full bg-white text-[16px] font-medium tracking-[-0.01em] text-[#0d0818]"
+>
+  <a
+    href={site.latest}
+    data-hero-dl-link
+    data-press
+    class="inline-flex items-center gap-3 pr-5 pl-7 transition-colors duration-200 hover:bg-black/[0.06]"
+  >
+    <span data-dl-icon-default class="inline-flex">
+      <Icon icon={Download04Icon} size={18} strokeWidth={1.8} className="-ml-0.5" />
+    </span>
+    <span data-dl-icon-windows class="hidden">
+      <OSIcon os="windows" size={19} className="-ml-0.5" />
+    </span>
+    <span data-dl-icon-mac class="hidden">
+      <OSIcon os="mac" size={19} className="-ml-0.5" />
+    </span>
+    <span data-dl-icon-linux class="hidden">
+      <OSIcon os="linux" size={19} className="-ml-0.5" />
+    </span>
+    <span data-hero-dl-label class="whitespace-nowrap">Download</span>
+  </a>
+  <span aria-hidden="true" class="my-3 w-px shrink-0 bg-black/15"></span>
+  <button
+    type="button"
+    data-hero-dl-toggle
+    aria-label="Other platforms"
+    aria-haspopup="menu"
+    aria-expanded="false"
+    aria-controls="hero-dl-menu"
+    class="grid place-items-center pr-5 pl-4 transition-colors duration-200 hover:bg-black/[0.06]"
+  >
+    <span data-hero-dl-chevron class="inline-flex transition-transform duration-200">
+      <Icon icon={ArrowDown01Icon} size={16} strokeWidth={2.2} />
+    </span>
+  </button>
+</div>
+
+<div
+  id="hero-dl-menu"
+  data-hero-dl-menu
+  role="menu"
+  aria-label="Other downloads"
+  hidden
+  style="width: 272px;"
+  class="fixed z-[60] rounded-xl border border-line bg-bg p-1 text-left text-[13.5px] leading-none text-fg shadow-xl"
+>
+  {
+    builds.map((b) => (
+      <a
+        role="menuitem"
+        href={downloadUrl(b.file)}
+        class="flex items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors outline-none hover:bg-panel-2 focus-visible:bg-panel-2"
+      >
+        <OSIcon os={b.os} size={14} className="shrink-0 text-muted" />
+        <span>
+          {b.system} <span class="text-muted">{b.detail}</span>
+        </span>
+        <span class="ml-auto font-mono text-[11px] text-subtle">{ext(b.file)}</span>
+      </a>
+    ))
+  }
+  <a
+    role="menuitem"
+    href={site.releases}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="mt-1 block rounded-md px-2.5 py-2 text-[12px] text-subtle transition-colors outline-none hover:text-fg focus-visible:text-fg"
+  >
+    All releases ↗
+  </a>
+</div>
+
+<script>
+  import { downloadUrl, osLabel, primaryBuild, type OS } from "@/lib/site";
+
+  const init = () => {
+    const wrap = document.querySelector<HTMLElement>("[data-hero-dl-wrap]");
+    const link = wrap?.querySelector<HTMLAnchorElement>("[data-hero-dl-link]");
+    const label = wrap?.querySelector<HTMLElement>("[data-hero-dl-label]");
+    const toggle = wrap?.querySelector<HTMLButtonElement>("[data-hero-dl-toggle]");
+    const chevron = wrap?.querySelector<HTMLElement>("[data-hero-dl-chevron]");
+    const menu = document.querySelector<HTMLDivElement>("[data-hero-dl-menu]");
+
+    // Detect visitor OS cleanly without React hydration
+    const ua = navigator.userAgent;
+    let os: OS | null = null;
+    if (/Windows/i.test(ua)) os = "windows";
+    else if (/Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua)) os = "mac";
+    else if (/Linux/i.test(ua) && !/Android/i.test(ua)) os = "linux";
+
+    if (os && link && label && wrap) {
+      link.href = downloadUrl(primaryBuild[os].file);
+      label.textContent = `Download for ${osLabel[os]}`;
+      const defIcon = wrap.querySelector("[data-dl-icon-default]");
+      defIcon?.classList.remove("inline-flex");
+      defIcon?.classList.add("hidden");
+      const targetIcon = wrap.querySelector(`[data-dl-icon-${os}]`);
+      targetIcon?.classList.remove("hidden");
+      targetIcon?.classList.add("inline-flex");
+    }
+
+    if (menu && wrap && toggle) {
+      let open = false;
+      const setOpen = (next: boolean) => {
+        open = next;
+        if (next && menu.parentElement !== document.body) {
+          document.body.appendChild(menu);
+        }
+        menu.hidden = !next;
+        toggle.setAttribute("aria-expanded", String(next));
+        chevron?.classList.toggle("rotate-180", next);
+        if (next) {
+          const r = wrap.getBoundingClientRect();
+          const menuW = 272;
+          const left = Math.max(12, Math.min(r.left + r.width / 2 - menuW / 2, window.innerWidth - menuW - 12));
+          const below = window.innerHeight - r.bottom;
+          const up = below < 266 && r.top > below;
+          menu.style.left = `${left}px`;
+          menu.style.top = up ? "" : `${r.bottom + 10}px`;
+          menu.style.bottom = up ? `${window.innerHeight - r.top + 10}px` : "";
+        }
+      };
+      toggle.addEventListener("click", () => setOpen(!open));
+      menu.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setOpen(false)));
+      document.addEventListener("pointerdown", (e) => {
+        if (!open) return;
+        const t = e.target as Node;
+        if (!toggle.contains(t) && !menu.contains(t)) setOpen(false);
+      });
+      document.addEventListener("keydown", (e) => {
+        if (open && e.key === "Escape") {
+          setOpen(false);
+          toggle.focus();
+        }
+      });
+      window.addEventListener("scroll", () => { if (open) setOpen(false); }, { passive: true });
+      window.addEventListener("resize", () => { if (open) setOpen(false); });
+    }
+  };
+
+  if ("requestIdleCallback" in window) {
+    window.requestIdleCallback(init, { timeout: 1000 });
+  } else {
+    window.setTimeout(init, 0);
+  }
+</script>

@@ -1,0 +1,22 @@
+# Acestes
+
+> Acestes is an open source personal AI bot platform for Desktop (Windows, macOS, Linux) and Cloud (web and mobile). Run Grok, Claude, Codex, Gemini, and your own models to work across your apps, browsers, servers, and scheduled routines.
+
+Acestes gives you full control over how your bots run: choose when they ask before acting or let them run freely on your schedule. Acestes Desktop is free forever under a fair-code license, and Acestes Cloud adds hosted computers, live previews, and mobile access from any browser.
+
+## Main Pages
+
+- [Home](https://tryacestes.com/): Overview of Acestes Desktop and Acestes Cloud, supported AI models, scheduled routines, computer use, and Telegram control.
+- [Acestes Desktop](https://tryacestes.com/desktop): Native desktop app for Windows, macOS, and Linux with local tools, SSH/RDP sessions, and multi-model support.
+- [Acestes Cloud](https://tryacestes.com/cloud): Hosted cloud workspaces with a live Windows or Linux computer, instant HTTPS preview URLs, scheduled routines, and mobile Safari support.
+- [Connectors](https://tryacestes.com/connectors): Directory of curated MCP integrations including GitHub, Notion, Linear, Slack, Gmail, Stripe, Supabase, Grafana, Kubernetes, and databases.
+- [Templates](https://tryacestes.com/templates): Ready-to-run automation templates and routines you can install in one click.
+- [Pricing](https://tryacestes.com/pricing): Free forever Desktop edition and Acestes Cloud plans.
+- [Security](https://tryacestes.com/security): Keychain secret storage, configurable approval modes, command blocklists, and local-first architecture.
+- [Alternatives](https://tryacestes.com/alternatives): Comparisons between Acestes and other AI coding and automation tools.
+
+## Apps and Source
+
+- [Acestes Cloud App](https://cloud.tryacestes.com/): Launch Acestes Cloud in your browser.
+- [GitHub Repository](https://github.com/BradPerbs/acestes-agent): Open source code, issue tracker, and desktop installers.
+- [Releases Feed](https://github.com/BradPerbs/acestes-agent/releases.atom): Atom feed of the latest Acestes Desktop releases.

@@ -343,8 +343,14 @@ export function HeroScene({ className = "" }: { className?: string }) {
       const panel = el.parentElement ?? el;
       const reduced = prefersReducedMotion();
 
-      const gl = c.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false });
-      if (!gl) return;
+      const gl = c.getContext("webgl", {
+        antialias: false,
+        alpha: false,
+        depth: false,
+        stencil: false,
+        failIfMajorPerformanceCaveat: true,
+      });
+      if (!gl || software(gl)) return;
       const vs = compile(gl, gl.VERTEX_SHADER, VERT);
       const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
       const prog = gl.createProgram();
@@ -431,6 +437,7 @@ export function HeroScene({ className = "" }: { className?: string }) {
 
       resize();
       draw();
+      gsap.to(c, { opacity: 1, duration: 0.6, ease: "power2.out" });
 
       const ro = new ResizeObserver(() => {
         resize();
@@ -577,7 +584,7 @@ export function HeroScene({ className = "" }: { className?: string }) {
 
   return (
     <div ref={root} aria-hidden="true" className={`pointer-events-none ${className}`}>
-      <canvas ref={canvas} className="absolute inset-0 block size-full" />
+      <canvas ref={canvas} className="absolute inset-0 block size-full opacity-0" />
     </div>
   );
 }

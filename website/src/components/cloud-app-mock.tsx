@@ -578,7 +578,7 @@ function PreviewPane() {
                   <div className="flex items-center gap-2">
                     <span className="size-1.5 rounded-full bg-emerald-400" />
                     <span className="font-medium text-white">{svc.name}</span>
-                    <span className={`text-[10px] text-neutral-500 ${MONO}`}>{svc.region}</span>
+                    <span className={`text-[10px] text-neutral-400 ${MONO}`}>{svc.region}</span>
                   </div>
                   <div className="flex items-center gap-2.5 tabular-nums">
                     <span className={`text-[10.5px] text-neutral-400 ${MONO}`}>{svc.latency}</span>
@@ -600,7 +600,7 @@ function PreviewPane() {
             ))}
           </div>
 
-          <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-neutral-500 tabular-nums">
+          <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-neutral-400 tabular-nums">
             <span>Auto-refreshing every 30s</span>
             <span className={MONO}>Updated 2s ago</span>
           </div>
@@ -620,7 +620,7 @@ function FilesPane() {
           <span className="text-neutral-600">/</span>
           <span className="text-white">status-page</span>
         </div>
-        <span className="text-[10.5px] text-neutral-500">6 items</span>
+        <span className="text-[10.5px] text-neutral-400">6 items</span>
       </div>
 
       <div className="divide-y divide-white/[0.04] border-b border-white/[0.06]">
@@ -638,7 +638,7 @@ function FilesPane() {
               className={f.kind === "dir" ? "text-amber-400" : f.active ? "text-violet-300" : "text-neutral-500"}
             />
             <span className="flex-1 truncate font-medium">{f.name}</span>
-            {f.size && <span className={`text-[10.5px] text-neutral-500 tabular-nums ${MONO}`}>{f.size}</span>}
+            {f.size && <span className={`text-[10.5px] text-neutral-400 tabular-nums ${MONO}`}>{f.size}</span>}
           </div>
         ))}
       </div>
@@ -681,21 +681,25 @@ function ComputerPane({ bot }: { bot: CloudBot }) {
       {/* Rounded 16:9 live computer screen card */}
       <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-neutral-950">
         <img
-          src="/cloud-win11-terminal.jpg"
+          src="/cloud-win11-terminal.webp"
           alt="Windows 11 Pro cloud computer running Windows Terminal inside Acestes Cloud"
+          width={626}
+          height={352}
+          loading="lazy"
+          decoding="async"
           draggable={false}
           className="h-full w-full object-cover object-center"
         />
       </div>
 
       {/* Centered quiet screen caption */}
-      <p className="mt-2.5 text-center text-[12px] text-neutral-500">
+      <p className="mt-2.5 text-center text-[12px] text-neutral-400">
         {bot.name}&apos;s screen
       </p>
 
       {/* Routines list underneath */}
       <div className="mt-6 min-h-0 flex-1">
-        <div className="mb-3 text-[12px] text-neutral-500">Routines</div>
+        <div className="mb-3 text-[12px] text-neutral-400">Routines</div>
         <div className="space-y-3">
           {bot.routines.map((routine) => (
             <div key={routine.name} className="flex items-start gap-2.5">
@@ -722,7 +726,7 @@ function ComputerPane({ bot }: { bot: CloudBot }) {
                 <span className="block truncate text-[12.5px] leading-snug font-medium text-neutral-100">
                   {routine.name}
                 </span>
-                <span className="block truncate text-[11.5px] leading-snug text-neutral-500">
+                <span className="block truncate text-[11.5px] leading-snug text-neutral-400">
                   {routine.schedule}
                 </span>
               </span>
@@ -748,7 +752,6 @@ export function CloudAppMock({
   children?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
   const [botId, setBotId] = useState<string>(BOTS[0].id);
   const [tab, setTab] = useState<WorkspaceTab>("desktop");
   const [sandboxOpen, setSandboxOpen] = useState(true);
@@ -758,7 +761,10 @@ export function CloudAppMock({
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const fit = () => setScale(Math.min(1, el.clientWidth / W));
+    const fit = () => {
+      const w = el.clientWidth;
+      if (w > 0) el.style.setProperty("--mock-scale", String(Math.min(1, w / W)));
+    };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -772,10 +778,14 @@ export function CloudAppMock({
 
   return (
     <div className={wrapperClassName}>
-      <div ref={host} className="w-full" style={{ height: H * scale }}>
+      <div
+        ref={host}
+        className={`mock-stage relative w-full rounded-[12px] ${frameClassName}`}
+        style={{ aspectRatio: `${W} / ${H}` }}
+      >
         <div
-          className={`relative flex origin-top-left flex-col overflow-hidden rounded-[12px] bg-black font-sans text-white ring-1 ring-white/[0.16] antialiased select-none ${frameClassName}`}
-          style={{ width: W, height: H, transform: `scale(${scale})` }}
+          className="mock-scale-1200 absolute top-0 left-0 flex origin-top-left flex-col overflow-hidden rounded-[12px] bg-black font-sans text-white ring-1 ring-white/[0.16] antialiased select-none"
+          style={{ width: W, height: H }}
         >
         {/* Authentic macOS Safari Window Chrome */}
         <SafariChrome activeTitle={activeBot.name} />
@@ -810,7 +820,7 @@ export function CloudAppMock({
               >
                 <span className="size-1.5 rounded-full bg-emerald-500" />
                 <span>Computer</span>
-                <span className="text-neutral-500 tabular-nums">1 preview</span>
+                <span className="text-neutral-400 tabular-nums">1 preview</span>
               </button>
 
               <div className="flex h-7 items-center gap-1.5 rounded-lg pr-2.5 pl-1.5 text-xs font-medium text-gray-200">
@@ -913,7 +923,7 @@ export function CloudAppMock({
                             >
                               {bot.name}
                             </span>
-                            <span className="shrink-0 text-[11px] leading-4 text-neutral-500 tabular-nums">
+                            <span className="shrink-0 text-[11px] leading-4 text-neutral-400 tabular-nums">
                               {bot.time}
                             </span>
                           </span>
@@ -949,10 +959,10 @@ export function CloudAppMock({
 
                 {/* Floating top-center AgentMark + name pill (exact CloudConversationView.tsx lines 633-650) */}
                 <div className="pointer-events-none absolute top-2.5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
-                  <span className="flex drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
+                  <span className="flex">
                     <LiveFace shape={activeBot.shape} from={activeBot.from} to={activeBot.to} size={36} />
                   </span>
-                  <span className="-mt-1 max-w-[11rem] truncate rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-md">
+                  <span className="-mt-1 max-w-[11rem] truncate rounded-full bg-white/[0.1] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white">
                     {activeBot.name}
                   </span>
                 </div>
@@ -1031,7 +1041,7 @@ export function CloudAppMock({
                       </span>
                       <div className="ml-auto flex items-center gap-2">
                         <span className="flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
-                          <span className="text-neutral-500">Plan</span>
+                          <span className="text-neutral-400">Plan</span>
                           <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
                             <span className="absolute inset-y-0 left-0 w-[16%] rounded-full bg-neutral-300/80" />
                           </span>
@@ -1096,8 +1106,8 @@ export function CloudAppMock({
                               }
                             />
                             <span className="font-medium text-gray-300">{activeBot.model.label}</span>
-                            <span className="opacity-60">{activeBot.model.effort}</span>
-                            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                            <span className="text-neutral-400">{activeBot.model.effort}</span>
+                            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="text-neutral-400" />
                           </span>
                           <span className="grid size-7 place-items-center rounded-full text-gray-400">
                             <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
@@ -1135,7 +1145,7 @@ export function CloudAppMock({
                             aria-selected={active}
                             onClick={() => setTab(item.id)}
                             className={`inline-flex items-center gap-1.5 text-[12.5px] transition-colors ${
-                              active ? "font-medium text-white" : "font-normal text-neutral-500 hover:text-neutral-200"
+                              active ? "font-medium text-white" : "font-normal text-neutral-400 hover:text-neutral-200"
                             }`}
                           >
                             <span>{item.label}</span>

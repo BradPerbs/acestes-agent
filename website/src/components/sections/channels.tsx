@@ -136,7 +136,7 @@ function Phone() {
           <div className="absolute inset-x-0 flex flex-col items-center leading-tight">
             <span className="text-[16.5px] font-semibold text-black">Acestes</span>
             <span className="relative h-[16px] text-[13px]">
-              <span data-sub-idle className="text-[#8e8e93]">
+              <span data-sub-idle className="text-[#636369]">
                 bot
               </span>
               <span data-sub-typing className="absolute top-0 left-1/2 -translate-x-1/2 whitespace-nowrap opacity-0" style={{ color: BLUE }}>
@@ -207,9 +207,9 @@ function Phone() {
               strokeLinejoin="round"
             />
           </svg>
-          <span className="flex h-[34px] min-w-0 flex-1 items-center rounded-full border border-black/[0.12] bg-white pr-2 pl-3.5 text-[16px] text-[#b4b4b8]">
+          <span className="flex h-[34px] min-w-0 flex-1 items-center rounded-full border border-black/[0.12] bg-white pr-2 pl-3.5 text-[16px] text-[#6e6e73]">
             Message
-            <span className="ml-auto grid size-[22px] place-items-center rounded-[6px] border-[1.6px] border-[#8e8e93] text-[13px] leading-none font-semibold text-[#8e8e93]">
+            <span className="ml-auto grid size-[22px] place-items-center rounded-[6px] border-[1.6px] border-[#6e6e73] text-[13px] leading-none font-semibold text-[#6e6e73]">
               /
             </span>
           </span>

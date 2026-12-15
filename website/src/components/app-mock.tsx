@@ -107,17 +107,21 @@ function Code({ children }: { children: ReactNode }) {
   return <code className={`rounded bg-white/10 px-1 py-0.5 ${MONO} text-[0.85em]`}>{children}</code>;
 }
 
-/** Markdown's text in a borderless assistant bubble: 13px at 1.65. Reveals as it streams in over a hidden copy. */
-function Prose({ name, children }: { name: string; children: ReactNode }) {
+/** Markdown's text in a borderless assistant bubble: 13px at 1.65. Reveals as it streams in over a hidden copy when animated. */
+function Prose({ name, animated = true, children }: { name: string; animated?: boolean; children: ReactNode }) {
   return (
     <div data-step={name} className="flex flex-col items-start">
       <div className="max-w-[90%] min-w-0 rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2 text-[13px] leading-[1.65] text-gray-200">
-        <div className="grid">
-          <div className="invisible col-start-1 row-start-1">{children}</div>
-          <div data-type className="col-start-1 row-start-1">
-            {children}
+        {animated ? (
+          <div className="grid">
+            <div className="invisible col-start-1 row-start-1">{children}</div>
+            <div data-type className="col-start-1 row-start-1">
+              {children}
+            </div>
           </div>
-        </div>
+        ) : (
+          children
+        )}
       </div>
     </div>
   );
@@ -195,14 +199,14 @@ function ToolRow({
         <span className="shrink-0 text-[11.5px] font-medium">{label}</span>
         {chip ? (
           <span
-            className={`inline-flex max-w-[18rem] min-w-0 items-center gap-1 truncate text-[11px] text-neutral-500 ${MONO}`}
+            className={`inline-flex max-w-[18rem] min-w-0 items-center gap-1 truncate text-[11px] text-neutral-400 ${MONO}`}
           >
             <Icon icon={File01Icon} size={11} strokeWidth={1.8} className="shrink-0 opacity-75" />
             <span className="truncate">{chip}</span>
           </span>
         ) : (
           detail && (
-            <span className={`max-w-[26rem] min-w-0 truncate text-[11px] text-neutral-500 ${mono ? MONO : ""}`}>
+            <span className={`max-w-[26rem] min-w-0 truncate text-[11px] text-neutral-400 ${mono ? MONO : ""}`}>
               {detail}
             </span>
           )
@@ -222,7 +226,7 @@ function ToolRow({
 /** DiffView.jsx: path and counts over a hairline, then the lines with their numbers. */
 function Diff() {
   const row = "flex leading-[1.55]";
-  const num = "w-9 shrink-0 pr-2 text-right tabular-nums text-neutral-600";
+  const num = "w-9 shrink-0 pr-2 text-right tabular-nums text-neutral-400";
   return (
     <div className="overflow-hidden">
       <div className="flex items-center gap-2 border-b border-white/[0.06] px-2.5 py-1.5">
@@ -235,7 +239,7 @@ function Diff() {
         </span>
       </div>
       <div className={`${MONO} text-[11px]`}>
-        <div className={`${row} text-gray-500`}>
+        <div className={`${row} text-neutral-400`}>
           <span className={num}>11</span>
           <span className="w-3 shrink-0 text-transparent"> </span>
           <span className="pr-2.5 whitespace-pre">export function applyDiscount(cents, percent) {"{"}</span>
@@ -250,7 +254,7 @@ function Diff() {
           <span className="w-3 shrink-0 text-emerald-400">+</span>
           <span className="pr-2.5 whitespace-pre"> return Math.round(cents * (100 - percent) / 100);</span>
         </div>
-        <div className={`${row} text-gray-500`}>
+        <div className={`${row} text-neutral-400`}>
           <span className={num}>13</span>
           <span className="w-3 shrink-0 text-transparent"> </span>
           <span className="pr-2.5 whitespace-pre">{"}"}</span>
@@ -343,7 +347,7 @@ function ChatRow({ title, active, children }: { title: string; active?: boolean;
 function PlanMeter({ used }: { used: number }) {
   return (
     <span className="flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
-      <span className="text-neutral-500">5h</span>
+      <span className="text-neutral-400">5h</span>
       <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
         <span
           data-meter=""
@@ -365,24 +369,55 @@ function PlanMeter({ used }: { used: number }) {
 export function AppMock({ replay = true, frameClassName }: { replay?: boolean; frameClassName?: string } = {}) {
   const frame = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1000 / W);
   const [run, setRun] = useState(0);
+  const [ready, setReady] = useState(false);
 
-  // Fit the full-size window to the column it sits in.
+  // Fit the full-size window to the column it sits in (CSS container queries handle Frame 0 SSR).
   useLayoutEffect(() => {
     const el = frame.current;
     if (!el) return;
-    const fit = () => setScale(el.clientWidth / W);
+    const fit = () => {
+      const w = el.clientWidth;
+      if (w > 0) el.style.setProperty("--mock-scale", String(Math.min(1, w / W)));
+    };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
+  // Defer building the SplitText timeline until the user interacts (on the
+  // homepage hero) or after paint (on /desktop with replay), keeping load TBT at 0.
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    let cancelled = false;
+    const arm = () => {
+      if (!cancelled && el.offsetWidth > 0) setReady(true);
+    };
+    if (replay) {
+      const timer = window.setTimeout(arm, 400);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
+    }
+    const events = ["pointermove", "pointerdown", "keydown", "touchstart", "scroll"] as const;
+    const wake = () => {
+      events.forEach((ev) => window.removeEventListener(ev, wake));
+      arm();
+    };
+    events.forEach((ev) => window.addEventListener(ev, wake, { passive: true }));
+    return () => {
+      cancelled = true;
+      events.forEach((ev) => window.removeEventListener(ev, wake));
+    };
+  }, [replay]);
+
   useGSAP(
     () => {
       const el = root.current;
-      if (!el) return;
+      if (!el || !ready || (frame.current?.offsetWidth ?? 0) === 0) return;
       const q = gsap.utils.selector(el);
       const one = (selector: string) => q(selector)[0] as HTMLElement;
       const viewport = one("[data-viewport]");
@@ -556,7 +591,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
         tl.play();
       }
     },
-    { scope: root, dependencies: [run], revertOnUpdate: true },
+    { scope: root, dependencies: [run, ready], revertOnUpdate: true },
   );
 
   const hidden = { display: "none" };
@@ -574,7 +609,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
       </button>}
       <div
         ref={frame}
-        className={`relative w-full overflow-hidden bg-black ${frameClassName ?? "rounded-[12px] shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"}`}
+        className={`mock-stage relative w-full overflow-hidden bg-black ${frameClassName ?? "rounded-[12px] shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"}`}
         // Sized by CSS rather than by `scale`, so the page below never moves
         // when the script measures the column: a shift there left every
         // scroll trigger further down measured against the old layout.
@@ -588,8 +623,8 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
         <div
           ref={root}
           aria-hidden="true"
-          className="absolute top-0 left-0 flex origin-top-left flex-col gap-1.5 overflow-hidden bg-black p-1.5 font-[family-name:var(--font-app)] text-[14px] text-gray-100 antialiased select-none"
-          style={{ width: W, height: H, transform: `scale(${scale})`, backgroundImage: GROUND }}
+          className="mock-scale-1200 absolute top-0 left-0 flex origin-top-left flex-col gap-1.5 overflow-hidden bg-black p-1.5 font-[family-name:var(--font-app)] text-[14px] text-gray-100 antialiased select-none"
+          style={{ width: W, height: H, backgroundImage: GROUND }}
         >
           {/* ---------------- Title bar ---------------- */}
           <div className="relative flex h-12 shrink-0 items-center justify-between">
@@ -743,7 +778,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                   className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pb-4"
                   style={{ maskImage: LIST_FADE, WebkitMaskImage: LIST_FADE }}
                 >
-                  <div className="mt-1.5 mb-0.5 flex items-center px-2.5 py-1 text-[12px] font-medium text-neutral-500">
+                  <div className="mt-1.5 mb-0.5 flex items-center px-2.5 py-1 text-[12px] font-medium text-neutral-400">
                     Recent
                   </div>
                   <ChatRow title={TITLE} active>
@@ -786,17 +821,17 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
 
               {/* Floating top-center agent emblem and name pill */}
               <div className="pointer-events-none absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
-                <span data-pulse className="flex drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
+                <span data-pulse className="flex">
                   <LiveFace from={VIOLET} to="#C084FC" size={40} />
                 </span>
-                <span className="-mt-1 max-w-[14rem] truncate rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[12px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-md">
+                <span className="-mt-1 max-w-[14rem] truncate rounded-full bg-white/[0.1] px-2.5 py-0.5 text-[12px] leading-4 font-medium tracking-[-0.01em] text-white">
                   Acestes
                 </span>
               </div>
 
               {/* Top-right three-dots menu holding conversation actions */}
               <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1">
-                <span className="grid size-8 place-items-center rounded-xl bg-black/45 text-gray-400 backdrop-blur-sm">
+                <span className="grid size-8 place-items-center rounded-xl bg-black/55 text-gray-400">
                   <Icon icon={MoreHorizontalIcon} size={17} strokeWidth={2} />
                 </span>
               </div>
@@ -811,13 +846,13 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                       </div>
                     </div>
 
-                    <Prose name="p1">Checking my notes on this service first.</Prose>
+                    <Prose name="p1" animated={replay}>Checking my notes on this service first.</Prose>
                     <ToolRow name="recall" icon={Search01Icon} label="Search" detail="query: checkout-service tests" />
-                    <Prose name="p2">
+                    <Prose name="p2" animated={replay}>
                       Tests run with <Code>npm test</Code>, and prices here are integer cents. Running the suite.
                     </Prose>
                     <ToolRow name="run1" icon={CommandLineIcon} label="Run" detail="npm test" mono />
-                    <Prose name="p3">
+                    <Prose name="p3" animated={replay}>
                       Two failures, both in totals: <Code>1799.1</Code> where <Code>1799</Code> was expected. Something
                       is producing fractions of a cent. Looking at what changed this morning.
                     </Prose>
@@ -828,7 +863,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                       detail={'git log -1 -p --format="%h %s (%ar)" -- src/discount.js'}
                       mono
                     />
-                    <Prose name="p4">
+                    <Prose name="p4" animated={replay}>
                       Found it. <strong className="font-semibold">#212</strong> replaced the rounded integer math with{" "}
                       <Code>cents * (1 - percent / 100)</Code>, which returns fractional cents. Putting the rounding
                       back:
@@ -838,95 +873,99 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                         <Diff />
                       </div>
                     </ToolRow>
-                    <Prose name="p5">Running the suite again.</Prose>
-                    <ToolRow name="run2" icon={CommandLineIcon} label="Run" detail="npm test" mono />
-                    <Prose name="p6">All 4 pass. Writing down what this was, so next time I check it first.</Prose>
+                    {replay && (
+                      <>
+                        <Prose name="p5">Running the suite again.</Prose>
+                        <ToolRow name="run2" icon={CommandLineIcon} label="Run" detail="npm test" mono />
+                        <Prose name="p6">All 4 pass. Writing down what this was, so next time I check it first.</Prose>
 
-                    {/* ToolGroup.jsx: back-to-back calls fold into one minimal inline row */}
-                    <div data-step="group" className="-mt-1.5 overflow-hidden">
-                      <div className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md pr-1.5 pl-2 text-neutral-400">
-                        <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                        <span className="shrink-0 text-[11.5px] font-medium">2 tool calls</span>
-                        <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[11px] text-neutral-500">
-                          <span className="text-neutral-700">·</span>
-                          <span className="truncate">2 others</span>
-                        </span>
-                        <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-neutral-600" />
-                      </div>
-                    </div>
-
-                    <Prose name="p7">
-                      <strong className="font-semibold">Fixed.</strong> The checkout suite is green again, 4 of 4.{" "}
-                      <strong className="font-semibold">#212</strong> changed <Code>applyDiscount</Code> to fractional
-                      math, so $19.99 at 10% off came out as <Code>1799.1</Code> cents. I put the rounding back, noted
-                      why in memory, and a nightly job now runs the suite at 02:00.
-                    </Prose>
-
-                    {/* TurnFooter.jsx: borderless bubble matching assistant replies */}
-                    <div data-step="changes" className="flex flex-col items-start">
-                      <div className="w-full max-w-[90%] overflow-hidden rounded-[20px] rounded-bl-md bg-white/[0.055]">
-                        <div className="flex items-center gap-2.5 px-3.5 pt-2.5 pb-2">
-                          <span className="shrink-0 text-neutral-400">
-                            <Icon icon={PlusMinusSquare01Icon} size={16} strokeWidth={1.85} />
-                          </span>
-                          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-                            <span className="truncate text-[13px] font-medium text-white">Edited 1 file</span>
-                            <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
-                              <span className="text-emerald-400">+1</span>
-                              <span className="text-red-400">-1</span>
+                        {/* ToolGroup.jsx: back-to-back calls fold into one minimal inline row */}
+                        <div data-step="group" className="-mt-1.5 overflow-hidden">
+                          <div className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md pr-1.5 pl-2 text-neutral-400">
+                            <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                            <span className="shrink-0 text-[11.5px] font-medium">2 tool calls</span>
+                            <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[11px] text-neutral-400">
+                              <span className="text-neutral-700">·</span>
+                              <span className="truncate">2 others</span>
                             </span>
-                          </div>
-                          <span className="flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium text-neutral-400">
-                            Undo
-                            <Icon icon={Undo02Icon} size={13} strokeWidth={2} />
-                          </span>
-                          <span className="flex h-7 shrink-0 items-center rounded-full bg-white/[0.08] px-3 text-[11.5px] font-medium text-gray-100">
-                            Review
-                          </span>
-                        </div>
-                        <div className="space-y-0.5 px-1.5 pb-1.5">
-                          <div className="flex h-8 items-center gap-2.5 rounded-xl px-2.5">
-                            <span className="flex min-w-0 flex-1 items-baseline text-xs">
-                              <span className="min-w-0 truncate text-neutral-500">C:\src\checkout-service\src\</span>
-                              <span className="shrink-0 font-medium text-gray-100">discount.js</span>
-                            </span>
-                            <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
-                              <span className="text-emerald-400">+1</span>
-                              <span className="text-red-400">-1</span>
-                            </span>
-                            <Icon
-                              icon={ArrowDown01Icon}
-                              size={12}
-                              strokeWidth={2}
-                              className="shrink-0 text-neutral-500"
-                            />
+                            <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="shrink-0 text-neutral-600" />
                           </div>
                         </div>
-                      </div>
-                    </div>
 
-                    {/* TurnActions: copy and branch (speed/cache live in the composer's top bar) */}
-                    <div data-step="actions" className="-mt-1.5 flex items-center gap-0.5 pl-1">
-                      {[Copy01Icon, GitBranchIcon].map((i, n) => (
-                        <span key={n} className="grid size-7 place-items-center rounded-lg text-gray-500">
-                          <Icon icon={i} size={15} strokeWidth={1.75} />
-                        </span>
-                      ))}
-                    </div>
+                        <Prose name="p7">
+                          <strong className="font-semibold">Fixed.</strong> The checkout suite is green again, 4 of 4.{" "}
+                          <strong className="font-semibold">#212</strong> changed <Code>applyDiscount</Code> to fractional
+                          math, so $19.99 at 10% off came out as <Code>1799.1</Code> cents. I put the rounding back, noted
+                          why in memory, and a nightly job now runs the suite at 02:00.
+                        </Prose>
 
-                    {/* WorkingIndicator.jsx: the spinner and a phrase for the work in hand */}
-                    <div
-                      data-busy
-                      data-working
-                      className="flex h-8 shrink-0 items-center gap-2 px-2.5 text-[11px] text-gray-500"
-                      style={hidden}
-                    >
-                      <Ring />
-                      <Phrase />
-                      <span data-clock className="text-gray-600 tabular-nums">
-                        <span data-seconds>0</span>s
-                      </span>
-                    </div>
+                        {/* TurnFooter.jsx: borderless bubble matching assistant replies */}
+                        <div data-step="changes" className="flex flex-col items-start">
+                          <div className="w-full max-w-[90%] overflow-hidden rounded-[20px] rounded-bl-md bg-white/[0.055]">
+                            <div className="flex items-center gap-2.5 px-3.5 pt-2.5 pb-2">
+                              <span className="shrink-0 text-neutral-400">
+                                <Icon icon={PlusMinusSquare01Icon} size={16} strokeWidth={1.85} />
+                              </span>
+                              <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                                <span className="truncate text-[13px] font-medium text-white">Edited 1 file</span>
+                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
+                                  <span className="text-emerald-400">+1</span>
+                                  <span className="text-red-400">-1</span>
+                                </span>
+                              </div>
+                              <span className="flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium text-neutral-400">
+                                Undo
+                                <Icon icon={Undo02Icon} size={13} strokeWidth={2} />
+                              </span>
+                              <span className="flex h-7 shrink-0 items-center rounded-full bg-white/[0.08] px-3 text-[11.5px] font-medium text-gray-100">
+                                Review
+                              </span>
+                            </div>
+                            <div className="space-y-0.5 px-1.5 pb-1.5">
+                              <div className="flex h-8 items-center gap-2.5 rounded-xl px-2.5">
+                                <span className="flex min-w-0 flex-1 items-baseline text-xs">
+                                  <span className="min-w-0 truncate text-neutral-400">C:\src\checkout-service\src\</span>
+                                  <span className="shrink-0 font-medium text-gray-100">discount.js</span>
+                                </span>
+                                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
+                                  <span className="text-emerald-400">+1</span>
+                                  <span className="text-red-400">-1</span>
+                                </span>
+                                <Icon
+                                  icon={ArrowDown01Icon}
+                                  size={12}
+                                  strokeWidth={2}
+                                  className="shrink-0 text-neutral-400"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* TurnActions: copy and branch (speed/cache live in the composer's top bar) */}
+                        <div data-step="actions" className="-mt-1.5 flex items-center gap-0.5 pl-1">
+                          {[Copy01Icon, GitBranchIcon].map((i, n) => (
+                            <span key={n} className="grid size-7 place-items-center rounded-lg text-gray-500">
+                              <Icon icon={i} size={15} strokeWidth={1.75} />
+                            </span>
+                          ))}
+                        </div>
+
+                        {/* WorkingIndicator.jsx: the spinner and a phrase for the work in hand */}
+                        <div
+                          data-busy
+                          data-working
+                          className="flex h-8 shrink-0 items-center gap-2 px-2.5 text-[11px] text-gray-500"
+                          style={hidden}
+                        >
+                          <Ring />
+                          <Phrase />
+                          <span data-clock className="text-gray-600 tabular-nums">
+                            <span data-seconds>0</span>s
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -947,26 +986,28 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
 
               <div className="mx-auto flex w-full max-w-[768px] shrink-0 flex-col">
                 {/* Pending approval, pinned above the composer */}
-                <div data-pinned className="shrink-0 overflow-hidden" style={{ height: 0 }}>
-                  <div className="space-y-2 border-t border-white/[0.06] px-3 pt-3 pb-1">
-                    <Card name="run" title="Run a command on this computer">
-                      <div
-                        className={`rounded-lg bg-black/30 px-2.5 py-2 ${MONO} text-[11px] leading-[1.6] text-gray-100`}
-                      >
-                        npm test
-                      </div>
-                      <p className="flex items-start gap-1.5 px-0.5 text-[11px] leading-snug text-gray-400">
-                        <Icon icon={Alert02Icon} size={13} strokeWidth={2} className="mt-px shrink-0 text-amber-500" />
-                        This runs on your own computer, not on a server.
-                      </p>
-                    </Card>
-                    <Card name="edit" title="Edit a file">
-                      <div className="overflow-hidden rounded-lg bg-black/30">
-                        <Diff />
-                      </div>
-                    </Card>
+                {replay && (
+                  <div data-pinned className="shrink-0 overflow-hidden" style={{ height: 0 }}>
+                    <div className="space-y-2 border-t border-white/[0.06] px-3 pt-3 pb-1">
+                      <Card name="run" title="Run a command on this computer">
+                        <div
+                          className={`rounded-lg bg-black/30 px-2.5 py-2 ${MONO} text-[11px] leading-[1.6] text-gray-100`}
+                        >
+                          npm test
+                        </div>
+                        <p className="flex items-start gap-1.5 px-0.5 text-[11px] leading-snug text-gray-400">
+                          <Icon icon={Alert02Icon} size={13} strokeWidth={2} className="mt-px shrink-0 text-amber-500" />
+                          This runs on your own computer, not on a server.
+                        </p>
+                      </Card>
+                      <Card name="edit" title="Edit a file">
+                        <div className="overflow-hidden rounded-lg bg-black/30">
+                          <Diff />
+                        </div>
+                      </Card>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Composer: outer card with mode tag + live stats strip, compact inner box */}
                 <div className="relative z-10 shrink-0 px-3 pt-1.5 pb-3">
@@ -990,7 +1031,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                       </div>
                     </div>
                     <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
-                      <div className="min-h-[2.75rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-gray-600">
+                      <div className="min-h-[2.75rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-neutral-400">
                         <span data-idle>Ask about your servers</span>
                         <span data-busy style={hidden}>
                           Queue a follow-up…
@@ -1042,9 +1083,9 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                           <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
                             <BrandIcon name="claude" size={13} />
                             <span className="font-medium">Opus 5.5</span>
-                            <span className="opacity-60">work</span>
-                            <span className="opacity-60">Extra high</span>
-                            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                            <span className="text-neutral-400">work</span>
+                            <span className="text-neutral-400">Extra high</span>
+                            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="text-neutral-400" />
                           </span>
                           <span className="grid size-7 place-items-center rounded-full text-gray-400">
                             <Icon icon={Mic01Icon} size={15} strokeWidth={2} />

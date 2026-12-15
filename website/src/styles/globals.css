@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/inter";
-@import "@fontsource-variable/jetbrains-mono";
 @import "./gilroy.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -9,7 +8,7 @@
 :root {
   --font-geist-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-app: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-app-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-app-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* ------------------------------------------------------------------ */
@@ -49,7 +48,7 @@
   --bg: #000000;
   --fg: #f5f5f6;
   --muted: #a4a4ab;
-  --subtle: #6b6b73;
+  --subtle: #85858f;
   --line: #232326;
   --line-dash: #2b2b2f;
   --panel: #0a0a0b;
@@ -113,7 +112,6 @@ body {
   background-color: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
-  text-rendering: optimizeLegibility;
 }
 
 ::selection {
@@ -141,6 +139,63 @@ body {
   .js [data-r] {
     visibility: visible;
   }
+}
+
+/* Pure-CSS container-query scaling so full-resolution app/browser/phone mocks
+   render at their exact final scale on SSR Frame 0 before JavaScript runs. */
+.mock-stage {
+  container-type: inline-size;
+}
+
+.mock-scale-1200 {
+  transform: scale(var(--mock-scale, min(1, tan(atan2(100cqw, 1200px)))));
+}
+
+.mock-scale-433 {
+  transform: scale(var(--mock-scale, tan(atan2(100cqw, 433px))));
+}
+
+/* Smooth GPU-only hero entrance: copy stays painted at opacity 1 for instant
+   LCP, and the 3-platform composition glides up cleanly without flashing. */
+@keyframes hero-copy-settle {
+  from {
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes hero-app-rise {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 20px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-copy-in {
+  animation: hero-copy-settle 560ms var(--ease-out-expo) both;
+}
+
+.hero-app-in {
+  animation: hero-app-rise 720ms var(--ease-out-expo) 60ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy-in,
+  .hero-app-in {
+    animation: none;
+  }
+}
+
+/* Defer layout/paint/raster of below-the-fold sections until scrolled near. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
 }
 
 /* ------------------------------------------------------------------ */
@@ -310,36 +365,7 @@ body {
 }
 
 .app-chat-top-veil-blur {
-  position: absolute;
-  inset: 0;
-}
-
-.app-chat-top-veil-blur-1 {
-  -webkit-backdrop-filter: blur(1.5px);
-  backdrop-filter: blur(1.5px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
-}
-
-.app-chat-top-veil-blur-2 {
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 78%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 78%);
-}
-
-.app-chat-top-veil-blur-3 {
-  -webkit-backdrop-filter: blur(9px);
-  backdrop-filter: blur(9px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 24%, transparent 56%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 24%, transparent 56%);
-}
-
-.app-chat-top-veil-blur-4 {
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 34%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 34%);
+  display: none;
 }
 
 .app-chat-top-veil-scrim {

@@ -1,0 +1,147 @@
+---
+import { CloudIcon } from "@hugeicons/core-free-icons";
+import { AppMock } from "@/components/app-mock";
+import { CloudAppMock } from "@/components/cloud-app-mock";
+import HeroDownload from "@/components/HeroDownload.astro";
+import { BrandIcon, Icon } from "@/components/icon";
+import { site } from "@/lib/site";
+import type { BrandName } from "@/lib/brand-paths";
+
+const MODELS: { name: string; brand: BrandName; tint: string }[] = [
+  { name: "Grok", brand: "grok", tint: "text-white" },
+  { name: "Claude", brand: "claude", tint: "text-[#d97757]" },
+  { name: "Codex", brand: "openai", tint: "text-white" },
+  { name: "Gemini", brand: "gemini", tint: "text-[#7aa7ff]" },
+];
+---
+
+<section id="top" aria-labelledby="hero-title" class="relative">
+  <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg p-2 sm:w-[calc(100%-3rem)] sm:p-3">
+    <div
+      data-panel
+      class="relative isolate overflow-hidden rounded-[20px] bg-[#07050d] text-white"
+    >
+      <div
+        aria-hidden="true"
+        class="absolute inset-0 -z-10"
+        style="background: radial-gradient(90% 55% at 50% 100%, #5b21b6 0%, #2a1360 30%, #120a26 58%, #07050d 85%);"
+      />
+      <div data-hero-scene-host aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10"></div>
+
+      <div
+        data-hero-copy
+        style="contain: layout style;"
+        class="hero-copy-in relative flex flex-col items-center px-5 pt-12 text-center sm:px-10 sm:pt-16"
+      >
+        <h1
+          id="hero-title"
+          data-hero-title
+          class="max-w-[1000px] font-display text-[40px] leading-[1.03] font-medium tracking-[-0.035em] [font-kerning:none] min-[400px]:text-[44px] sm:text-[56px] lg:text-[70px]"
+        >
+          <span class="mb-5 block font-sans text-[15px] font-medium tracking-normal text-white/75 sm:text-[16px]">
+            Open source Grok bot
+          </span>
+          <span data-title-line class="block sm:whitespace-nowrap">
+            Your personal AI bots.
+          </span>
+          <span data-title-line class="block text-balance text-[#d8c4ff]">
+            Always working for you.
+          </span>
+        </h1>
+
+        <p class="mt-5 max-w-[860px] text-[17px] leading-relaxed text-balance text-white/75 sm:text-[19px]">
+          Run{" "}
+          {MODELS.map((m, i) => (<><span class="font-medium whitespace-nowrap text-white"><BrandIcon name={m.brand} size={17} className={`mr-1.5 inline-block -translate-y-px align-middle ${m.tint}`} />{m.name}</span>{i < MODELS.length - 1 ? ", " : " "}</>))}and your own models as one open source bot that works your servers and desktop apps.
+        </p>
+
+        <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3.5">
+          <HeroDownload />
+          <a
+            href="/cloud"
+            data-hover
+            data-press
+            class="inline-flex h-[52px] items-center gap-2.5 rounded-full border border-white/25 bg-white/[0.06] px-6 text-[15.5px] font-medium text-white transition-colors hover:border-white/40 hover:bg-white/[0.12]"
+          >
+            <Icon icon={CloudIcon} size={18} strokeWidth={1.8} />
+            <span>Acestes Cloud</span>
+          </a>
+        </div>
+      </div>
+
+      <div data-hero-app style="contain: layout style;" class="hero-app-in relative z-10 mx-auto mt-10 w-full max-w-[1320px] px-3 sm:mt-11 sm:px-8">
+        {/* Unified responsive composition: Desktop App alone on mobile, 3-platform composition on md+ */}
+        <div class="relative md:pb-[3%] lg:pb-[2.5%]">
+          {/* Layer 1 (Back dead-center, md+ only): Acestes Cloud in macOS Safari + synced iPhone right */}
+          <div data-cloud-hero-slot class="mx-auto hidden w-[78%] md:block">
+            <CloudAppMock
+              wrapperClassName="static"
+              frameClassName="shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_28px_64px_-20px_rgb(0_0_0/0.88)]"
+              phoneClassName="pointer-events-auto absolute right-0 bottom-[5%] z-30 w-[18.5%] lg:w-[18%]"
+            />
+          </div>
+
+          {/* Layer 2 (Full width on mobile, Front left on md+): Native Acestes Desktop App */}
+          <div class="relative z-20 w-full md:pointer-events-auto md:absolute md:bottom-[5%] md:left-0 md:w-[49%] lg:w-[47.5%]">
+            <AppMock
+              replay={false}
+              frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.18),0_24px_56px_-14px_rgb(0_0_0/0.92)]"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="relative flex items-end justify-between gap-4 px-5 pt-8 pb-4 font-mono text-[11.5px] tracking-wide text-white/70 sm:px-7 sm:pt-10 sm:pb-5 sm:text-[12px]">
+        <p>
+          v{site.version} · Free Desktop · Acestes Cloud live
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const host = document.querySelector<HTMLElement>("[data-hero-scene-host]");
+  if (host) {
+    let booted = false;
+    const events = ["pointermove", "pointerdown", "keydown", "touchstart", "scroll"] as const;
+    const boot = () => {
+      if (booted) return;
+      booted = true;
+      events.forEach((ev) => window.removeEventListener(ev, boot));
+      void Promise.all([
+        import("react"),
+        import("react-dom/client"),
+        import("@/components/hero-scene"),
+      ]).then(([React, ReactDOM, { HeroScene }]) => {
+        ReactDOM.createRoot(host).render(React.createElement(HeroScene, { className: "absolute inset-0" }));
+      });
+    };
+    events.forEach((ev) => window.addEventListener(ev, boot, { passive: true }));
+  }
+
+  const cloudSlot = document.querySelector<HTMLElement>("[data-cloud-hero-slot]");
+  if (cloudSlot) {
+    let hydrated = false;
+    const hydrateCloud = () => {
+      if (hydrated || cloudSlot.offsetWidth === 0) return;
+      hydrated = true;
+      cloudSlot.removeEventListener("pointerenter", hydrateCloud);
+      cloudSlot.removeEventListener("pointerdown", hydrateCloud);
+      void Promise.all([
+        import("react"),
+        import("react-dom/client"),
+        import("@/components/cloud-app-mock"),
+      ]).then(([React, ReactDOM, { CloudAppMock }]) => {
+        ReactDOM.createRoot(cloudSlot).render(
+          React.createElement(CloudAppMock, {
+            wrapperClassName: "static",
+            frameClassName: "shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_28px_64px_-20px_rgb(0_0_0/0.88)]",
+            phoneClassName: "pointer-events-auto absolute right-0 bottom-[5%] z-30 w-[18.5%] lg:w-[18%]",
+          }),
+        );
+      });
+    };
+    cloudSlot.addEventListener("pointerenter", hydrateCloud, { passive: true });
+    cloudSlot.addEventListener("pointerdown", hydrateCloud, { passive: true });
+  }
+</script>

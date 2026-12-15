@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { REST, drawFace, whenFaceReady, type FinishId, type ShapeId } from "@/lib/face/renderer";
-import { gsap, prefersReducedMotion } from "@/lib/gsap";
 import { FaceGlyph } from "./brand";
 
 /*
@@ -111,6 +110,7 @@ export function LiveFace({
     const node = canvas.current;
     const box = wrap.current;
     if (status !== "ready" || !node || !box) return;
+    if (box.offsetWidth === 0 && box.offsetHeight === 0) return;
 
     const view = {
       yaw: REST.yaw,
@@ -149,16 +149,21 @@ export function LiveFace({
         eye,
       });
 
-    if (prefersReducedMotion()) {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       draw();
       return;
     }
 
-    view.yaw = -LOOK.yaw;
-    view.pitch = LOOK.level + LOOK.pitch * 0.7;
-    draw();
-    let following = false;
-    let intro: gsap.core.Tween | null = null;
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+
+    void import("@/lib/gsap").then(({ gsap }) => {
+      if (cancelled) return;
+      view.yaw = -LOOK.yaw;
+      view.pitch = LOOK.level + LOOK.pitch * 0.7;
+      draw();
+      let following = false;
+      let intro: { kill: () => void } | null = null;
 
     let nextBlink = performance.now() + 2000 + Math.random() * 2600;
     let blinkStart = -1;
@@ -328,14 +333,20 @@ export function LiveFace({
         ticking = false;
       }
     });
-    visible.observe(box);
-    const stopFollowing = followPointer();
+      visible.observe(box);
+      const stopFollowing = followPointer();
+
+      cleanup = () => {
+        intro?.kill();
+        gsap.ticker.remove(tick);
+        visible.disconnect();
+        stopFollowing();
+      };
+    });
 
     return () => {
-      intro?.kill();
-      gsap.ticker.remove(tick);
-      visible.disconnect();
-      stopFollowing();
+      cancelled = true;
+      cleanup?.();
     };
   }, [status, shape, finish, size, canvasSize, pixels, from, to, deep, eye, delay]);
 
@@ -353,22 +364,20 @@ export function LiveFace({
       className={`relative inline-block shrink-0 cursor-pointer ${className}`}
       style={{ width: size, height: size }}
     >
-      {status === "failed" ? (
-        <FaceGlyph size={size} color={from} />
-      ) : (
-        <canvas
-          ref={canvas}
-          width={pixels}
-          height={pixels}
-          className="pointer-events-none absolute max-w-none"
-          style={{
-            width: canvasSize,
-            height: canvasSize,
-            left: (size - canvasSize) / 2,
-            top: (size - canvasSize) / 2,
-          }}
-        />
-      )}
+      {status !== "ready" && <FaceGlyph size={size} color={from} className="absolute inset-0" />}
+      <canvas
+        ref={canvas}
+        width={pixels}
+        height={pixels}
+        className="pointer-events-none absolute max-w-none"
+        style={{
+          width: canvasSize,
+          height: canvasSize,
+          left: (size - canvasSize) / 2,
+          top: (size - canvasSize) / 2,
+          visibility: status === "ready" ? "visible" : "hidden",
+        }}
+      />
     </span>
   );
 }

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:tryacestes.com:acestes-guide:skills",
+      "displayName": "Acestes Product Guide and Site Index",
+      "description": "Concise Markdown index of Acestes Desktop, Acestes Cloud, MCP connectors, templates, pricing, security, and downloads.",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
+      "url": "https://tryacestes.com/llms.txt",
+      "representativeQueries": [
+        "What is Acestes Agent and how does it work?",
+        "How do I download Acestes Desktop or launch Acestes Cloud?",
+        "Which AI models and MCP connectors does Acestes support?",
+        "How is Acestes priced and what security controls does it offer?"
+      ]
+    }
+  ]
+}

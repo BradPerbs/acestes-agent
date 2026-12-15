@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Cancel01Icon, CloudIcon, Menu01Icon } from "@hugeicons/core-free-icons";
-import { gsap, useGSAP } from "@/lib/gsap";
 import { GitHubStarsLink } from "./github-stars";
 import { Icon } from "./icon";
 import { ThemeToggle } from "./theme-toggle";
@@ -27,19 +26,6 @@ export function HeaderControls({ links }: { links: NavItem[] }) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
-
-  useGSAP(
-    () => {
-      if (!open || !panel.current) return;
-      gsap.fromTo(panel.current, { height: 0 }, { height: "auto", duration: 0.45, ease: "expo.out" });
-      gsap.fromTo(
-        panel.current.querySelectorAll("a"),
-        { autoAlpha: 0, y: -6 },
-        { autoAlpha: 1, y: 0, stagger: 0.035, duration: 0.35, delay: 0.04 },
-      );
-    },
-    { dependencies: [open], scope: wrap },
-  );
 
   return (
     <div ref={wrap} className="flex items-center gap-1.5">
