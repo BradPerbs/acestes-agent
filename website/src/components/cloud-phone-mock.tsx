@@ -124,7 +124,7 @@ export function CloudPhoneMock({
           height: TOTAL_H,
           transform: `scale(${scale})`,
           filter:
-            "drop-shadow(0 46px 76px rgba(0,0,0,0.88)) drop-shadow(0 18px 28px rgba(0,0,0,0.68)) drop-shadow(0 0 42px rgba(124,58,237,0.22))",
+            "drop-shadow(-18px 18px 46px rgba(0,0,0,0.96)) drop-shadow(0 36px 68px rgba(0,0,0,0.94)) drop-shadow(0 12px 24px rgba(0,0,0,0.92))",
         }}
       >
         {/* Left hardware buttons: Action, Volume Up, Volume Down */}
