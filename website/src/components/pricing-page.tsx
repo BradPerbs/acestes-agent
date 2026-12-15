@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CloudIcon, ComputerIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { brandPaths } from "@/lib/brand-paths";
 import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
@@ -16,6 +16,7 @@ import { BrandIcon, Icon } from "./icon";
  */
 
 type Ai = "openai" | "claude" | "gemini";
+type BillingCycle = "monthly" | "yearly";
 
 const INCLUDED_MODELS: { id: Ai; name: string }[] = [
   { id: "openai", name: "GPT 6.3 Astra" },
@@ -26,7 +27,8 @@ const INCLUDED_MODELS: { id: Ai; name: string }[] = [
 type Plan = {
   id: "free" | "pro" | "max";
   name: string;
-  price: string;
+  priceMonthly: number;
+  priceYearly?: number;
   per: string;
   blurb: string;
   badge?: string;
@@ -39,7 +41,7 @@ const PLANS: Plan[] = [
   {
     id: "free",
     name: "Free",
-    price: "$0",
+    priceMonthly: 0,
     per: "/ forever",
     blurb: "The open source app, on your own computer.",
     badge: "Open source",
@@ -53,7 +55,8 @@ const PLANS: Plan[] = [
   {
     id: "pro",
     name: "Pro",
-    price: "$20",
+    priceMonthly: 20,
+    priceYearly: 200,
     per: "/ month",
     blurb: "Its own computer in the cloud, with AI included.",
     badge: "Recommended",
@@ -64,13 +67,18 @@ const PLANS: Plan[] = [
   {
     id: "max",
     name: "Max",
-    price: "$100",
+    priceMonthly: 100,
+    priceYearly: 1000,
     per: "/ month",
     blurb: "For running it all day, with five times the AI.",
     creditUsd: 250,
     points: ["Everything in Pro", "Five times the AI each month", "Works while your computer is off", "Bots online 24/7"],
   },
 ];
+
+function formatDollars(amount: number): string {
+  return Number.isInteger(amount) ? `$${amount.toLocaleString("en-US")}` : `$${amount.toFixed(2)}`;
+}
 
 const SPEC = "2 cores · 4 GB RAM";
 
@@ -105,7 +113,79 @@ function Label({ children }: { children: ReactNode }) {
   return <p className="text-[13px] text-subtle">{children}</p>;
 }
 
-function Cta({ plan }: { plan: Plan }) {
+/** Two billing cycle options under one pill that slides to the picked one. */
+function BillingSwitch({ cycle, onChange }: { cycle: BillingCycle; onChange: (c: BillingCycle) => void }) {
+  const buttons = useRef<Partial<Record<BillingCycle, HTMLButtonElement | null>>>({});
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  // Slide only after the first placement, so the pill doesn't glide in from the left on load.
+  const [glide, setGlide] = useState(false);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const b = buttons.current[cycle];
+      if (b) setPill({ x: b.offsetLeft, w: b.offsetWidth });
+    };
+    place();
+    document.fonts?.ready.then(place);
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [cycle]);
+
+  useEffect(() => {
+    if (!pill || glide) return;
+    const id = requestAnimationFrame(() => setGlide(true));
+    return () => cancelAnimationFrame(id);
+  }, [pill, glide]);
+
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <div
+        role="radiogroup"
+        aria-label="Billing cycle"
+        className="relative inline-flex rounded-full border border-line bg-panel p-1"
+      >
+        <span
+          aria-hidden="true"
+          className={`absolute top-1 left-0 h-10 rounded-full bg-fg ${
+            glide ? "transition-[transform,width] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]" : ""
+          }`}
+          style={pill ? { width: pill.w, transform: `translateX(${pill.x}px)` } : { opacity: 0 }}
+        />
+        {(["monthly", "yearly"] as const).map((c) => {
+          const active = cycle === c;
+          return (
+            <button
+              key={c}
+              ref={(n) => {
+                buttons.current[c] = n;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(c)}
+              className={`relative inline-flex h-10 items-center gap-2 rounded-full px-5 text-[14.5px] font-medium transition-colors duration-300 ${
+                active ? `text-bg ${pill ? "" : "bg-fg"}` : "text-muted hover:text-fg"
+              }`}
+            >
+              <span>{c === "monthly" ? "Monthly" : "Yearly"}</span>
+              {c === "yearly" ? (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[12px] font-medium transition-colors duration-300 ${
+                    active ? "bg-bg/15 text-bg" : "bg-accent/15 text-accent"
+                  }`}
+                >
+                  2 months free
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Cta({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
   const os = useOS();
   const base =
     "flex h-11 w-full items-center justify-center rounded-full text-[14.5px] font-medium transition-colors duration-200";
@@ -117,9 +197,10 @@ function Cta({ plan }: { plan: Plan }) {
       </a>
     );
   }
+  const href = `${site.cloud}?billing=upgrade&cycle=${cycle}`;
   return (
     <a
-      href={site.cloud}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       data-press
@@ -134,7 +215,16 @@ function Cta({ plan }: { plan: Plan }) {
   );
 }
 
-function Card({ plan }: { plan: Plan }) {
+function Card({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
+  const isPaid = plan.priceMonthly > 0;
+  const yearlyTotal = plan.priceYearly ?? plan.priceMonthly * 10;
+  const displayPrice =
+    !isPaid
+      ? "$0"
+      : cycle === "yearly"
+        ? formatDollars(Math.round((yearlyTotal / 12) * 100) / 100)
+        : formatDollars(plan.priceMonthly);
+
   return (
     <article
       data-plan
@@ -157,14 +247,30 @@ function Card({ plan }: { plan: Plan }) {
         ) : null}
       </div>
 
-      <p className="mt-8 flex items-end gap-2.5">
-        <span className="font-display text-[60px] leading-[0.85] font-medium tracking-[-0.05em]">{plan.price}</span>
-        <span className="pb-0.5 text-[15px] text-muted">{plan.per}</span>
-      </p>
-      <p className="mt-4 text-[15px] leading-snug text-muted">{plan.blurb}</p>
+      <div data-price={isPaid ? "" : undefined} className="mt-8">
+        <p className="flex items-end gap-2.5">
+          <span className="font-display text-[60px] leading-[0.85] font-medium tracking-[-0.05em] tabular-nums">
+            {displayPrice}
+          </span>
+          <span className="pb-0.5 text-[15px] text-muted">{plan.per}</span>
+          {isPaid && cycle === "yearly" ? (
+            <span className="pb-0.5 text-[15px] text-subtle line-through tabular-nums">
+              {formatDollars(plan.priceMonthly)}
+            </span>
+          ) : null}
+        </p>
+        <p className="mt-2.5 text-[13px] text-subtle tabular-nums">
+          {!isPaid
+            ? "No account or card needed"
+            : cycle === "yearly"
+              ? `Billed ${formatDollars(yearlyTotal)} yearly · 2 months free`
+              : "Billed monthly · cancel anytime"}
+        </p>
+      </div>
+      <p className="mt-3 text-[15px] leading-snug text-muted">{plan.blurb}</p>
 
       <div className="mt-7">
-        <Cta plan={plan} />
+        <Cta plan={plan} cycle={cycle} />
       </div>
 
       {/* The AI */}
@@ -189,7 +295,6 @@ function Card({ plan }: { plan: Plan }) {
                 </span>
               ))}
             </div>
-            <p className="mt-2.5 text-[12.5px] text-subtle">Pick whichever you want, or mix and match.</p>
           </>
         ) : (
           <>
@@ -230,14 +335,15 @@ function Card({ plan }: { plan: Plan }) {
   );
 }
 
-/** The three plan cards, as on /pricing, /cloud and the homepage. */
+/** The billing switch and three plan cards, as on /pricing, /cloud and the homepage. */
 export function PlanCards({ className = "" }: { className?: string }) {
+  const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const root = useRef<HTMLDivElement>(null);
 
   useGSAP(
     () => {
       if (prefersReducedMotion()) return;
-      gsap.from("[data-plan]", {
+      gsap.from(["[data-pp-switch]", "[data-plan]"], {
         y: 24,
         autoAlpha: 0,
         duration: 0.8,
@@ -249,11 +355,22 @@ export function PlanCards({ className = "" }: { className?: string }) {
     { scope: root },
   );
 
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      gsap.fromTo("[data-price]", { y: 6, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.35, ease: "power2.out" });
+    },
+    { scope: root, dependencies: [cycle], revertOnUpdate: false },
+  );
+
   return (
     <div ref={root} className={className}>
-      <div className="mx-auto grid max-w-[1240px] gap-4 lg:grid-cols-3">
+      <div data-pp-switch className="flex justify-center">
+        <BillingSwitch cycle={cycle} onChange={setCycle} />
+      </div>
+      <div className="mx-auto mt-10 grid max-w-[1240px] gap-4 lg:grid-cols-3">
         {PLANS.map((p) => (
-          <Card key={p.id} plan={p} />
+          <Card key={p.id} plan={p} cycle={cycle} />
         ))}
       </div>
     </div>
@@ -357,7 +474,12 @@ function Value({ v }: { v: Cell }) {
 }
 
 export function ComparePlans() {
-  const cols = PLANS.map((p) => ({ name: p.name, price: p.price, featured: p.featured }));
+  const cols = PLANS.map((p) => ({
+    name: p.name,
+    priceMonthly: p.priceMonthly,
+    priceYearly: p.priceYearly,
+    featured: p.featured,
+  }));
   return (
     <div className="px-4 py-14 sm:px-10 sm:py-20">
       <h2 className="font-display text-[32px] leading-none font-medium tracking-[-0.03em] sm:text-[40px]">Compare plans</h2>
@@ -374,10 +496,15 @@ export function ComparePlans() {
                   className={`w-[21%] px-4 pb-5 align-bottom ${c.featured ? "rounded-t-xl bg-accent/[0.07] pt-5" : ""}`}
                 >
                   <span className="block text-[16px] font-medium">{c.name}</span>
-                  <span className="mt-1 block text-[14px] font-normal text-muted">
-                    {c.price}
-                    {c.price === "$0" ? "" : "/month"}
+                  <span className="mt-1 block text-[14px] font-normal text-muted tabular-nums">
+                    {formatDollars(c.priceMonthly)}
+                    {c.priceMonthly === 0 ? "" : "/month"}
                   </span>
+                  {c.priceYearly ? (
+                    <span className="mt-0.5 block text-[12px] font-normal text-subtle tabular-nums">
+                      or {formatDollars(c.priceYearly)}/year (2 months free)
+                    </span>
+                  ) : null}
                 </th>
               ))}
             </tr>
