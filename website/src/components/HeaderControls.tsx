@@ -81,7 +81,7 @@ export function HeaderControls({ links }: { links: NavItem[] }) {
         aria-expanded={open}
         aria-controls="mobile-nav"
         onClick={() => setOpen((v) => !v)}
-        className="grid size-9 place-items-center rounded-full text-fg transition-colors hover:bg-panel-2 xl:hidden"
+        className="grid size-9 place-items-center rounded-full text-fg transition-colors hover:bg-panel-2 lg:hidden"
       >
         <Icon icon={open ? Cancel01Icon : Menu01Icon} size={20} />
       </button>
@@ -90,7 +90,7 @@ export function HeaderControls({ links }: { links: NavItem[] }) {
         <div
           ref={panel}
           id="mobile-nav"
-          className="fixed inset-x-0 top-16 z-50 overflow-hidden border-b border-line bg-bg/95 backdrop-blur-xl md:top-[76px] xl:hidden"
+          className="fixed inset-x-0 top-16 z-50 overflow-hidden border-b border-line bg-bg/95 backdrop-blur-xl md:top-[76px] lg:hidden"
         >
           <nav aria-label="Mobile" className="mx-auto w-[calc(100%-1.5rem)] py-2 sm:w-[calc(100%-3rem)]">
             {links.map((l) => (
