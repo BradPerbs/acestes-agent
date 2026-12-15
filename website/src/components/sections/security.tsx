@@ -2,12 +2,12 @@
 
 import { useRef } from "react";
 import {
+  BrainIcon,
   Clock01Icon,
+  ComputerIcon,
   Home01Icon,
   PlugSocketIcon,
-  Search01Icon,
-  ServerStack03Icon,
-  Wrench01Icon,
+  Shield01Icon,
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
@@ -19,46 +19,70 @@ import { SectionHeader } from "../section-header";
 import { ButtonLink } from "../ui";
 
 /**
- * Last night, on an uptime board. Time runs from 22:00 to 08:00 across five
- * servers. At 03:12 the shop website goes down, Acestes notes why, fixes it
- * and has it back by 03:16 without waking anyone, and in the morning there is
- * one line of summary. Under it, what it does for you, one line each.
+ * Last night, across five everyday routines. Time runs from 22:00 to 08:00.
+ * At 03:12 a new lead arrives from another timezone, Acestes researches the
+ * company, drafts a reply and logs it in Notion without waking anyone, and at
+ * 08:00 sends one clean morning brief to your phone.
  */
 
 const GOOD = "#34d399";
-const BAD = "#f87171";
-const FIX = "#a78bfa";
+const EVENT = "#fbbf24";
+const WORK = "#a78bfa";
 
 /** Five-minute slots from 22:00 to 08:00. */
 const SLOTS = 120;
 const START_MIN = 22 * 60;
 const SPAN_MIN = SLOTS * 5;
-/** The slots the outage falls in (03:10 to 03:20). */
-const DOWN = [62, 63];
+/** The slots the handled task falls in (03:10 to 03:20). */
+const ACTIVE_SLOTS = [62, 63];
 
-const ROWS: { name: string; host: string; down?: boolean }[] = [
-  { name: "Shop website", host: "shop.example.com", down: true },
-  { name: "Database", host: "db-1" },
-  { name: "Email", host: "mail-1" },
-  { name: "Nightly backup", host: "backup-1" },
-  { name: "Office files", host: "nas" },
+const ROWS: { name: string; apps: string; featured?: boolean }[] = [
+  { name: "Inbox & leads", apps: "Gmail · Slack", featured: true },
+  { name: "Morning briefing", apps: "Calendar · Notion" },
+  { name: "Competitor watch", apps: "Web · Docs" },
+  { name: "Revenue & metrics", apps: "Stripe · Linear" },
+  { name: "Daily sync & notes", apps: "GitHub · Drive" },
 ];
 
 const HOURS = ["22:00", "00:00", "02:00", "04:00", "06:00", "08:00"];
 
-const LOG: { at: string; text: string; kind: "bad" | "fix" | "good" }[] = [
-  { at: "03:12", text: "The shop website is down. Its disk is full.", kind: "bad" },
-  { at: "03:13", text: "Clearing 14 GB of old logs and restarting it.", kind: "fix" },
-  { at: "03:16", text: "It's back up. No need to wake you.", kind: "good" },
+const LOG: { at: string; text: string; kind: "event" | "work" | "good" }[] = [
+  { at: "03:12", text: "New lead arrived from Brightside Health.", kind: "event" },
+  { at: "03:13", text: "Researched company, drafted reply and updated Notion.", kind: "work" },
+  { at: "03:15", text: "Ready in your inbox. No need to wake you.", kind: "good" },
 ];
 
 const POINTS: { icon: IconSvgElement; title: string; line: string }[] = [
-  { icon: ServerStack03Icon, title: "Checks every server at once", line: "You only hear about the ones that need you." },
-  { icon: Search01Icon, title: "Finds out what broke", line: "Reads the logs and tells you why, in plain words." },
-  { icon: Wrench01Icon, title: "Fixes it for you", line: "Shows you what it will run, or just runs it if you let it." },
-  { icon: Clock01Icon, title: "Watches while you sleep", line: "Checks on a schedule and pings you when something changes." },
-  { icon: PlugSocketIcon, title: "Reaches any machine", line: "Even the old switch in the rack or the box behind another server." },
-  { icon: Home01Icon, title: "Keeps your data at home", line: "Run it on your own AI model and nothing leaves your network." },
+  {
+    icon: Clock01Icon,
+    title: "Runs on your schedule",
+    line: "Set a time once. Your bots handle morning briefs, inbox triage and reports on their own.",
+  },
+  {
+    icon: PlugSocketIcon,
+    title: "Connects to 180+ apps",
+    line: "Works with Gmail, Slack, Notion, Linear, GitHub, Stripe, Calendar and any tool you use.",
+  },
+  {
+    icon: ComputerIcon,
+    title: "Uses its own computer",
+    line: "Opens a real browser, edits files, runs code and builds pages without touching your desktop.",
+  },
+  {
+    icon: BrainIcon,
+    title: "Remembers how you work",
+    line: "Each bot keeps its own memory, notes and preferences so you never repeat yourself.",
+  },
+  {
+    icon: Shield01Icon,
+    title: "You set the rules",
+    line: "Run hands-free or ask before key actions. You pick how much freedom each bot gets.",
+  },
+  {
+    icon: Home01Icon,
+    title: "Private by design",
+    line: "Run locally on your own machine and models, or in the cloud when you want 24/7 uptime.",
+  },
 ];
 
 const at = (p: number) => {
@@ -68,7 +92,7 @@ const at = (p: number) => {
 };
 const slot = (minute: number) => (minute - START_MIN + (minute < START_MIN ? 1440 : 0)) / SPAN_MIN;
 
-function Bars({ down, lit }: { down?: boolean; lit?: boolean }) {
+function Bars({ featured, lit }: { featured?: boolean; lit?: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -79,7 +103,13 @@ function Bars({ down, lit }: { down?: boolean; lit?: boolean }) {
         <span
           key={i}
           className={`flex-1 rounded-[1.5px] ${i % 2 ? "max-sm:hidden" : ""} ${lit ? "" : "bg-fg/[0.07]"}`}
-          style={lit ? (down && DOWN.includes(i) ? { background: BAD } : { background: GOOD, opacity: 0.62 }) : undefined}
+          style={
+            lit
+              ? featured && ACTIVE_SLOTS.includes(i)
+                ? { background: WORK }
+                : { background: GOOD, opacity: 0.62 }
+              : undefined
+          }
         />
       ))}
     </div>
@@ -127,7 +157,7 @@ function Board() {
         apply();
         gsap.set([...card, ...pin, ...lines, ...tick, ...morning], { autoAlpha: 1 });
         gsap.set(spinner, { autoAlpha: 0 });
-        summary("All running", GOOD)();
+        summary("5 routines done", GOOD)();
         return;
       }
 
@@ -135,41 +165,41 @@ function Board() {
       tl.call(() => {
         time.p = 0;
         apply();
-        state("Running", GOOD)();
-        summary("Watching", GOOD)();
+        state("Active", GOOD)();
+        summary("On schedule", GOOD)();
       });
       tl.set([...card, ...pin, ...lines, ...tick, ...morning], { autoAlpha: 0 });
       tl.set(spinner, { autoAlpha: 1 });
       tl.set(lit, { autoAlpha: 1 });
 
-      // Night falls; everything runs.
+      // Night runs smoothly across all routines.
       tl.to(time, { p: slot(3 * 60 + 12), duration: 4.2, ease: "none", onUpdate: apply }, 0.4);
 
-      // 03:12: down. Acestes notes why and starts on it.
-      tl.call(state("Down", BAD));
-      tl.call(summary("1 down", BAD), undefined, "<");
+      // 03:12: new lead arrives. Acestes picks it up immediately.
+      tl.call(state("New lead", EVENT));
+      tl.call(summary("1 task running", WORK), undefined, "<");
       tl.fromTo(pin, { autoAlpha: 0, scaleY: 0 }, { autoAlpha: 1, scaleY: 1, duration: 0.3, ease: "power2.out" }, "<");
       tl.fromTo(card, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, "<0.15");
       tl.fromTo(lines[0], { autoAlpha: 0, y: 4 }, { autoAlpha: 1, y: 0, duration: 0.35 }, "<0.2");
 
-      // The fix, while the clock creeps on to 03:16.
-      tl.to(time, { p: slot(3 * 60 + 16), duration: 3.2, ease: "none", onUpdate: apply }, ">0.5");
+      // Research, draft reply, update Notion.
+      tl.to(time, { p: slot(3 * 60 + 15), duration: 3.2, ease: "none", onUpdate: apply }, ">0.5");
       tl.fromTo(lines[1], { autoAlpha: 0, y: 4 }, { autoAlpha: 1, y: 0, duration: 0.35 }, "<0.3");
-      tl.call(state("Fixing", FIX), undefined, "<");
-      tl.call(summary("Fixing", FIX), undefined, "<");
+      tl.call(state("Working", WORK), undefined, "<");
+      tl.call(summary("Drafting reply", WORK), undefined, "<");
       tl.to(spinner, { rotation: "+=720", duration: 2.2, ease: "none" }, "<");
       tl.to(spinner, { autoAlpha: 0, duration: 0.15 }, ">-0.1");
       tl.to(tick, { autoAlpha: 1, duration: 0.15 }, "<");
       tl.fromTo(lines[2], { autoAlpha: 0, y: 4 }, { autoAlpha: 1, y: 0, duration: 0.35 }, ">0.1");
-      tl.call(state("Running", GOOD), undefined, "<");
-      tl.call(summary("All running", GOOD), undefined, "<");
+      tl.call(state("Ready", GOOD), undefined, "<");
+      tl.call(summary("On schedule", GOOD), undefined, "<");
 
-      // The rest of the night, then one line in the morning.
+      // The rest of the night, then one clean morning brief.
       tl.to(time, { p: 1, duration: 3.6, ease: "none", onUpdate: apply }, ">0.8");
       tl.fromTo(morning, { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, ">0.1");
-      tl.call(summary("1 fixed overnight", GOOD), undefined, "<");
+      tl.call(summary("5 routines done", GOOD), undefined, "<");
 
-      // Hold, then fade out for the next night.
+      // Hold, then fade out for the next cycle.
       tl.to([...card, ...pin, ...morning, ...lit], { autoAlpha: 0, duration: 0.5 }, "+=4");
 
       const st = ScrollTrigger.create({
@@ -183,7 +213,7 @@ function Board() {
     { scope: root },
   );
 
-  const downLeft = `${((DOWN[0] + 1) / SLOTS) * 100}%`;
+  const eventLeft = `${((ACTIVE_SLOTS[0] + 1) / SLOTS) * 100}%`;
 
   return (
     <div className="px-4 py-8 sm:px-8 sm:py-10">
@@ -192,11 +222,11 @@ function Board() {
         <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3.5 sm:px-7">
           <p className="text-[14.5px]">
             <span className="font-medium">Last night</span>
-            <span className="text-subtle"> · {ROWS.length} servers</span>
+            <span className="text-subtle"> · {ROWS.length} routines</span>
           </p>
           <span className="inline-flex items-center gap-2 rounded-full border border-line bg-bg px-3 py-1 text-[12.5px]">
             <span data-sum-dot className="size-1.5 rounded-full" style={{ background: GOOD }} />
-            <span data-sum-text>Watching</span>
+            <span data-sum-text>On schedule</span>
           </span>
         </div>
 
@@ -207,7 +237,7 @@ function Board() {
             {ROWS.map((r) => (
               <li key={r.name} className="flex h-12 flex-col justify-center">
                 <span className="truncate text-[12.5px] font-medium sm:text-[14px]">{r.name}</span>
-                <span className="hidden truncate font-mono text-[11.5px] text-subtle sm:block">{r.host}</span>
+                <span className="hidden truncate font-sans text-[12px] text-subtle sm:block">{r.apps}</span>
               </li>
             ))}
           </ul>
@@ -220,7 +250,7 @@ function Board() {
                   <div className="relative w-full">
                     <Bars />
                     <div data-lit className="absolute inset-0">
-                      <Bars lit down={r.down} />
+                      <Bars lit featured={r.featured} />
                     </div>
                   </div>
                 </li>
@@ -255,19 +285,19 @@ function Board() {
               </span>
             </div>
 
-            {/* From the outage down to the note */}
+            {/* From the event down to the note */}
             <span
               data-pin
               aria-hidden="true"
               className="pointer-events-none absolute top-[38px] hidden h-[34px] w-px origin-top sm:block"
-              style={{ left: downLeft, background: BAD, opacity: 0 }}
+              style={{ left: eventLeft, background: WORK, opacity: 0 }}
             />
 
             {/* The note */}
             <div
               data-card
-              className="relative z-10 mt-5 rounded-xl max-sm:-ml-[100px] border border-line bg-bg p-4 shadow-[0_18px_50px_-18px_rgb(0_0_0/0.55)] sm:absolute sm:top-[72px] sm:left-[calc(var(--down)-12px)] sm:mt-0 sm:w-[min(400px,calc(47.5%+12px))]"
-              style={{ opacity: 0, ["--down" as string]: downLeft }}
+              className="relative z-10 mt-5 rounded-xl max-sm:-ml-[100px] border border-line bg-bg p-4 shadow-[0_18px_50px_-18px_rgb(0_0_0/0.55)] sm:absolute sm:top-[72px] sm:left-[calc(var(--event)-12px)] sm:mt-0 sm:w-[min(400px,calc(47.5%+12px))]"
+              style={{ opacity: 0, ["--event" as string]: eventLeft }}
             >
               <div className="flex items-center gap-2">
                 <Mark size={20} />
@@ -278,14 +308,14 @@ function Board() {
                   <li key={l.at} data-line className="grid grid-cols-[38px_14px_minmax(0,1fr)] items-start gap-x-2 text-[13.5px] leading-snug">
                     <span className="pt-px font-mono text-[11.5px] text-subtle tabular-nums">{l.at}</span>
                     <span className="relative mt-[3px] grid size-3.5 place-items-center">
-                      {l.kind === "bad" ? (
-                        <span className="size-2 rounded-full" style={{ background: BAD }} />
-                      ) : l.kind === "fix" ? (
+                      {l.kind === "event" ? (
+                        <span className="size-2 rounded-full" style={{ background: EVENT }} />
+                      ) : l.kind === "work" ? (
                         <>
                           <span
                             data-spin
                             className="absolute inset-0 rounded-full border-[1.5px] border-current border-t-transparent"
-                            style={{ color: FIX }}
+                            style={{ color: WORK }}
                           />
                           <svg data-tick viewBox="0 0 14 14" className="absolute inset-0 size-3.5" style={{ color: GOOD, opacity: 0 }}>
                             <path d="M3 7.2 5.8 10 11 4.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
@@ -306,8 +336,8 @@ function Board() {
           <ul className="hidden sm:block">
             {ROWS.map((r) => (
               <li key={r.name} className="flex h-12 items-center justify-end gap-2 text-[13px] text-muted">
-                <span {...(r.down ? { "data-state-dot": "" } : {})} className="size-1.5 rounded-full" style={{ background: GOOD }} />
-                <span {...(r.down ? { "data-state-text": "" } : {})}>Running</span>
+                <span {...(r.featured ? { "data-state-dot": "" } : {})} className="size-1.5 rounded-full" style={{ background: GOOD }} />
+                <span {...(r.featured ? { "data-state-text": "" } : {})}>Active</span>
               </li>
             ))}
           </ul>
@@ -318,7 +348,7 @@ function Board() {
           <p data-morning className="flex items-center gap-2.5 text-[13.5px] text-muted" style={{ opacity: 0 }}>
             <span className="font-mono text-[11.5px] text-subtle tabular-nums">08:00</span>
             <span>
-              Morning summary sent to your phone: <span className="text-fg">everything is running, one fix overnight.</span>
+              Morning brief sent to your phone: <span className="text-fg">5 routines done, 1 lead ready to review.</span>
             </span>
           </p>
         </div>
@@ -329,15 +359,15 @@ function Board() {
 
 export function Security() {
   return (
-    <Section id="security" label="Servers">
+    <Section id="security" label="Routines">
       <SectionHeader
-        eyebrow="servers"
-        title="Keeps your servers running."
-        sub="It checks them, finds what is wrong and fixes it."
+        eyebrow="routines"
+        title="Works on your schedule."
+        sub="Set a routine once. Your bots run every day and send you what matters."
         className="border-b border-line"
       >
-        <ButtonLink href="/security" variant="outline" arrow>
-          How it stays safe
+        <ButtonLink href="/connectors" variant="outline" arrow>
+          Browse connectors
         </ButtonLink>
       </SectionHeader>
 
