@@ -678,13 +678,13 @@ function FilesPane() {
 function ComputerPane({ bot }: { bot: CloudBot }) {
   return (
     <div className="flex h-full flex-col overflow-hidden px-4 pt-1 pb-5">
-      {/* Rounded 16:10 live computer screen card */}
-      <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-neutral-950">
+      {/* Rounded 16:9 live computer screen card */}
+      <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-neutral-950">
         <img
           src="/cloud-win11-desktop.jpg"
-          alt="Windows 11 Pro cloud computer running Chrome and Windows PowerShell inside Acestes Cloud"
+          alt="Windows 11 Pro cloud computer running Chrome and Windows Terminal inside Acestes Cloud"
           draggable={false}
-          className="h-full w-full object-cover object-bottom"
+          className="h-full w-full object-cover object-center"
         />
       </div>
 
