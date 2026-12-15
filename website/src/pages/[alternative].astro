@@ -1,0 +1,74 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { AlternativeDetail } from "@/components/alternative-detail";
+import { Cta } from "@/components/sections/cta";
+import {
+  alternativeHref,
+  alternatives,
+  getRelatedAlternatives,
+  type AlternativeItem,
+} from "@/lib/alternatives-data";
+import { siteUrl } from "@/lib/site";
+
+export function getStaticPaths() {
+  return alternatives.map((item) => ({
+    params: { alternative: `${item.slug}-alternative` },
+    props: { item },
+  }));
+}
+
+interface Props {
+  item: AlternativeItem;
+}
+
+const { item } = Astro.props;
+const related = getRelatedAlternatives(item, 6);
+const canonicalPath = alternativeHref(item.slug);
+
+const keywords = [
+  `${item.name} alternative`,
+  `open source ${item.name} alternative`,
+  `Acestes vs ${item.name}`,
+  `${item.shortName} alternative`,
+  "Acestes Agent",
+  "Acestes Cloud",
+  "personal AI agent",
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Alternatives", item: `${siteUrl}/alternatives` },
+      { "@type": "ListItem", position: 3, name: `Acestes vs ${item.name}`, item: `${siteUrl}${canonicalPath}` },
+    ],
+  },
+  {
+    "@type": "FAQPage",
+    mainEntity: item.faqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: faq.a,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={item.metaTitle}
+  description={item.metaDescription}
+  canonicalPath={canonicalPath}
+  activePath="/alternatives"
+  keywords={keywords}
+  jsonLd={jsonLd}
+>
+  <AlternativeDetail client:load item={item} related={related} />
+  <Gap />
+  <Cta client:visible />
+  <Gap />
+</BaseLayout>

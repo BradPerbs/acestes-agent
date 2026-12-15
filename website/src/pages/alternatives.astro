@@ -1,0 +1,62 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { AlternativesDirectory } from "@/components/alternatives-directory";
+import { Cta } from "@/components/sections/cta";
+import { alternativeHref, alternatives } from "@/lib/alternatives-data";
+import { siteUrl } from "@/lib/site";
+
+const title = "Acestes Alternatives & Comparisons: Dots, Muse, Grok Bot, Manus & More | Acestes";
+const description =
+  "Compare Acestes side by side against OpenAI Dots, Meta Muse, Grok Bot, Claude Duet, Claude Cowork, Manus, OpenClaw, Hermes Agent, Rakazo, Devin and more.";
+
+const keywords = [
+  "Acestes alternatives",
+  "OpenAI Dots alternative",
+  "Meta Muse alternative",
+  "open source Grok Bot alternative",
+  "Claude Duet alternative",
+  "Claude Cowork alternative",
+  "Manus alternative",
+  "OpenClaw alternative",
+  "Hermes Agent alternative",
+  "Rakazo alternative",
+  "Devin alternative",
+  "personal AI agent comparison",
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Alternatives", item: `${siteUrl}/alternatives` },
+    ],
+  },
+  {
+    "@type": "ItemList",
+    name: "Acestes AI Agent Comparisons",
+    itemListElement: alternatives.map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: `Acestes vs ${item.name}`,
+      url: `${siteUrl}${alternativeHref(item.slug)}`,
+      description: item.cardSummary,
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonicalPath="/alternatives"
+  activePath="/alternatives"
+  keywords={keywords}
+  jsonLd={jsonLd}
+>
+  <AlternativesDirectory client:load />
+  <Gap />
+  <Cta client:visible />
+  <Gap />
+</BaseLayout>
