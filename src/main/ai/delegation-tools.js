@@ -19,6 +19,7 @@
 function build({ z, ok, fail }) {
     const api = (ctx) => (ctx?.delegate && typeof ctx.delegate.run === 'function' ? ctx.delegate : null);
     const chats = (ctx) => (ctx?.conversations && typeof ctx.conversations.start === 'function' ? ctx.conversations : null);
+    const groupApi = (ctx) => (ctx?.group && typeof ctx.group.handoff === 'function' ? ctx.group : null);
 
     const shape = (outcome) => ({
         status: outcome.status,
@@ -272,6 +273,29 @@ function build({ z, ok, fail }) {
                 const conversations = chats(ctx);
                 if (!conversations) return fail('Checking conversations is not available here.');
                 const outcome = await conversations.check({ waitFor: input.waitFor || '' });
+                return outcome.error ? fail(outcome.error) : ok(outcome);
+            },
+        },
+
+        {
+            name: 'handoff_to_bot',
+            title: 'Hand off in group chat',
+            readOnly: false,
+            description:
+                'Hand the next stage of work to another bot in the current group chat. Use this only when '
+                + 'you are inside a group chat and another member is genuinely needed for a distinct next step. '
+                + 'Never hand work to yourself. The target bot wakes in the same group thread.',
+            shape: {
+                bot: z.string().min(1).max(80).describe('The target group member name or id.'),
+                message: z.string().min(1).max(12000).describe('Clear handoff instructions and context for the target bot.'),
+            },
+            handler: async (input, ctx) => {
+                const group = groupApi(ctx);
+                if (!group) return fail('handoff_to_bot is only available inside a group chat.');
+                const outcome = await group.handoff({
+                    bot: input.bot,
+                    message: input.message,
+                });
                 return outcome.error ? fail(outcome.error) : ok(outcome);
             },
         },

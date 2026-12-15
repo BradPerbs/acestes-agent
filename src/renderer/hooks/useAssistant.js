@@ -101,6 +101,8 @@ export default function useAssistant({
     hostIds = [],
     /** Whose conversation to start. Left out, the selected agent's. */
     agentId = '',
+    /** Group chat id when this tab belongs to a multi-bot group chat. */
+    groupId = '',
     enabled = true,
     /** Whether this tab is currently visible on screen (active tab or split pane). */
     visible = true,
@@ -230,9 +232,9 @@ export default function useAssistant({
      * effect watches; the ref is what it sends, so a caller that does not
      * memoise its arrays still gets exactly one call per real change.
      */
-    const targetKey = `${scope}|${sessionId}|${sessionIds.join(',')}|${hostIds.join(',')}`;
+    const targetKey = `${scope}|${sessionId}|${sessionIds.join(',')}|${hostIds.join(',')}|${groupId}`;
     const targetRef = useRef(null);
-    targetRef.current = { scope, sessionId, sessionIds, hostIds, agentId };
+    targetRef.current = { scope, sessionId, sessionIds, hostIds, agentId, ...(groupId ? { groupId } : {}) };
 
     /* Adopt the conversation from before a reload, or open a new one. */
     useEffect(() => {
@@ -688,6 +690,8 @@ export default function useAssistant({
         clearFailure,
         items: state.items,
         draft: state.draft,
+        draftsByAgent: state.draftsByAgent || {},
+        activeAgentIds: state.activeAgentIds || [],
         busy: state.busy,
         turnEndCount: state.turnEndCount || 0,
         costUsd: state.costUsd,

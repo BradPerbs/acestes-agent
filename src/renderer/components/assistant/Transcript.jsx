@@ -1,5 +1,6 @@
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+    ArrowRight01Icon,
     ArrowTurnBackwardIcon,
     Cancel01Icon,
     Image01Icon,
@@ -8,6 +9,7 @@ import {
     Mic01Icon,
 } from 'hugeicons-react';
 import Button from '../ui/Button';
+import AgentMark from './AgentMark';
 import { PROVIDER_NAMES } from '../../lib/ai-catalog';
 import Markdown from '../../lib/markdown';
 import ToolCall, { SUBAGENT_TOOLS } from './ToolCall';
@@ -336,33 +338,43 @@ function compactQuoteText(raw) {
  * bubble on the right. Shared with live streaming text so there is no jump
  * when a streamed reply settles into the transcript.
  */
-export function AssistantBubble({ children, innerRef = null, onReply = null, highlighted = false }) {
+export function AssistantBubble({ children, innerRef = null, onReply = null, highlighted = false, speaker = null }) {
     const t = useT();
     return (
-        <div ref={innerRef} className="group/msg flex items-end gap-1.5 max-w-full">
-            <div
-                className={`max-w-[90%] min-w-0 px-3.5 py-2 rounded-[20px] rounded-bl-md
-                    bg-gray-100/85 dark:bg-white/[0.055] transition-shadow duration-300
-                    ${highlighted ? 'ring-2 ring-violet-500/50 dark:ring-violet-400/50' : ''}`}
-            >
-                {children}
-            </div>
-            {onReply && (
-                <button
-                    type="button"
-                    data-find-skip=""
-                    aria-label={t('assistant.reply')}
-                    title={t('assistant.reply')}
-                    onClick={onReply}
-                    className="mb-0.5 w-7 h-7 shrink-0 flex items-center justify-center rounded-full select-none
-                        text-gray-400 dark:text-neutral-500
-                        hover:bg-gray-100 hover:text-gray-900
-                        dark:hover:bg-white/[0.08] dark:hover:text-white
-                        opacity-0 group-hover/msg:opacity-100 focus-visible:opacity-100 transition-all"
-                >
-                    <ArrowTurnBackwardIcon size={14} strokeWidth={1.85} />
-                </button>
+        <div ref={innerRef} className="group/msg flex flex-col items-start max-w-full">
+            {speaker && (
+                <div className="mb-1 ml-1 inline-flex items-center gap-1.5 select-none">
+                    {speaker.look && <AgentMark size={18} look={speaker.look} />}
+                    <span className="text-[11.5px] font-semibold text-gray-700 dark:text-gray-300">
+                        {speaker.name}
+                    </span>
+                </div>
             )}
+            <div className="flex items-end gap-1.5 max-w-full">
+                <div
+                    className={`max-w-[90%] min-w-0 px-3.5 py-2 rounded-[20px] rounded-bl-md
+                        bg-gray-100/85 dark:bg-white/[0.055] transition-shadow duration-300
+                        ${highlighted ? 'ring-2 ring-violet-500/50 dark:ring-violet-400/50' : ''}`}
+                >
+                    {children}
+                </div>
+                {onReply && (
+                    <button
+                        type="button"
+                        data-find-skip=""
+                        aria-label={t('assistant.reply')}
+                        title={t('assistant.reply')}
+                        onClick={onReply}
+                        className="mb-0.5 w-7 h-7 shrink-0 flex items-center justify-center rounded-full select-none
+                            text-gray-400 dark:text-neutral-500
+                            hover:bg-gray-100 hover:text-gray-900
+                            dark:hover:bg-white/[0.08] dark:hover:text-white
+                            opacity-0 group-hover/msg:opacity-100 focus-visible:opacity-100 transition-all"
+                    >
+                        <ArrowTurnBackwardIcon size={14} strokeWidth={1.85} />
+                    </button>
+                )}
+            </div>
         </div>
     );
 }
@@ -372,6 +384,8 @@ function RowContent({
     item,
     conversationId,
     botMode = false,
+    isGroup = false,
+    agentById = null,
     agentName = '',
     highlighted = false,
     onReply,
@@ -423,7 +437,7 @@ function RowContent({
                                     <span className="truncate">
                                         {item.replyTo.role === 'user'
                                             ? t('assistant.replyYou')
-                                            : (agentName || t('assistant.replyAgent'))}
+                                            : (item.replyTo.agentName || agentName || t('assistant.replyAgent'))}
                                     </span>
                                 </div>
                                 <div className="mt-0.5 text-[11.5px] leading-snug opacity-85 line-clamp-2 break-words whitespace-normal">
@@ -511,12 +525,21 @@ function RowContent({
         );
     }
     if (item.kind === 'assistant') {
+        const speakerAgent = item.agentId && agentById ? agentById.get(item.agentId) : null;
+        const speakerName = speakerAgent?.name || item.agentName || '';
+        const speaker = isGroup && speakerName ? { name: speakerName, look: speakerAgent || null } : null;
         const replyAction = onReply && String(item.text || '').trim()
-            ? () => onReply({ id: String(item.id), role: 'assistant', text: String(item.text || '') })
+            ? () => onReply({
+                id: String(item.id),
+                role: 'assistant',
+                text: String(item.text || ''),
+                ...(item.agentId ? { agentId: item.agentId } : {}),
+                ...(speakerName ? { agentName: speakerName } : {}),
+            })
             : null;
         if (botMode) {
             return String(item.text || '').trim() ? (
-                <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted}>
+                <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted} speaker={speaker}>
                     <Markdown text={item.text} />
                 </AssistantBubble>
             ) : null;
@@ -526,14 +549,14 @@ function RowContent({
         const thinking = String(item.thinking || '').trim();
         if (!String(item.text || '').trim()) {
             return thinking ? <Thought key={item.id} item={item} /> : (
-                <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted}>
+                <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted} speaker={speaker}>
                     <Markdown text={item.text} />
                 </AssistantBubble>
             );
         }
         if (!thinking) {
             return (
-                <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted}>
+                <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted} speaker={speaker}>
                     <Markdown text={item.text} />
                 </AssistantBubble>
             );
@@ -541,9 +564,35 @@ function RowContent({
         return (
             <div key={item.id} className="space-y-1.5">
                 <Thought item={{ id: item.id, thinking: item.thinking }} />
-                <AssistantBubble onReply={replyAction} highlighted={highlighted}>
+                <AssistantBubble onReply={replyAction} highlighted={highlighted} speaker={speaker}>
                     <Markdown text={item.text} />
                 </AssistantBubble>
+            </div>
+        );
+    }
+    if (item.kind === 'handoff') {
+        const fromLook = item.agentId && agentById ? agentById.get(item.agentId) : null;
+        const toLook = item.toAgentId && agentById ? agentById.get(item.toAgentId) : null;
+        const fromName = fromLook?.name || item.agentName || 'Bot';
+        const toName = toLook?.name || item.toAgentName || 'Bot';
+        return (
+            <div key={item.id} className="flex flex-col items-start">
+                <div className="max-w-[90%] rounded-xl px-3 py-2 text-[12px]
+                    border border-gray-200/80 dark:border-white/[0.08]
+                    bg-gray-50/90 dark:bg-white/[0.03] text-gray-700 dark:text-gray-300">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-500 dark:text-neutral-400">
+                        {fromLook && <AgentMark size={15} look={fromLook} />}
+                        <span className="text-gray-800 dark:text-gray-200">{fromName}</span>
+                        <ArrowRight01Icon size={12} strokeWidth={2} className="shrink-0" />
+                        {toLook && <AgentMark size={15} look={toLook} />}
+                        <span className="text-gray-800 dark:text-gray-200">{toName}</span>
+                    </div>
+                    {item.text && (
+                        <p className="mt-1 text-[12.5px] leading-snug whitespace-pre-wrap break-words text-gray-700 dark:text-gray-300">
+                            {item.text}
+                        </p>
+                    )}
+                </div>
             </div>
         );
     }
@@ -827,6 +876,8 @@ function Transcript({
     visible = true,
     expandAll = false,
     agentName = '',
+    isGroup = false,
+    agents = [],
     onReply = null,
     onJumpToMessage = null,
     onDismissNotice = null,
@@ -995,12 +1046,16 @@ function Transcript({
         for (const key of keys) knownKeysRef.current.add(key);
     }, [keys]);
 
+    const agentById = useMemo(() => new Map((agents || []).map(a => [a.id, a])), [agents]);
+
     // One object for the props every row shares, so a segment can tell they
     // have not changed with one comparison.
     const rowProps = useMemo(
         () => ({
             conversationId,
             botMode,
+            isGroup,
+            agentById,
             agentName,
             onReply,
             onJumpToMessage,
@@ -1011,7 +1066,7 @@ function Transcript({
             onBranch,
             onOpenConversation,
         }),
-        [conversationId, botMode, agentName, onReply, onJumpToMessage, onDismissNotice, onRespond, onAnswer, onRevert, onBranch, onOpenConversation],
+        [conversationId, botMode, isGroup, agentById, agentName, onReply, onJumpToMessage, onDismissNotice, onRespond, onAnswer, onRevert, onBranch, onOpenConversation],
     );
 
     const start = Math.min(from, items.length);

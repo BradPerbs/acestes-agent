@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const settings = require('./settings');
 const agents = require('../agents');
+const groups = require('../groups');
+const groupChat = require('./group-chat');
 const accounts = require('./accounts');
 const limits = require('./limits');
 const memory = require('./memory');
@@ -681,6 +683,79 @@ function normalizeScope({ scope, sessionId = '', sessionIds = [], hostIds = [] }
 function create(target = {}) {
     hydrate();
 
+    // Group chat: reuse the group's pinned shared conversation if it exists,
+    // or create one and pin it onto the group record.
+    if (target.groupId) {
+        const group = groups.get(target.groupId);
+        if (!group) return { error: 'Group not found.' };
+        const existing = group.conversationId ? conversations.get(group.conversationId) : null;
+        if (existing && existing.kind === 'group') {
+            existing.memberAgentIds = group.memberAgentIds.slice();
+            existing.title = group.name;
+            if (!existing.activeAgentIds) existing.activeAgentIds = new Set();
+            if (!existing.memberConversationIds) existing.memberConversationIds = {};
+            archive.save(existing.id);
+            return {
+                conversationId: existing.id,
+                agentId: existing.agentId,
+                groupId: group.id,
+                memberAgentIds: existing.memberAgentIds.slice(),
+                scope: existing.scope,
+                boundSessionId: existing.boundSessionId,
+                sessionIds: existing.sessionIds,
+                hostIds: existing.hostIds,
+            };
+        }
+        const id = nextId('conv');
+        const scope = normalizeScope({ ...target, scope: target.scope || 'global' });
+        const leadAgentId = agents.get(group.memberAgentIds[0])?.id || agents.activeId();
+        const conv = archive.track({
+            id,
+            agentId: leadAgentId,
+            kind: 'group',
+            groupId: group.id,
+            memberAgentIds: group.memberAgentIds.slice(),
+            memberConversationIds: {},
+            activeAgentIds: new Set(),
+            ...scope,
+            session: null,
+            starting: null,
+            events: [],
+            busy: false,
+            lastContext: '',
+            providerSessionId: '',
+            provider: '',
+            accountId: '',
+            needsRestart: false,
+            costUsd: 0,
+            title: group.name,
+            titleSource: 'group',
+            pinned: false,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            runId: '',
+            runKind: 'interactive',
+            runTrigger: null,
+            runPolicy: null,
+            jobId: '',
+            taskId: '',
+            settingsPatch: null,
+            parentId: '',
+            spawnedFrom: '',
+            depth: 0,
+        }, []);
+        conversations.set(id, conv);
+        groups.update({ id: group.id, conversationId: id });
+        archive.save(id);
+        return {
+            conversationId: id,
+            agentId: leadAgentId,
+            groupId: group.id,
+            memberAgentIds: conv.memberAgentIds.slice(),
+            ...scope,
+        };
+    }
+
     const id = nextId('conv');
     const scope = normalizeScope(target);
     // Whose conversation this is: the agent the panel named, else the one
@@ -1100,14 +1175,25 @@ function emit(conversation, event) {
 
     if (conversation.parentId && FORWARDED.has(stamped.type) && !stamped.via) {
         const parent = conversations.get(conversation.parentId);
-        if (parent) emit(parent, { ...event, via: conversation.id, viaTitle: conversation.title || '' });
+        if (parent) {
+            const extra = parent.kind === 'group'
+                ? { agentId: conversation.agentId, agentName: agents.get(conversation.agentId)?.name || '' }
+                : {};
+            emit(parent, { ...event, ...extra, via: conversation.id, viaTitle: conversation.title || '' });
+        }
     }
     // A reply streams in as hundreds of fragments. Each still goes to the
     // windows as it comes, but the log keeps one growing fragment rather
     // than hundreds: the panel folds them into the same draft either way,
     // and hundreds of them would go into every replay of the conversation.
     const last = conversation.events[conversation.events.length - 1];
-    if (DELTAS.has(stamped.type) && last?.type === stamped.type && !stamped.via && !last.via) {
+    if (
+        DELTAS.has(stamped.type)
+        && last?.type === stamped.type
+        && !stamped.via
+        && !last.via
+        && (last.agentId || '') === (stamped.agentId || '')
+    ) {
         conversation.events[conversation.events.length - 1] = { ...last, text: `${last.text || ''}${stamped.text || ''}` };
         conversation.updatedAt = stamped.at;
         notify('ai-event', { conversationId: conversation.id, event: stamped });
@@ -2375,6 +2461,8 @@ function startRuntime(conversation, current, lender) {
             hooks: (event, payload) => runHooks(conversation, event, payload),
             // Handing work to another agent, or to many hosts. See delegateApiFor.
             delegate: delegateApiFor(conversation),
+            // Group chat handoff between members in the same group thread.
+            group: groupApiFor(conversation),
             // Conversations started, branched and opened in the open. See
             // conversationsApiFor.
             conversations: conversationsApiFor(conversation),
@@ -3299,6 +3387,377 @@ function delegateApiFor(conversation) {
         },
         agents: () => agents.snapshot().agents.map(agent => ({ id: agent.id, name: agent.name })),
     };
+}
+
+function groupApiFor(conversation) {
+    if (conversation.kind !== 'group-member' || !conversation.parentId || !conversation.groupId) {
+        return null;
+    }
+    return {
+        handoff: async ({ bot = '', message = '' } = {}) => {
+            const groupConv = conversations.get(conversation.parentId);
+            const group = groups.get(conversation.groupId);
+            if (!groupConv || !group) return { error: 'This group chat is no longer available.' };
+            const memberIds = group.memberAgentIds || groupConv.memberAgentIds || [];
+            const members = memberIds.map(id => agents.get(id)).filter(Boolean);
+            const target = groupChat.resolveMemberTarget(members, bot);
+            if (!target) return { error: `No group member matched "${bot}".` };
+            if (target.id === conversation.agentId) return { error: 'You cannot hand work off to yourself.' };
+            const currentHop = Number(conversation.groupHop) || 0;
+            if (currentHop >= groupChat.MAX_GROUP_HOPS) {
+                return { error: `Group handoff limit (${groupChat.MAX_GROUP_HOPS}) reached for this turn.` };
+            }
+            const cleanMessage = String(message || '').trim().slice(0, 12000);
+            if (!cleanMessage) return { error: 'Handoff message cannot be empty.' };
+            const fromAgent = agents.get(conversation.agentId);
+            emit(groupConv, {
+                type: 'group-handoff',
+                agentId: conversation.agentId,
+                agentName: fromAgent?.name || 'Bot',
+                toAgentId: target.id,
+                toAgentName: target.name,
+                text: cleanMessage,
+            });
+            runGroupMemberTurn(groupConv, target.id, {
+                groupReplyOptional: false,
+                hop: currentHop + 1,
+                handoffFrom: { id: conversation.agentId, name: fromAgent?.name || 'Bot' },
+                handoffText: cleanMessage,
+            }).catch((err) => {
+                console.error('Group handoff turn failed:', err.message);
+            });
+            return { ok: true, toBot: target.name, toAgentId: target.id };
+        },
+    };
+}
+
+/** Find a member agent holding an unanswered ask_user question in a group chat. */
+function pendingGroupQuestionAgentId(events) {
+    const list = events || [];
+    const settled = new Set();
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+        const ev = list[i];
+        if (!ev) continue;
+        if (ev.type === 'user-message') break;
+        if (ev.type === 'question-settled' && ev.status !== 'parked') {
+            settled.add(ev.requestId);
+        } else if (ev.type === 'question-request' && !settled.has(ev.requestId) && ev.agentId) {
+            return String(ev.agentId);
+        }
+    }
+    return '';
+}
+
+function getOrCreateGroupMemberConversation(groupConv, memberAgentId) {
+    if (!groupConv.memberConversationIds || typeof groupConv.memberConversationIds !== 'object') {
+        groupConv.memberConversationIds = {};
+    }
+    const existingId = groupConv.memberConversationIds[memberAgentId];
+    let memberConv = existingId ? conversations.get(existingId) : null;
+    if (!memberConv || memberConv.agentId !== memberAgentId) {
+        const created = create({
+            agentId: memberAgentId,
+            scope: groupConv.scope || 'global',
+            hostIds: groupConv.hostIds || [],
+            sessionIds: groupConv.sessionIds || [],
+        });
+        memberConv = conversations.get(created.conversationId);
+        memberConv.kind = 'group-member';
+        memberConv.parentId = groupConv.id;
+        memberConv.groupId = groupConv.groupId;
+        memberConv.groupSyncCursor = 0;
+        memberConv.groupHop = 0;
+        memberConv.title = `${groupConv.title || 'Group'} · ${agents.get(memberAgentId)?.name || 'Bot'}`;
+        groupConv.memberConversationIds[memberAgentId] = memberConv.id;
+        archive.save(memberConv.id);
+        archive.save(groupConv.id);
+    }
+    return memberConv;
+}
+
+function formatGroupEventsDelta(events, startIndex, selfAgentId) {
+    const lines = [];
+    const slice = (events || []).slice(Math.max(0, startIndex));
+    for (const ev of slice) {
+        if (!ev) continue;
+        if (ev.type === 'user-message') {
+            const parts = [];
+            if (ev.replyTo?.text) {
+                const who = ev.replyTo.role === 'user'
+                    ? 'User'
+                    : (ev.replyTo.agentName || 'a bot');
+                parts.push(`(replying to ${who}: "${String(ev.replyTo.text).slice(0, 200)}")`);
+            }
+            if (ev.text) parts.push(groupChat.neutralizeSpeakerLabels(ev.text));
+            if (Array.isArray(ev.files) && ev.files.length) {
+                parts.push(`[attached files: ${ev.files.map(f => f.name).filter(Boolean).join(', ')}]`);
+            }
+            if (parts.length) lines.push(`[User]: ${parts.join(' ')}`);
+        } else if (ev.type === 'assistant-text' && ev.text) {
+            if (ev.agentId === selfAgentId) continue;
+            const speaker = ev.agentName || agents.get(ev.agentId)?.name || 'Teammate';
+            lines.push(`[${speaker}]: ${groupChat.neutralizeSpeakerLabels(ev.text)}`);
+        } else if (ev.type === 'group-handoff' && ev.text) {
+            const fromName = ev.agentName || 'Teammate';
+            const toName = ev.toAgentName || 'Teammate';
+            lines.push(`[Handoff from ${fromName} to ${toName}]: ${groupChat.neutralizeSpeakerLabels(ev.text)}`);
+        }
+    }
+    return lines.join('\n\n');
+}
+
+function couldStillBeNoResponse(raw) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return true;
+    if (/^[.…]+$/.test(trimmed)) return true;
+    return groupChat.NO_RESPONSE.startsWith(trimmed) || groupChat.isExactNoResponse(trimmed);
+}
+
+async function runGroupMemberTurn(groupConv, memberAgentId, {
+    attachments = [],
+    attachedFiles = [],
+    groupReplyOptional = false,
+    hop = 0,
+    handoffFrom = null,
+    handoffText = '',
+} = {}) {
+    const self = agents.get(memberAgentId);
+    if (!self) return;
+    const group = groups.get(groupConv.groupId);
+    const memberIds = group?.memberAgentIds || groupConv.memberAgentIds || [];
+    const members = memberIds.map(id => agents.get(id)).filter(Boolean);
+    const groupName = group?.name || groupConv.title || 'Group chat';
+
+    const memberConv = getOrCreateGroupMemberConversation(groupConv, memberAgentId);
+    memberConv.groupHop = hop;
+
+    if (!groupConv.activeAgentIds) groupConv.activeAgentIds = new Set();
+    groupConv.activeAgentIds.add(memberAgentId);
+    groupConv.busy = true;
+    emit(groupConv, { type: 'agent-start', agentId: memberAgentId, agentName: self.name });
+
+    const endCursor = groupConv.events.length;
+    const delta = formatGroupEventsDelta(groupConv.events, memberConv.groupSyncCursor || 0, memberAgentId);
+    memberConv.groupSyncCursor = endCursor;
+
+    const contextHeader = groupChat.renderGroupMembersContext({
+        groupName,
+        members: members.map(m => ({ id: m.id, name: m.name, description: m.description || '' })),
+        self: { id: self.id, name: self.name },
+        groupReplyOptional,
+    });
+
+    const promptSections = [contextHeader];
+    if (delta) {
+        promptSections.push(`<group_messages>\n${delta}\n</group_messages>`);
+    }
+    if (handoffFrom && handoffText) {
+        promptSections.push(
+            `[Handoff from ${handoffFrom.name} (id: ${handoffFrom.id})]:\n${handoffText}`,
+        );
+    }
+    const promptBody = promptSections.join('\n\n');
+
+    let bufferedText = '';
+    let committed = !groupReplyOptional;
+    let emittedFinalText = false;
+
+    const flushBuffered = () => {
+        if (committed) return;
+        committed = true;
+        if (bufferedText) {
+            emit(groupConv, {
+                type: 'text-delta',
+                text: bufferedText,
+                agentId: memberAgentId,
+                agentName: self.name,
+            });
+            bufferedText = '';
+        }
+    };
+
+    const offObserver = observe((info, ev) => {
+        if (info.conversationId !== memberConv.id) return;
+        if (!ev || ev.via) return;
+        if (ev.type === 'text-delta') {
+            if (!committed) {
+                bufferedText += String(ev.text || '');
+                if (!couldStillBeNoResponse(bufferedText)) {
+                    flushBuffered();
+                }
+            } else {
+                emit(groupConv, {
+                    type: 'text-delta',
+                    text: ev.text,
+                    agentId: memberAgentId,
+                    agentName: self.name,
+                });
+            }
+            return;
+        }
+        if (ev.type === 'assistant-text') {
+            const checked = groupChat.stripNoResponseReply(ev.text, { allowPlaceholder: groupReplyOptional });
+            bufferedText = '';
+            if (checked.silent) return;
+            committed = true;
+            emittedFinalText = true;
+            emit(groupConv, {
+                ...ev,
+                text: checked.text,
+                agentId: memberAgentId,
+                agentName: self.name,
+            });
+            return;
+        }
+        if (ev.type === 'tool-call' || ev.type === 'tool-result' || ev.type === 'tool-progress') {
+            flushBuffered();
+            emit(groupConv, { ...ev, agentId: memberAgentId, agentName: self.name });
+            return;
+        }
+        if (ev.type === 'thinking-delta' || ev.type === 'thinking-start') {
+            if (committed) {
+                emit(groupConv, { ...ev, agentId: memberAgentId, agentName: self.name });
+            }
+            return;
+        }
+        if (ev.type === 'error' || (ev.type === 'notice' && ev.tone === 'error')) {
+            emit(groupConv, { ...ev, agentId: memberAgentId, agentName: self.name });
+        }
+    });
+
+    try {
+        const waiting = waitForRun(memberConv, { reason: `${self.name} timed out in group chat.` });
+        const sent = await send(memberConv.id, promptBody, attachments, [], attachedFiles, {});
+        if (!sent.success) {
+            waiting.cancel();
+            emit(groupConv, {
+                type: 'error',
+                message: `${self.name}: ${sent.message || 'Could not send message.'}`,
+                agentId: memberAgentId,
+                agentName: self.name,
+            });
+        } else {
+            await waiting.ended;
+            if (!emittedFinalText && bufferedText) {
+                const checked = groupChat.stripNoResponseReply(bufferedText, { allowPlaceholder: groupReplyOptional });
+                if (!checked.silent) {
+                    emit(groupConv, {
+                        type: 'assistant-text',
+                        text: checked.text,
+                        agentId: memberAgentId,
+                        agentName: self.name,
+                    });
+                }
+            }
+        }
+    } catch (error) {
+        emit(groupConv, {
+            type: 'error',
+            message: `${self.name}: ${error.message || 'Group turn failed.'}`,
+            agentId: memberAgentId,
+            agentName: self.name,
+        });
+    } finally {
+        offObserver();
+        memberConv.groupSyncCursor = Math.max(memberConv.groupSyncCursor || 0, groupConv.events.length);
+        archive.save(memberConv.id);
+        groupConv.activeAgentIds.delete(memberAgentId);
+        emit(groupConv, { type: 'agent-done', agentId: memberAgentId, agentName: self.name });
+        if (groupConv.activeAgentIds.size === 0) {
+            groupConv.busy = false;
+            emit(groupConv, { type: 'result', agentId: memberAgentId, agentName: self.name });
+        }
+        archive.save(groupConv.id);
+    }
+}
+
+async function sendToGroup(conversation, text, attachments = [], tagged = [], attachedFiles = [], options = {}) {
+    const channel = CHANNELS.has(options?.channel) ? options.channel : '';
+    const group = groups.get(conversation.groupId);
+    const memberIds = group?.memberAgentIds || conversation.memberAgentIds || [];
+    const members = memberIds.map(id => agents.get(id)).filter(Boolean);
+    if (members.length === 0) {
+        return { success: false, message: 'This group has no active bots.' };
+    }
+    conversation.memberAgentIds = members.map(m => m.id);
+    if (group?.name) conversation.title = group.name;
+
+    const body = String(text || '').trim();
+    const { images, error } = readImages(attachments);
+    if (error) return { success: false, message: error };
+    const { files, error: filesError } = readFiles(attachedFiles);
+    if (filesError) return { success: false, message: filesError };
+
+    const attached = readMentions(tagged, {
+        bots: members.map(m => ({ id: m.id, name: m.name })),
+        hosts: store.getHosts(),
+        snippets: store.getSnippets(),
+        proxies: store.getProxies(),
+        keys: store.getKeys(),
+        notes: memory.list(conversation.agentId),
+        servers: agents.get(conversation.agentId)?.mcpServers || [],
+        skills: (Array.isArray(tagged) ? tagged : [])
+            .filter(entry => entry?.kind === 'skill' && entry?.id)
+            .map(entry => skills.get(String(entry.id)))
+            .filter(Boolean),
+        workspaceFiles: [],
+    });
+    if (attached.error) return { success: false, message: attached.error };
+    const { mentions } = attached;
+
+    if (!body && images.length === 0 && files.length === 0 && mentions.length === 0) {
+        return { success: false, message: 'Nothing to send' };
+    }
+
+    const rawReply = options?.replyTo && typeof options.replyTo === 'object' ? options.replyTo : null;
+    const replyText = rawReply && typeof rawReply.text === 'string' ? rawReply.text.trim().slice(0, 2000) : '';
+    const replyTo = replyText
+        ? {
+            id: String(rawReply.id || '').slice(0, 120),
+            role: rawReply.role === 'user' ? 'user' : 'assistant',
+            text: replyText,
+            ...(rawReply.agentId ? { agentId: String(rawReply.agentId).slice(0, 80) } : {}),
+            ...(rawReply.agentName ? { agentName: String(rawReply.agentName).slice(0, 80) } : {}),
+        }
+        : null;
+
+    const waitingAgentId = pendingGroupQuestionAgentId(conversation.events);
+
+    emit(conversation, {
+        type: 'user-message',
+        text: body,
+        ...(images.length ? { images } : {}),
+        ...(files.length ? { files } : {}),
+        ...(mentions.length ? { mentions: stripMentions(mentions) } : {}),
+        ...(replyTo ? { replyTo } : {}),
+        ...(channel ? { channel } : {}),
+    });
+
+    if (groupChat.isStopMessage(body) && conversation.activeAgentIds?.size > 0) {
+        await interrupt(conversation.id);
+        return { success: true };
+    }
+
+    const routed = groupChat.resolveGroupTargets({
+        text: body,
+        members: members.map(m => ({ id: m.id, name: m.name })),
+        explicitMentions: Array.isArray(tagged) ? tagged : [],
+        replyToAgentId: replyTo?.role === 'assistant' ? (replyTo.agentId || '') : '',
+        waitingAgentId,
+    });
+
+    for (const targetAgentId of routed.agentIds) {
+        runGroupMemberTurn(conversation, targetAgentId, {
+            attachments,
+            attachedFiles,
+            groupReplyOptional: routed.namesNobody,
+            hop: 0,
+        }).catch((err) => {
+            console.error('Group member turn error:', err.message);
+        });
+    }
+
+    return { success: true };
 }
 
 /* ------------------------------------------------------------------ *
@@ -5147,6 +5606,10 @@ async function send(conversationId, text, attachments = [], tagged = [], attache
     const conversation = conversations.get(conversationId);
     if (!conversation) return { success: false, message: 'That conversation is gone' };
 
+    if (conversation.kind === 'group') {
+        return sendToGroup(conversation, text, attachments, tagged, attachedFiles, options);
+    }
+
     // Running on another computer: the message goes there, and comes back
     // as that device's own user-message event.
     if (conversation.remote) {
@@ -5611,6 +6074,15 @@ function dropSteers(conversation, why) {
 async function interrupt(conversationId) {
     const conversation = conversations.get(conversationId);
     if (conversation?.remote) return remoteBridge ? remoteBridge.interrupt(conversation) : { success: false };
+    if (conversation?.kind === 'group') {
+        const memberIds = Object.values(conversation.memberConversationIds || {});
+        await Promise.all(memberIds.map(id => interrupt(id).catch(() => {})));
+        conversation.activeAgentIds?.clear?.();
+        conversation.busy = false;
+        emit(conversation, { type: 'interrupted' });
+        archive.save(conversation.id);
+        return { success: true };
+    }
     // The desktop first, before the runtime is asked to stop: an action
     // still under way must not take it back once it is let go. See halt.
     if (conversation) computer.halt(conversationId);
@@ -5794,6 +6266,10 @@ function meta(conversationId) {
         costUsd: conversation.costUsd,
         title: conversation.title,
         agentId: conversation.agentId,
+        kind: conversation.kind || '',
+        groupId: conversation.groupId || '',
+        memberAgentIds: conversation.memberAgentIds || [],
+        activeAgentIds: conversation.activeAgentIds ? [...conversation.activeAgentIds] : [],
         pinned: conversation.settingsPatch || null,
         runPolicy: effectiveRunPolicy(conversation),
     };
@@ -5833,6 +6309,10 @@ function history(conversationId) {
         costUsd: conversation.costUsd,
         title: conversation.title,
         agentId: conversation.agentId,
+        kind: conversation.kind || '',
+        groupId: conversation.groupId || '',
+        memberAgentIds: conversation.memberAgentIds || [],
+        activeAgentIds: conversation.activeAgentIds ? [...conversation.activeAgentIds] : [],
         // The runtime, model and effort this conversation is pinned to, when
         // a task or a job started it on a named one. Null means the agent's
         // own settings, which is what the composer shows otherwise.
@@ -5858,6 +6338,7 @@ function list({ agentId = '' } = {}) {
     hydrate();
 
     return [...conversations.values()]
+        .filter(conversation => conversation.kind !== 'group-member')
         // One agent's, when asked; the sidebar and the Conversations page
         // only ever show the agent that is selected. Nothing that was never
         // spoken into: a tab opened and left is not a conversation yet.
@@ -5873,6 +6354,7 @@ function list({ agentId = '' } = {}) {
 function spokenOf(agentId) {
     hydrate();
     return [...conversations.values()]
+        .filter(conversation => conversation.kind !== 'group-member')
         .filter(conversation => !agentId || conversation.agentId === agentId)
         .filter(archive.hasContent);
 }
@@ -5935,6 +6417,7 @@ function listBotThreads() {
     const { agents: agentList } = agents.snapshot();
     const latestByAgent = new Map();
     for (const conversation of conversations.values()) {
+        if (conversation.kind === 'group' || conversation.kind === 'group-member') continue;
         if (!archive.hasContent(conversation)) continue;
         const aid = conversation.agentId || '';
         if (!aid) continue;
@@ -5946,10 +6429,24 @@ function listBotThreads() {
     const threads = {};
     for (const agent of agentList) {
         const pinned = agent.botConversationId ? conversations.get(agent.botConversationId) : null;
-        const chosen = (pinned && pinned.agentId === agent.id && archive.hasContent(pinned))
+        const chosen = (pinned && pinned.kind !== 'group' && pinned.kind !== 'group-member' && pinned.agentId === agent.id && archive.hasContent(pinned))
             ? pinned
             : latestByAgent.get(agent.id) || null;
         if (chosen) threads[agent.id] = describe(chosen);
+    }
+    return threads;
+}
+
+/** Each group's shared conversation thread, keyed by groupId, for Bots mode. */
+function listGroupThreads() {
+    hydrate();
+    const { groups: groupList } = groups.snapshot();
+    const threads = {};
+    for (const group of groupList) {
+        const conv = group.conversationId ? conversations.get(group.conversationId) : null;
+        if (conv && conv.kind === 'group' && archive.hasContent(conv)) {
+            threads[group.id] = describe(conv);
+        }
     }
     return threads;
 }
@@ -5960,6 +6457,10 @@ function describe(conversation) {
     return {
         conversationId: conversation.id,
         agentId: conversation.agentId,
+        ...(conversation.kind ? { kind: conversation.kind } : {}),
+        ...(conversation.groupId ? { groupId: conversation.groupId } : {}),
+        ...(conversation.memberAgentIds?.length ? { memberAgentIds: conversation.memberAgentIds } : {}),
+        ...(conversation.activeAgentIds?.size ? { activeAgentIds: [...conversation.activeAgentIds] } : {}),
         title: conversation.title,
         preview: summary.preview || conversation.title || '',
         scope: conversation.scope,
@@ -6426,6 +6927,7 @@ module.exports = {
     listRecent,
     listOlder,
     listBotThreads,
+    listGroupThreads,
     search,
     pin,
     reassign,

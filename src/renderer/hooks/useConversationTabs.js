@@ -43,7 +43,7 @@ let sequence = 0;
  * A conversation tab, holding the id of a conversation or nothing yet: the
  * component inside it starts one the moment it mounts, and reports the id.
  */
-export function createConversationTab(conversationId = '', agentId = '') {
+export function createConversationTab(conversationId = '', agentId = '', groupId = '') {
     sequence += 1;
     return {
         id: `chat-${Date.now().toString(36)}-${sequence.toString(36)}`,
@@ -51,6 +51,8 @@ export function createConversationTab(conversationId = '', agentId = '') {
         conversationId,
         // Whose it is: the tab hands it to the conversation it starts.
         agentId,
+        // Group chat id when this tab holds a multi-bot group thread.
+        groupId: groupId || '',
         // Which servers the tab is about. Owned by the tab because the tab is
         // where it is shown and changed.
         scope: followScope(),
@@ -77,7 +79,11 @@ export function readStoredConversationTabs() {
         if (stored && Array.isArray(stored.tabs) && stored.tabs.length > 0) {
             const tabs = stored.tabs
                 .filter(entry => entry && typeof entry === 'object')
-                .map(entry => createConversationTab(String(entry.conversationId || ''), String(entry.agentId || '')));
+                .map(entry => createConversationTab(
+                    String(entry.conversationId || ''),
+                    String(entry.agentId || ''),
+                    String(entry.groupId || ''),
+                ));
             if (tabs.length > 0) {
                 const active = Number(stored.active);
                 const valid = Number.isInteger(active) && active >= 0 && active < tabs.length;
@@ -141,7 +147,11 @@ export default function useConversationTabs({
         if (!enabled) return;
         const active = conversationTabs.findIndex(tab => tab.id === activeTabId);
         localStorage.setItem(CONVERSATION_TABS_KEY, JSON.stringify({
-            tabs: conversationTabs.map(tab => ({ conversationId: tab.conversationId, agentId: tab.agentId || '' })),
+            tabs: conversationTabs.map(tab => ({
+                conversationId: tab.conversationId,
+                agentId: tab.agentId || '',
+                ...(tab.groupId ? { groupId: tab.groupId } : {}),
+            })),
             active,
         }));
         // The old single slot is what an older build would read, so it follows
@@ -212,11 +222,13 @@ export default function useConversationTabs({
                 // selected: a chat delegated to another agent, opened by the
                 // agent, or from the Conversations page. The tab wears its mark.
                 const agentId = past.agentId || '';
+                const groupId = past.groupId || '';
                 setTabs(current => current.map((entry) => {
                     if (entry.id !== tab.id || entry.type !== 'conversation') return entry;
                     let next = entry;
                     if (scope.mode !== FOLLOW && entry.scope.mode === FOLLOW) next = { ...next, scope };
                     if (agentId && entry.agentId !== agentId) next = { ...next, agentId, keepAgent: true };
+                    if (groupId && entry.groupId !== groupId) next = { ...next, groupId, keepAgent: true };
                     return next;
                 }));
             }).catch(() => {});
@@ -273,16 +285,9 @@ export default function useConversationTabs({
      * ------------------------------------------------------------------ */
 
     /** A new tab at the end of the strip, brought to the front unless `background`. */
-    const addTab = useCallback((conversationId = '', agentId = '', { keepAgent = false, launch = null, background = false } = {}) => {
-        // `keepAgent` for a chat started with a particular agent on purpose,
-        // which stays that agent's rather than following the selection.
-        // `launch` is a first message typed on Home, which the tab sends once
-        // it has adopted the conversation. Never stored: see the remembering.
-        // `background` leaves whatever is in front where it is: octopus mode
-        // on Home sends one prompt after another, each to its own tab, and
-        // stays on Home for the next.
+    const addTab = useCallback((conversationId = '', agentId = '', { keepAgent = false, launch = null, background = false, groupId = '' } = {}) => {
         const tab = {
-            ...createConversationTab(conversationId, agentId),
+            ...createConversationTab(conversationId, agentId, groupId),
             ...(keepAgent ? { keepAgent } : {}),
             ...(launch ? { launch } : {}),
         };
@@ -296,16 +301,19 @@ export default function useConversationTabs({
      * holds it, opened in a new one otherwise. What the Conversations page
      * does.
      */
-    const openConversation = useCallback((conversationId, agentId = '') => {
+    const openConversation = useCallback((conversationId, agentId = '', { groupId = '' } = {}) => {
         const holder = tabsRef.current.find(tab => (
             tab.type === 'conversation' && tab.conversationId === conversationId
         ));
         if (holder) {
+            if (groupId && holder.groupId !== groupId) {
+                patch(holder.id, tab => ({ ...tab, groupId }));
+            }
             setActiveTabId(holder.id);
             return holder.id;
         }
-        return addTab(conversationId, agentId);
-    }, [addTab, setActiveTabId]);
+        return addTab(conversationId, agentId, { ...(groupId ? { groupId, keepAgent: true } : {}) });
+    }, [addTab, patch, setActiveTabId]);
 
     /**
      * Take tabs out of the strip. The conversation behind each is parked, not

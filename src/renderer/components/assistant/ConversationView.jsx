@@ -14,6 +14,7 @@ import {
     Unlink01Icon,
 } from 'hugeicons-react';
 import AgentMark from './AgentMark';
+import GroupAvatar from './GroupAvatar';
 import ConversationPaneSwitcher from './ConversationPaneSwitcher';
 import ConversationFind from './ConversationFind';
 import OctopusBar, { AgentPicker } from '../home/OctopusBar';
@@ -246,6 +247,9 @@ function ConversationView({
     /** Whose conversation this is, for the one it starts, and its colour. */
     agentId = '',
     agentLook = null,
+    /** Group chat record when this tab is a multi-bot group chat. */
+    group = null,
+    onEditGroup = null,
     /**
      * Every agent, and how to move this chat to another one. Offered only
      * while the chat is empty: the conversation is made under the tab's
@@ -285,7 +289,13 @@ function ConversationView({
     const title = tab.customTitle || status?.title || t('assistant.newConversation');
     // Nothing sent and nothing on its way (a launch is a first message being
     // sent for it), so the chat can still belong to anyone or run octopus mode.
-    const isEmptyTab = !tab.conversationId && !tab.launch && !status?.busy;
+    const isGroup = Boolean(group?.id);
+    const groupMembers = useMemo(() => {
+        if (!isGroup) return [];
+        const byId = new Map((agents || []).map(a => [a.id, a]));
+        return (group.memberAgentIds || []).map(id => byId.get(id)).filter(Boolean);
+    }, [isGroup, group, agents]);
+    const isEmptyTab = !tab.conversationId && !tab.launch && !status?.busy && !isGroup;
     const octopus = useOctopusMode({
         active: active && isEmptyTab,
         persist: false,
@@ -613,8 +623,31 @@ function ConversationView({
                         </div>
                     )}
 
-                    {/* Floating top-center agent emblem and name pill over the faded transcript top. */}
-                    {!isEmptyTab ? (
+                    {/* Floating top-center agent/group emblem and name pill over the faded transcript top. */}
+                    {isGroup ? (
+                        <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center select-none">
+                            <button
+                                type="button"
+                                onClick={() => onEditGroup?.(group.id)}
+                                title={t('groups.editTitle')}
+                                className={`pointer-events-auto flex flex-col items-center group/grphead ${onEditGroup ? 'cursor-pointer' : 'cursor-default'}`}
+                            >
+                                <GroupAvatar
+                                    members={groupMembers}
+                                    size={40}
+                                    className={`drop-shadow-[0_4px_12px_rgba(0,0,0,0.16)] dark:drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)] ${status?.busy && visible ? 'animate-pulse' : ''}`}
+                                />
+                                <span
+                                    className={`-mt-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium leading-4 tracking-[-0.01em]
+                                        bg-gray-200/80 dark:bg-white/[0.08] text-gray-900 dark:text-white
+                                        group-hover/grphead:bg-gray-300/80 dark:group-hover/grphead:bg-white/[0.14] transition-colors
+                                        ${visible ? 'backdrop-blur-md' : ''} max-w-[16rem] truncate`}
+                                >
+                                    {group.name} · {groupMembers.length}
+                                </span>
+                            </button>
+                        </div>
+                    ) : !isEmptyTab ? (
                         <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center select-none">
                             <AgentMark
                                 size={40}
@@ -696,6 +729,8 @@ function ConversationView({
                         activeSessionId={activeSessionId}
                         agentId={octopusActive ? octopus.agentId : agentId}
                         agentLook={octopusActive ? octopus.agentLook : agentLook}
+                        group={group}
+                        agents={agents || []}
                         onConversationChange={octopusActive ? undefined : onConversationChange}
                         onStatus={octopusActive ? undefined : onStatus}
                         onOpenSettings={onOpenSettings}

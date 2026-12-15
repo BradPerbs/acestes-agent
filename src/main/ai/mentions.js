@@ -25,7 +25,7 @@ const MAX_MENTIONS = 20;
 const MAX_TEXT = 60000;
 
 /** The kinds that can be tagged, and where each is looked up. */
-const KINDS = ['host', 'snippet', 'memory', 'proxy', 'key', 'mcp', 'skill', 'file'];
+const KINDS = ['host', 'snippet', 'memory', 'proxy', 'key', 'mcp', 'skill', 'file', 'bot', 'everyone'];
 
 const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 
@@ -110,6 +110,16 @@ const RESOLVE = {
         lines: [`path: ${record.id}`],
         note: 'The user tagged this file from the agent\'s workspace. It is what the message refers to.',
     }),
+    bot: (record) => ({
+        name: record.name,
+        detail: 'bot',
+        lines: [`id: ${record.id}`],
+    }),
+    everyone: () => ({
+        name: 'everyone',
+        detail: 'group',
+        lines: [],
+    }),
 };
 
 /** Where each kind is found in the inventory the caller hands in. */
@@ -122,6 +132,7 @@ const SOURCE = {
     mcp: 'servers',
     skill: 'skills',
     file: 'workspaceFiles',
+    bot: 'bots',
 };
 
 /**
@@ -153,6 +164,11 @@ function readMentions(raw, inventory = {}) {
         const key = `${kind}:${id}`;
         if (seen.has(key)) continue;
         seen.add(key);
+
+        if (kind === 'everyone') {
+            mentions.push({ kind: 'everyone', id: 'everyone', ...RESOLVE.everyone() });
+            continue;
+        }
 
         const record = (inventory[SOURCE[kind]] || []).find(item => item.id === id);
         if (!record) {

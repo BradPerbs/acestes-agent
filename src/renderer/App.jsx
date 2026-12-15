@@ -12,6 +12,9 @@ import useConversationTabs, { readStoredConversationTabs } from './hooks/useConv
 import useConversationSplit, { MAX_CONVERSATION_PANES, SPLIT_SESSION_HEADER } from './hooks/useConversationSplit';
 import { useAgents } from './hooks/useAgents';
 import { useBotThreads } from './hooks/useBotThreads';
+import { useGroups } from './hooks/useGroups';
+import { useGroupThreads } from './hooks/useGroupThreads';
+import GroupModal from './components/assistant/GroupModal';
 import { useConversationList } from './hooks/useConversationList';
 import { useSidebarConversations } from './hooks/useSidebarConversations';
 import { INVENTORY_PAGES } from './components/InventoryTabs';
@@ -417,18 +420,38 @@ function App() {
         enabled: sidebarMode === 'bots',
         agents,
     });
+    const { groups, createGroup, updateGroup, removeGroup } = useGroups();
+    const { threads: groupThreads, refresh: refreshGroupThreads } = useGroupThreads({
+        enabled: sidebarMode === 'bots',
+        groups,
+    });
+    const [groupModal, setGroupModal] = useState({ open: false, group: null });
     const botThreadsRef = useRef(botThreads);
     botThreadsRef.current = botThreads;
     const botThreadsLoadedRef = useRef(botThreadsLoaded);
     botThreadsLoadedRef.current = botThreadsLoaded;
+    const groupsRef = useRef(groups);
+    groupsRef.current = groups;
+    const groupThreadsRef = useRef(groupThreads);
+    groupThreadsRef.current = groupThreads;
     const agentsRef = useRef(agents);
     agentsRef.current = agents;
+    const groupFor = useCallback(
+        (tab) => {
+            if (!tab) return null;
+            if (tab.groupId) return groups.find(g => g.id === tab.groupId) || null;
+            if (tab.conversationId) return groups.find(g => g.conversationId === tab.conversationId) || null;
+            return null;
+        },
+        [groups],
+    );
     /** After a pin, a delete or a restore: both lists, the sidebar's older part from the top. */
     const refreshConversations = useCallback(() => {
         refreshConversationPage();
         reloadSidebarConversations();
         refreshBotThreads();
-    }, [refreshConversationPage, reloadSidebarConversations, refreshBotThreads]);
+        refreshGroupThreads();
+    }, [refreshConversationPage, reloadSidebarConversations, refreshBotThreads, refreshGroupThreads]);
 
     /**
      * A conversation nobody has said anything in yet is a new chat to whoever
@@ -1917,6 +1940,10 @@ function App() {
         setConversation(tabId, conversationId);
         if (!conversationId || sidebarModeRef.current !== 'bots') return;
         const tab = tabsRef.current.find(entry => entry.id === tabId);
+        if (tab?.groupId) {
+            refreshGroupThreads();
+            return;
+        }
         const agentId = tab?.agentId || activeAgentIdRef.current;
         if (!agentId) return;
         const agent = agentsRef.current.find(entry => entry.id === agentId);
@@ -1959,6 +1986,74 @@ function App() {
         }
         addConversationTab('', agentId, { keepAgent: true });
     }, [selectAgent, openConversation, saveAgent, addConversationTab]);
+
+    const handleOpenChatGroup = useCallback((groupId) => {
+        if (!groupId) return;
+        setAgentEditor(null);
+        const group = groupsRef.current.find(entry => entry.id === groupId);
+        if (!group) return;
+        const leadAgentId = group.memberAgentIds?.[0] || activeAgentIdRef.current;
+        const thread = groupThreadsRef.current[groupId];
+        const targetId = thread?.conversationId || group.conversationId || '';
+        if (targetId) {
+            openConversation(targetId, leadAgentId, { groupId });
+            return;
+        }
+        const existingTab = tabsRef.current.find(tab => (
+            tab.type === 'conversation' && tab.groupId === groupId
+        ));
+        if (existingTab) {
+            setActiveTabId(existingTab.id);
+            return;
+        }
+        addConversationTab('', leadAgentId, { keepAgent: true, groupId });
+    }, [openConversation, addConversationTab]);
+
+    const handleNewChatGroup = useCallback(() => {
+        setGroupModal({ open: true, group: null });
+    }, []);
+
+    const handleEditChatGroup = useCallback((groupId) => {
+        const found = groupsRef.current.find(entry => entry.id === groupId) || null;
+        if (found) setGroupModal({ open: true, group: found });
+    }, []);
+
+    const handleDeleteChatGroup = useCallback(async (groupId) => {
+        const found = groupsRef.current.find(entry => entry.id === groupId);
+        if (!found) return;
+        const res = await removeGroup(groupId);
+        if (res?.error) {
+            toast.error(res.error, { style: getToastStyle() });
+            return;
+        }
+        // Close any open tab holding this group chat.
+        setTabs(current => current.filter(tab => !(
+            tab.type === 'conversation'
+            && (tab.groupId === groupId || (found.conversationId && tab.conversationId === found.conversationId))
+        )));
+        refreshGroupThreads();
+    }, [removeGroup, refreshGroupThreads]);
+
+    const handleSaveChatGroupModal = useCallback(async (payload) => {
+        if (payload?.id) {
+            const res = await updateGroup(payload);
+            if (!res?.error) refreshGroupThreads();
+            return res;
+        }
+        const res = await createGroup(payload);
+        if (!res?.error && res?.group?.id) {
+            refreshGroupThreads();
+            // Open the newly created group chat right away.
+            const created = res.group;
+            const leadId = created.memberAgentIds?.[0] || activeAgentIdRef.current;
+            if (created.conversationId) {
+                openConversation(created.conversationId, leadId, { groupId: created.id });
+            } else {
+                addConversationTab('', leadId, { keepAgent: true, groupId: created.id });
+            }
+        }
+        return res;
+    }, [createGroup, updateGroup, refreshGroupThreads, openConversation, addConversationTab]);
 
     /**
      * A message sent from Home: a tab for the conversation Home made, which
@@ -2637,6 +2732,13 @@ function App() {
                         : activeAgentId}
                     botThreads={botThreads}
                     onOpenBot={handleOpenBot}
+                    groups={groups}
+                    activeGroupId={activeTab?.type === 'conversation' ? (groupFor(activeTab)?.id || '') : ''}
+                    groupThreads={groupThreads}
+                    onOpenGroup={handleOpenChatGroup}
+                    onNewGroup={handleNewChatGroup}
+                    onEditGroup={handleEditChatGroup}
+                    onDeleteGroup={handleDeleteChatGroup}
                     onSelectAgent={(id) => { setAgentEditor(null); selectAgent(id); }}
                     onNewAgent={handleNewAgent}
                     onRenameAgent={handleRenameAgent}
@@ -2809,6 +2911,8 @@ function App() {
                                                     activeSessionId={activeSessionId}
                                                     agentId={tab.agentId || activeAgentId}
                                                     agentLook={lookFor(tab.agentId)}
+                                                    group={groupFor(tab)}
+                                                    onEditGroup={handleEditChatGroup}
                                                     agents={agents}
                                                     onChangeAgent={(id) => changeTabAgent(tab.id, id)}
                                                     scopeProps={scopePropsFor(tab)}
@@ -2842,6 +2946,8 @@ function App() {
                                                 activeSessionId={activeSessionId}
                                                 activeAgentId={activeAgentId}
                                                 lookFor={lookFor}
+                                                groupFor={groupFor}
+                                                onEditGroup={handleEditChatGroup}
                                                 agents={agents}
                                                 onChangeTabAgent={changeTabAgent}
                                                 scopePropsFor={scopePropsFor}
@@ -2895,6 +3001,8 @@ function App() {
                                         activeSessionId={activeSessionId}
                                         agentId={tab.agentId || activeAgentId}
                                         agentLook={lookFor(tab.agentId)}
+                                        group={groupFor(tab)}
+                                        onEditGroup={handleEditChatGroup}
                                         agents={agents}
                                         onChangeAgent={(id) => changeTabAgent(tab.id, id)}
                                         scopeProps={scopePropsFor(tab)}
@@ -3083,6 +3191,15 @@ function App() {
                     />
                 </Suspense>
             )}
+
+            <GroupModal
+                open={groupModal.open}
+                group={groupModal.group}
+                agents={agents}
+                onClose={() => setGroupModal({ open: false, group: null })}
+                onSave={handleSaveChatGroupModal}
+                onDelete={handleDeleteChatGroup}
+            />
 
             {/* Host keys and authentication rounds are asked on the screen of
                 the pane that is dialling. This is only for the ones that name

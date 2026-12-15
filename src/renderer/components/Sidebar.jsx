@@ -27,6 +27,7 @@ import {
     SlidersHorizontalIcon,
     SourceCodeIcon,
     TimelineIcon,
+    UserGroupIcon,
 } from 'hugeicons-react';
 import { setSidebar, slideSidebar } from '../lib/panelMotion';
 import { APP_GUTTER, SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../lib/layout';
@@ -35,6 +36,7 @@ import { agentLook } from '../lib/agent-look';
 import { formatBotTime } from '../lib/format';
 import { cubicBezier, prefersReducedMotion, seconds } from '../lib/motion';
 import AgentMark from './assistant/AgentMark';
+import GroupAvatar from './assistant/GroupAvatar';
 import PanelMenu from './assistant/PanelMenu';
 import { Ring, WaitingMark } from './assistant/WorkingIndicator';
 import SidebarFooter from './SidebarFooter';
@@ -266,6 +268,8 @@ function ConversationsHeader({
     mode,
     onToggleMode,
     onNewBot,
+    onNewGroup,
+    canCreateGroup = false,
     agentName,
     agentSections,
     open,
@@ -388,6 +392,28 @@ function ConversationsHeader({
                 </div>
 
                 <div ref={actionsRef} className="shrink-0 flex items-center gap-0.5">
+                    {isBots && onNewGroup && (
+                        <Tooltip
+                            label={t('sidebar.newGroup')}
+                            hint={!canCreateGroup ? t('groups.needMoreBots') : undefined}
+                            placement="bottom"
+                            enabled={!open}
+                        >
+                            <button
+                                type="button"
+                                tabIndex={open ? -1 : 0}
+                                aria-label={t('sidebar.newGroup')}
+                                onClick={onNewGroup}
+                                className={`shrink-0 w-7 h-7 flex items-center justify-center rounded-full transition-colors ${FOCUS}
+                                    text-gray-500 dark:text-gray-400
+                                    hover:bg-gray-900/[0.06] hover:text-gray-900
+                                    dark:hover:bg-surface-control/80 dark:hover:text-white`}
+                            >
+                                <UserGroupIcon size={15} strokeWidth={1.85} />
+                            </button>
+                        </Tooltip>
+                    )}
+
                     {isBots && (
                         <Tooltip label={t('sidebar.newBot')} placement="bottom" enabled={!open}>
                             <button
@@ -597,6 +623,104 @@ function BotRow({ bot, thread, active, finished, onOpen, onEdit, onDelete, canDe
     );
 }
 
+/** One multi-bot group chat in Bots mode: stacked avatar, name, preview, and edit/delete on hover. */
+function GroupRow({ group, members, thread, active, finished, onOpen, onEdit, onDelete }) {
+    const t = useT();
+    const fallbackMembers = members.map(m => m.name).join(', ');
+    const preview = thread?.preview || fallbackMembers || t('sidebar.botNoMessages');
+    const mutedPreview = !thread?.preview;
+    const timestamp = (thread?.updatedAt || group.updatedAt) ? formatBotTime(thread?.updatedAt || group.updatedAt) : '';
+
+    return (
+        <div className="relative group/bot">
+            <button
+                type="button"
+                onClick={onOpen}
+                className={`w-full flex items-center gap-2.5 px-2 py-2 rounded-[12px] text-left
+                    transition-colors ${FOCUS} ${active ? ACTIVE : IDLE}`}
+            >
+                <span className="shrink-0 flex items-center justify-center">
+                    <GroupAvatar members={members} size={34} />
+                </span>
+
+                <span className="flex-1 min-w-0 flex flex-col">
+                    <span className="flex items-center justify-between gap-2 min-w-0 group-hover/bot:pr-11 group-focus-within/bot:pr-11">
+                        <span className={`truncate text-[13px] font-semibold leading-[18px]
+                            ${active ? 'text-gray-900 dark:text-white' : 'text-gray-800 dark:text-gray-100'}`}>
+                            {group.name}
+                        </span>
+                        {timestamp && (
+                            <span className="shrink-0 text-[11px] leading-4 tabular-nums
+                                text-gray-400 dark:text-neutral-500
+                                group-hover/bot:hidden group-focus-within/bot:hidden">
+                                {timestamp}
+                            </span>
+                        )}
+                    </span>
+
+                    <span className="flex items-center justify-between gap-1.5 min-w-0 mt-0.5">
+                        <span className={`truncate text-[12px] leading-4
+                            ${mutedPreview
+                                ? 'text-gray-400 dark:text-neutral-500'
+                                : 'text-gray-500 dark:text-neutral-400'}`}>
+                            {preview}
+                        </span>
+
+                        {thread?.waiting ? (
+                            <span
+                                aria-label={t('titleBar.waiting')}
+                                title={t('titleBar.waiting')}
+                                className="shrink-0 w-3 h-3 flex items-center justify-center"
+                            >
+                                <WaitingMark />
+                            </span>
+                        ) : thread?.busy ? (
+                            <span aria-hidden="true" className="shrink-0 w-3 h-3 flex items-center justify-center">
+                                <Ring />
+                            </span>
+                        ) : finished ? (
+                            <span
+                                aria-label={t('titleBar.finished')}
+                                title={t('titleBar.finished')}
+                                className="shrink-0 w-3 h-3 flex items-center justify-center"
+                            >
+                                <span className="w-2 h-2 rounded-full bg-blue-500 dark:bg-blue-400" />
+                            </span>
+                        ) : null}
+                    </span>
+                </span>
+            </button>
+
+            <div className="absolute right-1.5 top-2 hidden group-hover/bot:flex group-focus-within/bot:flex items-center gap-0.5">
+                <button
+                    type="button"
+                    aria-label={t('groups.editNamed', { name: group.name })}
+                    title={t('groups.editNamed', { name: group.name })}
+                    onClick={onEdit}
+                    className="w-5 h-5 rounded-md flex items-center justify-center transition-colors
+                        text-gray-400 dark:text-neutral-500
+                        hover:text-gray-900 dark:hover:text-white
+                        focus-visible:text-gray-900 dark:focus-visible:text-white"
+                >
+                    <PencilEdit02Icon size={12} strokeWidth={1.6} />
+                </button>
+                <button
+                    type="button"
+                    aria-label={t('common.deleteNamed', { name: group.name })}
+                    title={t('common.deleteNamed', { name: group.name })}
+                    onClick={onDelete}
+                    className="w-5 h-5 rounded-md flex items-center justify-center transition-colors
+                        text-gray-400 dark:text-neutral-500
+                        hover:text-red-500 dark:hover:text-red-400
+                        focus-visible:text-red-500 dark:focus-visible:text-red-400"
+                >
+                    <Delete02Icon size={12} strokeWidth={1.6} />
+                </button>
+            </div>
+        </div>
+    );
+}
+
 /** One chat in the list: flush-left title, right-side status indicator, pin and delete on hover. */
 function ConversationRow({ conversation, active, finished, onOpen, onDelete, onPin, deleteLabel }) {
     const t = useT();
@@ -716,6 +840,13 @@ function Sidebar({
     activeBotId = '',
     botThreads = NO_BOT_THREADS,
     onOpenBot,
+    groups = [],
+    activeGroupId = '',
+    groupThreads = NO_BOT_THREADS,
+    onOpenGroup,
+    onNewGroup,
+    onEditGroup,
+    onDeleteGroup,
     onSelectAgent,
     onNewAgent,
     onRenameAgent,
@@ -855,17 +986,47 @@ function Sidebar({
     const showOlder = conversationList.olderCount > 0;
     const nothing = pinnedRows.length + recentRows.length + olderRows.length === 0 && !showOlder;
 
-    const botRows = useMemo(() => {
-        const ordered = agents
-            .map((bot, index) => ({ bot, index, thread: botThreads[bot.id] || null }))
-            .sort((a, b) => ((b.thread?.updatedAt || 0) - (a.thread?.updatedAt || 0)) || (a.index - b.index));
-        if (!needle) return ordered;
-        return ordered.filter(({ bot, thread }) => (
-            (bot.name || '').toLowerCase().includes(needle)
-            || (bot.description || '').toLowerCase().includes(needle)
-            || (thread?.preview || '').toLowerCase().includes(needle)
-        ));
-    }, [agents, botThreads, needle]);
+    const agentById = useMemo(() => new Map(agents.map(a => [a.id, a])), [agents]);
+
+    const inboxRows = useMemo(() => {
+        const rows = [];
+        agents.forEach((bot, index) => {
+            const thread = botThreads[bot.id] || null;
+            rows.push({
+                kind: 'bot',
+                key: `bot:${bot.id}`,
+                bot,
+                thread,
+                sortTime: thread?.updatedAt || 0,
+                order: index,
+            });
+        });
+        (groups || []).forEach((group, index) => {
+            const thread = groupThreads[group.id] || null;
+            const members = (group.memberAgentIds || []).map(id => agentById.get(id)).filter(Boolean);
+            rows.push({
+                kind: 'group',
+                key: `group:${group.id}`,
+                group,
+                members,
+                thread,
+                sortTime: thread?.updatedAt || group.updatedAt || 0,
+                order: agents.length + index,
+            });
+        });
+        rows.sort((a, b) => (b.sortTime - a.sortTime) || (a.order - b.order));
+        if (!needle) return rows;
+        return rows.filter((entry) => {
+            if (entry.kind === 'bot') {
+                return (entry.bot.name || '').toLowerCase().includes(needle)
+                    || (entry.bot.description || '').toLowerCase().includes(needle)
+                    || (entry.thread?.preview || '').toLowerCase().includes(needle);
+            }
+            return (entry.group.name || '').toLowerCase().includes(needle)
+                || entry.members.some(m => (m.name || '').toLowerCase().includes(needle))
+                || (entry.thread?.preview || '').toLowerCase().includes(needle);
+        });
+    }, [agents, botThreads, groups, groupThreads, agentById, needle]);
 
     const row = conversation => (
         <ConversationRow
@@ -885,8 +1046,10 @@ function Sidebar({
     const handleSearchSubmit = () => {
         if (!needle) return;
         if (isBots) {
-            if (botRows[0]) {
-                onOpenBot?.(botRows[0].bot.id);
+            const first = inboxRows[0];
+            if (first) {
+                if (first.kind === 'group') onOpenGroup?.(first.group.id);
+                else onOpenBot?.(first.bot.id);
                 setSearchOpen(false);
             }
             return;
@@ -1021,6 +1184,8 @@ function Sidebar({
                             mode={mode}
                             onToggleMode={onToggleMode}
                             onNewBot={onNewAgent}
+                            onNewGroup={onNewGroup}
+                            canCreateGroup={agents.length >= 2}
                             agentName={agentName}
                             agentSections={agentSections}
                             open={searchOpen}
@@ -1053,23 +1218,37 @@ function Sidebar({
                             className={`sidebar-list-fade flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 pb-4 ${isBots ? 'mt-1' : ''}`}
                         >
                             {isBots ? (
-                                botRows.length === 0 ? (
+                                inboxRows.length === 0 ? (
                                     <p className="px-2.5 py-2 text-xs text-gray-500 dark:text-neutral-500">
                                         {needle ? t('sidebar.botsNoMatches') : t('sidebar.botsEmpty')}
                                     </p>
                                 ) : (
-                                    botRows.map(({ bot, thread }) => (
-                                        <BotRow
-                                            key={bot.id}
-                                            bot={bot}
-                                            thread={thread}
-                                            active={bot.id === activeBotId}
-                                            finished={Boolean(thread?.conversationId && finishedConversationIds.has(thread.conversationId))}
-                                            onOpen={() => onOpenBot?.(bot.id)}
-                                            onEdit={() => onRenameAgent?.(bot.id)}
-                                            onDelete={() => onDeleteAgent?.(bot.id)}
-                                            canDelete={agents.length > 1}
-                                        />
+                                    inboxRows.map((entry) => (
+                                        entry.kind === 'group' ? (
+                                            <GroupRow
+                                                key={entry.key}
+                                                group={entry.group}
+                                                members={entry.members}
+                                                thread={entry.thread}
+                                                active={entry.group.id === activeGroupId}
+                                                finished={Boolean(entry.thread?.conversationId && finishedConversationIds.has(entry.thread.conversationId))}
+                                                onOpen={() => onOpenGroup?.(entry.group.id)}
+                                                onEdit={() => onEditGroup?.(entry.group.id)}
+                                                onDelete={() => onDeleteGroup?.(entry.group.id)}
+                                            />
+                                        ) : (
+                                            <BotRow
+                                                key={entry.key}
+                                                bot={entry.bot}
+                                                thread={entry.thread}
+                                                active={!activeGroupId && entry.bot.id === activeBotId}
+                                                finished={Boolean(entry.thread?.conversationId && finishedConversationIds.has(entry.thread.conversationId))}
+                                                onOpen={() => onOpenBot?.(entry.bot.id)}
+                                                onEdit={() => onRenameAgent?.(entry.bot.id)}
+                                                onDelete={() => onDeleteAgent?.(entry.bot.id)}
+                                                canDelete={agents.length > 1}
+                                            />
+                                        )
                                     ))
                                 )
                             ) : nothing ? (

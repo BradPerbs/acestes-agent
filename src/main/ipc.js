@@ -48,6 +48,7 @@ const startup = lazy('./startup');
 const failover = require('./failover');
 const resources = require('./resources');
 const agents = require('./agents');
+const groups = require('./groups');
 const todos = lazy('./todos');
 const git = lazy('./git');
 const workspaceFiles = lazy('./ai/workspace-files');
@@ -488,6 +489,8 @@ function register(getWindow) {
     // itself has to show up on the main window's MCP page as it happens.
     agents.setNotifier(broadcast);
     agents.watch();
+    groups.setNotifier(broadcast);
+    groups.watch();
     // Accounts and their limits are drawn on the settings page and in the
     // composer, which can be in different windows.
     accountActions.setNotifier(broadcast);
@@ -1748,6 +1751,7 @@ function register(getWindow) {
     handle('ai-conversation-recent', (event, filter) => assistant.listRecent(filter || {}));
     handle('ai-conversation-older', (event, filter) => assistant.listOlder(filter || {}));
     handle('ai-bot-threads', () => assistant.listBotThreads());
+    handle('ai-group-threads', () => assistant.listGroupThreads());
     handle('ai-conversation-meta', (event, conversationId) => assistant.meta(conversationId));
     handle('ai-conversation-history', (event, conversationId) => assistant.history(conversationId));
     handle('ai-conversation-image', (event, file) => assistant.historyImage(String(file || '')));
@@ -2280,8 +2284,35 @@ function register(getWindow) {
             container.remove(gone).catch(() => {});
             // Its to-do list too: no project left to show it.
             todos.forget(gone);
+            groups.pruneAgent(gone);
         }
         return result;
+    });
+
+    handle('groups-list', () => groups.snapshot());
+    handle('groups-create', (event, payload) => {
+        const valid = new Set(agents.snapshot().agents.map(a => a.id));
+        return groups.create(payload || {}, valid);
+    });
+    handle('groups-update', (event, payload) => {
+        const valid = new Set(agents.snapshot().agents.map(a => a.id));
+        const res = groups.update(payload || {}, valid);
+        if (res?.group?.conversationId) {
+            const conv = assistant.get(res.group.conversationId);
+            if (conv && conv.kind === 'group') {
+                conv.title = res.group.name;
+                conv.memberAgentIds = res.group.memberAgentIds.slice();
+                conversationArchive.save(conv.id);
+            }
+        }
+        return res;
+    });
+    handle('groups-remove', (event, id) => {
+        const res = groups.remove(String(id || ''));
+        if (res?.removed && res?.group?.conversationId) {
+            assistant.close(res.group.conversationId).catch(() => {});
+        }
+        return res;
     });
 
     // The project panel: each project's to-do list, and git in its folders.

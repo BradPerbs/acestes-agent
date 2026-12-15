@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import {
+    BotIcon,
     BrainIcon,
     CommandLineIcon,
     File01Icon,
@@ -10,7 +11,9 @@ import {
     PlugSocketIcon,
     Route02Icon,
     ServerStack03Icon,
+    UserGroupIcon,
 } from 'hugeicons-react';
+import AgentMark from './AgentMark';
 import { OsIcon } from '../../lib/os-icons';
 import { HEADING } from '../../lib/text-styles';
 import { useT } from '../../i18n';
@@ -31,6 +34,8 @@ import { useT } from '../../i18n';
 
 /** What each class looks like in the list, and what its heading says. */
 export const KIND_META = {
+    everyone: { icon: UserGroupIcon, tint: 'text-violet-600 dark:text-violet-300', label: 'groups.mentionSection' },
+    bot: { icon: BotIcon, tint: 'text-sky-600 dark:text-sky-300', label: 'groups.mentionSection' },
     host: { icon: ServerStack03Icon, tint: 'text-sky-600 dark:text-sky-300', label: 'nav.hosts' },
     snippet: { icon: FlashIcon, tint: 'text-emerald-600 dark:text-emerald-300', label: 'nav.snippets' },
     memory: { icon: BrainIcon, tint: 'text-pink-600 dark:text-pink-300', label: 'nav.memory' },
@@ -41,10 +46,9 @@ export const KIND_META = {
     file: { icon: File01Icon, tint: 'text-gray-500 dark:text-neutral-400', label: 'nav.files' },
 };
 
-// Files close the list: the inventory reads first on a bare `@`, and typing
-// narrows to the work path. The other way round would bury the inventory
-// under hundreds of files before a single letter is typed.
-const ORDER = ['host', 'snippet', 'memory', 'proxy', 'key', 'mcp', 'skill', 'file'];
+// Group members appear first when inside a group chat, followed by inventory,
+// with workspace files closing the list.
+const ORDER = ['everyone', 'bot', 'host', 'snippet', 'memory', 'proxy', 'key', 'mcp', 'skill', 'file'];
 
 /**
  * One item's mark. A host wears its own OS icon, since that is how it is drawn
@@ -52,6 +56,10 @@ const ORDER = ['host', 'snippet', 'memory', 'proxy', 'key', 'mcp', 'skill', 'fil
  */
 export function MentionIcon({ item, size = 14 }) {
     const meta = KIND_META[item.kind] || KIND_META.host;
+
+    if (item.kind === 'bot' && item.look) {
+        return <AgentMark size={Math.max(16, size)} look={item.look} className="shrink-0" />;
+    }
 
     if (item.kind === 'host') {
         return <OsIcon os={item.os} distro={item.distro} className="w-3.5 h-3.5 shrink-0" />;

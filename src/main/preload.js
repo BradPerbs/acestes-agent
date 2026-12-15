@@ -641,8 +641,8 @@ contextBridge.exposeInMainWorld('api', {
         // the conversation to. Empty for the two modes that are not a set.
         // `agentId` says whose conversation it is; left out, the selected
         // agent's.
-        start: ({ scope, sessionId, sessionIds, hostIds, agentId } = {}) =>
-            ipcRenderer.invoke('ai-conversation-start', { scope, sessionId, sessionIds, hostIds, agentId }),
+        start: ({ scope, sessionId, sessionIds, hostIds, agentId, groupId } = {}) =>
+            ipcRenderer.invoke('ai-conversation-start', { scope, sessionId, sessionIds, hostIds, agentId, groupId }),
         // `{ agentId }` narrows the list to one agent's conversations.
         list: (filter) => ipcRenderer.invoke('ai-conversation-list', filter || {}),
         // The sidebar's: pinned and recent ones, `{ agentId, since }`, with a
@@ -652,6 +652,8 @@ contextBridge.exposeInMainWorld('api', {
         listOlder: (filter) => ipcRenderer.invoke('ai-conversation-older', filter || {}),
         // One ongoing conversation per agent, keyed by agentId, for Bots mode.
         listBotThreads: () => ipcRenderer.invoke('ai-bot-threads'),
+        // One shared conversation per group chat, keyed by groupId, for Bots mode.
+        listGroupThreads: () => ipcRenderer.invoke('ai-group-threads'),
         // By what was said: `{ agentId, query, limit, openIds }`. See ai/search.js.
         search: (filter) => ipcRenderer.invoke('ai-conversation-search', filter || {}),
         meta: (conversationId) => ipcRenderer.invoke('ai-conversation-meta', conversationId),
@@ -1048,6 +1050,14 @@ contextBridge.exposeInMainWorld('api', {
         sandboxStatus: (id) => ipcRenderer.invoke('sandbox-status', id),
         sandboxReset: (id) => ipcRenderer.invoke('sandbox-reset', id),
         chooseFolder: () => ipcRenderer.invoke('sandbox-choose-folder'),
+    },
+
+    groups: {
+        list: () => ipcRenderer.invoke('groups-list'),
+        create: (payload) => ipcRenderer.invoke('groups-create', payload || {}),
+        update: (payload) => ipcRenderer.invoke('groups-update', payload || {}),
+        remove: (id) => ipcRenderer.invoke('groups-remove', id),
+        onChange: (callback) => subscribe('groups-changed', callback),
     },
 
     // Acestes Cloud OAuth session, synced models, cloud agents, and plan usage.

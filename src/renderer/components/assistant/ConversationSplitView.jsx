@@ -242,6 +242,8 @@ function ConversationSplitView({
     activeSessionId,
     activeAgentId,
     lookFor,
+    groupFor = null,
+    onEditGroup = null,
     agents,
     onChangeTabAgent,
     scopePropsFor,
@@ -503,6 +505,8 @@ function ConversationSplitView({
                             activeSessionId={activeSessionId}
                             agentId={tab.agentId || activeAgentId}
                             agentLook={lookFor(tab.agentId)}
+                            group={groupFor ? groupFor(tab) : null}
+                            onEditGroup={onEditGroup}
                             agents={agents}
                             onChangeAgent={(id) => onChangeTabAgent?.(tab.id, id)}
                             scopeProps={scopePropsFor(tab)}

@@ -132,11 +132,27 @@ function step(state, event, owned) {
         return items;
     };
     let draft = state.draft;
+    let draftsByAgent = state.draftsByAgent || {};
+    let activeAgentIds = state.activeAgentIds || [];
     let busy = state.busy;
     let turnEndCount = state.turnEndCount || 0;
     let costUsd = state.costUsd;
     let turnStartAt = state.turnStartAt;
     let turnRates = state.turnRates;
+
+    const agentKey = typeof event.agentId === 'string' && event.agentId ? event.agentId : '';
+    const updateAgentDraft = (fn) => {
+        if (!agentKey) return;
+        const prev = draftsByAgent[agentKey] || { ...emptyDraft(), agentId: agentKey, agentName: event.agentName || '' };
+        const next = fn(prev);
+        draftsByAgent = { ...draftsByAgent, [agentKey]: { ...next, agentId: agentKey, agentName: event.agentName || prev.agentName || '' } };
+    };
+    const clearAgentDraft = (id) => {
+        if (!id || !draftsByAgent[id]) return;
+        const copy = { ...draftsByAgent };
+        delete copy[id];
+        draftsByAgent = copy;
+    };
 
     /**
      * The row a question belongs to.
@@ -181,6 +197,8 @@ function step(state, event, owned) {
                         id: String(event.replyTo.id || ''),
                         role: event.replyTo.role === 'user' ? 'user' : 'assistant',
                         text: String(event.replyTo.text),
+                        ...(event.replyTo.agentId ? { agentId: String(event.replyTo.agentId) } : {}),
+                        ...(event.replyTo.agentName ? { agentName: String(event.replyTo.agentName) } : {}),
                     }
                     : null,
                 // Written somewhere other than the app (a chat app), when it was.
@@ -190,7 +208,37 @@ function step(state, event, owned) {
             });
             busy = true;
             draft = emptyDraft();
+            draftsByAgent = {};
             turnStartAt = event.at;
+            break;
+
+        case 'agent-start':
+            busy = true;
+            if (agentKey) {
+                if (!activeAgentIds.includes(agentKey)) activeAgentIds = [...activeAgentIds, agentKey];
+                updateAgentDraft(prev => ({ ...prev, activity: prev.activity || THINKING }));
+            }
+            break;
+
+        case 'agent-done':
+            if (agentKey) {
+                clearAgentDraft(agentKey);
+                if (activeAgentIds.includes(agentKey)) {
+                    activeAgentIds = activeAgentIds.filter(id => id !== agentKey);
+                }
+            }
+            break;
+
+        case 'group-handoff':
+            edit().push({
+                kind: 'handoff',
+                id: `ho-${event.at}-${items.length}`,
+                agentId: agentKey,
+                agentName: event.agentName || '',
+                toAgentId: event.toAgentId || '',
+                toAgentName: event.toAgentName || '',
+                text: event.text || '',
+            });
             break;
 
         // Words the user said while the turn ran (to the buddy, held or by
@@ -201,15 +249,18 @@ function step(state, event, owned) {
             break;
 
         case 'thinking-start':
-            draft = { ...draft, thinking: draft.thinking || '', activity: THINKING };
+            if (agentKey) updateAgentDraft(prev => ({ ...prev, thinking: prev.thinking || '', activity: THINKING }));
+            else draft = { ...draft, thinking: draft.thinking || '', activity: THINKING };
             break;
 
         case 'thinking-delta':
-            draft = { ...draft, thinking: draft.thinking + (event.text || ''), activity: THINKING };
+            if (agentKey) updateAgentDraft(prev => ({ ...prev, thinking: prev.thinking + (event.text || ''), activity: THINKING }));
+            else draft = { ...draft, thinking: draft.thinking + (event.text || ''), activity: THINKING };
             break;
 
         case 'text-delta':
-            draft = { ...draft, text: draft.text + (event.text || ''), activity: null };
+            if (agentKey) updateAgentDraft(prev => ({ ...prev, text: prev.text + (event.text || ''), activity: null }));
+            else draft = { ...draft, text: draft.text + (event.text || ''), activity: null };
             break;
 
         // What the model is in the middle of, said by the runtime as it
@@ -238,14 +289,17 @@ function step(state, event, owned) {
             // the draft's thought holds the same words: they are drawn once,
             // as what it said.
             {
-                const thinking = event.narration ? withoutNarration(draft.thinking, event.text) : draft.thinking;
+                const activeDraft = agentKey ? (draftsByAgent[agentKey] || emptyDraft()) : draft;
+                const thinking = event.narration ? withoutNarration(activeDraft.thinking, event.text) : activeDraft.thinking;
                 let cursor = items.length - 1;
                 while (cursor >= 0 && items[cursor].kind === 'notice') cursor -= 1;
                 const prev = cursor >= 0 ? items[cursor] : null;
                 if (prev?.kind === 'assistant'
+                    && (prev.agentId || '') === agentKey
                     && String(prev.text || '') === String(event.text || '')
                     && String(prev.thinking || '') === String(thinking || '')) {
-                    draft = emptyDraft();
+                    if (agentKey) clearAgentDraft(agentKey);
+                    else draft = emptyDraft();
                     break;
                 }
                 edit().push({
@@ -253,9 +307,11 @@ function step(state, event, owned) {
                     id: `a-${event.at}-${items.length}`,
                     text: event.text,
                     thinking,
+                    ...(agentKey ? { agentId: agentKey, agentName: event.agentName || '' } : {}),
                 });
             }
-            draft = emptyDraft();
+            if (agentKey) clearAgentDraft(agentKey);
+            else draft = emptyDraft();
             break;
 
         case 'tool-call':
@@ -554,6 +610,8 @@ function step(state, event, owned) {
                 draft = emptyDraft();
             }
             busy = false;
+            activeAgentIds = [];
+            draftsByAgent = {};
             costUsd += event.costUsd || 0;
             // The turn's answer rate, keyed by the message that started it,
             // which is the id `findTurnEnds` knows the turn by.
@@ -572,7 +630,14 @@ function step(state, event, owned) {
             break;
 
         case 'error':
-            busy = false;
+            if (!agentKey || activeAgentIds.length <= 1) {
+                busy = false;
+                activeAgentIds = [];
+                draftsByAgent = {};
+            } else {
+                clearAgentDraft(agentKey);
+                activeAgentIds = activeAgentIds.filter(id => id !== agentKey);
+            }
             settleTasks(items, edit);
             if (draft.text.trim() || draft.thinking.trim()) {
                 edit().push({
@@ -661,6 +726,8 @@ function step(state, event, owned) {
 
         case 'interrupted':
             busy = false;
+            activeAgentIds = [];
+            draftsByAgent = {};
             settleTasks(items, edit);
             if (draft.text.trim() || draft.thinking.trim()) {
                 edit().push({
@@ -676,6 +743,8 @@ function step(state, event, owned) {
 
         case 'closed':
             busy = false;
+            activeAgentIds = [];
+            draftsByAgent = {};
             settleTasks(items, edit);
             // The runtime's process is gone, and what it ran with it.
             if (state.background?.length) state = { ...state, background: [] };
@@ -686,7 +755,7 @@ function step(state, event, owned) {
     }
 
     if (state.busy && !busy) turnEndCount += 1;
-    return { ...state, items, draft, busy, turnEndCount, costUsd, turnStartAt, turnRates };
+    return { ...state, items, draft, draftsByAgent, activeAgentIds, busy, turnEndCount, costUsd, turnStartAt, turnRates };
 }
 
 /**
@@ -736,6 +805,8 @@ export function applyBatch(previous, events) {
 export const INITIAL = {
     items: [],
     draft: emptyDraft(),
+    draftsByAgent: {},
+    activeAgentIds: [],
     busy: false,
     // Incremented every time a running turn settles back to idle, even when
     // the start and end events land in the same animation-frame batch.

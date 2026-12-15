@@ -18,7 +18,7 @@ import { useSnippets } from './useSnippets';
 
 const inAgent = (agentId) => (record) => !agentId || record.agentId === agentId;
 
-export function useMentionables({ agentId = '', hosts = [] } = {}) {
+export function useMentionables({ agentId = '', hosts = [], groupMembers = [] } = {}) {
     const { proxies: allProxies } = useProxies();
     const { snippets: allSnippets } = useSnippets();
     const [keys, setKeys] = useState([]);
@@ -95,6 +95,25 @@ export function useMentionables({ agentId = '', hosts = [] } = {}) {
         const mine = inAgent(agentId);
         const items = [];
 
+        if (Array.isArray(groupMembers) && groupMembers.length > 0) {
+            items.push({
+                kind: 'everyone',
+                id: 'everyone',
+                name: 'everyone',
+                hint: `Wake all ${groupMembers.length} bots in this group`,
+            });
+            for (const member of groupMembers) {
+                if (!member?.id) continue;
+                items.push({
+                    kind: 'bot',
+                    id: member.id,
+                    name: member.name || 'Bot',
+                    hint: member.description || '',
+                    look: member,
+                });
+            }
+        }
+
         for (const host of hosts.filter(mine)) {
             const address = host.protocol === 'serial'
                 ? (host.serial?.path || '')
@@ -169,7 +188,7 @@ export function useMentionables({ agentId = '', hosts = [] } = {}) {
         }
 
         return items;
-    }, [agentId, hosts, allSnippets, allProxies, keys, notes, servers, workspaceFiles]);
+    }, [agentId, hosts, groupMembers, allSnippets, allProxies, keys, notes, servers, workspaceFiles]);
 }
 
 export default useMentionables;

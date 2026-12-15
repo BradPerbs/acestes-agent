@@ -12,6 +12,7 @@ import {
 } from 'hugeicons-react';
 import Tooltip from '../ui/Tooltip';
 import AgentMark from './AgentMark';
+import GroupAvatar from './GroupAvatar';
 import Markdown from '../../lib/markdown';
 import useAssistant from '../../hooks/useAssistant';
 import useEnter from '../../hooks/useEnter';
@@ -205,7 +206,7 @@ function StepEnter({ children }) {
     return <div ref={ref}>{children}</div>;
 }
 
-function StreamingText({ text, onReveal, active = true }) {
+function StreamingText({ text, onReveal, active = true, speaker = null }) {
     const shown = useTypewriter(text, active);
     const bubbleRef = useEnter('messageAgent');
 
@@ -214,7 +215,7 @@ function StreamingText({ text, onReveal, active = true }) {
     }, [shown, onReveal]);
 
     return (
-        <AssistantBubble innerRef={bubbleRef}>
+        <AssistantBubble innerRef={bubbleRef} speaker={speaker}>
             <Markdown text={shown} />
         </AssistantBubble>
     );
@@ -409,11 +410,11 @@ function useQuiet(text) {
  * and the subscription behind it exactly as unmounting always did.
  */
 /** Minimal messenger-style typing bubble shown in Bots mode while the agent works. */
-function BotTypingIndicator() {
+function BotTypingIndicator({ speaker = null }) {
     const t = useT();
     return (
         <div role="status" data-find-skip="" aria-label={t('assistant.working')}>
-            <AssistantBubble>
+            <AssistantBubble speaker={speaker}>
                 <span className="inline-flex items-center gap-1 h-4 px-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-gray-400 dark:bg-neutral-400 animate-pulse" />
                     <span
@@ -455,6 +456,10 @@ export default function AssistantConversation({
     /** Whose conversation this is: it starts under that agent, whose inventory it can tag. */
     agentId = '',
     agentLook = null,
+    /** Group chat record (`{ id, name, memberAgentIds }`) when viewing a group thread. */
+    group = null,
+    /** All agents, so group mentions and speaker badges can resolve member looks/names. */
+    agents = [],
     onConversationChange,
     onStatus,
     onOpenSettings,
@@ -554,7 +559,13 @@ export default function AssistantConversation({
         () => hosts.filter(host => !agentId || host.agentId === agentId),
         [hosts, agentId],
     );
-    const mentionables = useMentionables({ agentId, hosts: ownHosts });
+    const agentById = useMemo(() => new Map((agents || []).map(a => [a.id, a])), [agents]);
+    const groupMembers = useMemo(
+        () => (group?.memberAgentIds || []).map(id => agentById.get(id)).filter(Boolean),
+        [group?.memberAgentIds, agentById],
+    );
+    const isGroup = Boolean(group?.id);
+    const mentionables = useMentionables({ agentId, hosts: ownHosts, groupMembers });
 
     /** `{ query, start }` while the picker is open, and the row highlighted. */
     const [mention, setMention] = useState(null);
@@ -694,7 +705,15 @@ export default function AssistantConversation({
     }, [modelAgent]);
     const startPin = startModel?.pick || null;
 
-    const assistant = useAssistant({ ...target, agentId, visible, conversationId, onConversationChange, startPin });
+    const assistant = useAssistant({
+        ...target,
+        agentId,
+        groupId: group?.id || '',
+        visible,
+        conversationId,
+        onConversationChange,
+        startPin,
+    });
 
     /**
      * What the tab strip says about this tab: what it is about, and whether it
@@ -1765,16 +1784,35 @@ export default function AssistantConversation({
     // memory and recent history, centred in the space above the composer.
     const hero = startView ? (
         <div className="flex flex-col items-center text-center select-none">
-            <span data-home-agent-mark="" className="mb-6 inline-flex">
-                <AgentMark size={72} animated active={active} look={agentLook} />
-            </span>
-            <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.03em]
-                text-gray-900 dark:text-white">
-                {t(greetingKey())}
-            </h1>
-            <p className="mt-3 max-w-md text-[13px] leading-relaxed text-gray-500 dark:text-neutral-400">
-                {welcomeSubtitle}
-            </p>
+            {isGroup ? (
+                <>
+                    <span data-home-agent-mark="" className="mb-5 inline-flex">
+                        <GroupAvatar members={groupMembers} size={68} />
+                    </span>
+                    <h1 className="text-[30px] leading-[1.15] font-medium tracking-[-0.03em]
+                        text-gray-900 dark:text-white">
+                        {group.name}
+                    </h1>
+                    <p className="mt-2.5 max-w-md text-[13px] leading-relaxed text-gray-500 dark:text-neutral-400">
+                        {t('groups.emptyHint', {
+                            members: groupMembers.map(m => m.name).join(', '),
+                        })}
+                    </p>
+                </>
+            ) : (
+                <>
+                    <span data-home-agent-mark="" className="mb-6 inline-flex">
+                        <AgentMark size={72} animated active={active} look={agentLook} />
+                    </span>
+                    <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.03em]
+                        text-gray-900 dark:text-white">
+                        {t(greetingKey())}
+                    </h1>
+                    <p className="mt-3 max-w-md text-[13px] leading-relaxed text-gray-500 dark:text-neutral-400">
+                        {welcomeSubtitle}
+                    </p>
+                </>
+            )}
         </div>
     ) : null;
 
@@ -1902,6 +1940,8 @@ export default function AssistantConversation({
                             visible={visible}
                             expandAll={findOpen}
                             agentName={agentLook?.name || ''}
+                            isGroup={isGroup}
+                            agents={agents}
                             onReply={!assistant.subagent ? startReply : null}
                             onJumpToMessage={jumpToMessage}
                             onDismissNotice={assistant.dismissNotice}
@@ -1919,34 +1959,57 @@ export default function AssistantConversation({
                             streamedTextRef={streamedTextRef}
                         />
 
-                        {/* The turn in progress. Replaced by a finished block the
-                            moment the model closes it, so both are never shown. The
-                            thinking stays above the words as they stream, where the
-                            finished block draws it, rather than vanishing when they
-                            start and coming back when they end. */}
-                        {!botMode && assistant.busy && assistant.draft.thinking.trim() && (
-                            <StepEnter>
-                                <Thought item={{ text: '', thinking: assistant.draft.thinking }} live />
-                            </StepEnter>
-                        )}
-                        {assistant.draft.text && (
-                            <StreamingText text={assistant.draft.text} onReveal={keepAtBottom} active={active} />
-                        )}
-
-                        {/* Not while a question is standing: the turn is still open, so
-                            `busy` is true, but nothing is happening and the thing to
-                            look at is the card below. Not while words are arriving
-                            either, since they say it well enough, but back as soon as
-                            they stop and the turn has not. */}
-                        {assistant.busy && (!assistant.draft.text || draftQuiet)
-                            && asking.length === 0 && questions.length === 0 && (
-                            <StepEnter>
-                                {botMode ? (
-                                    <BotTypingIndicator />
-                                ) : (
-                                    <WorkingIndicator items={assistant.items} draft={assistant.draft} />
+                        {isGroup ? (
+                            <>
+                                {Object.entries(assistant.draftsByAgent || {}).map(([draftAgentId, entry]) => {
+                                    const look = agentById.get(draftAgentId) || null;
+                                    const speaker = { name: look?.name || entry.agentName || 'Bot', look };
+                                    return (
+                                        <div key={draftAgentId} className="space-y-2">
+                                            {!botMode && entry.thinking?.trim() && (
+                                                <StepEnter>
+                                                    <Thought item={{ text: '', thinking: entry.thinking }} live />
+                                                </StepEnter>
+                                            )}
+                                            {entry.text ? (
+                                                <StreamingText text={entry.text} onReveal={keepAtBottom} active={active} speaker={speaker} />
+                                            ) : (
+                                                <StepEnter>
+                                                    <BotTypingIndicator speaker={speaker} />
+                                                </StepEnter>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                                {assistant.busy
+                                    && Object.keys(assistant.draftsByAgent || {}).length === 0
+                                    && asking.length === 0 && questions.length === 0 && (
+                                    <StepEnter>
+                                        <BotTypingIndicator />
+                                    </StepEnter>
                                 )}
-                            </StepEnter>
+                            </>
+                        ) : (
+                            <>
+                                {!botMode && assistant.busy && assistant.draft.thinking.trim() && (
+                                    <StepEnter>
+                                        <Thought item={{ text: '', thinking: assistant.draft.thinking }} live />
+                                    </StepEnter>
+                                )}
+                                {assistant.draft.text && (
+                                    <StreamingText text={assistant.draft.text} onReveal={keepAtBottom} active={active} />
+                                )}
+                                {assistant.busy && (!assistant.draft.text || draftQuiet)
+                                    && asking.length === 0 && questions.length === 0 && (
+                                    <StepEnter>
+                                        {botMode ? (
+                                            <BotTypingIndicator />
+                                        ) : (
+                                            <WorkingIndicator items={assistant.items} draft={assistant.draft} />
+                                        )}
+                                    </StepEnter>
+                                )}
+                            </>
                         )}
                     </div>
                 </div>
@@ -2132,7 +2195,7 @@ export default function AssistantConversation({
                                             {t('assistant.replyingTo', {
                                                 name: replyTo.role === 'user'
                                                     ? t('assistant.replyYou')
-                                                    : (agentLook?.name || t('assistant.replyAgent')),
+                                                    : (replyTo.agentName || agentLook?.name || t('assistant.replyAgent')),
                                             })}
                                         </span>
                                     </div>

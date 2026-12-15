@@ -219,6 +219,19 @@ function packMeta(conversation) {
         // Whose it is. An id no agent answers to any more is repaired on the
         // way back in, by `index.js`.
         agentId: conversation.agentId || '',
+        // Group chat metadata: `kind` is 'group' (shared room) or 'group-member'
+        // (hidden per-member session keeping each bot's own providerSessionId).
+        ...(conversation.kind ? { kind: conversation.kind } : {}),
+        ...(conversation.groupId ? { groupId: conversation.groupId } : {}),
+        ...(Array.isArray(conversation.memberAgentIds) && conversation.memberAgentIds.length
+            ? { memberAgentIds: conversation.memberAgentIds }
+            : {}),
+        ...(conversation.memberConversationIds && typeof conversation.memberConversationIds === 'object'
+            ? { memberConversationIds: conversation.memberConversationIds }
+            : {}),
+        ...(Number.isFinite(conversation.groupSyncCursor)
+            ? { groupSyncCursor: conversation.groupSyncCursor }
+            : {}),
         // A mirror of a conversation running on another computer, and which.
         // See `createMirror` in index.js.
         ...(conversation.remote ? { remote: conversation.remote } : {}),
@@ -388,6 +401,13 @@ function unpackMeta(record, currentProvider) {
         carryOver: typeof record.carryOver === 'string' ? record.carryOver : '',
         pendingNote: typeof record.pendingNote === 'string' ? record.pendingNote : '',
         agentId: typeof record.agentId === 'string' ? record.agentId : '',
+        kind: record.kind === 'group' || record.kind === 'group-member' ? record.kind : '',
+        groupId: typeof record.groupId === 'string' ? record.groupId : '',
+        memberAgentIds: Array.isArray(record.memberAgentIds) ? record.memberAgentIds.filter(Boolean).map(String) : [],
+        memberConversationIds: record.memberConversationIds && typeof record.memberConversationIds === 'object'
+            ? { ...record.memberConversationIds }
+            : {},
+        groupSyncCursor: Number.isFinite(record.groupSyncCursor) ? record.groupSyncCursor : 0,
         ...(record.remote && typeof record.remote.deviceId === 'string' && typeof record.remote.conversationId === 'string'
             ? {
                 remote: {
