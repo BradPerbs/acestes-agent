@@ -18,7 +18,7 @@ export const faqItems: FaqItem[] = [
   {
     category: "general",
     q: "What is the difference between Acestes Desktop and Acestes Cloud?",
-    a: "Desktop is a free app that uses your own AI accounts. Cloud (coming soon) runs in your browser with its own cloud computer and models included.",
+    a: "Desktop is a free app that uses your own AI accounts. Cloud runs in your browser with its own cloud computer and models included.",
   },
   {
     category: "general",

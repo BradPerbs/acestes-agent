@@ -5,7 +5,7 @@ import { site } from "@/lib/site";
 <section id="editions" aria-labelledby="editions-title" class="relative scroll-mt-20">
   <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
     <div data-reveal-group class="border-b border-line px-5 py-10 sm:px-10 sm:py-12">
-      <p data-r class="font-mono text-[12px] tracking-[0.18em] text-accent uppercase">Desktop & Cloud</p>
+      <p data-r class="text-[14.5px] font-medium text-accent">Desktop &amp; Cloud</p>
       <h2 id="editions-title" data-r class="mt-2.5 text-[32px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[42px]">
         Run it free on your PC, or hosted in your browser.
       </h2>
@@ -50,8 +50,8 @@ import { site } from "@/lib/site";
         <div>
           <div class="flex items-center justify-between gap-3">
             <h3 class="text-[26px] font-medium tracking-[-0.02em]">Acestes Cloud</h3>
-            <span class="rounded-full bg-accent/15 px-3 py-1 font-mono text-[11px] font-medium text-accent">
-              Coming soon
+            <span class="rounded-full bg-accent/15 px-3 py-1 text-[12px] font-medium text-accent">
+              Available now
             </span>
           </div>
           <p class="mt-2.5 max-w-[460px] text-[15.5px] leading-relaxed text-muted">
@@ -64,14 +64,18 @@ import { site } from "@/lib/site";
             <li class="rounded-full border border-line bg-bg px-3 py-1">24/7 Telegram bots</li>
           </ul>
         </div>
-        <div>
+        <div class="flex items-center gap-5">
           <a
-            href="/cloud"
-            data-hover
+            href={site.cloud}
+            target="_blank"
+            rel="noopener noreferrer"
             data-press
-            class="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-bg px-5 text-[14px] font-medium text-fg transition-colors hover:border-fg/35 hover:bg-panel-2"
+            class="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent-strong px-5 text-[14px] font-medium text-white transition-colors hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
           >
-            Explore Acestes Cloud <span data-nudge="x" aria-hidden="true">→</span>
+            Open Cloud <span aria-hidden="true">↗</span>
+          </a>
+          <a href="/cloud" data-hover class="inline-flex items-center gap-1.5 text-[14px] text-muted hover:text-fg">
+            Overview <span data-nudge="x" aria-hidden="true">→</span>
           </a>
         </div>
       </article>

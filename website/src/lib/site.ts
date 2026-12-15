@@ -10,6 +10,7 @@ export const site = {
   version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.4.0",
   released: typeof __APP_RELEASED__ !== "undefined" ? __APP_RELEASED__ : "2026-12-04",
   stars: typeof __GITHUB_STARS__ !== "undefined" ? __GITHUB_STARS__ : null,
+  cloud: "https://cloud.tryacestes.com",
   repo,
   releases: `${repo}/releases`,
   latest: `${repo}/releases/latest`,

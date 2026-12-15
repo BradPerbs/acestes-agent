@@ -210,9 +210,6 @@ export function Hero() {
               >
                 <Icon icon={CloudIcon} size={18} strokeWidth={1.8} />
                 <span>Acestes Cloud</span>
-                <span className="rounded-full bg-[#7c3aed]/40 px-2 py-0.5 font-mono text-[10.5px] tracking-wide text-[#e9ddff]">
-                  Soon
-                </span>
               </a>
             </div>
           </div>
@@ -230,7 +227,7 @@ export function Hero() {
             className="relative flex items-end justify-between gap-4 px-5 pt-8 pb-4 font-mono text-[11.5px] tracking-wide text-white/60 sm:px-7 sm:pt-10 sm:pb-5 sm:text-[12px]"
           >
             <p>
-              v<AppVersion /> · Free Desktop · Cloud coming soon
+              v<AppVersion /> · Free Desktop · Acestes Cloud live
             </p>
           </div>
         </div>

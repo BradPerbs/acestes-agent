@@ -174,14 +174,19 @@ function Cta({ plan }: { plan: Plan }) {
     );
   }
   return (
-    <span
-      aria-disabled="true"
-      className={`${base} cursor-default ${
-        plan.featured ? "bg-accent-strong text-white" : "border border-line text-fg"
+    <a
+      href={site.cloud}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-press
+      className={`${base} ${
+        plan.featured
+          ? "bg-accent-strong text-white hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
+          : "border border-line text-fg hover:border-fg/35 hover:bg-panel-2"
       }`}
     >
-      Coming soon
-    </span>
+      Start with {plan.name}
+    </a>
   );
 }
 

@@ -45,7 +45,7 @@ const svg = `<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
   <text x="72" y="280" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="56" font-weight="600" fill="#f7f5fc" letter-spacing="-1.5">Your personal AI bots.</text>
   <text x="72" y="348" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="56" font-weight="600" fill="#c4a5ff" letter-spacing="-1.5">Always working for you.</text>
   <text x="72" y="464" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="24" fill="#a1a1aa">Free on Desktop (Windows, macOS, Linux)</text>
-  <text x="72" y="502" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="24" fill="#c4a5ff">Acestes Cloud · Coming soon</text>
+  <text x="72" y="502" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="24" fill="#c4a5ff">Acestes Cloud · cloud.tryacestes.com</text>
   <text x="72" y="564" font-family="Consolas, monospace" font-size="18" fill="#71717a">tryacestes.com</text>
 </svg>`;
 

@@ -11,7 +11,7 @@ export function Pricing() {
     <Section id="download" label="Pricing and downloads">
       <SectionHeader
         eyebrow="pricing"
-        title="Free on desktop. Coming soon in the cloud."
+        title="Free on desktop. Ready in the cloud."
         className="border-b border-line"
       />
 

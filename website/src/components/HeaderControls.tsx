@@ -4,6 +4,7 @@ import { gsap, useGSAP } from "@/lib/gsap";
 import { GitHubStarsLink } from "./github-stars";
 import { Icon } from "./icon";
 import { ThemeToggle } from "./theme-toggle";
+import { site } from "@/lib/site";
 import { buttonClass } from "./ui";
 
 export type NavItem = {
@@ -88,8 +89,14 @@ export function HeaderControls({ links }: { links: NavItem[] }) {
               <a href="/#download" onClick={() => setOpen(false)} className={`${buttonClass("solid", "md")} w-full`}>
                 Download Free Desktop App
               </a>
-              <a href="/cloud" onClick={() => setOpen(false)} className={`${buttonClass("outline", "md")} w-full`}>
-                Explore Acestes Cloud (Coming soon)
+              <a
+                href={site.cloud}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setOpen(false)}
+                className={`${buttonClass("outline", "md")} w-full`}
+              >
+                Open Acestes Cloud ↗
               </a>
             </div>
           </nav>
