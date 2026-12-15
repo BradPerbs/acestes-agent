@@ -3,7 +3,7 @@ const repo = "https://github.com/BradPerbs/acestes-agent";
 export const site = {
   name: "Acestes Agent",
   shortName: "Acestes",
-  tagline: "Every server. Every screen. One agent on guard.",
+  tagline: "Your personal AI bots. Always working for you.",
   title: "Open Source Grok Bot & AI Agent for Your Desktop | Acestes",
   description:
     "Acestes is a free, open source Grok bot and AI agent. Run Grok, Claude, Codex or Gemini on your servers and desktop apps.",

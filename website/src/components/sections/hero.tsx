@@ -171,10 +171,10 @@ export function Hero() {
                 Open source Grok bot
               </span>
               <span data-title-line className="block sm:whitespace-nowrap">
-                Every server. Every screen.
+                Your personal AI bots.
               </span>
               <span data-title-line className="block text-balance text-[#d8c4ff]">
-                One agent on guard.
+                Always working for you.
               </span>
             </h1>
 

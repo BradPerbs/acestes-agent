@@ -42,9 +42,8 @@ const svg = `<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
   <rect x="850" y="460" width="70" height="70" rx="6" fill="url(#blk1)"/>
   <rect x="940" y="460" width="250" height="70" rx="6" fill="url(#blk1)"/>
   <rect x="1030" y="550" width="160" height="70" rx="6" fill="url(#blk2)"/>
-  <text x="72" y="248" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="56" font-weight="600" fill="#f7f5fc" letter-spacing="-1.5">Every server.</text>
-  <text x="72" y="312" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="56" font-weight="600" fill="#f7f5fc" letter-spacing="-1.5">Every screen.</text>
-  <text x="72" y="376" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="56" font-weight="600" fill="#c4a5ff" letter-spacing="-1.5">One agent on guard.</text>
+  <text x="72" y="280" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="56" font-weight="600" fill="#f7f5fc" letter-spacing="-1.5">Your personal AI bots.</text>
+  <text x="72" y="348" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="56" font-weight="600" fill="#c4a5ff" letter-spacing="-1.5">Always working for you.</text>
   <text x="72" y="464" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="24" fill="#a1a1aa">Free on Desktop (Windows, macOS, Linux)</text>
   <text x="72" y="502" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="24" fill="#c4a5ff">Acestes Cloud · Coming soon</text>
   <text x="72" y="564" font-family="Consolas, monospace" font-size="18" fill="#71717a">tryacestes.com</text>
