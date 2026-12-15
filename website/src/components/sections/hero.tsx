@@ -1,7 +1,6 @@
 import { Fragment, useRef } from "react";
 import { CloudIcon } from "@hugeicons/core-free-icons";
 import { AppMock } from "@/components/app-mock";
-import { CloudPhoneMock } from "@/components/cloud-phone-mock";
 import { AppVersion } from "@/components/app-version";
 import { gsap, prefersReducedMotion, SplitText, useGSAP } from "@/lib/gsap";
 import { DownloadButton } from "../download-button";
@@ -121,12 +120,6 @@ export function Hero() {
         { autoAlpha: 1, y: 0, duration: 1.5, ease: "expo.out", delay: 0.85, clearProps: "transform" },
       );
 
-      gsap.fromTo(
-        el.querySelector("[data-hero-phone]"),
-        { autoAlpha: 0, y: 56 },
-        { autoAlpha: 1, y: 0, duration: 1.35, ease: "expo.out", delay: 1.05, clearProps: "transform" },
-      );
-
       gsap.to(el.querySelector("[data-hero-copy]"), {
         y: -60,
         opacity: 0,
@@ -221,19 +214,11 @@ export function Hero() {
             </div>
           </div>
 
-          <div data-hero-app className="relative z-10 mx-auto mt-10 w-full max-w-[1240px] px-3 sm:mt-11 sm:px-10 md:pb-8 lg:pb-10">
-            <div className="relative">
-              <AppMock
-                replay={false}
-                frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_60px_160px_-40px_rgb(0_0_0/0.9),0_0_120px_-20px_rgb(124_58_237/0.45)]"
-              />
-              <div
-                data-hero-phone
-                className="pointer-events-auto absolute -right-2 -bottom-7 z-20 hidden w-[210px] md:block lg:-right-5 lg:-bottom-9 lg:w-[244px] xl:-right-7 xl:w-[264px]"
-              >
-                <CloudPhoneMock />
-              </div>
-            </div>
+          <div data-hero-app className="relative z-10 mx-auto mt-10 w-full max-w-[1240px] px-3 sm:mt-11 sm:px-10">
+            <AppMock
+              replay={false}
+              frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_60px_160px_-40px_rgb(0_0_0/0.9),0_0_120px_-20px_rgb(124_58_237/0.45)]"
+            />
           </div>
 
           <div
