@@ -620,9 +620,9 @@ export function CloudPhoneMock({
                             <div className="flex items-center justify-between text-[11.5px] text-neutral-300">
                               <span className="flex items-center gap-1.5">
                                 <span className="size-2 rounded-full bg-emerald-400" />
-                                <span>linux-main · Spaceyard VM</span>
+                                <span>win11-cloud · Spaceyard VM</span>
                               </span>
-                              <span className={`text-neutral-500 ${MONO}`}>Ubuntu 24.04</span>
+                              <span className={`text-neutral-500 ${MONO}`}>Windows 11</span>
                             </div>
                             <div className={`space-y-1 text-[11px] text-neutral-400 ${MONO}`}>
                               <div className="text-emerald-400">$ npm run dev -- --host 0.0.0.0</div>

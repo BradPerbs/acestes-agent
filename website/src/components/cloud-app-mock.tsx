@@ -123,7 +123,7 @@ const BOTS: CloudBot[] = [
       },
     ],
     model: { brand: "claude", label: "Opus 5.5", effort: "High" },
-    defaultTab: "preview",
+    defaultTab: "desktop",
   },
   {
     id: "watch",
@@ -641,69 +641,331 @@ function FilesPane() {
   );
 }
 
+function Windows11BloomWallpaper() {
+  return (
+    <svg
+      viewBox="0 0 640 940"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full"
+    >
+      <defs>
+        <radialGradient id="w11-bg" cx="44%" cy="54%" r="76%">
+          <stop offset="0%" stopColor="#144099" />
+          <stop offset="46%" stopColor="#0a1e4d" />
+          <stop offset="100%" stopColor="#050b1c" />
+        </radialGradient>
+        <linearGradient id="w11-petal-a" x1="10%" y1="6%" x2="90%" y2="94%">
+          <stop offset="0%" stopColor="#7dd3fc" stopOpacity="0.98" />
+          <stop offset="35%" stopColor="#38bdf8" stopOpacity="0.94" />
+          <stop offset="72%" stopColor="#1d4ed8" stopOpacity="0.92" />
+          <stop offset="100%" stopColor="#0c1d4a" stopOpacity="0.25" />
+        </linearGradient>
+        <linearGradient id="w11-petal-b" x1="88%" y1="12%" x2="14%" y2="88%">
+          <stop offset="0%" stopColor="#60a5fa" stopOpacity="0.96" />
+          <stop offset="42%" stopColor="#2563eb" stopOpacity="0.92" />
+          <stop offset="100%" stopColor="#0b1a44" stopOpacity="0.2" />
+        </linearGradient>
+        <linearGradient id="w11-petal-c" x1="18%" y1="88%" x2="82%" y2="14%">
+          <stop offset="0%" stopColor="#0284c7" stopOpacity="0.95" />
+          <stop offset="48%" stopColor="#38bdf8" stopOpacity="0.92" />
+          <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.88" />
+        </linearGradient>
+        <linearGradient id="w11-petal-d" x1="12%" y1="22%" x2="88%" y2="78%">
+          <stop offset="0%" stopColor="#bae6fd" stopOpacity="0.92" />
+          <stop offset="42%" stopColor="#3b82f6" stopOpacity="0.84" />
+          <stop offset="100%" stopColor="#172554" stopOpacity="0.18" />
+        </linearGradient>
+        <filter id="w11-soft" x="-15%" y="-15%" width="130%" height="130%">
+          <feGaussianBlur stdDeviation="6" />
+        </filter>
+        <filter id="w11-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="28" />
+        </filter>
+      </defs>
+
+      <rect width="640" height="940" fill="url(#w11-bg)" />
+
+      {/* Luminous blue Windows 11 Bloom center glow positioned so it shines visibly left of the iPhone */}
+      <ellipse cx="265" cy="595" rx="280" ry="260" fill="#2563eb" opacity="0.46" filter="url(#w11-glow)" />
+
+      {/* Iconic Windows 11 Bloom layered silk petals */}
+      <path
+        d="M270 340 C425 335 535 450 508 595 C484 725 352 785 232 748 C126 716 74 608 108 502 C140 404 196 342 270 340 Z"
+        fill="url(#w11-petal-a)"
+        opacity="0.84"
+        filter="url(#w11-soft)"
+      />
+      <path
+        d="M78 600 C65 478 168 392 292 426 C408 458 480 578 440 704 C404 814 278 864 176 802 C102 758 86 682 78 600 Z"
+        fill="url(#w11-petal-b)"
+        opacity="0.88"
+      />
+      <path
+        d="M168 724 C106 632 146 502 256 466 C358 432 486 492 502 612 C516 718 430 818 322 816 C242 814 200 772 168 724 Z"
+        fill="url(#w11-petal-c)"
+        opacity="0.82"
+      />
+      <path
+        d="M192 618 C168 540 230 468 312 478 C390 488 440 558 414 636 C388 710 298 744 236 702 C206 682 204 654 192 618 Z"
+        fill="url(#w11-petal-d)"
+        opacity="0.94"
+      />
+      <path
+        d="M208 574 C244 508 346 498 400 562 C430 598 414 662 362 688 C314 712 244 694 216 646 C202 622 200 592 208 574 Z"
+        fill="none"
+        stroke="#e0f2fe"
+        strokeOpacity="0.48"
+        strokeWidth="2.5"
+      />
+    </svg>
+  );
+}
+
 function DesktopPane() {
+  const WIN_W = 640;
+  const WIN_H = 880;
+  const WIN_SCALE = 392 / WIN_W;
+
   return (
     <div className="flex h-full flex-col bg-[#08080b]">
+      {/* Spaceyard Live VM Header Bar */}
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0c0c10] px-3 text-[11px]">
         <div className="flex items-center gap-2 text-neutral-300">
           <span className="size-1.5 rounded-full bg-emerald-400" />
-          <span className="font-medium text-white">linux-main</span>
-          <span className="text-neutral-500">2 cores · 4 GB RAM</span>
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0">
+            <rect x="1" y="1" width="6.5" height="6.5" rx="0.6" fill="#38bdf8" />
+            <rect x="8.5" y="1" width="6.5" height="6.5" rx="0.6" fill="#38bdf8" />
+            <rect x="1" y="8.5" width="6.5" height="6.5" rx="0.6" fill="#0ea5e9" />
+            <rect x="8.5" y="8.5" width="6.5" height="6.5" rx="0.6" fill="#0ea5e9" />
+          </svg>
+          <span className="font-medium text-white">win11-cloud</span>
+          <span className="text-neutral-500">4 vCPU · 8 GB</span>
         </div>
         <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-white">
           Live stream
         </span>
       </div>
 
-      <div className="relative flex-1 overflow-hidden p-3">
-        <div className="relative h-full w-full overflow-hidden rounded-xl border border-white/[0.09] bg-[radial-gradient(110%_85%_at_25%_15%,#4c1d95_0%,#1b1035_45%,#09090d_100%)]">
-          <div className="flex h-6 items-center justify-between bg-black/55 px-3 text-[10px] text-white/75 backdrop-blur-sm">
-            <span>Activities</span>
-            <span className="tabular-nums">Tue 16:14</span>
-            <span>Spaceyard</span>
-          </div>
+      {/* Authentic Scaled Windows 11 Desktop Viewport */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#050b1c] font-['Segoe_UI',system-ui,sans-serif] text-white">
+        {/* Desktop Canvas (Bloom wallpaper + Desktop Icons + Windows 11 Apps) */}
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <div
+            className="relative origin-top-left overflow-hidden"
+            style={{ width: WIN_W, height: WIN_H, transform: `scale(${WIN_SCALE})` }}
+          >
+            {/* Iconic Windows 11 Dark Bloom Wallpaper */}
+            <Windows11BloomWallpaper />
 
-          <div className="absolute top-10 right-6 left-4 h-[52%] overflow-hidden rounded-lg border border-white/15 bg-[#0e0e13] shadow-2xl">
-            <div className="flex h-6 items-center gap-1.5 border-b border-white/[0.08] bg-[#16161d] px-2.5">
-              <span className="size-2 rounded-full bg-[#ff5f57]" />
-              <span className="size-2 rounded-full bg-[#febc2e]" />
-              <span className="size-2 rounded-full bg-[#28c840]" />
-              <span className={`ml-2 text-[9.5px] text-neutral-400 ${MONO}`}>localhost:5173</span>
-            </div>
-            <div className="space-y-2 p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-white">All systems operational</span>
-                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[9.5px] text-emerald-300">99.98%</span>
+            {/* Authentic Windows 11 Desktop Icons (left column, always visible) */}
+            <div className="relative z-10 flex w-[92px] flex-col gap-5 pt-5 pl-4">
+              {/* Recycle Bin */}
+              <div className="flex flex-col items-center gap-1 text-center">
+                <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                  <path d="M9 11h18l-1.8 20.5a2 2 0 0 1-2 1.8H12.8a2 2 0 0 1-2-1.8L9 11Z" fill="#cbd5e1" fillOpacity="0.34" stroke="#f1f5f9" strokeWidth="1.4" />
+                  <path d="M12.5 14.5l1.5 13M18 14.5v13M23.5 14.5l-1.5 13" stroke="#f1f5f9" strokeOpacity="0.6" strokeWidth="1.3" strokeLinecap="round" />
+                  <rect x="7" y="7.5" width="22" height="3.2" rx="1.6" fill="#f1f5f9" fillOpacity="0.92" />
+                  <path d="M14 7.5V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1.5" stroke="#f1f5f9" strokeWidth="1.4" />
+                </svg>
+                <span className="text-[11.5px] leading-tight font-normal text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                  Recycle Bin
+                </span>
               </div>
-              {SERVICES.slice(0, 3).map((s) => (
-                <div key={s.name} className="flex items-center justify-between rounded bg-white/[0.04] px-2.5 py-1.5 text-[10px]">
-                  <span className="text-neutral-200">{s.name}</span>
-                  <span className="text-emerald-400 tabular-nums">{s.latency}</span>
+
+              {/* Google Chrome */}
+              <div className="flex flex-col items-center gap-1 text-center">
+                <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15" fill="#ea4335" />
+                  <path d="M18 18 L33 18 A15 15 0 0 1 11 31.3 Z" fill="#fbbc05" />
+                  <path d="M18 18 L11 31.3 A15 15 0 0 1 5.5 9.8 Z" fill="#34a853" />
+                  <circle cx="18" cy="18" r="6.8" fill="#fff" />
+                  <circle cx="18" cy="18" r="5.2" fill="#1a73e8" />
+                </svg>
+                <span className="text-[11.5px] leading-tight font-normal text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                  Chrome
+                </span>
+              </div>
+
+              {/* VS Code */}
+              <div className="flex flex-col items-center gap-1 text-center">
+                <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                  <path d="M25.8 4.5 31.5 7.3v21.4l-5.7 2.8-12.1-10.9-5.8 4.4-2.4-1.2V12.2l2.4-1.2 5.8 4.4L25.8 4.5Z" fill="#007acc" />
+                  <path d="M25.8 4.5v27l5.7-2.8V7.3l-5.7-2.8Z" fill="#1f9cf0" />
+                  <path d="M15.4 18 25.8 10.6v14.8L15.4 18Z" fill="#082f49" />
+                </svg>
+                <span className="text-[11.5px] leading-tight font-normal text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                  VS Code
+                </span>
+              </div>
+
+              {/* Windows 11 Fluent Folder */}
+              <div className="flex flex-col items-center gap-1 text-center">
+                <svg width="36" height="32" viewBox="0 0 36 32" fill="none" aria-hidden="true">
+                  <path d="M2 7.5A3 3 0 0 1 5 4.5h8.2l2.6 2.8H31a3 3 0 0 1 3 3v16.2a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7.5Z" fill="#e5a00d" />
+                  <rect x="2" y="10.2" width="32" height="19.3" rx="3" fill="#fbbf24" />
+                  <rect x="2" y="10.2" width="32" height="2" fill="#fde68a" fillOpacity="0.65" />
+                </svg>
+                <span className="text-[11.5px] leading-tight font-normal text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                  status-page
+                </span>
+              </div>
+            </div>
+
+            {/* Real Windows 11 Chrome Browser Window (Mica Dark + Windows caption buttons on right) */}
+            <div className="absolute top-[20px] right-[18px] left-[108px] z-20 overflow-hidden rounded-[10px] border border-white/[0.2] bg-[#1f2024] shadow-[0_24px_60px_rgba(0,0,0,0.72)]">
+              <div className="flex h-[34px] items-end justify-between bg-[#141518] pl-2">
+                <div className="flex items-center gap-1">
+                  <div className="flex h-[28px] items-center gap-2 rounded-t-[8px] bg-[#26282e] px-3 text-[11.5px] font-medium text-white">
+                    <span className="size-2 rounded-full bg-emerald-400" />
+                    <span>Acestes API Status</span>
+                    <span className="ml-2 text-[10px] text-neutral-400">✕</span>
+                  </div>
+                  <span className="px-2 pb-1 text-[14px] text-neutral-400">+</span>
                 </div>
-              ))}
+
+                {/* Authentic Windows 11 Minimize / Maximize / Close buttons */}
+                <div className="flex h-full items-center text-white/80">
+                  <span className="grid h-full w-[38px] place-items-center text-[11px]">─</span>
+                  <span className="grid h-full w-[38px] place-items-center text-[11px]">☐</span>
+                  <span className="grid h-full w-[38px] place-items-center text-[11px]">✕</span>
+                </div>
+              </div>
+
+              <div className="flex h-[34px] items-center gap-2 border-b border-white/[0.08] bg-[#26282e] px-2.5 text-[11.5px] text-neutral-300">
+                <span className="text-neutral-400">←</span>
+                <span className="text-neutral-600">→</span>
+                <span className="text-neutral-400">↻</span>
+                <div className="flex h-[24px] flex-1 items-center gap-1.5 rounded-full bg-[#17181c] px-3 text-[11px] text-neutral-300">
+                  <Icon icon={LockIcon} size={11} strokeWidth={2} className="text-emerald-400" />
+                  <span className={MONO}>localhost:5173</span>
+                </div>
+              </div>
+
+              <div className="space-y-2 bg-[#0e0f14] p-3.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-[10.5px] font-medium text-violet-300">Acestes API Status</div>
+                    <div className="text-[14.5px] font-semibold tracking-tight text-white">All systems operational</div>
+                  </div>
+                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 tabular-nums">
+                    99.98%
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {SERVICES.slice(0, 3).map((s) => (
+                    <div
+                      key={s.name}
+                      className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.03] px-3 py-1.5 text-[11.5px]"
+                    >
+                      <span className="flex items-center gap-2 text-neutral-100">
+                        <span className="size-1.5 rounded-full bg-emerald-400" />
+                        <span>{s.name}</span>
+                      </span>
+                      <span className={`text-emerald-400 tabular-nums ${MONO}`}>{s.latency}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
+
+            {/* Real Windows 11 Terminal Window (PowerShell, leaving open Bloom wallpaper below!) */}
+            <div className="absolute top-[330px] right-[52px] left-[22px] z-20 overflow-hidden rounded-[10px] border border-white/[0.2] bg-[#0c0c0c]/95 shadow-[0_24px_60px_rgba(0,0,0,0.78)]">
+              <div className="flex h-[32px] items-end justify-between bg-[#1b1b1f] pl-2">
+                <div className="flex items-center gap-1">
+                  <div className="flex h-[26px] items-center gap-2 rounded-t-[7px] bg-[#0c0c0c] px-3 text-[11px] font-medium text-neutral-100">
+                    <span className="grid size-4 place-items-center rounded-[3px] bg-[#2563eb] text-[8.5px] font-bold text-white">
+                      &gt;_
+                    </span>
+                    <span>Windows PowerShell</span>
+                  </div>
+                  <span className="px-2 pb-1 text-[13px] text-neutral-400">+</span>
+                </div>
+                <div className="flex h-full items-center text-white/80">
+                  <span className="grid h-full w-[36px] place-items-center text-[10px]">─</span>
+                  <span className="grid h-full w-[36px] place-items-center text-[10px]">☐</span>
+                  <span className="grid h-full w-[36px] place-items-center text-[10px]">✕</span>
+                </div>
+              </div>
+              <div className={`space-y-1.5 p-3.5 text-[11.5px] leading-relaxed ${MONO}`}>
+                <p className="text-neutral-400">
+                  <span className="text-sky-400">PS C:\Users\acestes\status-page&gt;</span>{" "}
+                  <span className="text-white">npm run dev -- --host</span>
+                </p>
+                <p className="text-emerald-400">VITE v6.2.1 ready in 214 ms</p>
+                <p className="text-neutral-300">
+                  ➜ Local: <span className="text-sky-300">http://localhost:5173/</span>
+                </p>
+                <p className="text-neutral-500">[check] 5/5 API endpoints returned 200 OK</p>
+              </div>
+            </div>
+
+            {/* Authentic Windows Arrow Cursor with live agent halo */}
+            <span className="pointer-events-none absolute top-[186px] left-[242px] z-30" aria-hidden="true">
+              <span className="absolute -top-2.5 -left-2.5 size-8 rounded-full bg-sky-400/25 ring-1 ring-sky-300/75" />
+              <svg width="20" height="24" viewBox="0 0 11 14" className="relative drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+                <path d="M1 1l8.5 7.2H5.3L3 12.6z" fill="#fff" stroke="#111" strokeWidth="1" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </div>
+        </div>
+
+        {/* Always-Visible Authentic Windows 11 Frosted Dark Taskbar pinned to the bottom edge */}
+        <div className="relative z-30 flex h-[34px] shrink-0 items-center justify-between border-t border-white/[0.12] bg-[#141926]/95 px-2.5">
+          {/* Left-aligned Windows 11 Start, Search, File Explorer, Chrome, Terminal (100% visible left of iPhone) */}
+          <div className="flex items-center gap-1.5">
+            {/* Windows 11 Start Button */}
+            <span className="grid size-6 place-items-center rounded-[5px] bg-white/[0.08]">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="1" y="1" width="6.4" height="6.4" rx="0.6" fill="#60c8ff" />
+                <rect x="8.6" y="1" width="6.4" height="6.4" rx="0.6" fill="#38bdf8" />
+                <rect x="1" y="8.6" width="6.4" height="6.4" rx="0.6" fill="#0ea5e9" />
+                <rect x="8.6" y="8.6" width="6.4" height="6.4" rx="0.6" fill="#0284c7" />
+              </svg>
+            </span>
+
+            {/* Windows 11 Search Pill */}
+            <span className="flex h-[22px] w-[72px] items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.08] px-2 text-[9.5px] text-neutral-300">
+              <Icon icon={Search01Icon} size={9.5} strokeWidth={2} className="shrink-0 text-neutral-300" />
+              <span>Search</span>
+            </span>
+
+            {/* File Explorer */}
+            <span className="relative grid size-6 place-items-center rounded-[5px] hover:bg-white/[0.06]">
+              <svg width="14" height="12" viewBox="0 0 36 32" fill="none" aria-hidden="true">
+                <path d="M2 7.5A3 3 0 0 1 5 4.5h8.2l2.6 2.8H31a3 3 0 0 1 3 3v16.2a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7.5Z" fill="#e5a00d" />
+                <rect x="2" y="10.2" width="32" height="19.3" rx="3" fill="#fbbf24" />
+              </svg>
+            </span>
+
+            {/* Chrome (active window pill) */}
+            <span className="relative grid size-6 place-items-center rounded-[5px] bg-white/[0.1]">
+              <svg width="14" height="14" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <circle cx="18" cy="18" r="15" fill="#ea4335" />
+                <path d="M18 18 L33 18 A15 15 0 0 1 11 31.3 Z" fill="#fbbc05" />
+                <path d="M18 18 L11 31.3 A15 15 0 0 1 5.5 9.8 Z" fill="#34a853" />
+                <circle cx="18" cy="18" r="6.8" fill="#fff" />
+                <circle cx="18" cy="18" r="5.2" fill="#1a73e8" />
+              </svg>
+              <span className="absolute bottom-[1px] h-[2px] w-3 rounded-full bg-[#38bdf8]" />
+            </span>
+
+            {/* Windows PowerShell Terminal */}
+            <span className="relative grid size-6 place-items-center rounded-[5px] bg-white/[0.05]">
+              <span className="grid size-3.5 place-items-center rounded-[3px] bg-[#2563eb] text-[7px] font-bold text-white">
+                &gt;_
+              </span>
+              <span className="absolute bottom-[1px] h-[2px] w-1.5 rounded-full bg-neutral-400" />
+            </span>
           </div>
 
-          <div className="absolute right-4 bottom-8 left-12 h-[35%] overflow-hidden rounded-lg border border-white/15 bg-black/95 shadow-2xl">
-            <div className="flex h-5 items-center gap-1.5 border-b border-white/[0.08] bg-[#141418] px-2.5">
-              <span className="size-1.5 rounded-full bg-neutral-600" />
-              <span className={`text-[9.5px] text-neutral-400 ${MONO}`}>spaceyard@linux-main:~/status-page</span>
-            </div>
-            <div className={`space-y-1 p-2.5 text-[10px] leading-relaxed ${MONO}`}>
-              <p className="text-emerald-400">VITE v6.2.1 ready in 214 ms</p>
-              <p className="text-neutral-300">
-                ➜ Network: <span className="text-violet-300">https://5173-sbx-4f2a.spaceyard.dev</span>
-              </p>
-              <p className="text-neutral-500">[check] 5/5 endpoints returned 200 OK</p>
+          {/* Right System Tray */}
+          <div className="flex items-center gap-1.5 text-right text-[8.5px] leading-tight text-neutral-300 tabular-nums">
+            <span>ENG</span>
+            <div>
+              <div>16:14</div>
             </div>
           </div>
-
-          <span className="pointer-events-none absolute top-[44%] left-[56%] z-10" aria-hidden="true">
-            <span className="absolute -top-2 -left-2 size-6 rounded-full bg-violet-500/30 ring-1 ring-violet-400/80" />
-            <svg width="15" height="18" viewBox="0 0 11 14" className="relative drop-shadow">
-              <path d="M1 1l8.5 7.2H5.3L3 12.6z" fill="#fff" stroke="#111" strokeWidth="1" strokeLinejoin="round" />
-            </svg>
-          </span>
         </div>
       </div>
     </div>
@@ -714,7 +976,7 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
   const host = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [botId, setBotId] = useState<string>(BOTS[0].id);
-  const [tab, setTab] = useState<WorkspaceTab>("preview");
+  const [tab, setTab] = useState<WorkspaceTab>("desktop");
   const [sandboxOpen, setSandboxOpen] = useState(true);
 
   const activeBot = BOTS.find((b) => b.id === botId) ?? BOTS[0];
