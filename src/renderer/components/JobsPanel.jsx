@@ -200,7 +200,9 @@ function ScheduleRow({ job, owner, showAgent, runs, expanded, onExpand, onEdit, 
                             )}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400">
-                            <span className="first-letter:uppercase">{job.scheduleText || job.schedule}</span>
+                            <span className="first-letter:uppercase">
+                                {job.scheduleText || (typeof job.schedule === 'string' ? job.schedule : job.schedule?.expr || '')}
+                            </span>
                             {!live && job.enabled && job.nextRunAt && (
                                 <>
                                     <span aria-hidden="true" className="text-gray-300 dark:text-neutral-700">·</span>
@@ -489,9 +491,9 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
     const load = useCallback(async () => {
         try {
             const [taskList, jobList, history] = await Promise.all([
-                window.api?.tasks?.list ? window.api.tasks.list({ agentId: filterAgentId, limit: 250 }) : [],
-                window.api?.jobs?.list ? window.api.jobs.list({ agentId: filterAgentId }) : [],
-                window.api?.runs?.list ? window.api.runs.list({ agentId: filterAgentId, jobs: true, limit: 500 }) : [],
+                window.api?.tasks?.list ? window.api.tasks.list({ agentId: filterAgentId, limit: 250 }).catch(() => []) : [],
+                window.api?.jobs?.list ? window.api.jobs.list({ agentId: filterAgentId }).catch(() => []) : [],
+                window.api?.runs?.list ? window.api.runs.list({ agentId: filterAgentId, jobs: true, limit: 500 }).catch(() => []) : [],
             ]);
             setTasks(Array.isArray(taskList) ? taskList : []);
             setJobs(Array.isArray(jobList) ? jobList : []);
@@ -530,11 +532,26 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
     }, []);
 
     useEffect(() => {
+        const preferred = [
+            'daily-site-check', 'morning-digest', 'github-open-issues', 'github-failed-workflows',
+            'tls-certificates', 'api-endpoint-probe', 'disk-space', 'website-down', 'morning-briefing',
+        ];
         window.api?.jobs?.templates?.({})
-            .then(list => setFeatured((list || []).filter(template => [
-                'github-open-issues', 'disk-space', 'tls-certificates', 'website-down', 'morning-briefing', 'github-failed-workflows',
-                'daily-site-check', 'morning-digest',
-            ].includes(template.id))))
+            .then((raw) => {
+                const list = Array.isArray(raw) ? raw : [];
+                const byId = new Map(list.map(item => [item.id, item]));
+                const picked = [];
+                for (const id of preferred) {
+                    const hit = byId.get(id);
+                    if (hit && !picked.includes(hit)) picked.push(hit);
+                    if (picked.length >= 6) break;
+                }
+                for (const item of list) {
+                    if (picked.length >= 6) break;
+                    if (!picked.includes(item)) picked.push(item);
+                }
+                setFeatured(picked);
+            })
             .catch(() => {});
     }, []);
 
@@ -680,7 +697,11 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
 
     const viewOptions = hasTasksApi
         ? [
-            { value: 'board', label: t('tasks.view.board') },
+            {
+                value: 'board',
+                label: t('tasks.view.board'),
+                ...(taskStats.blocked > 0 ? { badge: taskStats.blocked, badgeTone: 'danger' } : {}),
+            },
             { value: 'list', label: `${t('tasks.view.list')}${tasks.length ? ` (${tasks.length})` : ''}` },
             { value: 'recurring', label: `${t('tasks.view.recurring')}${jobs.length ? ` (${jobs.length})` : ''}` },
         ]
@@ -753,13 +774,13 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
 
             {view === 'board' && hasTasksApi && (
                 !loading && tasks.length === 0 ? (
-                    <div className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-1 flex flex-col gap-6">
-                        <div className="rounded-2xl border border-dashed border-gray-300 dark:border-white/[0.12] px-6 py-9 flex flex-col items-center text-center">
-                            <div className="w-11 h-11 rounded-2xl bg-gray-100 dark:bg-white/[0.06] flex items-center justify-center text-gray-500 dark:text-gray-300 mb-3">
-                                <KanbanIcon size={22} strokeWidth={1.5} />
+                    <div className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-4 flex flex-col gap-6">
+                        <div className="rounded-2xl border border-gray-200/80 dark:border-white/[0.08] bg-gray-50/60 dark:bg-white/[0.02] px-6 py-8 flex flex-col items-center text-center">
+                            <div className="w-11 h-11 rounded-2xl bg-gray-100 dark:bg-white/[0.06] border border-gray-200/70 dark:border-white/[0.08] flex items-center justify-center text-gray-600 dark:text-gray-300 mb-3">
+                                <KanbanIcon size={21} strokeWidth={1.6} />
                             </div>
                             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('tasks.emptyTitle')}</h3>
-                            <p className="mt-1 max-w-md text-[13px] text-gray-500 dark:text-gray-400">{t('tasks.emptyNote')}</p>
+                            <p className="mt-1 max-w-md text-[13px] leading-relaxed text-gray-500 dark:text-gray-400">{t('tasks.emptyNote')}</p>
                             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                                 <Button variant="primary" icon={<PlusSignIcon size={15} strokeWidth={2.5} />} onClick={() => setCreatingTask(true)}>
                                     {t('tasks.new')}
@@ -770,20 +791,20 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
                             </div>
                         </div>
                         {featured.length > 0 && (
-                            <section className="flex flex-col gap-2.5">
+                            <section className="flex flex-col gap-3">
                                 <div className="flex items-center gap-2">
                                     <h3 className={HEADING}>{t('jobs.startWith')}</h3>
                                     <button
                                         type="button"
                                         onClick={() => setLibrary({ initial: null })}
-                                        className="ml-auto text-xs font-medium text-gray-500 hover:text-gray-900 dark:hover:text-white"
+                                        className="ml-auto text-xs font-medium text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
                                     >
                                         {t('jobs.library.seeAll')}
                                     </button>
                                 </div>
-                                <div className={CARD_GRID}>
+                                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                                     {featured.map(template => (
-                                        <TemplateCard key={template.id} template={template} added={false} onPick={(picked) => setLibrary({ initial: picked })} t={t} />
+                                        <TemplateCard key={template.id} template={template} added={jobs.some(j => j.template === template.id)} onPick={(picked) => setLibrary({ initial: picked })} t={t} />
                                     ))}
                                 </div>
                             </section>
@@ -876,13 +897,13 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
 
             {view === 'recurring' && (
                 !loading && jobs.length === 0 ? (
-                    <div className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-1 flex flex-col gap-6">
-                        <div className="rounded-2xl border border-dashed border-gray-300 dark:border-white/[0.12] px-6 py-8 flex flex-col items-center text-center">
-                            <div className="w-11 h-11 rounded-2xl bg-gray-100 dark:bg-white/[0.06] flex items-center justify-center text-gray-500 dark:text-gray-300 mb-3">
-                                <Calendar03Icon size={22} strokeWidth={1.5} />
+                    <div className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-4 flex flex-col gap-6">
+                        <div className="rounded-2xl border border-gray-200/80 dark:border-white/[0.08] bg-gray-50/60 dark:bg-white/[0.02] px-6 py-8 flex flex-col items-center text-center">
+                            <div className="w-11 h-11 rounded-2xl bg-gray-100 dark:bg-white/[0.06] border border-gray-200/70 dark:border-white/[0.08] flex items-center justify-center text-gray-600 dark:text-gray-300 mb-3">
+                                <Calendar03Icon size={21} strokeWidth={1.6} />
                             </div>
                             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('jobs.emptyTitle')}</h3>
-                            <p className="mt-1 max-w-md text-[13px] text-gray-500 dark:text-gray-400">{t('jobs.emptyNote')}</p>
+                            <p className="mt-1 max-w-md text-[13px] leading-relaxed text-gray-500 dark:text-gray-400">{t('jobs.emptyNote')}</p>
                             <div className="mt-4 flex items-center gap-2">
                                 <Button variant="primary" icon={<PlusSignIcon size={15} strokeWidth={2.5} />} onClick={() => setEditing({})}>
                                     {t('jobs.new')}
@@ -893,20 +914,20 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
                             </div>
                         </div>
                         {featured.length > 0 && (
-                            <section className="flex flex-col gap-2.5">
+                            <section className="flex flex-col gap-3">
                                 <div className="flex items-center gap-2">
                                     <h3 className={HEADING}>{t('jobs.startWith')}</h3>
                                     <button
                                         type="button"
                                         onClick={() => setLibrary({ initial: null })}
-                                        className="ml-auto text-xs font-medium text-gray-500 hover:text-gray-900 dark:hover:text-white"
+                                        className="ml-auto text-xs font-medium text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
                                     >
                                         {t('jobs.library.seeAll')}
                                     </button>
                                 </div>
-                                <div className={CARD_GRID}>
+                                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                                     {featured.map(template => (
-                                        <TemplateCard key={template.id} template={template} added={false} onPick={(picked) => setLibrary({ initial: picked })} t={t} />
+                                        <TemplateCard key={template.id} template={template} added={jobs.some(j => j.template === template.id)} onPick={(picked) => setLibrary({ initial: picked })} t={t} />
                                     ))}
                                 </div>
                             </section>

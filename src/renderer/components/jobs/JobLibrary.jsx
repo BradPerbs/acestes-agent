@@ -36,6 +36,13 @@ const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
 
 export function TemplateCard({ template, added, onPick, showCategory = true, t }) {
     const Icon = CATEGORY_ICON[template.category] || Analytics01Icon;
+    const categoryKey = template.category ? `jobs.library.category.${template.category}` : '';
+    const categoryLabel = categoryKey ? t(categoryKey) : '';
+    const showCategoryBadge = showCategory && categoryLabel && categoryLabel !== categoryKey;
+    const scheduleSummary = typeof template.scheduleText === 'string' && template.scheduleText
+        ? template.scheduleText
+        : (typeof template.schedule === 'string' ? template.schedule : template.schedule?.expr || '');
+
     return (
         <button
             type="button"
@@ -44,6 +51,7 @@ export function TemplateCard({ template, added, onPick, showCategory = true, t }
                 bg-white dark:bg-surface-raised
                 border-gray-200 dark:border-neutral-800
                 hover:border-gray-300 dark:hover:border-neutral-700
+                hover:bg-gray-50/70 dark:hover:bg-white/[0.03]
                 focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25"
         >
             <IconTile>
@@ -59,21 +67,27 @@ export function TemplateCard({ template, added, onPick, showCategory = true, t }
                 )}
             </IconTile>
             <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2 min-w-0">
-                    <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">{template.name}</span>
-                    {showCategory && (
-                        <span className="ml-auto shrink-0 text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-neutral-500">
-                            {t(`jobs.library.category.${template.category}`)}
+                <div className="flex items-center gap-2 min-w-0">
+                    <span className="min-w-0 flex-1 text-sm font-semibold text-gray-900 dark:text-white truncate">
+                        {template.name}
+                    </span>
+                    {showCategoryBadge && (
+                        <span className="shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium bg-gray-100 dark:bg-white/[0.06] text-gray-500 dark:text-neutral-400">
+                            {categoryLabel}
                         </span>
                     )}
                 </div>
-                <p className="mt-0.5 text-xs leading-snug text-gray-600 dark:text-gray-400 line-clamp-2">
-                    {template.description}
-                </p>
-                <p className="mt-1.5 text-[11px] text-gray-400 dark:text-neutral-500 truncate first-letter:uppercase">
-                    {added ? t('jobs.library.added') : template.scheduleText}
-                    {!added && template.approvals === 'read-only' && ` · ${t('jobs.approvals.short.read-only').toLowerCase()}`}
-                </p>
+                {template.description && (
+                    <p className="mt-1 text-xs leading-snug text-gray-600 dark:text-gray-400 line-clamp-2">
+                        {template.description}
+                    </p>
+                )}
+                {(added || scheduleSummary) && (
+                    <p className="mt-2 text-[11px] text-gray-400 dark:text-neutral-500 truncate first-letter:uppercase">
+                        {added ? t('jobs.library.added') : scheduleSummary}
+                        {!added && template.approvals === 'read-only' && ` · ${t('jobs.approvals.short.read-only').toLowerCase()}`}
+                    </p>
+                )}
             </div>
         </button>
     );
@@ -154,8 +168,9 @@ export default function JobLibrary({ agentId, agents = [], jobs = [], hosts = []
     }, [query, category]);
 
     const pick = useCallback((template) => {
-        setPicked(template);
-        setValues(Object.fromEntries(template.fields.map(field => [field.key, field.default || ''])));
+        const fields = Array.isArray(template?.fields) ? template.fields : [];
+        setPicked({ ...template, fields });
+        setValues(Object.fromEntries(fields.map(field => [field.key, field.default || ''])));
         setName(template.name);
         setSelectedAgentId(agentId);
         setRunner({ provider: '', model: '', effort: '' });
@@ -215,7 +230,8 @@ export default function JobLibrary({ agentId, agents = [], jobs = [], hosts = []
     }, [made, selectedAgentId, agentId, runner, approvals, tools]);
 
     const usedTemplates = useMemo(() => new Set(jobs.map(job => job.template).filter(Boolean)), [jobs]);
-    const missing = picked ? picked.fields.filter(field => field.required && !String(values[field.key] || '').trim()) : [];
+    const pickedFields = Array.isArray(picked?.fields) ? picked.fields : [];
+    const missing = picked ? pickedFields.filter(field => field.required && !String(values[field.key] || '').trim()) : [];
     const ready = Boolean(picked) && !adding && missing.length === 0 && Boolean(name.trim()) && Boolean(made?.spec);
 
     const add = useCallback(async () => {
@@ -309,7 +325,7 @@ export default function JobLibrary({ agentId, agents = [], jobs = [], hosts = []
                     </Field>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {picked.fields.map((field, index) => (
+                        {pickedFields.map((field, index) => (
                             <div key={field.key} className={field.type === 'text' || field.type === 'url' ? 'sm:col-span-2' : ''}>
                                 <TemplateField
                                     field={field}
