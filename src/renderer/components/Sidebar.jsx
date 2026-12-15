@@ -11,6 +11,7 @@ import {
     Delete02Icon,
     File01Icon,
     FlashIcon,
+    KanbanIcon,
     Key01Icon,
     Layers01Icon,
     MoreHorizontalIcon,
@@ -87,7 +88,7 @@ const WIDTH_STEP = 16;
 const PRIMARY_INVENTORY = [
     { page: 'overview', labelKey: 'nav.overview', Icon: Layers01Icon },
     { page: 'hosts', labelKey: 'nav.hosts', Icon: ServerStack03Icon },
-    { page: 'jobs', labelKey: 'nav.jobs', Icon: Calendar03Icon },
+    { page: 'jobs', labelKey: 'nav.jobs', Icon: KanbanIcon },
     { page: 'mcp', labelKey: 'nav.mcp', Icon: PlugSocketIcon },
 ];
 

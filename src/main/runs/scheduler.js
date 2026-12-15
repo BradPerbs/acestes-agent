@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const jobs = require('./jobs');
 const runs = require('./index');
+const tasks = require('./tasks');
 
 /**
  * The scheduler: the loop that turns a job's time into a run.
@@ -23,13 +24,17 @@ const runs = require('./index');
 const TICK_MS = 5000;
 const MAX_WEBHOOK_BODY = 64 * 1024;
 const MAX_CONTEXT = 20000;
+const MAX_CONCURRENT_TASKS = 4;
 
 let timer = null;
+let wakeTimer = null;
+let dispatching = false;
 let server = null;
 let serverPort = 0;
 let started = false;
 let deps = {
     runJob: async () => ({ error: 'No runner' }),
+    runTask: null,
     notifyUser: () => {},
     probe: async () => ({ success: false, message: 'No probe runner' }),
     summaryOf: () => '',
@@ -41,7 +46,59 @@ let deps = {
 
 /** Whether the job's last run is still going. */
 function busy(job) {
-    return runs.list({ status: runs.OPEN_STATUSES, limit: 500 }).some(run => run.jobId === job.id);
+    if (runs.list({ status: runs.OPEN_STATUSES, limit: 500 }).some(run => run.jobId === job.id)) return true;
+    try {
+        return tasks.hasOpenForRoutine(job.id);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Spawn a board task for a routine firing, claim it, and hand it to `runTask`.
+ * Falls back to legacy `runJob` when no task runner is registered (e.g. unit tests).
+ */
+function launchForJob(job, { context = '', source = 'schedule' } = {}) {
+    const cleanContext = String(context || '').slice(0, MAX_CONTEXT);
+    if (typeof deps.runTask !== 'function') {
+        return deps.runJob(job, { context: cleanContext, source });
+    }
+    return launchTaskForJob(job, cleanContext, source);
+}
+
+async function launchTaskForJob(job, cleanContext, source) {
+    const brief = cleanContext
+        ? `${job.prompt || 'Review the trigger below and act if needed.'}\n\nTrigger context (${source}):\n${cleanContext}`
+        : (job.prompt || 'Run the scheduled check.');
+    const made = tasks.create({
+        agentId: job.agentId,
+        routineId: job.id,
+        title: job.name,
+        brief,
+        labels: { source, ...(job.template ? { template: job.template } : {}) },
+        provider: job.provider,
+        model: job.model,
+        effort: job.effort,
+        policy: job.policy,
+        delivery: { ...job.delivery, reportToFront: true },
+        createdBy: 'routine',
+        authorName: job.name,
+    });
+    if (made.error || !made.task) return { error: made.error || 'Could not create task for schedule.' };
+    const claimed = tasks.claim(made.task.id, { workerId: 'local' });
+    if (!claimed) return { taskId: made.task.id };
+    const startedResult = await deps.runTask(claimed, { job, context: cleanContext, source });
+    if (startedResult?.error) {
+        tasks.fail(claimed.id, { error: startedResult.error });
+        return startedResult;
+    }
+    if (startedResult?.conversationId || startedResult?.runId) {
+        tasks.setExecution(claimed.id, {
+            conversationId: startedResult.conversationId || '',
+            runId: startedResult.runId || '',
+        });
+    }
+    return { ...startedResult, taskId: claimed.id };
 }
 
 /**
@@ -60,7 +117,7 @@ async function fire(job, { context = '', source = 'schedule' } = {}) {
     }
     jobs.fired(job.id);
     try {
-        const result = await deps.runJob(job, { context: String(context || '').slice(0, MAX_CONTEXT), source });
+        const result = await launchForJob(job, { context, source });
         if (result?.error) {
             jobs.completed(job.id, 'failed');
             deps.notifyUser({ title: `${job.name} could not start`, body: result.error, jobId: job.id });
@@ -103,7 +160,7 @@ async function heartbeat(job) {
         ? `The probe \`${probe.command}\` exited with ${result.exitCode ?? '?'} and printed:\n\n${output.slice(0, MAX_CONTEXT)}`
         : `The probe \`${probe.command}\` could not run: ${result.message || 'unknown error'}`;
     try {
-        const started = await deps.runJob(job, { context, source: 'heartbeat' });
+        const started = await launchForJob(job, { context, source: 'heartbeat' });
         if (started?.error) jobs.completed(job.id, 'failed');
         return started;
     } catch (error) {
@@ -128,13 +185,65 @@ async function runDue(job) {
     }
 }
 
+/**
+ * Dispatch ready board tasks up to MAX_CONCURRENT_TASKS.
+ * Expires stale leases and promotes waiting tasks whose runAt or dependencies are met.
+ */
+async function dispatchTasks() {
+    if (typeof deps.runTask !== 'function' || dispatching) return;
+    dispatching = true;
+    try {
+        tasks.expireStaleLeases();
+        tasks.promoteReady();
+        const slots = Math.max(0, MAX_CONCURRENT_TASKS - tasks.countRunning());
+        if (slots <= 0) return;
+        const claimed = tasks.claimNext({ workerId: 'local', limit: slots });
+        for (const task of claimed) {
+            Promise.resolve()
+                .then(() => deps.runTask(task, { source: task.routineId ? 'schedule' : 'board' }))
+                .then((startedResult) => {
+                    if (startedResult?.error) {
+                        tasks.fail(task.id, { error: startedResult.error });
+                        if (task.delivery?.notify !== false) {
+                            deps.notifyUser({ title: `${task.title} could not start`, body: startedResult.error });
+                        }
+                        return;
+                    }
+                    if (startedResult?.conversationId || startedResult?.runId) {
+                        tasks.setExecution(task.id, {
+                            conversationId: startedResult.conversationId || '',
+                            runId: startedResult.runId || '',
+                        });
+                    }
+                })
+                .catch((error) => {
+                    tasks.fail(task.id, { error: error.message });
+                });
+        }
+    } catch (error) {
+        console.error('Task dispatcher error:', error.message);
+    } finally {
+        dispatching = false;
+    }
+}
+
+/** Wake the task dispatcher right away when a task becomes ready or unblocked. */
+function wake() {
+    if (!started || typeof deps.runTask !== 'function') return;
+    if (wakeTimer) return;
+    wakeTimer = setTimeout(() => {
+        wakeTimer = null;
+        dispatchTasks().catch(() => {});
+    }, 25);
+}
+
 async function tick() {
     let due;
     try {
         due = jobs.due();
     } catch (error) {
         console.error('The scheduler could not read its jobs:', error.message);
-        return;
+        due = [];
     }
     for (const job of due) {
         if (gating.has(job.id)) continue;
@@ -163,6 +272,7 @@ async function tick() {
             })
             .finally(() => gating.delete(job.id));
     }
+    await dispatchTasks();
     syncWebhookServer();
 }
 
@@ -345,6 +455,7 @@ function start(options = {}) {
     started = true;
 
     runs.onEnded(runEnded);
+    tasks.setOnReady(() => wake());
 
     // Runs a job left open when the app last closed: re-queued by the run
     // log's recovery, and handed back to the runner here, one by one.
@@ -367,8 +478,11 @@ function start(options = {}) {
 
 function stop() {
     if (timer) clearInterval(timer);
+    if (wakeTimer) clearTimeout(wakeTimer);
     timer = null;
+    wakeTimer = null;
     started = false;
+    tasks.setOnReady(null);
     if (server) {
         try { server.close(); } catch { /* already closed */ }
         server = null;
@@ -376,10 +490,11 @@ function stop() {
     }
 }
 
-/** Whether the app has a reason to stay up with no window: an enabled job. */
+/** Whether the app has a reason to stay up with no window: an enabled job or open task. */
 function keepAlive() {
     try {
-        return jobs.list({ enabled: true }).length > 0;
+        if (jobs.list({ enabled: true }).length > 0) return true;
+        return tasks.list({ status: tasks.OPEN_STATUSES, limit: 1 }).length > 0;
     } catch {
         return false;
     }
@@ -392,4 +507,4 @@ function runNow(jobId) {
     return job.schedule.kind === 'heartbeat' ? heartbeat(job) : fire(job, { source: 'manual' });
 }
 
-module.exports = { start, stop, tick, event, runNow, keepAlive, webhookUrl, _test: { fire, heartbeat, deliver, runEnded, busy } };
+module.exports = { start, stop, tick, wake, dispatchTasks, event, runNow, keepAlive, webhookUrl, _test: { fire, heartbeat, deliver, runEnded, busy } };

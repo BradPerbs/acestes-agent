@@ -947,6 +947,25 @@ contextBridge.exposeInMainWorld('api', {
     },
 
     /**
+     * Tasks board: one-off, delayed, dependent, and routine-spawned work items.
+     * See main/runs/tasks.js.
+     */
+    tasks: {
+        list: (filter) => ipcRenderer.invoke('tasks-list', filter || {}),
+        get: (id) => ipcRenderer.invoke('tasks-get', id),
+        create: (spec) => ipcRenderer.invoke('tasks-create', spec || {}),
+        createPlan: (tasks, common) => ipcRenderer.invoke('tasks-create-plan', { tasks: tasks || [], common: common || {} }),
+        update: (id, patch) => ipcRenderer.invoke('tasks-update', { id, patch: patch || {} }),
+        comment: (id, text, options) => ipcRenderer.invoke('tasks-comment', { id, text, ...(options || {}) }),
+        unblock: (id, answer) => ipcRenderer.invoke('tasks-unblock', { id, answer: answer || '' }),
+        reopen: (id, note) => ipcRenderer.invoke('tasks-reopen', { id, note: note || '' }),
+        runNow: (id, options) => ipcRenderer.invoke('tasks-run-now', typeof id === 'string' ? { id, ...(options || {}) } : id),
+        cancel: (id, reason) => ipcRenderer.invoke('tasks-cancel', { id, reason: reason || '' }),
+        remove: (id) => ipcRenderer.invoke('tasks-remove', id),
+        onChange: (callback) => subscribe('tasks-changed', callback),
+    },
+
+    /**
      * The inventory, as the agent changes it. Its tools write hosts, snippets
      * and proxies straight to the store, so a window has to be told to read
      * a collection again: `{ kind: 'hosts' | 'snippets' | 'proxies' | 'keys' | 'files', agentId }`.

@@ -63,6 +63,7 @@ const container = lazy('./ai/container');
 const headless = require('./ai/headless');
 const runs = require('./runs');
 const jobs = require('./runs/jobs');
+const tasks = require('./runs/tasks');
 const jobTemplates = lazy('./runs/job-templates');
 const scheduler = require('./runs/scheduler');
 const channels = require('./channels');
@@ -293,6 +294,7 @@ function register(getWindow) {
     headless.setNotifier(broadcast);
     runs.setNotifier(broadcast);
     jobs.setNotifier(broadcast);
+    tasks.setNotifier(broadcast);
 
     /**
      * Notifications still on screen or in the notification centre. Held
@@ -458,6 +460,7 @@ function register(getWindow) {
     // agent's local tools, and delivers results through the toast above.
     scheduler.start({
         runJob: (job, options) => assistant.startJobRun(job, options),
+        runTask: (task, options) => assistant.startTaskRun(task, options),
         resumeRun: (run) => assistant.resumeJobRun(run),
         probe: (job, probe) => assistant.probeForJob(job, probe),
         notifyUser: toastFromAssistant,
@@ -1989,6 +1992,52 @@ function register(getWindow) {
     handle('jobs-template-instantiate', (event, { template, values, tz, agentId, name } = {}) => (
         jobTemplates.instantiate(template, values || {}, { tz, agentId, name })
     ));
+
+    /* ---------------- Tasks Board ---------------- */
+
+    handle('tasks-list', (event, filter) => tasks.list(filter || {}));
+    handle('tasks-get', (event, taskId) => tasks.getWithEvents(taskId));
+    handle('tasks-create', (event, spec) => {
+        const result = tasks.create({ ...(spec || {}), createdBy: 'user' });
+        if (!result.error) scheduler.wake();
+        return result;
+    });
+    handle('tasks-create-plan', (event, payload) => {
+        const result = tasks.createPlan(payload?.tasks || [], { ...(payload?.common || {}), createdBy: 'user' });
+        if (!result.error) scheduler.wake();
+        return result;
+    });
+    handle('tasks-update', (event, payload) => tasks.update(payload?.id, payload?.patch || {}));
+    handle('tasks-comment', (event, payload) => {
+        const taskId = payload?.id || payload?.taskId;
+        const text = String(payload?.text || '').trim();
+        if (!taskId || !text) return { error: 'A task id and message are required.' };
+        const existing = tasks.get(taskId);
+        if (existing?.status === 'blocked' && payload?.unblock !== false) {
+            return assistant.unblockTask(taskId, text);
+        }
+        return tasks.postEvent(taskId, {
+            kind: payload?.kind || 'comment',
+            author: 'user',
+            authorName: 'You',
+            text,
+        });
+    });
+    handle('tasks-unblock', (event, payload) => assistant.unblockTask(payload?.id || payload?.taskId, payload?.answer || ''));
+    handle('tasks-reopen', (event, payload) => tasks.reopen(payload?.id || payload?.taskId, { note: payload?.note || '' }));
+    handle('tasks-run-now', (event, payload) => {
+        const id = typeof payload === 'string' ? payload : (payload?.id || payload?.taskId);
+        return tasks.runNow(id, { force: Boolean(payload?.force) });
+    });
+    handle('tasks-cancel', (event, payload) => {
+        const id = typeof payload === 'string' ? payload : (payload?.id || payload?.taskId);
+        const existing = tasks.get(id);
+        if (existing?.conversationId && assistant.isBusy(existing.conversationId)) {
+            assistant.interrupt(existing.conversationId).catch(() => {});
+        }
+        return tasks.cancel(id, { reason: typeof payload === 'object' ? (payload?.reason || '') : '' });
+    });
+    handle('tasks-remove', (event, taskId) => ({ ok: tasks.remove(taskId) }));
 
     /* ---------------- Connectors library (MCP) ---------------- */
 

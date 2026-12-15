@@ -40,6 +40,7 @@ const transcript = require('../transcript');
 const activity = require('../activity');
 const runs = require('../runs');
 const jobs = require('../runs/jobs');
+const tasks = require('../runs/tasks');
 const scheduler = require('../runs/scheduler');
 const failover = require('../failover');
 const headless = require('./headless');
@@ -725,6 +726,7 @@ function create(target = {}) {
         runTrigger: null,
         runPolicy: null,
         jobId: '',
+        taskId: '',
         // Settings a job pins over the agent's: the model and effort it was
         // made with, so a changed default does not change what it costs.
         settingsPatch: null,
@@ -1713,6 +1715,14 @@ function requestApproval(conversation, { toolName, name, input, local, signal = 
                     console.error('Could not resume a parked run:', error.message);
                 }
             }
+            if (conversation.taskId && status !== 'expired') {
+                try {
+                    const currentTask = tasks.get(conversation.taskId);
+                    if (currentTask?.status === 'blocked') {
+                        tasks.resumeRunning(conversation.taskId, { note: status === 'approved' ? 'Approved.' : 'Denied.' });
+                    }
+                } catch { /* ignore */ }
+            }
             resolve(verdict);
         };
 
@@ -1748,6 +1758,12 @@ function requestApproval(conversation, { toolName, name, input, local, signal = 
                 if (parked) {
                     runs.park(conversation.runId, `Waiting for approval: ${name} ${summary}`.slice(0, 400));
                     emit(conversation, { type: 'run-parked', runId: conversation.runId, name });
+                }
+                if (conversation.taskId) {
+                    const reason = secrets.scrub(`Waiting for approval to ${name.replace(/_/g, ' ')}${summary ? `: ${summary.slice(0, 200)}` : ''}`);
+                    tasks.block(conversation.taskId, { kind: 'awaiting_approval', reason, authorName: agents.get(conversation.agentId)?.name || '' });
+                    const blockedTask = tasks.get(conversation.taskId);
+                    notifyOriginConversation(blockedTask, 'blocked', reason);
                 }
                 toast({
                     title: `${conversation.title || 'A run'} is waiting for you`,
@@ -2354,6 +2370,7 @@ function startRuntime(conversation, current, lender) {
             // What kind of run this is, so a scheduled run cannot schedule.
             runKind: conversation.runKind,
             jobs: jobsApiFor(conversation),
+            tasks: tasksApiFor(conversation),
             // The user's hooks, around every tool call. See runHooks.
             hooks: (event, payload) => runHooks(conversation, event, payload),
             // Handing work to another agent, or to many hosts. See delegateApiFor.
@@ -2810,6 +2827,11 @@ function endRun(conversation, status, detail = {}) {
     // A finished turn is when the notebook may have grown; whether it is
     // worth tidying, and when, is scheduleMemoryTidy's to say.
     if (status === 'done') scheduleMemoryTidy(conversation.agentId);
+
+    // Settle a board task owned by this conversation and unlock any dependent tasks.
+    if (conversation.taskId) {
+        settleBoardTask(conversation, status, detail);
+    }
 
     // A parent waiting on this run is told, whichever way it went.
     const waiting = runWaiters.get(conversation.id);
@@ -4164,6 +4186,265 @@ function jobPrompt(job, { context = '', source = '', unknown = [] } = {}) {
  * pinned model on it, and the prompt sent. Resolves once the turn has been
  * sent; the outcome reaches the scheduler through the run-ended hook.
  */
+/** Build the prompt for an isolated worker conversation executing a board task. */
+function taskWorkerPrompt(task) {
+    const sections = [`Task: ${task.title}`, '', task.brief];
+
+    if (Array.isArray(task.needs) && task.needs.length > 0) {
+        const depLines = [];
+        for (const depId of task.needs) {
+            const dep = tasks.get(depId);
+            if (!dep) continue;
+            const depSummary = dep.result?.summary || dep.result?.error || '(no summary)';
+            depLines.push(`- ${dep.title} (${dep.status}): ${depSummary.slice(0, 1500)}`);
+        }
+        if (depLines.length > 0) {
+            sections.push('', 'Completed prerequisite tasks:', ...depLines);
+        }
+    }
+
+    const thread = tasks.events(task.id).filter(ev => ev.kind === 'comment' || ev.kind === 'unblocked' || ev.kind === 'progress');
+    if (thread.length > 0) {
+        const recent = thread.slice(-10).map(ev => `- [${ev.authorName || ev.author}] ${ev.text}`);
+        sections.push('', 'Recent thread updates:', ...recent);
+    }
+
+    sections.push(
+        '',
+        'You are running this task on the shared Tasks board in an isolated session. '
+        + 'Post concise progress milestones with comment_task if there are several steps, '
+        + 'and end with a clear, self-contained summary of the outcome.',
+    );
+    return sections.join('\n');
+}
+
+/** Post a compact non-spammy update back to the front conversation that originated a task. */
+function notifyOriginConversation(task, kind, text = '') {
+    if (!task || !task.originConversationId || task.delivery?.reportToFront === false) return;
+    const origin = conversations.get(task.originConversationId);
+    if (!origin) return;
+    const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
+    const snippet = cleanText.slice(0, 280);
+    const tone = kind === 'done' ? 'info' : 'warn';
+
+    if (task.planId && kind === 'done') {
+        const siblings = tasks.byPlan(task.planId);
+        const remaining = siblings.filter(entry => tasks.OPEN_STATUSES.includes(entry.status));
+        if (remaining.length > 0) return;
+        const doneCount = siblings.filter(entry => entry.status === 'done').length;
+        const failedCount = siblings.filter(entry => entry.status === 'failed').length;
+        const summaryLines = siblings.map(entry => `- ${entry.title} (${entry.status}): ${(entry.result?.summary || entry.result?.error || '').replace(/\s+/g, ' ').slice(0, 200)}`);
+        emit(origin, {
+            type: 'notice',
+            tone: failedCount > 0 ? 'warn' : 'info',
+            keepTurn: true,
+            text: `Task plan finished (${doneCount}/${siblings.length} done${failedCount ? `, ${failedCount} failed` : ''}). Open Tasks to inspect the full threads.`,
+        });
+        origin.pendingNote = [
+            origin.pendingNote,
+            `The task plan (${task.planId}) you created finished:\n${summaryLines.join('\n')}`,
+        ].filter(Boolean).join('\n\n');
+        archive.save(origin.id);
+        return;
+    }
+
+    const verb = kind === 'done' ? 'finished' : kind === 'blocked' ? 'needs your input' : kind === 'canceled' ? 'was canceled' : 'failed';
+    emit(origin, {
+        type: 'notice',
+        tone,
+        keepTurn: true,
+        text: `Task "${task.title}" ${verb}.${snippet ? ` ${snippet}${cleanText.length > 280 ? '...' : ''}` : ''}`,
+    });
+    origin.pendingNote = [
+        origin.pendingNote,
+        `Board task "${task.title}" (${task.id}) ${verb}.${cleanText ? `\n${cleanText.slice(0, 4000)}` : ''}`,
+    ].filter(Boolean).join('\n\n');
+    archive.save(origin.id);
+}
+
+function settleBoardTask(conversation, status, detail = {}) {
+    try {
+        const task = tasks.get(conversation.taskId);
+        if (!task || tasks.TERMINAL_STATUSES.has(task.status)) return;
+        const summary = lastReply(conversation);
+        const authorName = agents.get(conversation.agentId)?.name || '';
+        let settled;
+        if (status === 'done') {
+            settled = tasks.complete(task.id, { summary, authorName });
+        } else if (status === 'cancelled') {
+            settled = tasks.cancel(task.id, { reason: detail.reason || 'Cancelled.', authorName });
+        } else {
+            settled = tasks.fail(task.id, { error: detail.reason || 'Task failed.', summary, authorName });
+        }
+        const finalTask = settled?.task || tasks.get(task.id);
+        notifyOriginConversation(finalTask, status === 'done' ? 'done' : status === 'cancelled' ? 'canceled' : 'failed', summary || detail.reason || '');
+        if (!task.routineId && finalTask?.delivery?.notify !== false && status !== 'cancelled') {
+            toast({
+                title: status === 'done' ? `${finalTask.title} finished` : `${finalTask.title} failed`,
+                body: (summary || detail.reason || 'Open Tasks to see the details.').replace(/\s+/g, ' ').slice(0, 200),
+                conversationId: tabFor(conversation),
+                kind: status === 'done' ? 'done' : undefined,
+            });
+        }
+        scheduler.wake();
+    } catch (error) {
+        console.error('Could not settle board task:', error.message);
+    }
+}
+
+/**
+ * Execute a claimed board task in an isolated worker conversation.
+ */
+async function startTaskRun(task, { job = null, source = 'board' } = {}) {
+    hydrate();
+    if (!task) return { error: 'No task provided.' };
+    if (!agents.get(task.agentId)) return { error: 'The agent assigned to this task no longer exists.' };
+
+    const created = create({ agentId: task.agentId, scope: 'global' });
+    const conversation = conversations.get(created.conversationId);
+    conversation.title = task.title;
+    conversation.runKind = task.routineId ? 'scheduled' : 'delegated';
+    conversation.runTrigger = { source, taskId: task.id, ...(task.routineId ? { jobId: task.routineId } : {}) };
+    conversation.runPolicy = runs.normalizePolicy(task.policy);
+    conversation.jobId = task.routineId || job?.id || '';
+    conversation.taskId = task.id;
+    conversation.depth = Math.min(2, (task.depth || 0) + 1);
+    conversation.settingsPatch = {
+        ...(task.provider ? { provider: task.provider } : {}),
+        ...(task.model ? { model: task.model } : {}),
+        ...(task.effort ? { effort: task.effort } : {}),
+    };
+    archive.save(conversation.id);
+
+    const sent = await send(conversation.id, taskWorkerPrompt(task));
+    if (!sent.success) return { error: sent.message || 'The task prompt could not be sent.' };
+    return { runId: conversation.runId, conversationId: conversation.id };
+}
+
+/**
+ * Unblock a task from the Tasks board UI or agent tool.
+ * If the task's live worker conversation is paused on an approval, resolve it directly;
+ * otherwise mark the task unblocked and wake the dispatcher to continue it.
+ */
+function unblockTask(taskId, answer = '') {
+    const task = tasks.get(taskId);
+    if (!task) return { error: 'No such task.' };
+    if (task.conversationId && task.blockedKind === 'awaiting_approval') {
+        for (const [reqId, entry] of pendingApprovals.entries()) {
+            if (entry.conversationId === task.conversationId) {
+                const denied = /^(no|deny|reject|cancel|stop)\b/i.test(String(answer || '').trim());
+                entry.resolve(
+                    denied ? { approved: false, message: answer || 'Denied from Tasks board.' } : { approved: true },
+                    denied ? 'denied' : 'approved',
+                    'board',
+                );
+                return { task: tasks.get(taskId) };
+            }
+        }
+    }
+    return tasks.unblock(taskId, { answer: answer || 'Approved and unblocked.' });
+}
+
+/** Resolve an agent name or id to an agentId (defaults to the current conversation's agent). */
+function resolveTaskAgentId(conversation, requested) {
+    const text = String(requested || '').trim();
+    if (!text) return { agentId: conversation.agentId };
+    if (agents.get(text)) return { agentId: text };
+    const all = agents.snapshot()?.agents || [];
+    const found = all.find(entry => String(entry.name || '').toLowerCase() === text.toLowerCase());
+    if (!found) {
+        const names = all.map(entry => entry.name).join(', ') || 'none';
+        return { error: `Unknown agent "${text}". Available agents: ${names}.` };
+    }
+    return { agentId: found.id };
+}
+
+function tasksApiFor(conversation) {
+    const authorName = () => agents.get(conversation.agentId)?.name || 'Agent';
+    const currentDepth = () => Number(conversation.depth || 0);
+    return {
+        create: async (spec = {}) => {
+            if (currentDepth() >= 2) return { error: 'Subtask depth limit reached (max 2).' };
+            const target = resolveTaskAgentId(conversation, spec.agent);
+            if (target.error) return target;
+            const res = tasks.create({
+                ...spec,
+                agentId: target.agentId,
+                originConversationId: conversation.taskId ? (tasks.get(conversation.taskId)?.originConversationId || conversation.id) : conversation.id,
+                createdBy: 'agent',
+                authorName: authorName(),
+                depth: currentDepth(),
+            });
+            if (!res.error) scheduler.wake();
+            return res;
+        },
+        createPlan: async (items = [], common = {}) => {
+            if (currentDepth() >= 2) return { error: 'Subtask depth limit reached (max 2).' };
+            const mapped = [];
+            for (const item of items) {
+                const target = resolveTaskAgentId(conversation, item.agent);
+                if (target.error) return target;
+                mapped.push({ ...item, agentId: target.agentId });
+            }
+            const res = tasks.createPlan(mapped, {
+                ...common,
+                agentId: conversation.agentId,
+                originConversationId: conversation.taskId ? (tasks.get(conversation.taskId)?.originConversationId || conversation.id) : conversation.id,
+                createdBy: 'agent',
+                authorName: authorName(),
+                depth: currentDepth(),
+            });
+            if (!res.error) scheduler.wake();
+            return res;
+        },
+        list: ({ status = null, planId = '', allAgents = false, limit = 50 } = {}) => tasks.list({
+            agentId: allAgents ? '' : conversation.agentId,
+            status,
+            planId,
+            limit,
+        }),
+        get: (taskId) => tasks.getWithEvents(taskId),
+        comment: (taskId, text, { kind = 'progress' } = {}) => {
+            const targetId = taskId || conversation.taskId || '';
+            if (!targetId) return { error: 'Provide a taskId (or call from inside a board task worker).' };
+            return tasks.postEvent(targetId, {
+                kind,
+                author: 'agent',
+                authorName: authorName(),
+                text,
+            });
+        },
+        act: async (taskId, action, { note = '', agent = '' } = {}) => {
+            const existing = tasks.get(taskId);
+            if (!existing) return { error: 'Task not found.' };
+            switch (action) {
+                case 'unblock': return unblockTask(taskId, note);
+                case 'reopen': return tasks.reopen(taskId, { note, authorName: authorName() });
+                case 'run_now': return tasks.runNow(taskId);
+                case 'cancel': {
+                    if (existing.conversationId) {
+                        const conv = conversations.get(existing.conversationId);
+                        if (conv?.busy) interrupt(conv.id).catch(() => {});
+                    }
+                    return tasks.cancel(taskId, { reason: note || 'Canceled by agent.', authorName: authorName() });
+                }
+                case 'reassign': {
+                    const target = resolveTaskAgentId(conversation, agent);
+                    if (target.error) return target;
+                    return tasks.update(taskId, { agentId: target.agentId });
+                }
+                default: return { error: `Unknown action "${action}".` };
+            }
+        },
+    };
+}
+
+/**
+ * The job's run, started from the scheduler or "Run now". A fresh conversation
+ * is created unless the job names one to continue, its policy and model are
+ * pinned on it (so a later change in Settings does not move it), and the
+ * prompt is sent; the outcome reaches the scheduler through the run-ended hook.
+ */
 async function startJobRun(job, { context = '', source = 'schedule', resumeRun = null } = {}) {
     hydrate();
     if (!agents.get(job.agentId)) return { error: 'The agent this job belongs to no longer exists.' };
@@ -4609,17 +4890,34 @@ function jobsApiFor(conversation) {
          */
         startTask: async (spec) => {
             if (unattended()) return refuse();
-            const result = jobs.create({
-                ...spec,
+            const created = tasks.create({
                 agentId: conversation.agentId,
+                originConversationId: conversation.id,
+                title: spec.name || 'Background task',
+                brief: spec.prompt || '',
+                provider: spec.provider || '',
+                model: spec.model || '',
+                effort: spec.effort || '',
+                policy: spec.policy || {},
+                delivery: { ...(spec.delivery || {}), reportToFront: true },
                 createdBy: 'agent',
-                schedule: { kind: 'at', at: Date.now() },
-                keepAfterRun: false,
+                authorName: agents.get(conversation.agentId)?.name || 'Agent',
             });
-            if (result.error) return result;
-            const started = await scheduler.runNow(result.job.id);
-            if (started?.error) return { error: started.error };
-            return { job: publicJob(jobs.get(result.job.id) || result.job), runId: started.runId || '', conversationId: started.conversationId || '' };
+            if (created.error || !created.task) return { error: created.error || 'Could not create task.' };
+            const claimed = tasks.claim(created.task.id, { workerId: 'local' });
+            if (!claimed) return { taskId: created.task.id, runId: '', conversationId: '' };
+            const started = await startTaskRun(claimed, { source: 'start_task' });
+            if (started?.error) {
+                tasks.fail(claimed.id, { error: started.error });
+                return { error: started.error };
+            }
+            if (started?.conversationId || started?.runId) {
+                tasks.setExecution(claimed.id, {
+                    conversationId: started.conversationId || '',
+                    runId: started.runId || '',
+                });
+            }
+            return { taskId: claimed.id, runId: started.runId || '', conversationId: started.conversationId || '' };
         },
         list: () => jobs.list({ agentId: conversation.agentId }).map(publicJob),
         create: (spec) => {
@@ -6077,6 +6375,8 @@ module.exports = {
     setTabOpener,
     cancelRun,
     startJobRun,
+    startTaskRun,
+    unblockTask,
     resumeJobRun,
     resumeInterrupted,
     probeForJob,

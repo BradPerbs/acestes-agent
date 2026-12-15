@@ -94,6 +94,58 @@ const MIGRATIONS = [
     ALTER TABLE jobs ADD COLUMN template TEXT NOT NULL DEFAULT '';
     CREATE INDEX runs_job ON runs (job_id, updated_at DESC);
     `,
+    `
+    CREATE TABLE tasks (
+        id                     TEXT PRIMARY KEY,
+        agent_id               TEXT NOT NULL,
+        plan_id                TEXT NOT NULL DEFAULT '',
+        routine_id             TEXT NOT NULL DEFAULT '',
+        origin_conversation_id TEXT NOT NULL DEFAULT '',
+        conversation_id        TEXT NOT NULL DEFAULT '',
+        run_id                 TEXT NOT NULL DEFAULT '',
+        title                  TEXT NOT NULL,
+        brief                  TEXT NOT NULL DEFAULT '',
+        labels                 TEXT NOT NULL DEFAULT '{}',
+        status                 TEXT NOT NULL DEFAULT 'ready',
+        blocked_kind           TEXT NOT NULL DEFAULT '',
+        blocked_reason         TEXT NOT NULL DEFAULT '',
+        needs                  TEXT NOT NULL DEFAULT '[]',
+        run_at                 INTEGER,
+        claim_epoch            INTEGER NOT NULL DEFAULT 0,
+        claimed_by             TEXT NOT NULL DEFAULT '',
+        lease_expires_at       INTEGER,
+        provider               TEXT NOT NULL DEFAULT '',
+        model                  TEXT NOT NULL DEFAULT '',
+        effort                 TEXT NOT NULL DEFAULT '',
+        policy                 TEXT NOT NULL DEFAULT '{}',
+        delivery               TEXT NOT NULL DEFAULT '{}',
+        result                 TEXT NOT NULL DEFAULT '{}',
+        created_by             TEXT NOT NULL DEFAULT 'user',
+        depth                  INTEGER NOT NULL DEFAULT 0,
+        created_at             INTEGER NOT NULL,
+        started_at             INTEGER,
+        ended_at               INTEGER,
+        updated_at             INTEGER NOT NULL
+    );
+    CREATE INDEX tasks_agent_updated ON tasks (agent_id, updated_at DESC);
+    CREATE INDEX tasks_status_run_at ON tasks (status, run_at);
+    CREATE INDEX tasks_plan ON tasks (plan_id);
+    CREATE INDEX tasks_routine ON tasks (routine_id, created_at DESC);
+    CREATE INDEX tasks_conversation ON tasks (conversation_id);
+    CREATE INDEX tasks_run ON tasks (run_id);
+
+    CREATE TABLE task_events (
+        task_id     TEXT NOT NULL,
+        seq         INTEGER NOT NULL,
+        kind        TEXT NOT NULL,
+        author      TEXT NOT NULL DEFAULT 'system',
+        author_name TEXT NOT NULL DEFAULT '',
+        text        TEXT NOT NULL DEFAULT '',
+        meta        TEXT NOT NULL DEFAULT '{}',
+        at          INTEGER NOT NULL,
+        PRIMARY KEY (task_id, seq)
+    );
+    `,
 ];
 
 function file() {

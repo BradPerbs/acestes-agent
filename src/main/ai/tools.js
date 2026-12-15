@@ -12,6 +12,7 @@ const checkpoints = require('./checkpoints');
 const inventoryTools = require('./inventory-tools');
 const fileTools = require('./file-tools');
 const jobTools = require('./job-tools');
+const taskTools = require('./task-tools');
 const delegationTools = require('./delegation-tools');
 const fleetTools = require('./fleet-tools');
 const computerTools = require('./computer-tools');
@@ -1481,6 +1482,12 @@ const TOOLS = [
     ...jobTools.build({ z, ok, fail }),
 
     /* -------------------------------------------------------------- *
+     * Tasks board: one-off, delayed, dependent, and delegated work.
+     * See task-tools.js.
+     * -------------------------------------------------------------- */
+    ...taskTools.build({ z, ok, fail }),
+
+    /* -------------------------------------------------------------- *
      * Delegation and fan-out. See delegation-tools.js.
      * -------------------------------------------------------------- */
     ...delegationTools.build({ z, ok, fail }),
@@ -1624,6 +1631,12 @@ const BUNDLE_OF = {
     // Automation: background tasks and scheduled jobs, and telling the
     // user's chat app what one of them found.
     start_task: 'automation',
+    create_task: 'automation',
+    create_plan: 'automation',
+    list_tasks: 'automation',
+    read_task: 'automation',
+    comment_task: 'automation',
+    update_task: 'automation',
     message_user: 'automation',
     send_file_to_user: 'automation',
     list_job_templates: 'automation',
