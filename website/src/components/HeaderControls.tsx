@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Cancel01Icon, Menu01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, CloudIcon, Menu01Icon } from "@hugeicons/core-free-icons";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { GitHubStarsLink } from "./github-stars";
 import { Icon } from "./icon";
@@ -45,9 +45,36 @@ export function HeaderControls({ links }: { links: NavItem[] }) {
     <div ref={wrap} className="flex items-center gap-1.5">
       <GitHubStarsLink />
       <ThemeToggle />
-      <a href="/#download" className={`${buttonClass("solid", "sm")} ml-1.5`}>
-        Download
-      </a>
+
+      {/* Paired dual-action capsule: Acestes Cloud + Download */}
+      <div className="ml-1 inline-flex h-10 items-center rounded-full border border-line bg-panel/80 p-1 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]">
+        <a
+          href={site.cloud}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open Acestes Cloud"
+          data-press
+          className="group/cloud inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-fg/85 transition-colors hover:bg-accent/15 hover:text-fg sm:px-3"
+        >
+          <Icon
+            icon={CloudIcon}
+            size={15}
+            strokeWidth={1.9}
+            className="shrink-0 text-accent transition-transform duration-200 group-hover/cloud:scale-105"
+          />
+          <span className="hidden sm:inline">
+            <span className="hidden xl:inline">Acestes </span>Cloud
+          </span>
+        </a>
+        <a
+          href="/#download"
+          data-press
+          className="inline-flex h-8 items-center justify-center rounded-full bg-fg px-3.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-bg transition-colors hover:bg-fg/85"
+        >
+          Download
+        </a>
+      </div>
+
       <button
         type="button"
         aria-label={open ? "Close menu" : "Open menu"}
