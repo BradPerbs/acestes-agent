@@ -735,7 +735,12 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 mb-3 shrink-0">
-                <SegmentedControl value={view} onChange={setView} options={viewOptions} />
+                <SegmentedControl
+                    value={view}
+                    onChange={setView}
+                    ariaLabel={t('tasks.title')}
+                    segments={viewOptions}
+                />
                 <div className="w-56 sm:ml-auto">
                     <SearchField
                         value={query}

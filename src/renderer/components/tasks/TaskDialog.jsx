@@ -143,7 +143,7 @@ export default function TaskDialog({
             title={t('tasks.newTitle')}
             subtitle={t('tasks.newSubtitle')}
             onClose={onClose}
-            size="lg"
+            width="40rem"
             footer={(
                 <div className="flex items-center justify-end gap-2">
                     <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
@@ -196,7 +196,8 @@ export default function TaskDialog({
                     <SegmentedControl
                         value={whenMode}
                         onChange={handleModeChange}
-                        options={WHEN_MODES.map(mode => ({
+                        ariaLabel={t('tasks.field.when')}
+                        segments={WHEN_MODES.map(mode => ({
                             value: mode,
                             label: t(`tasks.when.${mode}`),
                         }))}

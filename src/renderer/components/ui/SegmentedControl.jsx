@@ -24,7 +24,7 @@ const BADGE_TONES = {
  * one thing a segment that has shed its text label still has to say.
  */
 export default function SegmentedControl({
-    segments,
+    segments = [],
     value,
     onChange,
     size = 'md',
