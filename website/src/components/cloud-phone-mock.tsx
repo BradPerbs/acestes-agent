@@ -395,24 +395,8 @@ export function CloudPhoneMock({
                       </span>
                     </div>
 
-                    {/* Exact top-right CloudConversationView controls (:5173 + Sandbox + More) */}
+                    {/* Exact top-right CloudConversationView controls (Sandbox + More) */}
                     <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDockOpen(true);
-                          setDockTab("preview");
-                        }}
-                        className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
-                          dockOpen && dockTab === "preview"
-                            ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
-                            : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-                        }`}
-                      >
-                        <span className="size-1.5 rounded-full bg-emerald-500" />
-                        <span className="tabular-nums">:5173</span>
-                      </button>
-
                       <button
                         type="button"
                         onClick={() => setDockOpen((v) => !v)}
