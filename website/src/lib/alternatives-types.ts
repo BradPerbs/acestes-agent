@@ -2,6 +2,32 @@ import type { BrandName } from "./brand-paths";
 
 export type AlternativeCategory = "Hosted agents" | "Open source" | "Work and coding";
 
+export type CapabilityStatus = "yes" | "partial" | "no";
+
+export type PriceCompareData = {
+  /** Monthly USD price of the comparable paid tier (0 for self-hosted free, null if unlisted). */
+  competitorMonthly: number | null;
+  /** Short headline price label shown on the comparison bar. */
+  competitorPriceLabel: string;
+  /** Short tier description shown under the competitor bar. */
+  competitorTierNote: string;
+  /** True when the competitor's price includes AI usage; false when you pay AI separately. */
+  competitorIncludesAi: boolean;
+  /** One-line plain-English takeaway comparing total cost with Acestes. */
+  takeaway: string;
+};
+
+export type CompetitorCapabilities = {
+  freeDesktopApp: CapabilityStatus;
+  realScreenControl: CapabilityStatus;
+  liveCloudComputer: CapabilityStatus;
+  bringYourOwnModels: CapabilityStatus;
+  bundledFrontierAi: CapabilityStatus;
+  sshAndServers: CapabilityStatus;
+  chatChannels247: CapabilityStatus;
+  publicSourceCode: CapabilityStatus;
+};
+
 export type ComparisonRow = {
   topic: string;
   acestes: string;
@@ -26,7 +52,7 @@ export type AlternativeSummary = {
   computerUse: string;
 };
 
-export type AlternativeItem = {
+export type AlternativeBaseItem = {
   /** URL segment before `-alternative`, e.g. `dots` -> `/dots-alternative`. */
   slug: string;
   /** Display name of the other product, e.g. `OpenAI Dots`. */
@@ -38,7 +64,7 @@ export type AlternativeItem = {
   category: AlternativeCategory;
   /** Optional known brand icon from `brandPaths`. */
   brandIcon?: BrandName;
-  /** Accent tint for the subtle monogram badge when no brand icon exists. */
+  /** Accent tint for subtle highlights. */
   accent: string;
   /** Featured in the top row on /alternatives. */
   featured?: boolean;
@@ -50,7 +76,7 @@ export type AlternativeItem = {
   cardSummary: string;
   /** 2-sentence lead paragraph under the H1 on the comparison page. */
   heroLead: string;
-  /** Quick 4-card glance values for the competitor (paired with Acestes baseline). */
+  /** Quick glance values for the competitor. */
   glance: {
     price: string;
     whereItRuns: string;
@@ -78,6 +104,11 @@ export type AlternativeItem = {
   related: string[];
 };
 
+export type AlternativeItem = AlternativeBaseItem & {
+  priceCompare: PriceCompareData;
+  capabilities: CompetitorCapabilities;
+};
+
 export const ALTERNATIVES_UPDATED = "December 15, 2026";
 export const ALTERNATIVES_UPDATED_ISO = "2026-12-15";
 
@@ -87,18 +118,33 @@ export const ALTERNATIVE_CATEGORIES: AlternativeCategory[] = [
   "Work and coding",
 ];
 
-/** Baseline Acestes summary shown beside every competitor at a glance. */
+/** Baseline Acestes summary shown beside every competitor. */
 export const ACESTES_GLANCE = {
-  price: "Free on desktop, Cloud from $20/mo with AI included",
+  price: "$0 on desktop, $20/mo Cloud with $50 AI",
   whereItRuns: "Your own Windows, Mac or Linux PC, or an Acestes Cloud computer",
-  models: "Grok, Claude, Codex, Gemini, OpenRouter or local models",
+  models: "GPT 6.3 Astra, Opus 5.5, Gemini Neon, Grok, Codex or local",
   sourceCode: "Fair-code open source on GitHub",
 } as const;
 
 export const ACESTES_MATRIX: AlternativeSummary = {
   license: "Fair-code (GitHub)",
   runsLocally: "Yes (Windows, Mac, Linux)",
-  bringYourOwnAi: "Yes, or bundled in Cloud",
+  bringYourOwnAi: "Yes, or $50-$250/mo in Cloud",
   startingPrice: "$0 Desktop, $20/mo Cloud",
   computerUse: "Real screen + Cloud computers",
 };
+
+export const CAPABILITY_LABELS: {
+  key: keyof CompetitorCapabilities;
+  label: string;
+  detail: string;
+}[] = [
+  { key: "freeDesktopApp", label: "Free native desktop app", detail: "Windows, macOS and Linux installer at $0" },
+  { key: "realScreenControl", label: "Controls real desktop apps", detail: "Clicks, types and reads apps on your screen" },
+  { key: "liveCloudComputer", label: "Watchable Cloud computer", detail: "Persistent cloud machine you can watch or take over" },
+  { key: "bringYourOwnModels", label: "Bring your own AI models", detail: "Use existing subscriptions, API keys or Ollama" },
+  { key: "bundledFrontierAi", label: "Frontier AI bundled in Cloud", detail: "$50-$250/mo across GPT 6.3 Astra, Opus 5.5 & Gemini Neon" },
+  { key: "sshAndServers", label: "Built-in SSH and servers", detail: "Saved hosts, terminals, SFTP and multi-PC fleet" },
+  { key: "chatChannels247", label: "24/7 messaging channels", detail: "Telegram, Discord, Slack and Matrix bots" },
+  { key: "publicSourceCode", label: "Public source on GitHub", detail: "Inspectable code you can audit yourself" },
+];

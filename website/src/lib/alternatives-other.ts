@@ -1,6 +1,6 @@
-import type { AlternativeItem } from "./alternatives-types";
+import type { AlternativeBaseItem } from "./alternatives-types";
 
-export const otherAlternatives: AlternativeItem[] = [
+export const otherAlternatives: AlternativeBaseItem[] = [
   {
     slug: "openclaw",
     name: "OpenClaw",

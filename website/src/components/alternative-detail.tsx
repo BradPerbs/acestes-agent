@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { ArrowRight01Icon, PlusSignIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import {
-  ACESTES_GLANCE,
   ALTERNATIVES_UPDATED,
   alternativeHref,
   alternatives,
@@ -11,20 +10,21 @@ import {
 } from "@/lib/alternatives-data";
 import { site } from "@/lib/site";
 import { CompetitorMark } from "./alternative-mark";
+import { CapabilityScoreboard, PriceComparisonBlock } from "./alternative-widgets";
 import { DownloadButton } from "./download-button";
 import { Container } from "./frame";
 import { Icon } from "./icon";
+import { LiveFace } from "./live-face";
 import { StillFace } from "./still-face";
 import { ButtonLink } from "./ui";
 
-const TOC_ITEMS = [
-  { id: "at-a-glance", label: "At a glance" },
-  { id: "which-to-choose", label: "Which one fits you" },
-  { id: "comparison", label: "Side-by-side comparison" },
-  { id: "why-acestes", label: "Why people switch" },
-  { id: "faq", label: "Common questions" },
-  { id: "sources", label: "Sources" },
-  { id: "more-comparisons", label: "More comparisons" },
+const JUMP_LINKS = [
+  { id: "price-comparison", label: "Cost comparison" },
+  { id: "capabilities", label: "Quick checklist" },
+  { id: "which-to-choose", label: "Which one fits" },
+  { id: "comparison", label: "Full comparison" },
+  { id: "why-acestes", label: "Why switch" },
+  { id: "faq", label: "FAQ and sources" },
 ] as const;
 
 export function AlternativeDetail({
@@ -36,59 +36,58 @@ export function AlternativeDetail({
 }) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const glanceItems = [
-    { label: "Price", acestes: ACESTES_GLANCE.price, other: item.glance.price },
-    { label: "Where it runs", acestes: ACESTES_GLANCE.whereItRuns, other: item.glance.whereItRuns },
-    { label: "AI models", acestes: ACESTES_GLANCE.models, other: item.glance.models },
-    { label: "Source code", acestes: ACESTES_GLANCE.sourceCode, other: item.glance.sourceCode },
-  ];
-
   return (
     <article className="relative">
       <Container className="border-x border-line bg-bg">
-        {/* Breadcrumb + Hero */}
+        {/* Hero: Breadcrumb, BIG unboxed logos at the top, headline, actions */}
         <div className="border-b border-line px-5 pt-8 pb-12 sm:px-10 sm:pt-10 sm:pb-16 lg:px-12">
-          <nav aria-label="Breadcrumb" className="text-[13.5px] text-muted">
-            <ol className="flex flex-wrap items-center gap-2">
-              <li>
-                <a href="/" className="transition-colors hover:text-fg">
-                  Home
-                </a>
-              </li>
-              <li aria-hidden="true" className="text-subtle">
-                /
-              </li>
-              <li>
-                <a href="/alternatives" className="transition-colors hover:text-fg">
-                  Alternatives
-                </a>
-              </li>
-              <li aria-hidden="true" className="text-subtle">
-                /
-              </li>
-              <li className="text-fg">Acestes vs {item.shortName}</li>
-            </ol>
-          </nav>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-[13.5px] text-muted">
+            <nav aria-label="Breadcrumb">
+              <ol className="flex flex-wrap items-center gap-2">
+                <li>
+                  <a href="/" className="transition-colors hover:text-fg">
+                    Home
+                  </a>
+                </li>
+                <li aria-hidden="true" className="text-subtle">
+                  /
+                </li>
+                <li>
+                  <a href="/alternatives" className="transition-colors hover:text-fg">
+                    Alternatives
+                  </a>
+                </li>
+                <li aria-hidden="true" className="text-subtle">
+                  /
+                </li>
+                <li className="text-fg">Acestes vs {item.shortName}</li>
+              </ol>
+            </nav>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center gap-2.5 rounded-full border border-line bg-panel px-3 py-1.5">
-              <span className="inline-grid size-7 place-items-center rounded-lg border border-accent/30 bg-bg">
-                <StillFace shape="squircle" from="#7C3AED" to="#C084FC" size={18} />
-              </span>
-              <span className="text-[13px] font-medium text-muted">vs</span>
-              <CompetitorMark item={item} size="sm" />
-            </div>
-
-            <span className="rounded-full border border-line bg-panel px-3 py-1 text-[13px] text-muted">
+            <span className="text-[13px] text-subtle">
               {item.category} · Updated {ALTERNATIVES_UPDATED}
             </span>
           </div>
 
-          <h1 className="mt-6 max-w-[880px] font-display text-[38px] leading-[1.03] font-medium tracking-[-0.035em] text-fg sm:text-[54px]">
+          {/* Big freestanding logos directly on the page (no card/pill wrapper) */}
+          <div className="mt-10 flex items-center gap-5 sm:mt-12 sm:gap-7">
+            <span className="agent-float inline-grid place-items-center">
+              <LiveFace shape="squircle" from="#7C3AED" to="#C084FC" size={62} />
+            </span>
+            <span
+              aria-hidden="true"
+              className="font-display text-[22px] font-medium tracking-[-0.02em] text-subtle sm:text-[26px]"
+            >
+              vs
+            </span>
+            <CompetitorMark item={item} size="hero" bare />
+          </div>
+
+          <h1 className="mt-7 max-w-[920px] font-display text-[42px] leading-[1.02] font-medium tracking-[-0.04em] text-fg sm:text-[60px]">
             Acestes vs {item.name}
           </h1>
 
-          <p className="mt-5 max-w-[720px] text-[17px] leading-[1.6] text-muted sm:text-[18px]">{item.heroLead}</p>
+          <p className="mt-5 max-w-[740px] text-[17px] leading-[1.6] text-muted sm:text-[18.5px]">{item.heroLead}</p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <DownloadButton size="md" other={false} />
@@ -99,175 +98,225 @@ export function AlternativeDetail({
               href="/pricing"
               className="inline-flex h-11 items-center px-3 text-[14.5px] font-medium text-muted transition-colors hover:text-fg"
             >
-              Compare Acestes plans
+              See Acestes pricing
             </a>
           </div>
         </div>
 
-        {/* Main comparison column + sticky right sidebar */}
-        <div className="grid grid-cols-1 border-b border-line lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="min-w-0 lg:border-r lg:border-line">
-            {/* At a glance */}
-            <section id="at-a-glance" aria-labelledby="glance-title" className="scroll-mt-24 border-b border-line px-5 py-10 sm:px-10 sm:py-14 lg:px-12">
-              <h2 id="glance-title" className="font-display text-[26px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[32px]">
-                At a glance
-              </h2>
-              <p className="mt-2 text-[15px] text-muted">
-                The four biggest differences between Acestes and {item.name}.
-              </p>
+        {/* 3-column hairline quick-verdict strip (no boxes) */}
+        <div className="grid grid-cols-1 gap-px border-b border-line bg-line md:grid-cols-3">
+          <div className="bg-bg px-5 py-6 sm:px-10 lg:px-12">
+            <p className="text-[13px] font-medium text-subtle">Entry paid price</p>
+            <p className="mt-2 font-display text-[22px] leading-snug font-medium tracking-[-0.02em] text-fg">
+              $0 desktop · $20/mo Cloud
+            </p>
+            <p className="mt-1 text-[13.5px] text-muted">
+              {item.shortName}: {item.priceCompare.competitorPriceLabel}
+            </p>
+          </div>
 
-              <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {glanceItems.map((g) => (
-                  <div key={g.label} className="rounded-2xl border border-line bg-panel/40 p-5">
-                    <p className="text-[13px] font-medium text-subtle">{g.label}</p>
-                    <dl className="mt-3.5 space-y-3 text-[14px] leading-relaxed">
-                      <div>
-                        <dt className="font-medium text-accent">Acestes</dt>
-                        <dd className="mt-0.5 text-fg">{g.acestes}</dd>
-                      </div>
-                      <div className="border-t border-line/70 pt-3">
-                        <dt className="font-medium text-muted">{item.shortName}</dt>
-                        <dd className="mt-0.5 text-muted">{g.other}</dd>
-                      </div>
-                    </dl>
-                  </div>
-                ))}
+          <div className="bg-bg px-5 py-6 sm:px-10 lg:px-12">
+            <p className="text-[13px] font-medium text-subtle">Where it runs</p>
+            <p className="mt-2 font-display text-[22px] leading-snug font-medium tracking-[-0.02em] text-fg">
+              Your PC + Cloud computer
+            </p>
+            <p className="mt-1 text-[13.5px] text-muted">
+              {item.shortName}: {item.matrix.runsLocally}
+            </p>
+          </div>
+
+          <div className="bg-bg px-5 py-6 sm:px-10 lg:px-12">
+            <p className="text-[13px] font-medium text-subtle">AI models</p>
+            <p className="mt-2 font-display text-[22px] leading-snug font-medium tracking-[-0.02em] text-fg">
+              Any model + $50/mo bundled
+            </p>
+            <p className="mt-1 text-[13.5px] text-muted">
+              {item.shortName}: {item.matrix.bringYourOwnAi}
+            </p>
+          </div>
+        </div>
+
+        {/* Clean horizontal jump bar */}
+        <nav
+          aria-label="Jump to section"
+          className="scrollbar-none flex items-center gap-1 overflow-x-auto border-b border-line bg-panel/40 px-4 py-2.5 sm:px-8 lg:px-10"
+        >
+          {JUMP_LINKS.map((link) => (
+            <a
+              key={link.id}
+              href={`#${link.id}`}
+              className="shrink-0 rounded-full px-3.5 py-1.5 text-[13.5px] font-medium text-muted transition-colors hover:bg-panel-2 hover:text-fg"
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+
+        {/* 1. Interactive Price & Yearly Cost Comparison */}
+        <PriceComparisonBlock item={item} />
+
+        {/* 2. Scannable 8-Point Capability Checklist */}
+        <CapabilityScoreboard item={item} />
+
+        {/* 3. Full-bleed 2-column honest split (NO floating cards) */}
+        <section id="which-to-choose" aria-labelledby="choose-title" className="scroll-mt-24 border-b border-line">
+          <div className="border-b border-line px-5 py-10 sm:px-10 sm:py-12 lg:px-12">
+            <p className="text-[13.5px] font-medium text-accent">Honest fit</p>
+            <h2
+              id="choose-title"
+              className="mt-1.5 font-display text-[28px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[36px]"
+            >
+              Which one fits your workflow
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0">
+            <div className="bg-accent/[0.035] px-5 py-10 sm:px-10 sm:py-12 lg:px-12">
+              <div className="flex items-center gap-3.5">
+                <StillFace shape="squircle" from="#7C3AED" to="#C084FC" size={34} />
+                <h3 className="font-display text-[22px] font-medium tracking-[-0.02em] text-fg">
+                  Choose Acestes when
+                </h3>
               </div>
-            </section>
-
-            {/* Which one fits you */}
-            <section id="which-to-choose" aria-labelledby="choose-title" className="scroll-mt-24 border-b border-line px-5 py-10 sm:px-10 sm:py-14 lg:px-12">
-              <h2 id="choose-title" className="font-display text-[26px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[32px]">
-                Which one fits you
-              </h2>
-              <p className="mt-2 text-[15px] text-muted">
-                Both tools take on real work. Here is where each one makes more sense.
-              </p>
-
-              <div className="mt-7 grid grid-cols-1 gap-5 md:grid-cols-2">
-                <div className="rounded-2xl border border-accent/45 bg-accent/[0.04] p-6">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-grid size-7 place-items-center rounded-lg border border-accent/30 bg-bg">
-                      <StillFace shape="squircle" from="#7C3AED" to="#C084FC" size={18} />
+              <ul className="mt-7 space-y-4">
+                {item.chooseAcestes.map((point) => (
+                  <li key={point} className="flex items-start gap-3 text-[15px] leading-relaxed text-fg/90">
+                    <span className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
+                      <Icon icon={Tick02Icon} size={12} strokeWidth={2.5} />
                     </span>
-                    <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">Choose Acestes when</h3>
-                  </div>
-                  <ul className="mt-5 space-y-3.5">
-                    {item.chooseAcestes.map((point) => (
-                      <li key={point} className="flex items-start gap-2.5 text-[14.5px] leading-relaxed text-fg/90">
-                        <span className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
-                          <Icon icon={Tick02Icon} size={12} strokeWidth={2.4} />
-                        </span>
-                        <span>{point}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="rounded-2xl border border-line bg-bg p-6">
-                  <div className="flex items-center gap-2.5">
-                    <CompetitorMark item={item} size="sm" />
-                    <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
-                      Choose {item.shortName} when
-                    </h3>
-                  </div>
-                  <ul className="mt-5 space-y-3.5">
-                    {item.chooseCompetitor.map((point) => (
-                      <li key={point} className="flex items-start gap-2.5 text-[14.5px] leading-relaxed text-muted">
-                        <span className="mt-1 grid size-5 shrink-0 place-items-center rounded-full border border-line bg-panel text-muted">
-                          <Icon icon={Tick02Icon} size={12} strokeWidth={2.2} />
-                        </span>
-                        <span>{point}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </section>
-
-            {/* Full comparison table */}
-            <section id="comparison" aria-labelledby="comparison-title" className="scroll-mt-24 border-b border-line px-5 py-10 sm:px-10 sm:py-14 lg:px-12">
-              <h2 id="comparison-title" className="font-display text-[26px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[32px]">
-                Side-by-side comparison
-              </h2>
-              <p className="mt-2 text-[15px] text-muted">
-                Comparing Acestes Desktop and Acestes Cloud against {item.name} from public docs.
-              </p>
-
-              <div className="mt-7 overflow-x-auto rounded-2xl border border-line">
-                <table className="w-full min-w-[600px] border-collapse text-left text-[14.5px]">
-                  <thead>
-                    <tr className="border-b border-line bg-panel/70">
-                      <th scope="col" className="w-[22%] px-5 py-4 font-medium text-muted">
-                        Area
-                      </th>
-                      <th scope="col" className="w-[39%] bg-accent/[0.07] px-5 py-4 font-medium text-fg">
-                        Acestes
-                      </th>
-                      <th scope="col" className="w-[39%] px-5 py-4 font-medium text-muted">
-                        {item.shortName}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {item.rows.map((row) => (
-                      <tr key={row.topic} className="align-top transition-colors hover:bg-panel/30">
-                        <th scope="row" className="px-5 py-4 font-medium text-fg">
-                          {row.topic}
-                        </th>
-                        <td className="bg-accent/[0.04] px-5 py-4 leading-relaxed text-fg/95">{row.acestes}</td>
-                        <td className="px-5 py-4 leading-relaxed text-muted">{row.competitor}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            {/* Why switch */}
-            <section id="why-acestes" aria-labelledby="why-title" className="scroll-mt-24 border-b border-line px-5 py-10 sm:px-10 sm:py-14 lg:px-12">
-              <h2 id="why-title" className="font-display text-[26px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[32px]">
-                Why people switch to Acestes
-              </h2>
-              <p className="mt-2 text-[15px] text-muted">
-                Open source desktop control, your choice of AI models and optional 24/7 Cloud computers.
-              </p>
-
-              <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-3">
-                {item.whySwitch.map((card) => (
-                  <div key={card.title} className="rounded-2xl border border-line bg-panel/40 p-5">
-                    <h3 className="text-[16.5px] font-medium tracking-[-0.015em] text-fg">{card.title}</h3>
-                    <p className="mt-2 text-[14px] leading-relaxed text-muted">{card.body}</p>
-                  </div>
+                    <span>{point}</span>
+                  </li>
                 ))}
-              </div>
+              </ul>
+            </div>
 
-              <div className="mt-7 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-panel p-5 sm:p-6">
-                <div>
-                  <p className="text-[16px] font-medium text-fg">Try Acestes on your own computer or in the cloud</p>
-                  <p className="mt-1 text-[14px] text-muted">
-                    Free forever on Windows, macOS and Linux. Acestes Cloud starts at $20/month with AI included.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <DownloadButton size="md" other={false} />
-                  <ButtonLink href={site.cloud} external variant="outline" size="md">
-                    Acestes Cloud ↗
-                  </ButtonLink>
-                  <ButtonLink href={site.repo} external variant="ghost" size="md">
-                    GitHub ↗
-                  </ButtonLink>
-                </div>
+            <div className="bg-bg px-5 py-10 sm:px-10 sm:py-12 lg:px-12">
+              <div className="flex items-center gap-3.5">
+                <CompetitorMark item={item} size="md" bare />
+                <h3 className="font-display text-[22px] font-medium tracking-[-0.02em] text-fg">
+                  Choose {item.shortName} when
+                </h3>
               </div>
-            </section>
+              <ul className="mt-7 space-y-4">
+                {item.chooseCompetitor.map((point) => (
+                  <li key={point} className="flex items-start gap-3 text-[15px] leading-relaxed text-muted">
+                    <span className="mt-1 grid size-5 shrink-0 place-items-center rounded-full border border-line bg-panel text-muted">
+                      <Icon icon={Tick02Icon} size={12} strokeWidth={2.2} />
+                    </span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
 
-            {/* FAQ */}
-            <section id="faq" aria-labelledby="faq-title" className="scroll-mt-24 border-b border-line px-5 py-10 sm:px-10 sm:py-14 lg:px-12">
-              <h2 id="faq-title" className="font-display text-[26px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[32px]">
+        {/* 4. Full Side-by-side Detail Table */}
+        <section
+          id="comparison"
+          aria-labelledby="comparison-title"
+          className="scroll-mt-24 border-b border-line px-5 py-12 sm:px-10 sm:py-16 lg:px-12"
+        >
+          <p className="text-[13.5px] font-medium text-accent">In detail</p>
+          <h2
+            id="comparison-title"
+            className="mt-1.5 font-display text-[28px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[36px]"
+          >
+            Side-by-side breakdown
+          </h2>
+          <p className="mt-2 text-[15px] text-muted">
+            Comparing Acestes Desktop and Acestes Cloud against {item.name} from public docs.
+          </p>
+
+          <div className="mt-8 overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[14.5px]">
+              <thead>
+                <tr className="border-b border-fg/20">
+                  <th scope="col" className="w-[20%] py-4 pr-4 text-[13px] font-medium text-subtle">
+                    Area
+                  </th>
+                  <th scope="col" className="w-[40%] rounded-t-xl bg-accent/[0.06] px-5 py-4 font-medium text-fg">
+                    <span className="inline-flex items-center gap-2">
+                      <StillFace shape="squircle" from="#7C3AED" to="#C084FC" size={18} />
+                      <span>Acestes</span>
+                    </span>
+                  </th>
+                  <th scope="col" className="w-[40%] px-5 py-4 font-medium text-muted">
+                    <span className="inline-flex items-center gap-2">
+                      <CompetitorMark item={item} size="sm" />
+                      <span>{item.shortName}</span>
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {item.rows.map((row) => (
+                  <tr key={row.topic} className="align-top transition-colors hover:bg-panel/25">
+                    <th scope="row" className="py-5 pr-4 font-medium text-fg">
+                      {row.topic}
+                    </th>
+                    <td className="bg-accent/[0.035] px-5 py-5 leading-relaxed text-fg/95">{row.acestes}</td>
+                    <td className="px-5 py-5 leading-relaxed text-muted">{row.competitor}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* 5. Numbered editorial switch rows (NO generic 3-card row) */}
+        <section
+          id="why-acestes"
+          aria-labelledby="why-title"
+          className="scroll-mt-24 border-b border-line px-5 py-12 sm:px-10 sm:py-16 lg:px-12"
+        >
+          <p className="text-[13.5px] font-medium text-accent">Making the switch</p>
+          <h2
+            id="why-title"
+            className="mt-1.5 font-display text-[28px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[36px]"
+          >
+            Why teams move from {item.shortName} to Acestes
+          </h2>
+
+          <ol className="mt-9 divide-y divide-line border-y border-line">
+            {item.whySwitch.map((point, idx) => (
+              <li
+                key={point.title}
+                className="grid grid-cols-1 gap-3 py-7 md:grid-cols-[72px_minmax(0,320px)_minmax(0,1fr)] md:items-baseline md:gap-8"
+              >
+                <span className="font-mono text-[13px] text-accent">0{idx + 1}</span>
+                <h3 className="font-display text-[20px] leading-snug font-medium tracking-[-0.02em] text-fg">
+                  {point.title}
+                </h3>
+                <p className="text-[15px] leading-relaxed text-muted">{point.body}</p>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <DownloadButton size="md" other={false} />
+            <ButtonLink href={site.cloud} external variant="outline" size="md">
+              Open Acestes Cloud ↗
+            </ButtonLink>
+            <ButtonLink href={site.repo} external variant="ghost" size="md">
+              View source on GitHub ↗
+            </ButtonLink>
+          </div>
+        </section>
+
+        {/* 6. FAQ + Sources in a clean 2-column editorial split */}
+        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-24 border-b border-line">
+          <div className="grid grid-cols-1 divide-y divide-line lg:grid-cols-[minmax(0,1fr)_380px] lg:divide-x lg:divide-y-0">
+            <div className="px-5 py-12 sm:px-10 sm:py-16 lg:px-12">
+              <p className="text-[13.5px] font-medium text-accent">Questions</p>
+              <h2
+                id="faq-title"
+                className="mt-1.5 font-display text-[28px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[34px]"
+              >
                 Common questions
               </h2>
 
-              <div className="mt-6 divide-y divide-line border-y border-line">
+              <div className="mt-7 divide-y divide-line border-y border-line">
                 {item.faqs.map((f, i) => {
                   const isOpen = openFaq === i;
                   return (
@@ -293,97 +342,50 @@ export function AlternativeDetail({
                   );
                 })}
               </div>
-            </section>
+            </div>
 
-            {/* Sources */}
-            <section id="sources" aria-labelledby="sources-title" className="scroll-mt-24 px-5 py-10 sm:px-10 sm:py-14 lg:px-12">
-              <h2 id="sources-title" className="font-display text-[24px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[28px]">
+            <div id="sources" className="bg-panel/30 px-5 py-12 sm:px-10 sm:py-16 lg:px-10">
+              <p className="text-[13.5px] font-medium text-subtle">Verified docs</p>
+              <h2 className="mt-1.5 font-display text-[24px] leading-[1.1] font-medium tracking-[-0.025em] text-fg">
                 Sources
               </h2>
-              <p className="mt-2 text-[14.5px] text-muted">
-                Details for {item.name} were checked from public documentation on {ALTERNATIVES_UPDATED}. Check each
-                provider&apos;s site for the latest availability and pricing.
+              <p className="mt-2.5 text-[14px] leading-relaxed text-muted">
+                Facts for {item.name} were checked from official public pages on {ALTERNATIVES_UPDATED}.
               </p>
 
-              <ul className="mt-5 space-y-2.5 text-[14.5px]">
+              <ul className="mt-6 space-y-3 text-[14px]">
                 {item.sources.map((src) => (
                   <li key={src.url}>
                     <a
                       href={src.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-fg underline decoration-line underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
+                      className="inline-flex items-start gap-1.5 text-fg underline decoration-line underline-offset-4 transition-colors hover:text-accent hover:decoration-accent"
                     >
                       <span>{src.label}</span>
-                      <span aria-hidden="true" className="text-[12px] text-subtle">
+                      <span aria-hidden="true" className="shrink-0 text-[12px] text-subtle">
                         ↗
                       </span>
                     </a>
                   </li>
                 ))}
               </ul>
-            </section>
-          </div>
-
-          {/* Sticky right sidebar */}
-          <aside className="hidden lg:block">
-            <div className="sticky top-24 space-y-6 p-6">
-              <nav aria-label="On this page">
-                <p className="text-[13px] font-medium text-subtle">On this page</p>
-                <ul className="mt-3 space-y-1.5 border-l border-line pl-3.5 text-[13.5px]">
-                  {TOC_ITEMS.map((entry) => (
-                    <li key={entry.id}>
-                      <a
-                        href={`#${entry.id}`}
-                        className="block py-1 text-muted transition-colors hover:text-fg"
-                      >
-                        {entry.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-
-              <div className="rounded-2xl border border-line bg-panel/70 p-5">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-grid size-8 place-items-center rounded-lg border border-accent/30 bg-bg">
-                    <StillFace shape="squircle" from="#7C3AED" to="#C084FC" size={20} />
-                  </span>
-                  <p className="text-[15px] font-medium text-fg">Try Acestes</p>
-                </div>
-                <p className="mt-3 text-[13.5px] leading-relaxed text-muted">
-                  Free on your computer with your own AI accounts, or $20/month in the cloud with a Cloud computer and AI
-                  included.
-                </p>
-                <div className="mt-4 flex flex-col gap-2">
-                  <a
-                    href="/#download"
-                    data-press
-                    className="flex h-10 w-full items-center justify-center rounded-full bg-fg text-[13.5px] font-medium text-bg transition-colors hover:bg-fg/85"
-                  >
-                    Download free
-                  </a>
-                  <a
-                    href={site.cloud}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-press
-                    className="flex h-10 w-full items-center justify-center rounded-full border border-line bg-bg text-[13.5px] font-medium text-fg transition-colors hover:border-fg/30 hover:bg-panel-2"
-                  >
-                    Open Acestes Cloud ↗
-                  </a>
-                </div>
-              </div>
             </div>
-          </aside>
-        </div>
+          </div>
+        </section>
 
-        {/* More comparisons */}
-        <section id="more-comparisons" aria-labelledby="more-title" className="scroll-mt-24 px-5 py-12 sm:px-10 sm:py-16 lg:px-12">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 id="more-title" className="font-display text-[26px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[32px]">
-              More comparisons
-            </h2>
+        {/* 7. More comparisons as a tight blueprint hairline grid with big real logos */}
+        <section id="more-comparisons" aria-labelledby="more-title" className="scroll-mt-24">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 py-10 sm:px-10 lg:px-12">
+            <div>
+              <p className="text-[13.5px] font-medium text-subtle">Keep comparing</p>
+              <h2
+                id="more-title"
+                className="mt-1 font-display text-[26px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[32px]"
+              >
+                More comparisons
+              </h2>
+            </div>
             <a
               href="/alternatives"
               className="inline-flex items-center gap-1.5 text-[14.5px] font-medium text-muted underline decoration-line underline-offset-4 transition-colors hover:text-fg hover:decoration-fg"
@@ -393,29 +395,28 @@ export function AlternativeDetail({
             </a>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
             {related.map((rel) => (
               <a
                 key={rel.slug}
                 href={alternativeHref(rel.slug)}
-                className="group/rel flex h-full flex-col rounded-2xl border border-line bg-bg p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-fg/25 hover:bg-panel/40"
+                className="group/rel flex items-start gap-4 bg-bg px-5 py-6 transition-colors hover:bg-panel/60 sm:px-8 sm:py-7"
               >
-                <div className="flex items-center justify-between gap-3">
-                  <CompetitorMark item={rel} size="sm" />
-                  <span className="rounded-full border border-line bg-panel px-2.5 py-0.5 text-[12px] text-muted">
-                    {rel.category}
-                  </span>
+                <CompetitorMark item={rel} size="lg" bare />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="truncate text-[16px] font-medium tracking-[-0.015em] text-fg">
+                      Acestes vs {rel.name}
+                    </h3>
+                    <Icon
+                      icon={ArrowRight01Icon}
+                      size={15}
+                      strokeWidth={2}
+                      className="shrink-0 text-subtle transition-transform duration-200 group-hover/rel:translate-x-0.5 group-hover/rel:text-fg"
+                    />
+                  </div>
+                  <p className="mt-1 text-[13px] text-muted">{rel.priceCompare.competitorPriceLabel}</p>
                 </div>
-                <div className="mt-4 flex items-center gap-1.5">
-                  <h3 className="text-[16.5px] font-medium tracking-[-0.015em] text-fg">Acestes vs {rel.name}</h3>
-                  <Icon
-                    icon={ArrowRight01Icon}
-                    size={15}
-                    strokeWidth={2}
-                    className="shrink-0 text-subtle transition-all duration-200 group-hover/rel:translate-x-0.5 group-hover/rel:text-fg"
-                  />
-                </div>
-                <p className="mt-1.5 flex-1 text-[13.5px] leading-[1.55] text-muted">{rel.cardSummary}</p>
               </a>
             ))}
           </div>

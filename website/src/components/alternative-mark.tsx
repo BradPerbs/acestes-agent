@@ -20,28 +20,43 @@ const COMPETITOR_LOGOS: Record<string, LogoConfig> = {
     src: "/logos/alternatives/hark-dark.png",
     darkSrc: "/logos/alternatives/hark-light.png",
   },
-  instinct: { kind: "tile", src: "/logos/alternatives/instinct.png", bg: "bg-white", pad: "p-0.5" },
+  instinct: { kind: "tile", src: "/logos/alternatives/instinct.png", bg: "bg-white", pad: "p-1" },
   poke: { kind: "tile", src: "/logos/alternatives/poke.png" },
   town: { kind: "tile", src: "/logos/alternatives/town.png", bg: "bg-[#141413]" },
   pally: { kind: "tile", src: "/logos/alternatives/pally.png", bg: "bg-black" },
 };
 
-/** Renders the real official logo for every competitor (SVG brand mark or bundled official icon). */
+/**
+ * Renders the real official logo for every competitor.
+ * Set `bare` in heroes and open headers so vector marks sit directly on the page without a card box.
+ */
 export function CompetitorMark({
   item,
   size = "md",
+  bare = false,
 }: {
   item: Pick<AlternativeItem, "slug" | "shortName" | "brandIcon">;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "hero";
+  bare?: boolean;
 }) {
-  const box =
+  const tileBox =
     size === "sm"
-      ? "size-8 rounded-lg"
-      : size === "lg"
-        ? "size-11 rounded-xl"
-        : "size-9 rounded-xl";
-  const iconSize = size === "sm" ? 16 : size === "lg" ? 22 : 18;
-  const imgSize = size === "sm" ? "size-[18px]" : size === "lg" ? "size-6" : "size-5";
+      ? "size-7 rounded-lg"
+      : size === "hero"
+        ? "size-14 rounded-2xl sm:size-16"
+        : size === "lg"
+          ? "size-11 rounded-xl"
+          : "size-9 rounded-xl";
+
+  const vectorPx = size === "sm" ? 18 : size === "hero" ? 50 : size === "lg" ? 32 : 24;
+  const imgClass =
+    size === "sm"
+      ? "size-5"
+      : size === "hero"
+        ? "size-13 sm:size-15"
+        : size === "lg"
+          ? "size-9"
+          : "size-6";
 
   if (item.brandIcon) {
     const colorClass =
@@ -50,12 +65,18 @@ export function CompetitorMark({
         : item.brandIcon === "meta"
           ? "text-[#0081fb]"
           : "text-fg";
+
+    if (bare) {
+      return (
+        <span aria-hidden="true" className="inline-grid shrink-0 place-items-center">
+          <BrandIcon name={item.brandIcon} size={vectorPx} className={colorClass} />
+        </span>
+      );
+    }
+
     return (
-      <span
-        aria-hidden="true"
-        className={`inline-grid shrink-0 place-items-center border border-line bg-panel ${box}`}
-      >
-        <BrandIcon name={item.brandIcon} size={iconSize} className={colorClass} />
+      <span aria-hidden="true" className={`inline-grid shrink-0 place-items-center ${tileBox}`}>
+        <BrandIcon name={item.brandIcon} size={vectorPx} className={colorClass} />
       </span>
     );
   }
@@ -66,12 +87,14 @@ export function CompetitorMark({
     return (
       <span
         aria-hidden="true"
-        className={`inline-grid shrink-0 place-items-center overflow-hidden border border-line ${logo.bg ?? "bg-panel"} ${box}`}
+        className={`inline-grid shrink-0 place-items-center overflow-hidden ${logo.bg ?? ""} ${
+          bare ? "border border-line/60" : "border border-line/70"
+        } ${tileBox}`}
       >
         <img
           src={logo.src}
           alt=""
-          loading="lazy"
+          loading={size === "hero" ? "eager" : "lazy"}
           decoding="async"
           className={`size-full ${logo.pad ? `object-contain ${logo.pad}` : "object-cover"}`}
         />
@@ -80,35 +103,24 @@ export function CompetitorMark({
   }
 
   if (logo?.kind === "icon") {
+    const imgProps = {
+      alt: "",
+      loading: (size === "hero" ? "eager" : "lazy") as "eager" | "lazy",
+      decoding: "async" as const,
+    };
+
     return (
-      <span
-        aria-hidden="true"
-        className={`inline-grid shrink-0 place-items-center border border-line bg-panel ${box}`}
-      >
+      <span aria-hidden="true" className={`inline-grid shrink-0 place-items-center ${bare ? "" : tileBox}`}>
         {logo.darkSrc ? (
           <>
-            <img
-              src={logo.src}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className={`${imgSize} object-contain dark:hidden`}
-            />
-            <img
-              src={logo.darkSrc}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className={`hidden ${imgSize} object-contain dark:block`}
-            />
+            <img src={logo.src} {...imgProps} className={`${imgClass} object-contain dark:hidden`} />
+            <img src={logo.darkSrc} {...imgProps} className={`hidden ${imgClass} object-contain dark:block`} />
           </>
         ) : (
           <img
             src={logo.src}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className={`${imgSize} object-contain ${logo.invertDark ? "dark:invert" : ""}`}
+            {...imgProps}
+            className={`${imgClass} object-contain ${logo.invertDark ? "dark:invert" : ""}`}
           />
         )}
       </span>

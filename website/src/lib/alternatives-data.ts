@@ -1,4 +1,5 @@
 import { hostedAlternatives } from "./alternatives-hosted";
+import { ALTERNATIVE_METRICS } from "./alternatives-metrics";
 import { otherAlternatives } from "./alternatives-other";
 import type { AlternativeItem } from "./alternatives-types";
 
@@ -8,16 +9,24 @@ export {
   ALTERNATIVE_CATEGORIES,
   ALTERNATIVES_UPDATED,
   ALTERNATIVES_UPDATED_ISO,
+  CAPABILITY_LABELS,
   type AlternativeCategory,
   type AlternativeFaq,
   type AlternativeItem,
   type AlternativeSource,
   type AlternativeSummary,
+  type CapabilityStatus,
   type ComparisonRow,
+  type CompetitorCapabilities,
+  type PriceCompareData,
 } from "./alternatives-types";
 
 const bySlug = new Map<string, AlternativeItem>(
-  [...hostedAlternatives, ...otherAlternatives].map((item) => [item.slug, item]),
+  [...hostedAlternatives, ...otherAlternatives].map((base) => {
+    const metrics = ALTERNATIVE_METRICS[base.slug];
+    if (!metrics) throw new Error(`Missing metrics for alternative: ${base.slug}`);
+    return [base.slug, { ...base, ...metrics }];
+  }),
 );
 
 const ORDER = [

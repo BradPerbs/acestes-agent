@@ -1,6 +1,6 @@
-import type { AlternativeItem } from "./alternatives-types";
+import type { AlternativeBaseItem } from "./alternatives-types";
 
-export const hostedAlternatives: AlternativeItem[] = [
+export const hostedAlternatives: AlternativeBaseItem[] = [
   {
     slug: "dots",
     name: "OpenAI Dots",
