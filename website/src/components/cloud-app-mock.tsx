@@ -39,6 +39,7 @@ import {
 import type { IconSvgElement } from "@hugeicons/react";
 import type { ShapeId } from "@/lib/face/renderer";
 import { BrandIcon, Icon } from "./icon";
+import { CloudPhoneMock } from "./cloud-phone-mock";
 import { LiveFace } from "./live-face";
 import { StillFace } from "./still-face";
 
@@ -675,12 +676,26 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
     setTab(bot.defaultTab);
   };
 
+  const phoneBot = {
+    name: activeBot.name,
+    shape: activeBot.shape,
+    from: activeBot.from,
+    to: activeBot.to,
+    userPrompt: activeBot.userPrompt,
+    stepLabel: activeBot.steps[activeBot.steps.length - 1]?.label ?? "Run",
+    stepDetail: activeBot.steps[activeBot.steps.length - 1]?.detail ?? "Ready",
+    reply: activeBot.reply,
+    modelBrand: activeBot.model.brand,
+    modelLabel: activeBot.model.label,
+  };
+
   return (
-    <div ref={host} className="w-full" style={{ height: H * scale }}>
-      <div
-        className={`relative flex origin-top-left flex-col overflow-hidden rounded-[12px] bg-black font-sans text-white ring-1 ring-white/[0.16] antialiased select-none ${frameClassName}`}
-        style={{ width: W, height: H, transform: `scale(${scale})` }}
-      >
+    <div className="relative md:pb-8 lg:pb-10">
+      <div ref={host} className="w-full" style={{ height: H * scale }}>
+        <div
+          className={`relative flex origin-top-left flex-col overflow-hidden rounded-[12px] bg-black font-sans text-white ring-1 ring-white/[0.16] antialiased select-none ${frameClassName}`}
+          style={{ width: W, height: H, transform: `scale(${scale})` }}
+        >
         {/* Authentic macOS Safari Window Chrome */}
         <SafariChrome activeTitle={activeBot.name} />
 
@@ -1079,9 +1094,15 @@ export function CloudAppMock({ frameClassName = "" }: { frameClassName?: string 
                   </div>
                 </div>
               )}
+              </div>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Overlapping iPhone 18 Pro showing mobile Safari on cloud.tryacestes.com */}
+      <div className="pointer-events-auto absolute -right-2 bottom-0 z-20 hidden w-[210px] md:block lg:-right-5 lg:w-[244px] xl:-right-7 xl:w-[264px]">
+        <CloudPhoneMock bot={phoneBot} />
       </div>
     </div>
   );
