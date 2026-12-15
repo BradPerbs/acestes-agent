@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { CloudIcon, ComputerIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { brandPaths } from "@/lib/brand-paths";
 import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
@@ -9,14 +9,19 @@ import { useOS } from "@/lib/use-client-info";
 import { BrandIcon, Icon } from "./icon";
 
 /*
- * The pricing page: Free (the open source app on your own computer), and two
- * cloud plans that come with a cloud computer and a monthly amount of Claude
- * or Gemini. One switch at the top picks which AI the cloud prices show.
+ * The pricing section and /pricing page: Free (the open source app on your own
+ * computer), and two cloud plans that come with a cloud computer and a shared
+ * monthly allowance ($50 on Pro, $250 on Max) usable across GPT 6.3 Astra,
+ * Opus 5.5 and Gemini Neon (mix and match freely).
  */
 
-type Ai = "claude" | "gemini";
+type Ai = "openai" | "claude" | "gemini";
 
-const AI_NAME: Record<Ai, string> = { claude: "Claude Opus 5.5", gemini: "Gemini Neon" };
+const INCLUDED_MODELS: { id: Ai; name: string }[] = [
+  { id: "openai", name: "GPT 6.3 Astra" },
+  { id: "claude", name: "Opus 5.5" },
+  { id: "gemini", name: "Gemini Neon" },
+];
 
 type Plan = {
   id: "free" | "pro" | "max";
@@ -26,7 +31,7 @@ type Plan = {
   blurb: string;
   badge?: string;
   featured?: boolean;
-  credit?: Record<Ai, number>;
+  creditUsd?: number;
   points: string[];
 };
 
@@ -53,7 +58,7 @@ const PLANS: Plan[] = [
     blurb: "Its own computer in the cloud, with AI included.",
     badge: "Recommended",
     featured: true,
-    credit: { claude: 50, gemini: 60 },
+    creditUsd: 50,
     points: ["Everything in Free", "Works while your computer is off", "Use it from any browser", "Bots online 24/7"],
   },
   {
@@ -62,16 +67,17 @@ const PLANS: Plan[] = [
     price: "$100",
     per: "/ month",
     blurb: "For running it all day, with five times the AI.",
-    credit: { claude: 250, gemini: 300 },
+    creditUsd: 250,
     points: ["Everything in Pro", "Five times the AI each month", "Works while your computer is off", "Bots online 24/7"],
   },
 ];
 
 const SPEC = "2 cores · 4 GB RAM";
 
-/** The Claude mark in Claude orange, or the Gemini spark in its gradient. */
+/** Brand mark for OpenAI, Claude (orange), or Gemini (gradient spark). */
 export function AiMark({ ai, size = 18, className = "" }: { ai: Ai; size?: number; className?: string }) {
   const id = useId().replace(/:/g, "");
+  if (ai === "openai") return <BrandIcon name="openai" size={size} className={`shrink-0 text-fg ${className}`} />;
   if (ai === "claude") return <BrandIcon name="claude" size={size} className={`shrink-0 text-[#d97757] ${className}`} />;
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false" className={`shrink-0 ${className}`}>
@@ -97,68 +103,6 @@ function Check() {
 
 function Label({ children }: { children: ReactNode }) {
   return <p className="text-[13px] text-subtle">{children}</p>;
-}
-
-/** Two options under one pill that slides to the picked one. */
-function Switch({ ai, onChange }: { ai: Ai; onChange: (ai: Ai) => void }) {
-  const buttons = useRef<Partial<Record<Ai, HTMLButtonElement | null>>>({});
-  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
-  // Slide only after the first placement, so the pill doesn't glide in from the left on load.
-  const [glide, setGlide] = useState(false);
-
-  useLayoutEffect(() => {
-    const place = () => {
-      const b = buttons.current[ai];
-      if (b) setPill({ x: b.offsetLeft, w: b.offsetWidth });
-    };
-    place();
-    document.fonts?.ready.then(place);
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [ai]);
-
-  useEffect(() => {
-    if (!pill || glide) return;
-    const id = requestAnimationFrame(() => setGlide(true));
-    return () => cancelAnimationFrame(id);
-  }, [pill, glide]);
-
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <Label>AI included with cloud plans</Label>
-      <div
-        role="radiogroup"
-        aria-label="AI included with cloud plans"
-        className="relative inline-flex rounded-full border border-line bg-panel p-1"
-      >
-        <span
-          aria-hidden="true"
-          className={`absolute top-1 left-0 h-10 rounded-full bg-fg ${
-            glide ? "transition-[transform,width] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]" : ""
-          }`}
-          style={pill ? { width: pill.w, transform: `translateX(${pill.x}px)` } : { opacity: 0 }}
-        />
-        {(["claude", "gemini"] as const).map((a) => (
-          <button
-            key={a}
-            ref={(n) => {
-              buttons.current[a] = n;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={ai === a}
-            onClick={() => onChange(a)}
-            className={`relative inline-flex h-10 items-center gap-2 rounded-full px-5 text-[14.5px] font-medium transition-colors duration-300 ${
-              ai === a ? `text-bg ${pill ? "" : "bg-fg"}` : "text-muted hover:text-fg"
-            }`}
-          >
-            <AiMark ai={a} size={17} />
-            {AI_NAME[a]}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 function Cta({ plan }: { plan: Plan }) {
@@ -190,8 +134,7 @@ function Cta({ plan }: { plan: Plan }) {
   );
 }
 
-function Card({ plan, ai, onAi }: { plan: Plan; ai: Ai; onAi: (ai: Ai) => void }) {
-  const other: Ai = ai === "claude" ? "gemini" : "claude";
+function Card({ plan }: { plan: Plan }) {
   return (
     <article
       data-plan
@@ -226,37 +169,40 @@ function Card({ plan, ai, onAi }: { plan: Plan; ai: Ai; onAi: (ai: Ai) => void }
 
       {/* The AI */}
       <div className="mt-6 rounded-xl border border-line bg-bg/60 p-4">
-        {plan.credit ? (
+        {plan.creditUsd ? (
           <>
             <Label>Included every month</Label>
-            <div data-credit className="mt-3 flex items-center gap-2.5">
-              <AiMark ai={ai} size={24} />
-              <span className="font-display text-[28px] leading-none font-medium tracking-[-0.035em] tabular-nums">
-                ${plan.credit[ai]}
+            <div className="mt-2.5 flex items-baseline gap-2">
+              <span className="font-display text-[30px] leading-none font-medium tracking-[-0.035em] tabular-nums">
+                ${plan.creditUsd}
               </span>
-              <span className="text-[15px] text-muted">of {AI_NAME[ai]}</span>
+              <span className="text-[14.5px] text-muted">worth of AI credits</span>
             </div>
-            <button
-              type="button"
-              onClick={() => onAi(other)}
-              className="mt-2.5 inline-flex items-center gap-1.5 text-[12.5px] text-subtle transition-colors hover:text-fg"
-            >
-              or ${plan.credit[other]} of {AI_NAME[other]}
-              <AiMark ai={other} size={12} />
-            </button>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {INCLUDED_MODELS.map((m) => (
+                <span
+                  key={m.id}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel/70 px-2.5 py-1 text-[12px] font-medium text-fg/90"
+                >
+                  <AiMark ai={m.id} size={13} />
+                  <span>{m.name}</span>
+                </span>
+              ))}
+            </div>
+            <p className="mt-2.5 text-[12.5px] text-subtle">Pick whichever you want, or mix and match.</p>
           </>
         ) : (
           <>
             <Label>Bring your own AI</Label>
             <div className="mt-3 flex h-7 items-center gap-3">
               <BrandIcon name="grok" size={20} className="text-fg" />
+              <AiMark ai="openai" size={20} />
               <AiMark ai="claude" size={20} />
-              <BrandIcon name="openai" size={20} className="text-fg" />
               <AiMark ai="gemini" size={20} />
               <BrandIcon name="ollama" size={20} className="text-fg" />
               <span className="text-[13px] text-subtle">and more</span>
             </div>
-            <p className="mt-2.5 text-[12.5px] text-subtle">Use the accounts you already pay for.</p>
+            <p className="mt-3 text-[12.5px] text-subtle">Use the accounts you already pay for.</p>
           </>
         )}
       </div>
@@ -264,11 +210,11 @@ function Card({ plan, ai, onAi }: { plan: Plan; ai: Ai; onAi: (ai: Ai) => void }
       {/* The computer */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-line px-4 py-3">
         <span className="flex items-center gap-2 text-[14px] whitespace-nowrap">
-          <Icon icon={plan.credit ? CloudIcon : ComputerIcon} size={16} strokeWidth={1.8} className="text-muted" />
-          {plan.credit ? "Cloud computer" : "Your own computer"}
+          <Icon icon={plan.creditUsd ? CloudIcon : ComputerIcon} size={16} strokeWidth={1.8} className="text-muted" />
+          {plan.creditUsd ? "Cloud computer" : "Your own computer"}
         </span>
         <span className="text-[13px] whitespace-nowrap text-muted">
-          {plan.credit ? SPEC : "Windows, Mac, Linux"}
+          {plan.creditUsd ? SPEC : "Windows, Mac, Linux"}
         </span>
       </div>
 
@@ -284,16 +230,14 @@ function Card({ plan, ai, onAi }: { plan: Plan; ai: Ai; onAi: (ai: Ai) => void }
   );
 }
 
-/** The AI switch and the three plan cards, as on /pricing and the homepage. */
+/** The three plan cards, as on /pricing, /cloud and the homepage. */
 export function PlanCards({ className = "" }: { className?: string }) {
-  const [ai, setAi] = useState<Ai>("claude");
   const root = useRef<HTMLDivElement>(null);
 
-  // The switch and the plans rise in once, when they come into view.
   useGSAP(
     () => {
       if (prefersReducedMotion()) return;
-      gsap.from(["[data-pp-switch]", "[data-plan]"], {
+      gsap.from("[data-plan]", {
         y: 24,
         autoAlpha: 0,
         duration: 0.8,
@@ -305,23 +249,11 @@ export function PlanCards({ className = "" }: { className?: string }) {
     { scope: root },
   );
 
-  // The amounts flip when the AI changes.
-  useGSAP(
-    () => {
-      if (prefersReducedMotion()) return;
-      gsap.fromTo("[data-credit]", { y: 6, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.35, ease: "power2.out" });
-    },
-    { scope: root, dependencies: [ai], revertOnUpdate: false },
-  );
-
   return (
     <div ref={root} className={className}>
-      <div data-pp-switch className="flex justify-center">
-        <Switch ai={ai} onChange={setAi} />
-      </div>
-      <div className="mx-auto mt-12 grid max-w-[1240px] gap-4 lg:grid-cols-3">
+      <div className="mx-auto grid max-w-[1240px] gap-4 lg:grid-cols-3">
         {PLANS.map((p) => (
-          <Card key={p.id} plan={p} ai={ai} onAi={setAi} />
+          <Card key={p.id} plan={p} />
         ))}
       </div>
     </div>
@@ -348,11 +280,12 @@ export function PricingPlans() {
         >
           Plans and pricing
         </h1>
-        <p data-pp-fade className="mx-auto mt-5 max-w-[540px] text-[17px] leading-relaxed text-muted">
-          Free and open source on your computer. Or give it a computer in the cloud, with AI included.
+        <p data-pp-fade className="mx-auto mt-5 max-w-[580px] text-[17px] leading-relaxed text-muted">
+          Free and open source on your computer. Or give it a computer in the cloud, with GPT 6.3 Astra, Opus 5.5 and
+          Gemini Neon included.
         </p>
       </div>
-      <PlanCards className="mt-10" />
+      <PlanCards className="mt-12" />
     </div>
   );
 }
@@ -363,13 +296,19 @@ export function PricingPlans() {
 
 type Cell = boolean | ReactNode;
 
-function Credit({ claude, gemini }: { claude: number; gemini: number }) {
+function Credit({ amount }: { amount: number }) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-      <AiMark ai="claude" size={14} />${claude}
-      <span className="text-subtle">or</span>
-      <AiMark ai="gemini" size={14} />${gemini}
-    </span>
+    <div className="space-y-1.5">
+      <span className="inline-flex items-center gap-1.5 font-medium text-fg tabular-nums">
+        <span>${amount}</span>
+        <span className="inline-flex items-center gap-1">
+          <AiMark ai="openai" size={13} />
+          <AiMark ai="claude" size={13} />
+          <AiMark ai="gemini" size={13} />
+        </span>
+      </span>
+      <span className="block text-[12px] text-subtle">GPT 6.3 Astra, Opus 5.5 or Gemini Neon (mix &amp; match)</span>
+    </div>
   );
 }
 
@@ -378,7 +317,7 @@ const GROUPS: { title: string; rows: [string, Cell, Cell, Cell][] }[] = [
     title: "AI",
     rows: [
       ["Use your own AI accounts", true, true, true],
-      ["AI included every month", false, <Credit claude={50} gemini={60} />, <Credit claude={250} gemini={300} />],
+      ["AI included every month", false, <Credit amount={50} />, <Credit amount={250} />],
     ],
   },
   {
