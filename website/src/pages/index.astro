@@ -3,6 +3,8 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import Gap from "@/components/Gap.astro";
 import Hero from "@/components/sections/Hero.astro";
 import { Roles } from "@/components/sections/roles";
+import { GroupChats } from "@/components/sections/group-chats";
+import { TasksBoard } from "@/components/sections/tasks-board";
 import { Security } from "@/components/sections/security";
 import { ScreenAndVoice } from "@/components/ScreenAndVoice";
 import { Devices } from "@/components/sections/devices";
@@ -55,6 +57,10 @@ const jsonLd = [
   <Hero />
   <Gap />
   <div class="cv-auto"><Roles client:visible={{ rootMargin: "50px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><GroupChats client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><TasksBoard client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />
   <div class="cv-auto"><Security client:visible={{ rootMargin: "150px" }} /></div>
   <Gap />

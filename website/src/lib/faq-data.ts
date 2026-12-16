@@ -23,7 +23,17 @@ export const faqItems: FaqItem[] = [
   {
     category: "general",
     q: "How is Acestes different from Claude Code or Codex?",
-    a: "Acestes runs on top of them and adds memory, server access, computer use, approvals and schedules.",
+    a: "Acestes runs on top of them and adds multi-bot group chats, a shared Tasks board, memory, server access, computer use, and schedules.",
+  },
+  {
+    category: "general",
+    q: "Can multiple bots collaborate in the same chat?",
+    a: "Yes. Put up to 12 specialist bots in one group chat, tag one with @Name or @everyone, reply directly to any message, and let bots hand work to each other while unaddressed bots stay quiet.",
+  },
+  {
+    category: "general",
+    q: "How does the Tasks board work?",
+    a: "The Tasks board keeps one-off background jobs, chained multi-step plans, and recurring routines in one place across Board (Queued, Running, Needs you, Done), List, and Recurring views.",
   },
   {
     category: "security",

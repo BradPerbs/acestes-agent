@@ -325,10 +325,10 @@ export const otherAlternatives: AlternativeBaseItem[] = [
     accent: "#eab308",
     metaTitle: "Paperclip AI Alternative: Acestes vs Paperclip | Acestes",
     metaDescription:
-      "Compare Acestes and Paperclip side by side. A fast desktop and Cloud app for daily work instead of managing an org-chart and Kanban control plane.",
+      "Compare Acestes and Paperclip side by side. Get a built-in Tasks board and multi-bot group chats inside a fast desktop and Cloud app without managing an org-chart server.",
     cardSummary: "MIT org-chart and Kanban control plane for agent harnesses, compared with Acestes.",
     heroLead:
-      "Paperclip is an MIT-licensed self-hosted control plane that models multiple AI agents like a company with org charts, Kanban issues, heartbeats and budgets. Acestes gives you a direct desktop and Cloud workspace where you chat with your bots, watch them work on real screens and servers, and delegate subagents without project-management overhead.",
+      "Paperclip is an MIT-licensed self-hosted control plane that models multiple AI agents like a company with org charts, Kanban issues, heartbeats and budgets. Acestes gives you a direct desktop and Cloud workspace with its own built-in Kanban Tasks board, multi-bot group chats with @mentions and handoffs, plus real-screen computer use and SSH servers.",
     glance: {
       price: "Free MIT software (you pay underlying models and hosting)",
       whereItRuns: "Self-hosted server and web dashboard",
@@ -343,10 +343,10 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       computerUse: "Via underlying harnesses",
     },
     chooseAcestes: [
-      "You want to talk directly to your bots in chat, voice or Telegram instead of managing Kanban tickets and org charts.",
+      "You want both direct chat (including multi-bot group rooms with @mentions) and a built-in Kanban Tasks board in one app.",
       "You want built-in real-screen desktop computer use, SSH terminals, Playwright browser and 187+ connectors.",
       "You want a standalone desktop app on Windows, Mac or Linux plus an optional $20/month hosted Cloud plan.",
-      "You still want multi-agent delegation (subagents, fan-out and multiple tabs) without setting up a company hierarchy.",
+      "You want chained task plans, background workers and bot-to-bot handoffs without self-hosting a company org chart.",
     ],
     chooseCompetitor: [
       "You specifically want an org-chart and Kanban issue tracker with heartbeat loops and per-role budgets for fleets of coding agents.",
@@ -375,7 +375,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       },
       {
         topic: "Multi-agent work",
-        acestes: "Delegate to specialist agents, fan out checks across servers and run parallel chats side by side.",
+        acestes: "Built-in Kanban Tasks board with dependencies, multi-bot group chats with @mentions and handoffs, subagents, and multi-host fan-out.",
         competitor: "Formal role hierarchy, issue assignments, approvals and budget controls in a web dashboard.",
       },
       {
@@ -401,7 +401,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
     faqs: [
       {
         q: "Can Acestes run multiple agents in parallel like Paperclip?",
-        a: "Yes. Acestes can delegate tasks to specialist agents, run parallel conversations and fan out checks across multiple servers at once.",
+        a: "Yes. Acestes includes a shared Kanban Tasks board (Queued, Running, Needs you, Done) with task dependencies, multi-bot group chats with @mentions and handoffs, and multi-host fan-out.",
       },
       {
         q: "Does Acestes work with Claude Code and Codex too?",
@@ -668,7 +668,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       },
       {
         topic: "Daily experience",
-        acestes: "Dedicated workspace with live screen view, Coding mode, SSH terminals, schedules and chat channels.",
+        acestes: "Dedicated workspace with multi-bot group chats (@mentions, silent routing, handoffs), a Kanban Tasks board, live screen view, Coding mode, and SSH terminals.",
         competitor: "Shared coworker you @mention inside team channels or email threads.",
       },
       {
