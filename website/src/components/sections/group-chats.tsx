@@ -1,18 +1,38 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowTurnBackwardIcon, CheckmarkCircle02Icon, SentIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import {
+  ArrowDown01Icon,
+  ArrowTurnBackwardIcon,
+  Attachment01Icon,
+  BrainIcon,
+  CreditCardIcon,
+  File01Icon,
+  ImageAdd01Icon,
+  KanbanIcon,
+  Layers01Icon,
+  Mic01Icon,
+  MoreHorizontalIcon,
+  PlugSocketIcon,
+  PlusSignIcon,
+  Search01Icon,
+  Settings01Icon,
+  Shield01Icon,
+  SlidersHorizontalIcon,
+} from "@hugeicons/core-free-icons";
 import type { ShapeId } from "@/lib/face/renderer";
 import { Section } from "../frame";
 import { Icon } from "../icon";
 import { StillFace } from "../still-face";
 import { ButtonLink } from "../ui";
 
+const RAISED = "#0a0a0a";
+const CONTROL = "#141414";
+const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
+
 type BotMember = {
   id: string;
   name: string;
-  role: string;
-  model: string;
   shape: ShapeId;
   from: string;
   to: string;
@@ -21,200 +41,130 @@ type BotMember = {
 type ChatMessage = {
   id: string;
   sender: "user" | string;
-  time: string;
   replyTo?: { author: string; excerpt: string };
-  mentions?: string[];
+  mention?: string;
   text: string;
   handoff?: string;
-  meta?: string;
 };
 
 type GroupRoom = {
   id: string;
   name: string;
-  subtitle: string;
+  preview: string;
+  time: string;
   members: BotMember[];
   silentNote?: string;
-  draftPlaceholder: string;
   messages: ChatMessage[];
 };
 
 const BOTS: Record<string, BotMember> = {
-  ace: {
-    id: "ace",
-    name: "Ace",
-    role: "Coding",
-    model: "Claude Opus",
-    shape: "squircle",
-    from: "#7C3AED",
-    to: "#C084FC",
-  },
-  palinurus: {
-    id: "palinurus",
-    name: "Palinurus",
-    role: "Servers",
-    model: "Grok",
-    shape: "hex",
-    from: "#0284C7",
-    to: "#38BDF8",
-  },
-  achates: {
-    id: "achates",
-    name: "Achates",
-    role: "QA & Browser",
-    model: "Gemini Neon",
-    shape: "orb",
-    from: "#059669",
-    to: "#34D399",
-  },
-  backups: {
-    id: "backups",
-    name: "Backup Checker",
-    role: "Backups",
-    model: "Grok",
-    shape: "pebble",
-    from: "#4F46E5",
-    to: "#818CF8",
-  },
-  chief: {
-    id: "chief",
-    name: "Chief of Staff",
-    role: "Calendar & Inbox",
-    model: "Gemini Neon",
-    shape: "halo",
-    from: "#D97706",
-    to: "#FBBF24",
-  },
-  sales: {
-    id: "sales",
-    name: "Sales Desk",
-    role: "CRM & Leads",
-    model: "Claude Opus",
-    shape: "diamond",
-    from: "#E11D48",
-    to: "#FB7185",
-  },
+  ace: { id: "ace", name: "Ace", shape: "squircle", from: "#7C3AED", to: "#C084FC" },
+  palinurus: { id: "palinurus", name: "Palinurus", shape: "hex", from: "#0284C7", to: "#38BDF8" },
+  achates: { id: "achates", name: "Achates", shape: "orb", from: "#059669", to: "#34D399" },
+  backups: { id: "backups", name: "Backup Checker", shape: "pebble", from: "#4F46E5", to: "#818CF8" },
+  chief: { id: "chief", name: "Chief of Staff", shape: "halo", from: "#D97706", to: "#FBBF24" },
+  sales: { id: "sales", name: "Sales Desk", shape: "diamond", from: "#E11D48", to: "#FB7185" },
 };
 
 const ROOMS: GroupRoom[] = [
   {
     id: "release",
     name: "Release squad",
-    subtitle: "3 bots · @mentions & handoffs",
+    preview: "Achates: Full checkout passed in 1.4s.",
+    time: "10:16",
     members: [BOTS.palinurus, BOTS.ace, BOTS.achates],
-    draftPlaceholder: "Message Release squad... type @ to call a bot or @everyone",
     messages: [
       {
         id: "r1",
         sender: "user",
-        time: "10:14",
-        mentions: ["@Palinurus"],
+        mention: "@Palinurus",
         text: "Checkout started timing out on staging after deploy #218. Find the cause and get a fix verified.",
       },
       {
         id: "r2",
         sender: "palinurus",
-        time: "10:14",
-        text: "Checked nginx and app logs on staging-2. Requests stall waiting on the session lock in checkout.ts:142.",
+        text: "Checked logs on staging-2. Requests stall on the session lock in checkout.ts:142.",
         handoff: "@Ace",
-        meta: "SSH · staging-2",
       },
       {
         id: "r3",
         sender: "ace",
-        time: "10:15",
-        replyTo: { author: "Palinurus", excerpt: "Requests stall waiting on the session lock in checkout.ts:142." },
-        text: "Fixed the lock release in the error path, ran all 24 checkout tests (all green), and pushed branch fix/checkout-lock.",
+        replyTo: { author: "Palinurus", excerpt: "Requests stall on the session lock in checkout.ts:142." },
+        text: "Fixed the lock release on error, ran all 24 checkout tests, and pushed fix/checkout-lock.",
         handoff: "@Achates",
-        meta: "3 files · 24 tests passed",
       },
       {
         id: "r4",
         sender: "achates",
-        time: "10:16",
-        text: "Ran a full cart-to-receipt checkout in a real browser on staging. Completed in 1.4s with zero console errors.",
-        meta: "Browser check passed",
+        text: "Ran a full cart-to-receipt checkout in a real browser on staging. Completed in 1.4s with zero errors.",
       },
     ],
   },
   {
     id: "ops",
     name: "Ops war room",
-    subtitle: "3 bots · Silent routing",
+    preview: "Achates: Live endpoints back under 140ms.",
+    time: "09:13",
     members: [BOTS.palinurus, BOTS.achates, BOTS.backups],
-    silentNote: "Backup Checker stayed quiet (nothing to add)",
-    draftPlaceholder: "Ask the room anything... only the bots that can help will jump in",
+    silentNote: "Backup Checker stayed quiet",
     messages: [
       {
         id: "o1",
         sender: "user",
-        time: "09:12",
         text: "Why did API latency jump at 09:10?",
       },
       {
         id: "o2",
         sender: "palinurus",
-        time: "09:12",
-        text: "Postgres autovacuum kicked in on db-01 at 09:09 while a large export query held a read lock. Lock cleared at 09:11 and CPU is back to 18%.",
+        text: "Postgres autovacuum ran on db-01 while a large export held a read lock. Cleared at 09:11, CPU is back to 18%.",
         handoff: "@Achates",
-        meta: "Checked db-01 metrics",
       },
       {
         id: "o3",
         sender: "achates",
-        time: "09:13",
         text: "Confirmed live endpoints on tryacestes.com are back under 140ms p95 across 10 checks.",
-        meta: "Live probe · 136ms",
       },
     ],
   },
   {
     id: "morning",
     name: "Morning desk",
-    subtitle: "3 bots · Reply to wake one bot",
+    preview: "Sales Desk: Sent to Dana with Mark on CC.",
+    time: "08:03",
     members: [BOTS.chief, BOTS.sales, BOTS.ace],
-    draftPlaceholder: "Reply to any message to address that bot directly",
     messages: [
       {
         id: "m1",
         sender: "user",
-        time: "08:02",
-        mentions: ["@everyone"],
-        text: "What actually needs me before noon?",
+        mention: "@everyone",
+        text: "What needs me before noon?",
       },
       {
         id: "m2",
         sender: "chief",
-        time: "08:02",
-        text: "Two calls on your calendar: Design review at 10:30 and Brightside Health at 14:00. Pre-call notes are in Notion.",
-        meta: "Calendar & Notion",
+        text: "Two calls today: Design review at 10:30 and Brightside Health at 14:00. Pre-call notes are in Notion.",
       },
       {
         id: "m3",
         sender: "sales",
-        time: "08:02",
         text: "Dana Kim at Brightside asked for 180-seat pricing. Drafted a reply in Gmail and logged the deal in HubSpot.",
-        meta: "Gmail & HubSpot",
       },
       {
         id: "m4",
         sender: "user",
-        time: "08:03",
         replyTo: { author: "Sales Desk", excerpt: "Dana Kim at Brightside asked for 180-seat pricing..." },
-        text: "Go ahead and send that draft, and CC Mark.",
+        text: "Send that draft and CC Mark.",
       },
       {
         id: "m5",
         sender: "sales",
-        time: "08:03",
-        text: "Sent to Dana with Mark on CC and updated the HubSpot stage to Proposal sent.",
-        meta: "Only Sales Desk woke up",
+        text: "Sent to Dana with Mark on CC and moved the HubSpot deal to Proposal sent.",
       },
     ],
   },
 ];
 
-function GroupAvatarStack({ members, size = 32 }: { members: BotMember[]; size?: number }) {
+function GroupAvatarStack({ members, size = 34 }: { members: BotMember[]; size?: number }) {
   const shown = members.slice(0, 4);
   const cell = Math.max(12, Math.round(size * 0.48));
   return (
@@ -246,7 +196,6 @@ export function GroupChats() {
 
   return (
     <Section id="groups" label="Multi-bot group chats">
-      {/* Editorial opener matching Roles & Routines */}
       <div className="flex flex-col justify-between gap-6 border-b border-line px-5 py-12 sm:px-10 sm:py-16 lg:flex-row lg:items-end lg:px-12">
         <div className="max-w-[960px]">
           <h2 className="font-display text-[32px] leading-[1.06] font-medium tracking-[-0.03em] sm:text-[42px]">
@@ -262,214 +211,248 @@ export function GroupChats() {
         </div>
       </div>
 
-      {/* Interactive split: room switcher & feature facts on left, live group thread on right */}
-      <div className="grid lg:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)] lg:divide-x lg:divide-line">
-        {/* Left: Group rooms + how routing works */}
-        <div className="flex flex-col justify-between border-b border-line px-5 py-7 sm:px-10 sm:py-9 lg:border-b-0 lg:px-12">
-          <div>
-            <p className="text-[13px] font-medium text-muted">Shared rooms (up to 12 bots)</p>
-            <div className="mt-3.5 space-y-2" role="tablist" aria-label="Example group chats">
-              {ROOMS.map((item) => {
-                const active = item.id === room.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => selectRoom(item.id)}
-                    className={`group flex w-full items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-all ${
-                      active
-                        ? "border-fg/20 bg-panel shadow-[0_1px_0_rgb(255_255_255/0.04)]"
-                        : "border-transparent bg-transparent hover:border-line hover:bg-panel/50"
-                    }`}
-                  >
-                    <div className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-bg">
-                      <GroupAvatarStack members={item.members} size={30} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className={`truncate text-[15px] font-medium ${active ? "text-fg" : "text-fg/80 group-hover:text-fg"}`}>
-                        {item.name}
-                      </p>
-                      <p className="mt-0.5 truncate text-[13px] text-muted">{item.subtitle}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <dl className="mt-8 grid grid-cols-1 gap-4 border-t border-line pt-7 sm:grid-cols-3 lg:grid-cols-1">
-            <div>
-              <dt className="text-[14px] font-medium text-fg">Silent routing</dt>
-              <dd className="mt-0.5 text-[13.5px] leading-relaxed text-muted">
-                Unaddressed bots stay quiet unless they actually have something useful to contribute.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[14px] font-medium text-fg">Bot-to-bot handoffs</dt>
-              <dd className="mt-0.5 text-[13.5px] leading-relaxed text-muted">
-                One bot can tag another with @ to finish the next step in the same thread.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[14px] font-medium text-fg">Reply to any message</dt>
-              <dd className="mt-0.5 text-[13.5px] leading-relaxed text-muted">
-                Quote a specific reply to wake only that bot without repeating context.
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        {/* Right: Live group chat transcript */}
-        <div className="flex flex-col bg-panel/25">
-          {/* Room header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-bg/60 px-5 py-4 sm:px-8">
-            <div className="flex items-center gap-3">
-              <div className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-panel">
-                <GroupAvatarStack members={room.members} size={26} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-[15px] font-medium text-fg">{room.name}</h3>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-line bg-panel px-2 py-0.5 text-[11.5px] text-muted">
-                    <Icon icon={UserGroupIcon} size={11} strokeWidth={2} />
-                    <span>{room.members.length} bots</span>
+      {/* Real Acestes Cloud shell */}
+      <div className="px-3 py-8 sm:px-8 sm:py-12 lg:px-12">
+        <div
+          className="mx-auto flex max-w-[1140px] flex-col overflow-hidden rounded-[20px] bg-black p-3 text-white ring-1 ring-black/10 dark:ring-white/[0.1]"
+          style={{ backgroundColor: "#000", backgroundImage: GROUND }}
+        >
+          <div className="flex min-h-[560px] flex-col gap-3 lg:flex-row">
+            {/* Real Acestes Cloud Sidebar (left icon rail + Groups column on flat #000 ground) */}
+            <nav
+              aria-label="Group chats"
+              className="flex shrink-0 flex-col lg:w-[272px] lg:flex-row"
+            >
+              {/* Left 44px icon rail (desktop) */}
+              <div className="hidden w-[44px] shrink-0 flex-col items-center border-r border-white/[0.08] pr-1.5 lg:flex">
+                <div className="flex flex-col items-center gap-1">
+                  {[Layers01Icon, KanbanIcon, PlugSocketIcon, MoreHorizontalIcon].map((ic, i) => (
+                    <span key={i} className="grid size-8 place-items-center rounded-xl text-neutral-500">
+                      <Icon icon={ic} size={17} strokeWidth={1.65} />
+                    </span>
+                  ))}
+                </div>
+                <div className="my-2 w-5 border-t border-white/[0.08]" />
+                <div className="flex flex-col items-center gap-1">
+                  {[BrainIcon, File01Icon, SlidersHorizontalIcon].map((ic, i) => (
+                    <span key={i} className="grid size-8 place-items-center rounded-xl text-neutral-500">
+                      <Icon icon={ic} size={17} strokeWidth={1.65} />
+                    </span>
+                  ))}
+                </div>
+                <div className="min-h-2 flex-1" />
+                <div className="flex flex-col items-center gap-1 pb-0.5">
+                  <span className="grid size-8 place-items-center rounded-lg text-neutral-500">
+                    <Icon icon={CreditCardIcon} size={16} strokeWidth={1.75} />
+                  </span>
+                  <span className="grid size-8 place-items-center rounded-lg text-neutral-500">
+                    <Icon icon={Settings01Icon} size={16} strokeWidth={1.75} />
                   </span>
                 </div>
-                <p className="text-[12.5px] text-subtle">Click a bot chip to highlight its messages</p>
               </div>
-            </div>
 
-            {/* Interactive member pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {room.members.map((m) => {
-                const selected = focusedBotId === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setFocusedBotId(selected ? null : m.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors ${
-                      selected
-                        ? "border-accent/50 bg-accent/15 text-fg"
-                        : "border-line bg-bg text-muted hover:border-fg/25 hover:text-fg"
-                    }`}
-                  >
-                    <StillFace shape={m.shape} from={m.from} to={m.to} size={14} />
-                    <span>@{m.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              {/* Groups list column */}
+              <div className="flex min-w-0 flex-1 flex-col lg:pl-2">
+                <div className="mx-1 flex h-9 shrink-0 items-center gap-0.5">
+                  <span className="flex-1 truncate px-1.5 text-[15px] leading-5 font-semibold tracking-[-0.015em] text-white">
+                    Groups
+                  </span>
+                  <span className="grid size-7 place-items-center rounded-full text-neutral-500">
+                    <Icon icon={PlusSignIcon} size={15} strokeWidth={2} />
+                  </span>
+                  <span className="grid size-7 place-items-center rounded-full text-neutral-500">
+                    <Icon icon={Search01Icon} size={15} strokeWidth={2} />
+                  </span>
+                </div>
 
-          {/* Messages */}
-          <div key={room.id} className="flex-1 space-y-4 px-5 py-6 sm:px-8">
-            {room.messages.map((msg) => {
-              const isUser = msg.sender === "user";
-              const bot = !isUser ? memberById.get(msg.sender) : null;
-              const dimmed = focusedBotId !== null && !isUser && msg.sender !== focusedBotId;
-
-              if (isUser) {
-                return (
-                  <div key={msg.id} className="flex flex-col items-end gap-1.5">
-                    {msg.replyTo && (
-                      <div className="inline-flex max-w-[85%] items-center gap-1.5 rounded-lg border border-line bg-bg/80 px-2.5 py-1 text-[12px] text-muted">
-                        <Icon icon={ArrowTurnBackwardIcon} size={12} strokeWidth={2} className="shrink-0 text-subtle" />
-                        <span className="font-medium text-fg">{msg.replyTo.author}:</span>
-                        <span className="truncate">{msg.replyTo.excerpt}</span>
-                      </div>
-                    )}
-                    <div className="max-w-[85%] rounded-2xl rounded-br-md bg-fg px-4 py-2.5 text-[14px] leading-relaxed text-bg">
-                      {msg.mentions && msg.mentions.length > 0 && (
-                        <span className="mr-1.5 inline-flex flex-wrap gap-1 align-baseline">
-                          {msg.mentions.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-md bg-accent-strong px-1.5 py-0.5 text-[12.5px] font-medium text-white"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                      <span>{msg.text}</span>
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
                 <div
-                  key={msg.id}
-                  className={`flex items-start gap-3 transition-opacity duration-200 ${dimmed ? "opacity-35" : "opacity-100"}`}
+                  role="tablist"
+                  aria-label="Example group rooms"
+                  className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-3 lg:grid-cols-1 lg:gap-0.5"
                 >
-                  {bot && (
-                    <div className="mt-0.5 shrink-0">
-                      <StillFace shape={bot.shape} from={bot.from} to={bot.to} size={28} />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13.5px] font-medium text-fg">{bot?.name}</span>
-                      {bot && (
-                        <span className="rounded-md border border-line bg-bg px-1.5 py-0.5 text-[11px] text-muted">
-                          {bot.model}
-                        </span>
-                      )}
-                      <span className="font-mono text-[11px] text-subtle tabular-nums">{msg.time}</span>
-                    </div>
-
-                    {msg.replyTo && (
-                      <div className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-bg/70 px-2.5 py-1 text-[12px] text-muted">
-                        <Icon icon={ArrowTurnBackwardIcon} size={12} strokeWidth={2} className="shrink-0 text-subtle" />
-                        <span className="font-medium text-fg">{msg.replyTo.author}:</span>
-                        <span className="truncate">{msg.replyTo.excerpt}</span>
-                      </div>
-                    )}
-
-                    <div className="mt-1.5 rounded-2xl rounded-tl-md border border-line bg-bg px-4 py-3 text-[14px] leading-relaxed text-fg/90">
-                      <p>
-                        {msg.text}
-                        {msg.handoff && (
-                          <span className="ml-1.5 inline-flex items-center rounded-md bg-accent/15 px-1.5 py-0.5 text-[12.5px] font-medium text-accent">
-                            {msg.handoff}
+                  {ROOMS.map((item) => {
+                    const active = item.id === room.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => selectRoom(item.id)}
+                        className={`flex w-full items-center gap-2.5 rounded-[12px] px-2 py-2 text-left transition-colors ${
+                          active
+                            ? "bg-[#141414]/90 text-white"
+                            : "text-neutral-400 hover:bg-[#141414]/50 hover:text-neutral-200"
+                        }`}
+                      >
+                        <GroupAvatarStack members={item.members} size={32} />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="flex min-w-0 items-center justify-between gap-2">
+                            <span
+                              className={`truncate text-[13px] leading-[18px] font-semibold ${
+                                active ? "text-white" : "text-neutral-200"
+                              }`}
+                            >
+                              {item.name}
+                            </span>
+                            <span className="shrink-0 text-[11px] leading-4 text-neutral-500 tabular-nums">
+                              {item.time}
+                            </span>
                           </span>
+                          <span className="mt-0.5 truncate text-[12px] leading-4 text-neutral-400">
+                            {item.preview}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </nav>
+
+            {/* Unified #0a0a0a Conversation Card (exact CloudConversationView) */}
+            <div
+              className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[16px]"
+              style={{ background: RAISED }}
+            >
+              {/* Subtle top blur veil */}
+              <div className="app-chat-top-veil" aria-hidden="true">
+                <div className="app-chat-top-veil-blur app-chat-top-veil-blur-1" />
+                <div className="app-chat-top-veil-blur app-chat-top-veil-blur-2" />
+                <div className="app-chat-top-veil-scrim" />
+              </div>
+
+              {/* Floating top-center GroupAvatar + room pill */}
+              <div className="pointer-events-none absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
+                <GroupAvatarStack members={room.members} size={34} />
+                <span className="-mt-0.5 rounded-full bg-white/[0.1] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-sm">
+                  {room.name}
+                </span>
+              </div>
+
+              {/* Top-right compact member filter pills (matching :5173 / Computer pill style) */}
+              <div className="relative z-20 flex flex-wrap items-center justify-end gap-1 px-3 pt-3 sm:absolute sm:top-3 sm:right-3 sm:p-0">
+                {room.members.map((m) => {
+                  const selected = focusedBotId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setFocusedBotId(selected ? null : m.id)}
+                      className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                        selected
+                          ? "border-white/[0.2] bg-white/[0.12] text-white"
+                          : "border-white/[0.08] bg-transparent text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                      }`}
+                    >
+                      <StillFace shape={m.shape} from={m.from} to={m.to} size={13} />
+                      <span>@{m.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Minimal Bots-mode transcript (borderless bubbles matching Transcript.jsx) */}
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <div key={room.id} className="mx-auto flex w-full max-w-[600px] flex-1 flex-col gap-3 px-4 pt-14 pb-3 sm:pt-20">
+                  {room.messages.map((msg) => {
+                    const isUser = msg.sender === "user";
+                    const bot = !isUser ? memberById.get(msg.sender) : null;
+                    const dimmed = focusedBotId !== null && !isUser && msg.sender !== focusedBotId;
+
+                    if (isUser) {
+                      return (
+                        <div key={msg.id} className="flex flex-col items-end gap-1">
+                          {msg.replyTo && (
+                            <div className="inline-flex max-w-[85%] items-center gap-1.5 border-l-2 border-white/25 pl-2 text-[11.5px] text-neutral-400">
+                              <Icon icon={ArrowTurnBackwardIcon} size={11} strokeWidth={2} className="shrink-0" />
+                              <span className="font-medium text-neutral-300">{msg.replyTo.author}</span>
+                              <span className="truncate">{msg.replyTo.excerpt}</span>
+                            </div>
+                          )}
+                          <div className="max-w-[85%] rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[13px] leading-relaxed text-black">
+                            {msg.mention && (
+                              <span className="mr-1.5 inline-block rounded-md bg-violet-600 px-1.5 py-0.5 text-[11.5px] font-medium text-white">
+                                {msg.mention}
+                              </span>
+                            )}
+                            <span>{msg.text}</span>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex flex-col items-start transition-opacity duration-200 ${dimmed ? "opacity-30" : "opacity-100"}`}
+                      >
+                        {bot && (
+                          <div className="mb-1 ml-1 inline-flex items-center gap-1.5">
+                            <StillFace shape={bot.shape} from={bot.from} to={bot.to} size={18} />
+                            <span className="text-[11.5px] font-semibold text-neutral-300">{bot.name}</span>
+                          </div>
                         )}
-                      </p>
-                      {msg.meta && (
-                        <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] text-muted">
-                          <Icon icon={CheckmarkCircle02Icon} size={13} strokeWidth={2} className="text-emerald-500" />
-                          <span>{msg.meta}</span>
-                        </p>
-                      )}
+
+                        {msg.replyTo && (
+                          <div className="mb-1 ml-1 inline-flex max-w-[90%] items-center gap-1.5 border-l-2 border-white/20 pl-2 text-[11.5px] text-neutral-400">
+                            <span className="font-medium text-neutral-300">{msg.replyTo.author}</span>
+                            <span className="truncate">{msg.replyTo.excerpt}</span>
+                          </div>
+                        )}
+
+                        <div className="max-w-[90%] rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2.5 text-[13px] leading-[1.6] text-gray-200">
+                          {msg.text}
+                          {msg.handoff && (
+                            <span className="ml-1.5 inline-block rounded-md bg-violet-500/20 px-1.5 py-0.5 text-[11.5px] font-medium text-violet-300">
+                              {msg.handoff}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {room.silentNote && (
+                    <p className="pt-1 text-center text-[11.5px] text-neutral-500">{room.silentNote}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Exact Acestes Cloud Composer */}
+              <div className="mx-auto w-full max-w-[600px] shrink-0 px-3 pt-1 pb-3">
+                <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
+                  <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
+                    <div className="min-h-[2.4rem] px-3.5 pt-2.5 pb-1 text-[13px] text-neutral-500">
+                      Message {room.name}... type @ to mention a bot
+                    </div>
+                    <div className="flex items-center gap-1 px-2 pb-1.5">
+                      <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-neutral-500">
+                        <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
+                        <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                      </span>
+                      <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-neutral-400">
+                        /
+                      </span>
+                      <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-violet-300">
+                        @
+                      </span>
+                      <span className="grid size-7 place-items-center rounded-full text-neutral-400">
+                        <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
+                      </span>
+                      <span className="grid size-7 place-items-center rounded-full text-neutral-400">
+                        <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
+                      </span>
+                      <div className="ml-auto flex items-center gap-1">
+                        <span className="grid size-7 place-items-center rounded-full text-neutral-400">
+                          <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
-              );
-            })}
-
-            {room.silentNote && (
-              <div className="flex items-center justify-center pt-1">
-                <span className="rounded-full border border-line bg-bg px-3 py-1 text-[12px] text-muted">
-                  {room.silentNote}
-                </span>
               </div>
-            )}
-          </div>
-
-          {/* Static composer bar matching real app feel */}
-          <div className="border-t border-line bg-bg/70 px-5 py-3.5 sm:px-8">
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-panel px-3.5 py-2.5">
-              <span className="truncate text-[13.5px] text-subtle">{room.draftPlaceholder}</span>
-              <span
-                aria-hidden="true"
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-fg text-bg"
-              >
-                <Icon icon={SentIcon} size={14} strokeWidth={2} />
-              </span>
             </div>
           </div>
         </div>
