@@ -54,7 +54,7 @@ const baseGraph: Record<string, unknown>[] = [
     name: site.name,
     url: siteUrl,
     logo: `${siteUrl}/brand/icon.png`,
-    sameAs: [site.repo],
+    sameAs: [site.repo, site.x],
   },
   {
     "@type": "WebSite",
@@ -130,6 +130,7 @@ const structuredData = JSON.stringify({
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@acestesAI" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />

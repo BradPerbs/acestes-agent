@@ -1,6 +1,7 @@
 ---
 import { site } from "@/lib/site";
 import { DotWave } from "./dot-wave";
+import { BrandIcon } from "./icon";
 import { ThemeSwitch } from "./theme-toggle";
 
 const links = [
@@ -84,7 +85,7 @@ const year = new Date().getFullYear();
           Report an issue
         </a>
       </p>
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-3">
         <a
           href={site.latest}
           target="_blank"
@@ -92,6 +93,16 @@ const year = new Date().getFullYear();
           class="hidden items-center gap-1.5 font-mono text-[12px] hover:text-fg sm:flex"
         >
           v{site.version}
+        </a>
+        <a
+          href={site.x}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Follow Acestes on X"
+          class="inline-flex h-[34px] items-center gap-1.5 rounded-full border border-line px-3 text-[13px] text-muted transition-colors hover:border-fg/25 hover:bg-panel-2 hover:text-fg"
+        >
+          <BrandIcon name="x" size={13} className="shrink-0" />
+          <span>@acestesAI</span>
         </a>
         <ThemeSwitch client:visible />
       </div>

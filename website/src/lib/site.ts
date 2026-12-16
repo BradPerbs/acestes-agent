@@ -11,6 +11,7 @@ export const site = {
   released: typeof __APP_RELEASED__ !== "undefined" ? __APP_RELEASED__ : "2026-12-04",
   stars: typeof __GITHUB_STARS__ !== "undefined" ? __GITHUB_STARS__ : null,
   cloud: "https://cloud.tryacestes.com",
+  x: "https://x.com/acestesAI",
   repo,
   releases: `${repo}/releases`,
   latest: `${repo}/releases/latest`,
