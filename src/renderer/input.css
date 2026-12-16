@@ -2939,7 +2939,6 @@ html.dark[data-ambience="vignette"] body::after {
         width 160ms cubic-bezier(0.22, 1, 0.36, 1),
         opacity 150ms ease-out,
         background-color 150ms ease-out;
-    will-change: width, opacity;
 }
 
 .conversation-rail-card-wrap {

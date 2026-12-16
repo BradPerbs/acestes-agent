@@ -657,7 +657,7 @@ contextBridge.exposeInMainWorld('api', {
         // By what was said: `{ agentId, query, limit, openIds }`. See ai/search.js.
         search: (filter) => ipcRenderer.invoke('ai-conversation-search', filter || {}),
         meta: (conversationId) => ipcRenderer.invoke('ai-conversation-meta', conversationId),
-        history: (conversationId) => ipcRenderer.invoke('ai-conversation-history', conversationId),
+        history: (conversationId, options) => ipcRenderer.invoke('ai-conversation-history', conversationId, options || undefined),
         historyImage: (file) => ipcRenderer.invoke('ai-conversation-image', file),
         // Releases the running query and keeps the transcript, so the
         // conversation can be picked up again from the history menu.

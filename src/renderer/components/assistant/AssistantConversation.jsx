@@ -1953,6 +1953,9 @@ export default function AssistantConversation({
                             onLayout={keepAtBottom}
                             groupTools={settings ? settings.groupToolCalls !== false : true}
                             botMode={botMode}
+                            hasMoreHistory={assistant.hasMoreHistory}
+                            loadingOlder={assistant.loadingOlder}
+                            onLoadOlder={assistant.loadOlder}
                             revealTurnId={revealTurnId}
                             revealMsgId={revealMsgId}
                             highlightMsgId={highlightMsgId}
@@ -2021,6 +2024,8 @@ export default function AssistantConversation({
                         scrollRef={scrollRef}
                         containerRef={transcriptWrapRef}
                         onJump={jumpToTurn}
+                        hasMoreHistory={assistant.hasMoreHistory}
+                        onLoadOlder={assistant.loadOlder}
                         active={active}
                     />
                 )}

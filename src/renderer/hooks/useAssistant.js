@@ -29,12 +29,15 @@ const ENDS_TURN = new Set(['result', 'error', 'interrupted', 'closed', 'user-mes
 /** How often typing in one conversation asks main to have its runtime up. See `warm`. */
 const WARM_EVERY = 5000;
 
-/**
- * How long a large, idle conversation sits off-screen before its transcript
+/** How long a large, idle conversation sits off-screen before its transcript
  * items are released from renderer memory (reloaded from main on return).
  */
 const SUSPEND_AFTER_MS = 60 * 1000;
 const SUSPEND_MIN_ITEMS = 80;
+
+/** Recent user turns fetched on initial open, and per scroll-up page (Telegram style). */
+const INITIAL_HISTORY_TURNS = 20;
+const OLDER_HISTORY_TURNS = 20;
 
 /** First user message fallback title so suspending keeps the tab strip label intact. */
 function fallbackTitleOf(items) {
@@ -80,13 +83,18 @@ function rememberDismissedError(cid, id) {
  * named it, and the tab would otherwise fall back to a recent message.
  */
 function restore(past, cid = '') {
-    const state = replay(past.events);
+    const state = replay(past.events || []);
     const dismissed = readDismissedErrors(cid);
     const items = dismissed.size > 0
         ? state.items.filter(item => !(item.kind === 'notice' && item.tone === 'error' && dismissed.has(String(item.id))))
         : state.items;
     const base = items === state.items ? state : { ...state, items };
-    return past.title ? { ...base, title: past.title } : base;
+    const costUsd = Number.isFinite(past.costUsd) && past.costUsd > base.costUsd ? past.costUsd : base.costUsd;
+    return {
+        ...base,
+        ...(past.title ? { title: past.title } : {}),
+        costUsd,
+    };
 }
 
 /**
@@ -184,6 +192,8 @@ export default function useAssistant({
     const [subagent, setSubagent] = useState(null);
     const [starting, setStarting] = useState(true);
     const [suspended, setSuspended] = useState(false);
+    const [hasMoreHistory, setHasMoreHistory] = useState(false);
+    const [loadingOlder, setLoadingOlder] = useState(false);
     const [failure, setFailure] = useState('');
     const [conversations, setConversations] = useState([]);
     const conversationRef = useRef('');
@@ -191,6 +201,23 @@ export default function useAssistant({
     suspendedRef.current = suspended;
     const rehydratingRef = useRef(false);
     const rehydrateQueueRef = useRef([]);
+    const historyCursorRef = useRef(null);
+    const loadingOlderRef = useRef(false);
+
+    const applyHistoryMeta = useCallback((past) => {
+        const more = Boolean(past?.hasMore && past?.cursor != null);
+        historyCursorRef.current = more ? past.cursor : null;
+        loadingOlderRef.current = false;
+        setHasMoreHistory(more);
+        setLoadingOlder(false);
+    }, []);
+
+    const clearHistoryMeta = useCallback(() => {
+        historyCursorRef.current = null;
+        loadingOlderRef.current = false;
+        setHasMoreHistory(false);
+        setLoadingOlder(false);
+    }, []);
 
     // The callback as it stands, so the effects below need not be rebuilt for
     // a caller that passes a new function each render.
@@ -244,11 +271,12 @@ export default function useAssistant({
         (async () => {
             try {
                 if (given) {
-                    const past = await window.api.ai.history(given);
+                    const past = await window.api.ai.history(given, { turns: INITIAL_HISTORY_TURNS });
                     if (cancelled) return;
                     if (past?.found) {
                         adopt(given);
                         replaceState(restore(past, given));
+                        applyHistoryMeta(past);
                         setPinned(past.pinned || null);
                         setRunPolicy(past.runPolicy || null);
                         setSubagent(past.subagent || null);
@@ -328,20 +356,21 @@ export default function useAssistant({
         if (!enabled || !window.api.ai.onHistoryScrubbed) return undefined;
         return window.api.ai.onHistoryScrubbed(({ conversationId: id }) => {
             if (id !== conversationRef.current) return;
-            window.api.ai.history(id).then((past) => {
+            window.api.ai.history(id, { turns: INITIAL_HISTORY_TURNS }).then((past) => {
                 if (past?.found && id === conversationRef.current) {
-                    replaceState(previous => ({ ...restore(past), busy: previous.busy, draft: previous.draft }));
+                    applyHistoryMeta(past);
+                    replaceState(previous => ({ ...restore(past, id), busy: previous.busy, draft: previous.draft }));
                 }
             }).catch(() => {});
         });
-    }, [enabled]);
+    }, [enabled, applyHistoryMeta, replaceState]);
 
     /** Reload a suspended conversation from main, folding in any live events that arrived in flight. */
     const rehydrate = useCallback((id) => {
         if (!id || rehydratingRef.current) return;
         rehydratingRef.current = true;
         rehydrateQueueRef.current = [];
-        window.api.ai.history(id).then((past) => {
+        window.api.ai.history(id, { turns: INITIAL_HISTORY_TURNS }).then((past) => {
             rehydratingRef.current = false;
             if (!past?.found || id !== conversationRef.current) {
                 rehydrateQueueRef.current = [];
@@ -350,10 +379,11 @@ export default function useAssistant({
             const lastAt = (past.events || []).reduce((max, entry) => Math.max(max, Number(entry?.at) || 0), 0);
             const extras = rehydrateQueueRef.current.filter(entry => (Number(entry?.at) || 0) > lastAt);
             rehydrateQueueRef.current = [];
-            const base = restore(past);
+            const base = restore(past, id);
             const next = extras.length > 0 ? applyBatch(base, extras) : base;
             suspendedRef.current = false;
             setSuspended(false);
+            applyHistoryMeta(past);
             replaceState(next);
             setPinned(past.pinned || null);
             setRunPolicy(past.runPolicy || null);
@@ -362,7 +392,62 @@ export default function useAssistant({
             rehydratingRef.current = false;
             rehydrateQueueRef.current = [];
         });
-    }, [replaceState]);
+    }, [replaceState, applyHistoryMeta]);
+
+    /** Fetch the next older page of turns and prepend them without disturbing live state. */
+    const loadOlder = useCallback(async () => {
+        const cid = conversationRef.current;
+        if (!cid || loadingOlderRef.current || historyCursorRef.current == null) return false;
+        const cursor = historyCursorRef.current;
+        loadingOlderRef.current = true;
+        setLoadingOlder(true);
+        try {
+            const past = await window.api.ai.history(cid, {
+                turns: OLDER_HISTORY_TURNS,
+                before: cursor,
+            });
+            if (cid !== conversationRef.current) return false;
+            if (!past?.found) {
+                historyCursorRef.current = null;
+                setHasMoreHistory(false);
+                return false;
+            }
+            const rawEvents = Array.isArray(past.events) ? past.events : [];
+            const nextCursor = past.cursor;
+            const nextHasMore = Boolean(
+                past.hasMore
+                && nextCursor != null
+                && nextCursor !== cursor
+                && rawEvents.length > 0,
+            );
+            historyCursorRef.current = nextHasMore ? nextCursor : null;
+            setHasMoreHistory(nextHasMore);
+
+            if (rawEvents.length === 0) return false;
+            const older = replay(rawEvents);
+            const dismissed = readDismissedErrors(cid);
+            const olderItems = dismissed.size > 0
+                ? older.items.filter(item => !(item.kind === 'notice' && item.tone === 'error' && dismissed.has(String(item.id))))
+                : older.items;
+            if (olderItems.length === 0) return false;
+
+            setState(previous => ({
+                ...previous,
+                items: [...olderItems, ...previous.items],
+                turnRates: older.turnRates && Object.keys(older.turnRates).length > 0
+                    ? { ...older.turnRates, ...previous.turnRates }
+                    : previous.turnRates,
+            }));
+            return true;
+        } catch {
+            return false;
+        } finally {
+            if (cid === conversationRef.current) {
+                loadingOlderRef.current = false;
+                setLoadingOlder(false);
+            }
+        }
+    }, []);
 
     /* Release heavy transcript items for idle background tabs, and restore when shown again. */
     useEffect(() => {
@@ -579,18 +664,19 @@ export default function useAssistant({
         setSuspended(false);
         const created = await window.api.ai.start(targetRef.current);
         adopt(created.conversationId);
+        clearHistoryMeta();
         replaceState(INITIAL);
         // Already on the start model: main pins a conversation it makes.
         setPinned(created.pinned || null);
         setRunPolicy(null);
         setSubagent(null);
-    }, [conversationId, adopt]);
+    }, [conversationId, adopt, clearHistoryMeta, replaceState]);
 
     /** Go back to an earlier conversation, replaying it through the reducer. */
     const open = useCallback(async (id) => {
         if (!id || id === conversationId) return;
         held.current.clear();
-        const past = await window.api.ai.history(id);
+        const past = await window.api.ai.history(id, { turns: INITIAL_HISTORY_TURNS });
         if (!past?.found) {
             await refreshConversations();
             return;
@@ -599,11 +685,12 @@ export default function useAssistant({
         suspendedRef.current = false;
         setSuspended(false);
         adopt(id);
+        applyHistoryMeta(past);
         replaceState(restore(past, id));
         setPinned(past.pinned || null);
         setRunPolicy(past.runPolicy || null);
         setSubagent(past.subagent || null);
-    }, [conversationId, refreshConversations, adopt]);
+    }, [conversationId, refreshConversations, adopt, applyHistoryMeta, replaceState]);
 
     /**
      * Pin this conversation to a runtime, model and effort, over the agent's
@@ -644,13 +731,14 @@ export default function useAssistant({
             setSuspended(false);
             const created = await window.api.ai.start(targetRef.current);
             adopt(created.conversationId);
+            clearHistoryMeta();
             replaceState(INITIAL);
             setPinned(created.pinned || null);
             setRunPolicy(null);
             setSubagent(null);
         }
         await refreshConversations();
-    }, [conversationId, refreshConversations, adopt]);
+    }, [conversationId, refreshConversations, adopt, clearHistoryMeta, replaceState]);
 
     /**
      * Put back the files a turn changed. The card follows the event main
@@ -714,6 +802,9 @@ export default function useAssistant({
         subagent,
         starting,
         suspended,
+        hasMoreHistory,
+        loadingOlder,
+        loadOlder,
         failure,
         send,
         warm,

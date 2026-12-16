@@ -25,10 +25,14 @@ async function main() {
         TICK_BOOKMARK_WIDTH,
         TICK_ACTIVE_WIDTH,
         TICK_PEAK_WIDTH,
+        MAX_RAIL_TICKS,
+        MIN_RAIL_TICKS,
         stripPreview,
         extractTurns,
         computeTickStyle,
         clampCardTop,
+        computeMaxRailTicks,
+        sliceRailWindow,
     } = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'renderer', 'lib', 'conversation-rail.js')).href);
 
     console.log('\nconversation rail: markdown preview stripping');
@@ -104,6 +108,27 @@ async function main() {
         assert.strictEqual(clampCardTop(10, 120, 500, 12), 12);
         assert.strictEqual(clampCardTop(250, 120, 500, 12), 190);
         assert.strictEqual(clampCardTop(490, 120, 500, 12), 368);
+    });
+
+    console.log('\nconversation rail: sliding window bounds');
+
+    check('computeMaxRailTicks caps tall panes and scales down for shorter panes', () => {
+        assert.strictEqual(computeMaxRailTicks(0), MAX_RAIL_TICKS);
+        assert.strictEqual(computeMaxRailTicks(1200), MAX_RAIL_TICKS);
+        assert.strictEqual(computeMaxRailTicks(120), MIN_RAIL_TICKS);
+        const mid = computeMaxRailTicks(400);
+        assert.ok(mid >= MIN_RAIL_TICKS && mid <= MAX_RAIL_TICKS);
+    });
+
+    check('sliceRailWindow returns the full range when turns fit within maxTicks', () => {
+        assert.deepStrictEqual(sliceRailWindow(0, 0, 24), { start: 0, end: 0, hasBefore: false, hasAfter: false });
+        assert.deepStrictEqual(sliceRailWindow(12, 11, 24), { start: 0, end: 12, hasBefore: false, hasAfter: false });
+    });
+
+    check('sliceRailWindow centers around activeIndex and clamps cleanly at both ends', () => {
+        assert.deepStrictEqual(sliceRailWindow(100, 99, 24), { start: 76, end: 100, hasBefore: true, hasAfter: false });
+        assert.deepStrictEqual(sliceRailWindow(100, 0, 24), { start: 0, end: 24, hasBefore: false, hasAfter: true });
+        assert.deepStrictEqual(sliceRailWindow(100, 50, 24), { start: 38, end: 62, hasBefore: true, hasAfter: true });
     });
 
     console.log(`\n${passed} passed, ${failed} failed`);

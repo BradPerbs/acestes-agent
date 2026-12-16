@@ -576,6 +576,46 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
         assert.strictEqual(again.archive.isLoaded(again.map.get('conv-big-14')), true, 'newest conversation kept');
     });
 
+    await checkAsync('sliceHistoryPage paginates backward on clean user-turn boundaries', async () => {
+        const archive = fresh('ai/archive');
+        const events = [{ type: 'notice', text: 'welcome', at: 1 }];
+        for (let turn = 1; turn <= 12; turn += 1) {
+            events.push({ type: 'user-message', text: `turn ${turn}`, at: turn * 10 });
+            events.push({ type: 'tool-call', id: `tc-${turn}`, name: 'run', at: turn * 10 + 1 });
+            events.push({ type: 'tool-result', id: `tc-${turn}`, text: 'ok', at: turn * 10 + 2 });
+            events.push({ type: 'assistant-text', text: `reply ${turn}`, at: turn * 10 + 3 });
+        }
+
+        // Unpaged call returns everything for backward compatibility.
+        const full = archive.sliceHistoryPage(events);
+        assert.strictEqual(full.events.length, events.length);
+        assert.strictEqual(full.hasMore, false);
+
+        // First page of 5 turns: turns 8..12.
+        const p1 = archive.sliceHistoryPage(events, { turns: 5 });
+        assert.strictEqual(p1.hasMore, true);
+        assert.strictEqual(p1.events[0].type, 'user-message');
+        assert.strictEqual(p1.events[0].text, 'turn 8');
+        assert.strictEqual(p1.events[p1.events.length - 1].text, 'reply 12');
+
+        // Second page of 5 turns before p1.cursor: turns 3..7.
+        const p2 = archive.sliceHistoryPage(events, { turns: 5, before: p1.cursor });
+        assert.strictEqual(p2.hasMore, true);
+        assert.strictEqual(p2.events[0].text, 'turn 3');
+        assert.strictEqual(p2.events[p2.events.length - 1].text, 'reply 7');
+
+        // Final page before p2.cursor folds leading notice + turns 1..2.
+        const p3 = archive.sliceHistoryPage(events, { turns: 5, before: p2.cursor });
+        assert.strictEqual(p3.hasMore, false);
+        assert.strictEqual(p3.cursor, 0);
+        assert.strictEqual(p3.events[0].type, 'notice');
+        assert.strictEqual(p3.events[1].text, 'turn 1');
+        assert.strictEqual(p3.events[p3.events.length - 1].text, 'reply 2');
+
+        // Concatenating pages reconstructs the exact original log without loss or duplication.
+        assert.deepStrictEqual([...p3.events, ...p2.events, ...p1.events], events);
+    });
+
     await assistant.shutdown();
 
     console.log(`\n${passed} checks passed${failed > 0 ? `, ${failed} failed` : ''}`);

@@ -1753,7 +1753,7 @@ function register(getWindow) {
     handle('ai-bot-threads', () => assistant.listBotThreads());
     handle('ai-group-threads', () => assistant.listGroupThreads());
     handle('ai-conversation-meta', (event, conversationId) => assistant.meta(conversationId));
-    handle('ai-conversation-history', (event, conversationId) => assistant.history(conversationId));
+    handle('ai-conversation-history', (event, conversationId, options) => assistant.history(conversationId, options || {}));
     handle('ai-conversation-image', (event, file) => assistant.historyImage(String(file || '')));
     handle('ai-conversation-park', (event, conversationId) => assistant.park(conversationId));
     handle('ai-conversation-warm', (event, conversationId) => assistant.warm(String(conversationId || '')));

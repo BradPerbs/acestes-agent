@@ -1236,6 +1236,75 @@ function resume() {
     suspended = false;
 }
 
+/**
+ * Slice a page of conversation events ending at `before` (exclusive), walking
+ * backward by `turns` user messages so pages break cleanly on turn boundaries
+ * instead of splitting tool calls from their results.
+ */
+function sliceHistoryPage(events, { before, turns = 0, maxEvents = 2000 } = {}) {
+    const list = Array.isArray(events) ? events : [];
+    const hasBefore = Number.isInteger(before);
+    const end = hasBefore ? Math.max(0, Math.min(list.length, before)) : list.length;
+    const wantedTurns = Number.isInteger(turns) && turns > 0 ? turns : (hasBefore ? 20 : 0);
+
+    if (wantedTurns <= 0) {
+        return {
+            events: list.slice(0, end),
+            hasMore: false,
+            cursor: 0,
+            totalEvents: list.length,
+        };
+    }
+
+    if (end === 0) {
+        return {
+            events: [],
+            hasMore: false,
+            cursor: 0,
+            totalEvents: list.length,
+        };
+    }
+
+    const cap = Number.isInteger(maxEvents) && maxEvents > 0 ? maxEvents : 2000;
+    let startIndex = 0;
+    let userCount = 0;
+    let lastUserIdx = -1;
+
+    for (let i = end - 1; i >= 0; i -= 1) {
+        if (list[i]?.type === 'user-message') {
+            userCount += 1;
+            lastUserIdx = i;
+            if (userCount >= wantedTurns) {
+                startIndex = i;
+                break;
+            }
+        }
+        if (end - i >= cap) {
+            startIndex = lastUserIdx >= 0 ? lastUserIdx : i;
+            break;
+        }
+    }
+
+    // Fold any leading non-turn notices before the first turn into this page.
+    if (startIndex > 0) {
+        let hasEarlierTurn = false;
+        for (let i = startIndex - 1; i >= 0; i -= 1) {
+            if (list[i]?.type === 'user-message') {
+                hasEarlierTurn = true;
+                break;
+            }
+        }
+        if (!hasEarlierTurn) startIndex = 0;
+    }
+
+    return {
+        events: list.slice(startIndex, end),
+        hasMore: startIndex > 0,
+        cursor: startIndex,
+        totalEvents: list.length,
+    };
+}
+
 // The debounce would otherwise lose the last exchange of a run, which is the
 // one anybody is most likely to come back for. Guarded rather than assumed: the
 // test harness stubs `app` down to the few members it needs.
@@ -1264,6 +1333,7 @@ module.exports = {
     rewriteEvents,
     readImage,
     stripImagesForIpc,
+    sliceHistoryPage,
     stats,
     // For the tests, which look at the folder directly.
     _paths: { directory, journalPath, imagesDirectory, legacyPath, recordPath },

@@ -54,10 +54,17 @@ import { channelLabel } from '../../lib/channels';
  *                       hundred at a time, where they would have been anyway.
  */
 
-/** Rows drawn straight away when a conversation opens: more than a screen. */
-const FIRST_ROWS = 60;
+/** Rows drawn straight away when a conversation opens: enough to fill a few screens. */
+const FIRST_ROWS = 40;
+/** Tighter initial window in Bots mode where every row is a full chat bubble. */
+const BOT_FIRST_ROWS = 30;
 /** Rows prepended on demand when scrolling toward the top or during Ctrl+F. */
-const CHUNK = 80;
+const CHUNK = 40;
+/** Mounted row ceiling before trimming old off-screen rows while pinned at bottom. */
+const MAX_LIVE_ROWS = 80;
+const BOT_MAX_LIVE_ROWS = 60;
+/** How long the user sits at the bottom before trimming excess older rows from DOM. */
+const AUTO_TRIM_MS = 2500;
 /** How long an off-screen tab keeps expanded older rows before trimming back to FIRST_ROWS. */
 const TRIM_AFTER_MS = 30 * 1000;
 /** Distance from the top of the scroller that triggers loading the next older chunk. */
@@ -893,6 +900,12 @@ function Transcript({
     groupTools = true,
     /** Bots mode: show only conversation messages, hiding tool steps and thoughts. */
     botMode = false,
+    /** Whether earlier turns exist on the backend beyond what is currently loaded. */
+    hasMoreHistory = false,
+    /** Whether an older history page is currently being fetched from the backend. */
+    loadingOlder = false,
+    /** Fetch and prepend the next older page of turns (Telegram-style scrollback). */
+    onLoadOlder = null,
     /** Ensure a specific user turn id is mounted immediately (for jumping from the rail). */
     revealTurnId = '',
     /** Ensure a specific quoted message id is mounted immediately (for jumping from a reply quote). */
@@ -903,6 +916,8 @@ function Transcript({
     streamedTextRef = null,
 }) {
     const t = useT();
+    const initialRows = botMode ? BOT_FIRST_ROWS : FIRST_ROWS;
+    const maxLiveRows = botMode ? BOT_MAX_LIVE_ROWS : MAX_LIVE_ROWS;
     const shownItems = useMemo(
         () => (botMode ? filterBotItems(allItems) : allItems),
         [allItems, botMode],
@@ -910,33 +925,48 @@ function Transcript({
     const items = useGrouped(shownItems, !botMode && groupTools);
     const ends = useMemo(() => findTurnEnds(items, busy), [items, busy]);
 
-    // Windowed newest-first: only the last FIRST_ROWS mount on open. Earlier
+    // Windowed newest-first: only the last initialRows mount on open. Earlier
     // rows load on demand when scrolling near the top, jumping via the turn
     // rail, clicking the banner, or opening Ctrl+F.
-    const [from, setFrom] = useState(() => Math.max(0, items.length - FIRST_ROWS));
+    const [from, setFrom] = useState(() => Math.max(0, items.length - initialRows));
     const prevLengthRef = useRef(items.length);
     const scrollAnchorRef = useRef(null);
 
-    // When a suspended tab rehydrates (items jumps from 0 to hundreds/thousands),
-    // start from the newest window rather than mounting the entire history at once.
+    // When a suspended tab rehydrates (items jumps from 0 to a full page),
+    // start from the newest window rather than mounting everything at once.
     useLayoutEffect(() => {
         const previous = prevLengthRef.current;
         prevLengthRef.current = items.length;
-        if (previous === 0 && items.length > FIRST_ROWS) {
-            setFrom(Math.max(0, items.length - FIRST_ROWS));
+        if (previous === 0 && items.length > initialRows) {
+            setFrom(Math.max(0, items.length - initialRows));
         }
-    }, [items.length]);
+    }, [items.length, initialRows]);
 
     const loadMore = useCallback(() => {
         const scroller = scrollRef?.current;
-        if (scroller && !scrollAnchorRef.current) {
-            scrollAnchorRef.current = {
-                scrollHeight: scroller.scrollHeight,
-                scrollTop: scroller.scrollTop,
-            };
+        if (from > 0) {
+            if (scroller && !scrollAnchorRef.current) {
+                scrollAnchorRef.current = {
+                    mode: 'top',
+                    scrollHeight: scroller.scrollHeight,
+                    scrollTop: scroller.scrollTop,
+                };
+            }
+            startTransition(() => setFrom(current => Math.max(0, current - CHUNK)));
+            return;
         }
-        startTransition(() => setFrom(current => Math.max(0, current - CHUNK)));
-    }, [scrollRef]);
+        if (hasMoreHistory && !loadingOlder && onLoadOlder) {
+            if (scroller) {
+                scrollAnchorRef.current = {
+                    mode: 'remote',
+                    scrollHeight: scroller.scrollHeight,
+                    scrollTop: scroller.scrollTop,
+                    itemsLength: items.length,
+                };
+            }
+            onLoadOlder();
+        }
+    }, [scrollRef, from, hasMoreHistory, loadingOlder, onLoadOlder, items.length]);
 
     useEffect(() => {
         if (!revealTurnId || from <= 0) return;
@@ -954,24 +984,44 @@ function Transcript({
         }
     }, [revealMsgId, items, from]);
 
-    // Pull in older rows seamlessly when the user scrolls near the top.
+    // Pull in older rows seamlessly when the user scrolls near the top
+    // (both locally windowed rows and older backend pages, like Telegram).
+    const canLoadMore = from > 0 || (hasMoreHistory && Boolean(onLoadOlder));
     useEffect(() => {
         const scroller = scrollRef?.current;
-        if (!scroller || !visible || from <= 0) return undefined;
-        let loading = false;
+        if (!scroller || !visible || !canLoadMore) return undefined;
+        let triggered = false;
         const onScroll = () => {
-            if (loading) return;
+            // Keep remote scroll anchor synced if the user keeps scrolling while fetching.
+            if (scrollAnchorRef.current?.mode === 'remote') {
+                scrollAnchorRef.current.scrollTop = scroller.scrollTop;
+                scrollAnchorRef.current.scrollHeight = scroller.scrollHeight;
+            }
+            if (triggered || loadingOlder) return;
             if (scroller.scrollTop < TOP_LOAD_PX) {
-                loading = true;
+                triggered = true;
+                loadMore();
+            }
+        };
+        // Handle short threads that fit inside the viewport without a scrollbar:
+        // wheeling up at the top still loads earlier history.
+        const onWheel = (event) => {
+            if (triggered || loadingOlder || event.deltaY >= 0) return;
+            if (scroller.scrollTop <= 2) {
+                triggered = true;
                 loadMore();
             }
         };
         scroller.addEventListener('scroll', onScroll, { passive: true });
-        return () => scroller.removeEventListener('scroll', onScroll);
-    }, [scrollRef, visible, from, loadMore]);
+        scroller.addEventListener('wheel', onWheel, { passive: true });
+        return () => {
+            scroller.removeEventListener('scroll', onScroll);
+            scroller.removeEventListener('wheel', onWheel);
+        };
+    }, [scrollRef, visible, canLoadMore, loadingOlder, loadMore]);
 
-    // When Ctrl+F is open, progressively bring earlier rows in so in-page find
-    // searches the entire conversation.
+    // When Ctrl+F is open, progressively bring earlier already-loaded rows in
+    // so in-page find searches them without blocking the frame.
     useEffect(() => {
         if (!expandAll || from <= 0) return undefined;
         const idle = window.requestIdleCallback
@@ -984,33 +1034,84 @@ function Transcript({
         return () => cancel(handle);
     }, [expandAll, from, loadMore]);
 
+    // Keep mounted DOM rows bounded during long live sessions: once the user
+    // is back at the bottom and idle, trim excess older rows from the top while
+    // keeping the bottom pixel-pinned so nothing jumps.
+    useEffect(() => {
+        const scroller = scrollRef?.current;
+        if (!scroller || !visible || expandAll) return undefined;
+        if (items.length - from <= maxLiveRows) return undefined;
+
+        let timer = 0;
+        const schedule = () => {
+            clearTimeout(timer);
+            const gap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+            if (gap > 24) return;
+            timer = setTimeout(() => {
+                if (!scroller.isConnected) return;
+                const liveGap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+                if (liveGap > 24) return;
+                const sel = window.getSelection?.();
+                if (sel && !sel.isCollapsed && sel.anchorNode && scroller.contains(sel.anchorNode)) return;
+                const tailStart = Math.max(0, items.length - initialRows);
+                if (tailStart <= from) return;
+                scrollAnchorRef.current = {
+                    mode: 'bottom',
+                    distFromBottom: scroller.scrollHeight - scroller.scrollTop,
+                };
+                setFrom(current => Math.max(current, tailStart));
+            }, AUTO_TRIM_MS);
+        };
+
+        schedule();
+        scroller.addEventListener('scroll', schedule, { passive: true });
+        return () => {
+            clearTimeout(timer);
+            scroller.removeEventListener('scroll', schedule);
+        };
+    }, [scrollRef, visible, expandAll, items.length, from, maxLiveRows, initialRows]);
+
     // Release expanded older DOM rows after a tab has been off-screen for a while.
     useEffect(() => {
         if (visible || expandAll) return undefined;
-        const tailStart = Math.max(0, items.length - FIRST_ROWS);
+        const tailStart = Math.max(0, items.length - initialRows);
         if (from >= tailStart) return undefined;
         const timer = setTimeout(() => {
             setFrom(current => Math.max(current, tailStart));
         }, TRIM_AFTER_MS);
         return () => clearTimeout(timer);
-    }, [visible, expandAll, from, items.length]);
+    }, [visible, expandAll, from, items.length, initialRows]);
 
     useLayoutEffect(() => {
         const anchor = scrollAnchorRef.current;
         const scroller = scrollRef?.current;
         if (anchor && scroller) {
-            scrollAnchorRef.current = null;
-            const delta = scroller.scrollHeight - anchor.scrollHeight;
-            if (delta > 0) scroller.scrollTop = anchor.scrollTop + delta;
+            if (anchor.mode === 'remote') {
+                // Wait until the older page actually lands or loading stops.
+                if (loadingOlder && items.length === anchor.itemsLength) {
+                    onLayout?.();
+                    return;
+                }
+                scrollAnchorRef.current = null;
+                const delta = scroller.scrollHeight - anchor.scrollHeight;
+                if (delta > 0) scroller.scrollTop = anchor.scrollTop + delta;
+            } else if (anchor.mode === 'bottom') {
+                scrollAnchorRef.current = null;
+                scroller.scrollTop = Math.max(0, scroller.scrollHeight - anchor.distFromBottom);
+            } else {
+                scrollAnchorRef.current = null;
+                const delta = scroller.scrollHeight - anchor.scrollHeight;
+                if (delta > 0) scroller.scrollTop = anchor.scrollTop + delta;
+            }
         }
         onLayout?.();
-    }, [items, from, ends, onLayout, scrollRef]);
+    }, [items, from, ends, loadingOlder, onLayout, scrollRef]);
 
     const keys = useMemo(() => rowKeys(items), [items]);
 
     // Distinguish newly arriving live messages from historical rows loaded from
-    // disk so only live arrivals animate in (and settled streamed replies hand
-    // off seamlessly without re-playing the bubble entrance).
+    // disk or prepended on scroll-up so only live arrivals animate in (and settled
+    // streamed replies hand off seamlessly without re-playing the bubble entrance).
     const knownKeysRef = useRef(null);
     const entering = new Map();
     if (knownKeysRef.current === null) {
@@ -1026,7 +1127,14 @@ function Transcript({
             }
         }
     } else {
-        for (let index = 0; index < keys.length; index += 1) {
+        let lastKnownIndex = -1;
+        for (let index = keys.length - 1; index >= 0; index -= 1) {
+            if (knownKeysRef.current.has(keys[index])) {
+                lastKnownIndex = index;
+                break;
+            }
+        }
+        for (let index = lastKnownIndex + 1; index < keys.length; index += 1) {
             const key = keys[index];
             if (knownKeysRef.current.has(key)) continue;
             const item = items[index];
@@ -1089,17 +1197,30 @@ function Transcript({
         );
     }
 
+    const showLoadTop = start > 0 || hasMoreHistory || loadingOlder;
+
     return (
         <>
-            {start > 0 && (
+            {showLoadTop && (
                 <button
                     type="button"
                     data-find-skip=""
+                    disabled={loadingOlder}
                     onClick={loadMore}
-                    className="h-8 w-full flex items-center justify-center text-[11px] select-none
-                    text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors cursor-pointer"
+                    className="h-8 w-full flex items-center justify-center gap-1.5 text-[11px] select-none
+                    text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300
+                    disabled:cursor-default transition-colors cursor-pointer"
                 >
-                    {t('assistant.loadingEarlier', { count: start })}
+                    {loadingOlder ? (
+                        <>
+                            <Loading03Icon size={12} className="animate-spin shrink-0" />
+                            <span>{t('assistant.loadingOlder')}</span>
+                        </>
+                    ) : start > 0 ? (
+                        t('assistant.loadingEarlier', { count: start })
+                    ) : (
+                        t('assistant.loadEarlier')
+                    )}
                 </button>
             )}
             {segments}

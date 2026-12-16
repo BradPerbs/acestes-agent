@@ -1,6 +1,12 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark02Icon } from 'hugeicons-react';
-import { clampCardTop, computeTickStyle } from '../../lib/conversation-rail';
+import {
+    TICK_ROW_HEIGHT,
+    clampCardTop,
+    computeMaxRailTicks,
+    computeTickStyle,
+    sliceRailWindow,
+} from '../../lib/conversation-rail';
 import { useT } from '../../i18n';
 
 const BOOKMARKS_KEY = 'assistant.turnBookmarks.v1';
@@ -53,6 +59,8 @@ function ConversationRail({
     scrollRef,
     containerRef,
     onJump,
+    hasMoreHistory = false,
+    onLoadOlder = null,
     active = true,
 }) {
     const t = useT();
@@ -63,23 +71,45 @@ function ConversationRail({
     const [activeIndex, setActiveIndex] = useState(() => Math.max(0, turns.length - 1));
     const [hoveredIndex, setHoveredIndex] = useState(-1);
     const [hoverFloat, setHoverFloat] = useState(null);
+    const [pinnedStart, setPinnedStart] = useState(null);
     const [anchorY, setAnchorY] = useState(0);
     const [cardHeight, setCardHeight] = useState(112);
     const [boxSize, setBoxSize] = useState({ width: 0, height: 0 });
     const [bookmarks, setBookmarks] = useState(() => readBookmarks(conversationId));
 
-    // Reload bookmarks when the tab switches to another conversation.
+    // Reload bookmarks and reset window lock when switching conversations.
     useEffect(() => {
         setBookmarks(readBookmarks(conversationId));
+        setPinnedStart(null);
+        setHoveredIndex(-1);
+        setHoverFloat(null);
     }, [conversationId]);
 
-    // Clear hover cleanly if the turn list shrinks past the hovered index.
+    const maxTicks = computeMaxRailTicks(boxSize.height);
+    const safeActiveIndex = turns.length > 0 ? Math.max(0, Math.min(turns.length - 1, activeIndex)) : 0;
+    const liveWindow = sliceRailWindow(turns.length, safeActiveIndex, maxTicks);
+    const windowStart = pinnedStart !== null
+        ? Math.max(0, Math.min(Math.max(0, turns.length - maxTicks), pinnedStart))
+        : liveWindow.start;
+    const windowEnd = Math.min(turns.length, windowStart + maxTicks);
+    const hasBefore = windowStart > 0;
+    const hasAfter = windowEnd < turns.length;
+    const visibleTurns = useMemo(
+        () => turns.slice(windowStart, windowEnd),
+        [turns, windowStart, windowEnd],
+    );
+    const localActiveIndex = safeActiveIndex >= windowStart && safeActiveIndex < windowEnd
+        ? safeActiveIndex - windowStart
+        : -1;
+
+    // Clear hover cleanly if the visible slice shrinks past the hovered index.
     useEffect(() => {
-        if (hoveredIndex >= turns.length) {
+        if (hoveredIndex >= visibleTurns.length) {
             setHoveredIndex(-1);
             setHoverFloat(null);
+            setPinnedStart(null);
         }
-    }, [hoveredIndex, turns.length]);
+    }, [hoveredIndex, visibleTurns.length]);
 
     useEffect(() => () => clearTimeout(leaveTimer.current), []);
 
@@ -164,20 +194,21 @@ function ConversationRail({
         leaveTimer.current = setTimeout(() => {
             setHoveredIndex(-1);
             setHoverFloat(null);
+            setPinnedStart(null);
         }, LEAVE_GRACE_MS);
     }, []);
 
     const updateFromPointer = useCallback((clientY) => {
         const list = listRef.current;
         const container = containerRef?.current;
-        if (!list || !container || turns.length === 0) return;
+        if (!list || !container || visibleTurns.length === 0) return;
 
         const rect = list.getBoundingClientRect();
         if (rect.height <= 0) return;
 
-        const step = rect.height / turns.length;
+        const step = rect.height / visibleTurns.length;
         const raw = (clientY - rect.top) / step - 0.5;
-        const clampedFloat = Math.max(0, Math.min(turns.length - 1, raw));
+        const clampedFloat = Math.max(0, Math.min(visibleTurns.length - 1, raw));
         const snapped = Math.round(clampedFloat);
 
         const containerRect = container.getBoundingClientRect();
@@ -186,7 +217,7 @@ function ConversationRail({
         setHoverFloat(clampedFloat);
         setHoveredIndex(snapped);
         setAnchorY(tickCenterY);
-    }, [containerRef, turns.length]);
+    }, [containerRef, visibleTurns.length]);
 
     const onRailPointerMove = useCallback((event) => {
         cancelLeave();
@@ -195,11 +226,13 @@ function ConversationRail({
 
     const onRailPointerEnter = useCallback((event) => {
         cancelLeave();
+        setPinnedStart(current => (current === null ? windowStart : current));
         updateFromPointer(event.clientY);
-    }, [cancelLeave, updateFromPointer]);
+    }, [cancelLeave, updateFromPointer, windowStart]);
 
     const onFocusTick = useCallback((index, element) => {
         cancelLeave();
+        setPinnedStart(current => (current === null ? windowStart : current));
         const container = containerRef?.current;
         if (container && element) {
             const cRect = container.getBoundingClientRect();
@@ -208,7 +241,7 @@ function ConversationRail({
         }
         setHoveredIndex(index);
         setHoverFloat(index);
-    }, [cancelLeave, containerRef]);
+    }, [cancelLeave, containerRef, windowStart]);
 
     const toggleBookmark = useCallback((turnId, event) => {
         event.stopPropagation();
@@ -222,18 +255,38 @@ function ConversationRail({
         });
     }, [conversationId]);
 
-    const jumpTo = useCallback((turn, index) => {
+    const jumpTo = useCallback((turn, globalIndex) => {
         if (!turn) return;
-        setActiveIndex(index);
+        setActiveIndex(globalIndex);
+        setPinnedStart(null);
         onJump?.(turn);
     }, [onJump]);
 
-    if (turns.length === 0) return null;
+    const stepEarlier = useCallback(() => {
+        if (hasBefore) {
+            const targetIndex = Math.max(0, windowStart - 1);
+            jumpTo(turns[targetIndex], targetIndex);
+            return;
+        }
+        if (hasMoreHistory) {
+            const scroller = scrollRef?.current;
+            if (scroller) scroller.scrollTop = 0;
+            onLoadOlder?.();
+        }
+    }, [hasBefore, hasMoreHistory, windowStart, turns, jumpTo, scrollRef, onLoadOlder]);
+
+    const stepLater = useCallback(() => {
+        if (!hasAfter) return;
+        const targetIndex = Math.min(turns.length - 1, windowEnd);
+        jumpTo(turns[targetIndex], targetIndex);
+    }, [hasAfter, turns, windowEnd, jumpTo]);
+
+    if (visibleTurns.length === 0) return null;
     if (boxSize.width > 0 && boxSize.width < MIN_CONTAINER_WIDTH) return null;
 
-    const hoveredTurn = hoveredIndex >= 0 ? turns[hoveredIndex] : null;
+    const hoveredTurn = hoveredIndex >= 0 && hoveredIndex < visibleTurns.length ? visibleTurns[hoveredIndex] : null;
+    const hoveredGlobalIndex = windowStart + hoveredIndex;
     const hoveredBookmarked = hoveredTurn ? bookmarks.has(hoveredTurn.id) : false;
-    const tickRowHeight = turns.length > 42 ? 8 : 11;
     const cardTop = clampCardTop(anchorY, cardHeight, boxSize.height || 400, 12);
 
     const previewBody = hoveredTurn
@@ -251,20 +304,32 @@ function ConversationRail({
             aria-label={t('assistant.turnRail')}
             role="navigation"
         >
-            {/* Interactive vertical rail of horizontal ticks */}
+            {/* Compact sliding window of horizontal ticks */}
             <div
-                className="pointer-events-auto pl-2.5 pr-3 py-3 max-h-[72%] overflow-y-auto conversation-rail-scroll"
+                className="pointer-events-auto pl-2.5 pr-3 py-3 flex flex-col items-start"
                 onPointerEnter={onRailPointerEnter}
                 onPointerMove={onRailPointerMove}
                 onPointerLeave={scheduleLeave}
             >
+                {(hasBefore || hasMoreHistory) && (
+                    <button
+                        type="button"
+                        aria-label={t('assistant.loadEarlier')}
+                        title={t('assistant.loadEarlier')}
+                        onClick={stepEarlier}
+                        className="no-ripple mb-1 flex items-center justify-start w-8 h-3 outline-none cursor-pointer group"
+                    >
+                        <span className="block w-[3px] h-[3px] rounded-full bg-gray-400/70 dark:bg-neutral-500/80 group-hover:bg-gray-700 dark:group-hover:bg-neutral-200 transition-colors" />
+                    </button>
+                )}
                 <div ref={listRef} className="flex flex-col items-start">
-                    {turns.map((turn, index) => {
+                    {visibleTurns.map((turn, index) => {
+                        const globalIndex = windowStart + index;
                         const isHovered = index === hoveredIndex;
                         const isBookmarked = bookmarks.has(turn.id);
                         const { width, emphasis } = computeTickStyle(index, {
                             hoverFloat,
-                            activeIndex,
+                            activeIndex: localActiveIndex,
                             bookmarked: isBookmarked,
                         });
                         const opacity = isHovered
@@ -275,12 +340,12 @@ function ConversationRail({
                             <button
                                 key={turn.id}
                                 type="button"
-                                aria-label={turn.prompt || t('assistant.railTurn', { index: index + 1 })}
-                                aria-current={index === activeIndex ? 'true' : undefined}
-                                onClick={() => jumpTo(turn, index)}
+                                aria-label={turn.prompt || t('assistant.railTurn', { index: globalIndex + 1 })}
+                                aria-current={index === localActiveIndex ? 'true' : undefined}
+                                onClick={() => jumpTo(turn, globalIndex)}
                                 onFocus={(event) => onFocusTick(index, event.currentTarget)}
                                 onBlur={scheduleLeave}
-                                style={{ height: tickRowHeight }}
+                                style={{ height: TICK_ROW_HEIGHT }}
                                 className="no-ripple flex items-center justify-start w-8 outline-none cursor-pointer group"
                             >
                                 <span
@@ -297,6 +362,16 @@ function ConversationRail({
                         );
                     })}
                 </div>
+                {hasAfter && (
+                    <button
+                        type="button"
+                        aria-label={t('assistant.railTurn', { index: windowEnd + 1 })}
+                        onClick={stepLater}
+                        className="no-ripple mt-1 flex items-center justify-start w-8 h-3 outline-none cursor-pointer group"
+                    >
+                        <span className="block w-[3px] h-[3px] rounded-full bg-gray-400/70 dark:bg-neutral-500/80 group-hover:bg-gray-700 dark:group-hover:bg-neutral-200 transition-colors" />
+                    </button>
+                )}
             </div>
 
             {/* Floating preview card anchored beside the hovered tick */}
@@ -314,11 +389,11 @@ function ConversationRail({
                         ref={cardRef}
                         role="button"
                         tabIndex={0}
-                        onClick={() => jumpTo(hoveredTurn, hoveredIndex)}
+                        onClick={() => jumpTo(hoveredTurn, hoveredGlobalIndex)}
                         onKeyDown={(event) => {
                             if (event.key === 'Enter' || event.key === ' ') {
                                 event.preventDefault();
-                                jumpTo(hoveredTurn, hoveredIndex);
+                                jumpTo(hoveredTurn, hoveredGlobalIndex);
                             }
                         }}
                         className="conversation-rail-card w-80 max-w-[min(22rem,calc(100vw-6rem))]
@@ -332,7 +407,7 @@ function ConversationRail({
                         <div className="flex items-start gap-2">
                             <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug
                                 text-gray-900 dark:text-white truncate">
-                                {hoveredTurn.prompt || t('assistant.railTurn', { index: hoveredIndex + 1 })}
+                                {hoveredTurn.prompt || t('assistant.railTurn', { index: hoveredGlobalIndex + 1 })}
                             </p>
                             <button
                                 type="button"

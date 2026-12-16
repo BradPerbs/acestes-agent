@@ -6280,15 +6280,15 @@ function historyImage(file) {
     return archive.readImage(file);
 }
 
-/** Everything a panel needs to rebuild itself after a window reload. */
-function history(conversationId) {
+/** Everything a panel needs to rebuild itself after a window reload, optionally paged by turns. */
+function history(conversationId, options = {}) {
     hydrate();
 
     const subagent = parseSubagentId(conversationId);
     if (subagent) return subagentHistory(subagent);
 
     const conversation = conversations.get(conversationId);
-    if (!conversation) return { found: false, events: [] };
+    if (!conversation) return { found: false, events: [], hasMore: false, cursor: 0 };
     // A mirror being read: its messages are fetched from the device it runs
     // on (or brought up to date), and the window is told when they land.
     if (conversation.remote && typeof remoteBridge?.opened === 'function') {
@@ -6298,9 +6298,13 @@ function history(conversationId) {
             console.error('Could not fetch a conversation from another computer:', error.message);
         }
     }
+    const page = archive.sliceHistoryPage(conversation.events, options || {});
     return {
         found: true,
-        events: archive.stripImagesForIpc(conversation.events),
+        events: archive.stripImagesForIpc(page.events),
+        hasMore: page.hasMore,
+        cursor: page.cursor,
+        totalEvents: page.totalEvents,
         scope: conversation.scope,
         sessionId: conversation.boundSessionId,
         sessionIds: conversation.sessionIds,

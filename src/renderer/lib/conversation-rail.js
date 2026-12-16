@@ -10,6 +10,9 @@ export const TICK_BOOKMARK_WIDTH = 9;
 export const TICK_ACTIVE_WIDTH = 14;
 export const TICK_PEAK_WIDTH = 28;
 export const TICK_WAVE_RADIUS = 4.5;
+export const TICK_ROW_HEIGHT = 11;
+export const MAX_RAIL_TICKS = 24;
+export const MIN_RAIL_TICKS = 8;
 
 const MAX_PROMPT_CHARS = 140;
 const MAX_REPLY_CHARS = 240;
@@ -79,6 +82,7 @@ export function extractTurns(items, { draftText = '', busy = false } = {}) {
                 itemIndex: index,
                 prompt: describeUserPrompt(item),
                 replyParts: [],
+                replyChars: 0,
                 toolCount: 0,
             };
             turns.push(current);
@@ -88,8 +92,13 @@ export function extractTurns(items, { draftText = '', busy = false } = {}) {
         if (!current) continue;
 
         if (item.kind === 'assistant' && item.text) {
-            const cleaned = stripPreview(item.text, MAX_REPLY_CHARS);
-            if (cleaned) current.replyParts.push(cleaned);
+            if (current.replyChars < MAX_REPLY_CHARS) {
+                const cleaned = stripPreview(item.text, MAX_REPLY_CHARS);
+                if (cleaned) {
+                    current.replyParts.push(cleaned);
+                    current.replyChars += cleaned.length + 1;
+                }
+            }
         } else if (item.kind === 'tool') {
             current.toolCount += 1;
         }
@@ -146,4 +155,30 @@ export function clampCardTop(anchorY, cardHeight, containerHeight, margin = 12) 
     const ideal = anchorY - cardHeight / 2;
     const maxTop = Math.max(margin, containerHeight - cardHeight - margin);
     return Math.min(Math.max(ideal, margin), maxTop);
+}
+
+/**
+ * How many ticks fit comfortably in the rail without ever stretching across
+ * the whole viewport or needing an internal scrollbar.
+ */
+export function computeMaxRailTicks(containerHeight, maxTicks = MAX_RAIL_TICKS) {
+    if (!Number.isFinite(containerHeight) || containerHeight <= 0) return maxTicks;
+    const fit = Math.floor((containerHeight * 0.45) / TICK_ROW_HEIGHT);
+    return Math.max(MIN_RAIL_TICKS, Math.min(maxTicks, fit));
+}
+
+/**
+ * Sliding window over `total` turns centered on `activeIndex`, bounded to
+ * `maxTicks` so long forever conversations keep a compact left-edge rail.
+ */
+export function sliceRailWindow(total, activeIndex, maxTicks = MAX_RAIL_TICKS) {
+    const count = Math.max(0, Math.floor(Number(total) || 0));
+    if (count === 0) return { start: 0, end: 0, hasBefore: false, hasAfter: false };
+    const cap = Math.max(1, Math.floor(Number(maxTicks) || MAX_RAIL_TICKS));
+    if (count <= cap) return { start: 0, end: count, hasBefore: false, hasAfter: false };
+    const clamped = Math.max(0, Math.min(count - 1, Number.isFinite(activeIndex) ? activeIndex : count - 1));
+    const half = Math.floor(cap / 2);
+    const start = Math.max(0, Math.min(count - cap, clamped - half));
+    const end = start + cap;
+    return { start, end, hasBefore: start > 0, hasAfter: end < count };
 }
