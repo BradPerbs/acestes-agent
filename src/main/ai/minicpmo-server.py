@@ -161,7 +161,7 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
     duplex = model.as_duplex(
         device='cuda' if (device == 'cuda' and torch.cuda.is_available()) else 'cpu',
         generate_audio=True,
-        enable_float16=True,
+        enable_float16=False,
         n_timesteps=6,
         sliding_window_mode='basic',
         basic_window_high_tokens=6000,
