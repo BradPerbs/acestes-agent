@@ -115,7 +115,7 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
             kwargs['quantization_config'] = BitsAndBytesConfig(
                 load_in_4bit=True,
                 bnb_4bit_compute_dtype=torch.bfloat16,
-                bnb_4bit_use_double_quant=True,
+                bnb_4bit_use_double_quant=False,
                 bnb_4bit_quant_type='nf4',
                 llm_int8_skip_modules=[
                     'vpm',
@@ -164,9 +164,9 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         enable_float16=False,
         n_timesteps=6,
         sliding_window_mode='basic',
-        basic_window_high_tokens=6000,
-        basic_window_low_tokens=4000,
-        max_new_speak_tokens_per_chunk=24,
+        basic_window_high_tokens=3000,
+        basic_window_low_tokens=2000,
+        max_new_speak_tokens_per_chunk=14,
     )
 
     ref_wav_path = None
@@ -208,6 +208,8 @@ class DuplexServer:
             ref_audio=self.ref_audio,
             prompt_wav_path=self.ref_wav_path,
         )
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
         self.is_warm = True
         print(f'[Info] duplex.prepare ready in {time.time() - t_p:.2f}s', flush=True)
 
@@ -215,7 +217,9 @@ class DuplexServer:
         print('[Info] Skydive client connected', flush=True)
         audio_queue = deque()
         audio_samples_ref = [0]
-        frame_queue = deque(maxlen=self.max_fps)
+        # Keep only the single freshest diff-gated frame per 1-second tick so SigLip2
+        # never bloats VRAM past 12.5 GB or stalls the 16 GB laptop GPU into PCIe paging.
+        frame_queue = deque(maxlen=1)
         context_queue = deque(maxlen=8)
         closed = asyncio.Event()
         prepared = asyncio.Event()
@@ -257,11 +261,19 @@ class DuplexServer:
                     elif mtype == 'input_audio_buffer.append':
                         b64 = msg.get('audio') or ''
                         if b64:
-                            pcm24 = np.frombuffer(base64.b64decode(b64), dtype='<i2')
-                            f16 = downsample_24k_to_16k(pcm24)
+                            pcm_in = np.frombuffer(base64.b64decode(b64), dtype='<i2')
+                            sr = int(msg.get('sample_rate') or 24000)
+                            if sr == 16000:
+                                f16 = (pcm_in.astype(np.float32) / 32768.0)
+                            else:
+                                f16 = downsample_24k_to_16k(pcm_in)
                             if f16.size > 0:
                                 audio_queue.append(f16)
                                 audio_samples_ref[0] += f16.size
+                                # Cap buffered audio at 1.5s so we never fall behind live speech!
+                                while audio_samples_ref[0] > 24000 and len(audio_queue) > 1:
+                                    dropped = audio_queue.popleft()
+                                    audio_samples_ref[0] -= dropped.size
                     elif mtype == 'conversation.item.create':
                         item = msg.get('item') or {}
                         for part in item.get('content') or []:
@@ -272,6 +284,9 @@ class DuplexServer:
                                     b64 = img_url.split('base64,', 1)[1]
                                     try:
                                         img = Image.open(io.BytesIO(base64.b64decode(b64))).convert('RGB')
+                                        # Resize to <=640px long edge for fast SigLip2 prefill (<120ms) and low VRAM.
+                                        if max(img.size) > 640:
+                                            img.thumbnail((640, 640), Image.Resampling.BILINEAR)
                                         frame_queue.append(img)
                                     except Exception:
                                         pass
@@ -341,7 +356,7 @@ class DuplexServer:
                     t_gen = time.time()
                     res = self.duplex.streaming_generate(
                         prompt_wav_path=self.ref_wav_path,
-                        max_new_speak_tokens_per_chunk=24,
+                        max_new_speak_tokens_per_chunk=14,
                         temperature=0.6,
                         top_p=0.85,
                     )

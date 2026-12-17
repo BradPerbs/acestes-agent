@@ -155,7 +155,7 @@ async function main() {
             assert.strictEqual(ready, true);
             assert.strictEqual(session.isReady(), true);
 
-            // Stream 16 kHz PCM (should resample to 24 kHz for OpenAI Realtime / vllm-omni).
+            // Stream native 16 kHz PCM directly to Local Omni (zero double-resampling distortion).
             const pcm16 = new Int16Array(1600);
             session.sendAudio(pcm16, 16000);
             session.sendFrame('FAKEJPEGBASE64', { minIntervalMs: 1 });
@@ -163,7 +163,8 @@ async function main() {
 
             const audioMsg = mock.received.find(m => m.type === 'input_audio_buffer.append');
             assert.ok(audioMsg, 'sent input_audio_buffer.append');
-            assert.strictEqual(Buffer.from(audioMsg.audio, 'base64').length, 2400 * 2, 'upsampled 16 kHz -> 24 kHz PCM16');
+            assert.strictEqual(audioMsg.sample_rate, 16000, 'preserves native 16 kHz PCM for Local Omni');
+            assert.strictEqual(Buffer.from(audioMsg.audio, 'base64').length, 1600 * 2, 'clean 16 kHz PCM16');
 
             const imgMsg = mock.received.find(m => m.type === 'conversation.item.create' && m.item?.content?.[0]?.type === 'input_image');
             assert.ok(imgMsg, 'sent live input_image screen frame');

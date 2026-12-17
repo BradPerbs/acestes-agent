@@ -529,7 +529,18 @@ function createSession({
                     },
                 });
             }
-            // OpenAI Realtime & vllm-omni expect 24 kHz mono PCM16.
+            // Local Omni (MiniCPM-o) consumes native 16 kHz directly (zero double-resampling distortion).
+            if (kind === 'local-omni' && inputRate === 16000) {
+                bytes = Buffer.isBuffer(pcmBuffer)
+                    ? pcmBuffer
+                    : Buffer.from(pcmBuffer.buffer, pcmBuffer.byteOffset || 0, pcmBuffer.byteLength);
+                return sendJson({
+                    type: 'input_audio_buffer.append',
+                    sample_rate: 16000,
+                    audio: bytes.toString('base64'),
+                });
+            }
+            // OpenAI Realtime expects 24 kHz mono PCM16.
             const int16 = pcmBuffer instanceof Int16Array
                 ? pcmBuffer
                 : new Int16Array(pcmBuffer.buffer, pcmBuffer.byteOffset || 0, Math.floor(pcmBuffer.byteLength / 2));
