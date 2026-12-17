@@ -465,6 +465,22 @@ async function main() {
         assert.strictEqual(sentAi.length, 1, 'delegated to Acestes agent using 0 ms live frame');
         assert.strictEqual(liveSession.toolResults.length, 2);
 
+        // Calling sync() while unmuted in Skydive mode must keep liveStt strictly OFF.
+        await buddy.sync();
+        assert.strictEqual(buddy._test.state().liveStt, false, 'sync() must not re-enable local Parakeet STT in Skydive mode');
+
+        // A stray local-STT utterance must NEVER leak straight to the chat agent in Skydive mode.
+        const sentBeforeStray = sentAi.length;
+        buddy.duplexEvent(windows[0].webContents, { type: 'utterance', text: 'what model are you' });
+        await wait(20);
+        assert.strictEqual(sentAi.length, sentBeforeStray, 'Skydive mode must never dispatch stray local-STT utterances to chat model');
+
+        // A live-omni error or disconnect must NOT silently fall back to Parakeet + chat model.
+        liveSession.opts.onError('socket dropped');
+        assert.strictEqual(buddy._test.state().liveStt, false, 'onError must keep liveStt OFF in Skydive mode');
+        assert.strictEqual(buddy._test.state().duplex.engine, 'skydive', 'onError must stay in skydive engine instead of fallback');
+        assert.strictEqual(buddy._test.state().duplex.connected, false);
+
         // Mute stops live screen stream and closes Skydive session.
         buddy.toggleMute(windows[0].webContents);
         assert.strictEqual(liveSession.closed, true);

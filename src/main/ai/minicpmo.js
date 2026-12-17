@@ -377,6 +377,23 @@ async function startLocal({ port = DEFAULT_PORT, model = DEFAULT_MODEL, fps = 4,
     if (proc) stopLocal();
 
     const gpu = await personaplex.detectGpu();
+    const gpuName = gpu.name || 'GPU';
+
+    // Reuse an already-listening local MiniCPM-o server on this port instead of spawning a duplicate GPU copy.
+    if (await probePort(port, 400)) {
+        notify({
+            state: 'running',
+            stage: 'running',
+            percent: 100,
+            port,
+            model,
+            gpu,
+            cuda: gpu.hasNvidia,
+            message: `MiniCPM-o 4.5 live on ${gpuName} (127.0.0.1:${port})`,
+        });
+        return localStatus();
+    }
+
     const torchInfo = await probeVenvCuda();
     if (!localInstalled() || (gpu.hasNvidia && !torchInfo.cuda)) {
         await installLocal();
@@ -386,7 +403,6 @@ async function startLocal({ port = DEFAULT_PORT, model = DEFAULT_MODEL, fps = 4,
     const cachedMb = measureHfModelMb(model);
     const totalMb = Math.round(APPROX_GB * 1024);
     const alreadyCached = cachedMb >= totalMb * 0.9;
-    const gpuName = gpu.name || 'GPU';
 
     notify({
         state: alreadyCached ? 'loading' : 'downloading',

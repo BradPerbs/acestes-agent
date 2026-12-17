@@ -429,6 +429,55 @@ const HISTORY_MAX_DAYS = 3650;
 
 const stateFile = () => path.join(app.getPath('userData'), 'assistant.json');
 
+/**
+ * Newer full-duplex Buddy settings mirrored to a sidecar file so an older
+ * installed build writing `assistant.json` cannot strip them out.
+ */
+const BUDDY_LIVE_KEYS = [
+    'buddyMode',
+    'buddyLiveEngine',
+    'buddyPersonaPlexEnabled',
+    'buddyPersonaPlexModel',
+    'buddyPersonaPlexUrl',
+    'buddyPersonaPlexVoice',
+    'buddyPersonaPlexPrompt',
+    'buddyPersonaPlexCpuOffload',
+    'buddyPersonaPlexLifecycle',
+    'buddyPersonaPlexIdleMinutes',
+    'buddySkydiveProvider',
+    'buddySkydiveModel',
+    'buddySkydiveVoice',
+    'buddySkydiveUrl',
+    'buddySkydiveVision',
+    'buddySkydiveFps',
+    'buddySkydiveReflexes',
+    'buddySkydiveRecordTraces',
+];
+const buddyLiveFile = () => path.join(app.getPath('userData'), 'buddy-live.json');
+
+function readBuddyLiveSidecar() {
+    try {
+        if (!fs.existsSync(buddyLiveFile())) return null;
+        const parsed = JSON.parse(fs.readFileSync(buddyLiveFile(), 'utf8'));
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeBuddyLiveSidecar(cfg) {
+    if (!cfg || typeof cfg !== 'object') return;
+    try {
+        const snapshot = { version: CONFIG_VERSION };
+        for (const key of BUDDY_LIVE_KEYS) {
+            if (key in cfg) snapshot[key] = cfg[key];
+        }
+        fs.writeFileSync(buddyLiveFile(), JSON.stringify(snapshot), 'utf8');
+    } catch {
+        // Best-effort sidecar mirror.
+    }
+}
+
 let config = null;
 
 /**
@@ -758,9 +807,16 @@ function readSecrets(parsed, provider) {
 function load() {
     if (config) return config;
     try {
+        const sidecar = readBuddyLiveSidecar();
         if (fs.existsSync(stateFile())) {
             const parsed = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
-            config = sanitize(parsed?.config);
+            const rawConfig = parsed?.config && typeof parsed.config === 'object' ? { ...parsed.config } : {};
+            if (sidecar) {
+                for (const key of BUDDY_LIVE_KEYS) {
+                    if (!(key in rawConfig) && key in sidecar) rawConfig[key] = sidecar[key];
+                }
+            }
+            config = sanitize(rawConfig);
             secrets = readSecrets(parsed, config.provider);
             // From before the buddy was on by default: on, as for a new install.
             if ((Number(parsed?.version) || 0) < BUDDY_ON_FROM) config.buddy = true;
@@ -768,7 +824,7 @@ function load() {
             // Not written until something is changed, so until then each
             // start looks again and a Claude Code installed in the meantime
             // is ticked on the next run.
-            config = sanitize(null);
+            config = sanitize(sidecar || null);
             config.providers = firstRunProviders();
         }
     } catch (error) {
@@ -785,6 +841,7 @@ function persist() {
             JSON.stringify({ version: CONFIG_VERSION, config, keys: secrets }),
             'utf8'
         );
+        writeBuddyLiveSidecar(config);
     } catch (error) {
         console.error('Could not save the assistant settings:', error.message);
     }

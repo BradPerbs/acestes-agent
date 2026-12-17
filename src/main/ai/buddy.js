@@ -413,6 +413,33 @@ function lookOf(current) {
     };
 }
 
+function isMiniCpmOActive() {
+    const st = deps.minicpmo?.localStatus?.()?.state;
+    return st === 'running' || st === 'loading' || st === 'downloading' || st === 'installing';
+}
+
+function effectiveLiveEngine() {
+    if (config.liveEngine === 'skydive') return 'skydive';
+    if (isMiniCpmOActive()) return 'skydive';
+    return 'personaplex';
+}
+
+function effectiveSkydiveProvider() {
+    if (config.liveEngine !== 'skydive' && isMiniCpmOActive()) return 'local-omni';
+    return config.skydiveProvider;
+}
+
+/**
+ * In Skydive mode the live multimodal model (MiniCPM-o / Gemini Live / OpenAI Realtime)
+ * listens to raw mic PCM directly and delegates to the chat agent via tool calls.
+ * Never run duplicate local Parakeet STT in Skydive mode, or utterances will leak
+ * straight to the background chat model instead of the live omni model.
+ */
+function wantsLiveStt() {
+    if (config.mode === 'duplex' && effectiveLiveEngine() === 'skydive') return false;
+    return voiceSettings().live;
+}
+
 /** The settings as they are now: switch on, off, or follow a change. */
 async function sync() {
     let current = {};
@@ -424,6 +451,7 @@ async function sync() {
     const before = enabled ? roster().agentId : '';
     const prevMode = config.mode;
     const prevPpKey = `${config.liveEngine}:${config.personaplexEnabled}:${config.personaplexUrl}:${config.personaplexVoice}:${config.personaplexPrompt}:${config.skydiveProvider}:${config.skydiveModel}:${config.skydiveVoice}:${config.skydiveUrl}:${config.skydiveVision}:${config.skydiveReflexes}`;
+    const miniActive = isMiniCpmOActive();
     config = {
         mode: current.buddyMode === 'duplex' ? 'duplex' : 'ptt',
         notch: current.buddyNotch !== false,
@@ -445,8 +473,10 @@ async function sync() {
             ? current.buddyPersonaPlexLifecycle
             : 'auto',
         personaplexIdleMinutes: Math.min(120, Math.max(1, Number(current.buddyPersonaPlexIdleMinutes) || 10)),
-        liveEngine: current.buddyLiveEngine === 'skydive' ? 'skydive' : 'personaplex',
-        skydiveProvider: liveOmni.cleanProvider(current.buddySkydiveProvider),
+        liveEngine: current.buddyLiveEngine === 'skydive' || miniActive ? 'skydive' : 'personaplex',
+        skydiveProvider: current.buddyLiveEngine !== 'skydive' && miniActive
+            ? 'local-omni'
+            : liveOmni.cleanProvider(current.buddySkydiveProvider),
         skydiveModel: String(current.buddySkydiveModel || ''),
         skydiveVoice: String(current.buddySkydiveVoice || 'Aoede'),
         skydiveUrl: liveOmni.cleanLocalUrl(current.buddySkydiveUrl, liveOmni.DEFAULT_LOCAL_OMNI_URL),
@@ -470,18 +500,19 @@ async function sync() {
         if (config.mode === 'duplex' && !muted && prevPpKey !== nextPpKey) {
             closeDuplexSession();
             closeSkydiveSession();
-            if (config.liveEngine === 'skydive') openSkydiveSession();
+            if (effectiveLiveEngine() === 'skydive') openSkydiveSession();
             else if (config.personaplexEnabled) openDuplexSession();
         }
+        const liveStt = wantsLiveStt();
         if (nativeIdle && !present) {
-            state = { ...state, talk, liveStt: voiceSettings().live, notch: config.notch, place: placeOf(), look: config.look, ...now };
+            state = { ...state, talk, liveStt, notch: config.notch, place: placeOf(), look: config.look, ...now };
             if (canUseNativeIdle()) {
                 deps.computer?.idleOverlay?.({ on: true, ...nativePayload() }).catch(() => {});
             } else {
                 wakeForActive();
             }
         } else {
-            push({ talk, liveStt: voiceSettings().live, notch: config.notch, place: placeOf(), look: config.look, ...now });
+            push({ talk, liveStt, notch: config.notch, place: placeOf(), look: config.look, ...now });
             if (enabled && state.phase === 'idle') scheduleIdleHandoff();
         }
     }
@@ -721,11 +752,11 @@ async function start() {
     if (typeof BrowserWindow !== 'function' || final) return;
     enabled = true;
     const talk = config.mode === 'duplex' ? 'duplex' : 'hold';
-    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: voiceSettings().live, ...roster() };
+    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: wantsLiveStt(), ...roster() };
     const armed = await deps.computer?.pushToTalk(CHORD, { next: SWITCH_KEY });
     if (armed && !armed.ok) {
         appear();
-        push({ talk, muted, liveStt: voiceSettings().live, notch: config.notch, look: config.look, ...roster() });
+        push({ talk, muted, liveStt: wantsLiveStt(), notch: config.notch, look: config.look, ...roster() });
         notice(`Ctrl+Alt is not being watched: ${armed.error || 'the desktop helper did not start'}.`);
         deps.changed(true);
         return;
@@ -741,7 +772,7 @@ async function start() {
     }
     if (!enabled || final) return;
     appear();
-    push({ talk, muted, liveStt: voiceSettings().live, notch: config.notch, look: config.look, ...roster() });
+    push({ talk, muted, liveStt: wantsLiveStt(), notch: config.notch, look: config.look, ...roster() });
     deps.changed(true);
 }
 
@@ -780,7 +811,7 @@ function appear() {
     if (typeof BrowserWindow !== 'function' || !canShow()) return;
     present = true;
     const talk = enabled ? (config.mode === 'duplex' ? 'duplex' : 'hold') : 'press';
-    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: voiceSettings().live, ...roster() };
+    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: wantsLiveStt(), ...roster() };
     const url = deps.urlOf?.();
     if (url) baseUrl = url;
     layout();
@@ -1635,7 +1666,7 @@ function ensureMiniCpmOListener() {
     if (unsubMiniCpmO || typeof deps.minicpmo?.onLocalChange !== 'function') return;
     unsubMiniCpmO = deps.minicpmo.onLocalChange((snap) => {
         if (!snap || final) return;
-        if (snap.state === 'running' && !muted && config.mode === 'duplex' && config.liveEngine === 'skydive' && config.skydiveProvider === 'local-omni') {
+        if (snap.state === 'running' && !muted && config.mode === 'duplex' && effectiveLiveEngine() === 'skydive' && effectiveSkydiveProvider() === 'local-omni') {
             if (!skydiveSession || !skydiveSession.isReady?.()) {
                 openSkydiveSession();
             }
@@ -1646,14 +1677,25 @@ function ensureMiniCpmOListener() {
 function openSkydiveSession() {
     closeSkydiveSession();
     closeDuplexSession();
-    if (muted || config.liveEngine !== 'skydive') return;
+    if (muted || effectiveLiveEngine() !== 'skydive') return;
     ensureMiniCpmOListener();
+    const provider = effectiveSkydiveProvider();
 
     // If using the managed local MiniCPM-o 4.5 server while it is still downloading/loading,
     // wait for ensureMiniCpmOListener() to auto-connect the instant it becomes ready.
-    if (config.skydiveProvider === 'local-omni' && deps.liveOmni?.isLocalAddress?.(config.skydiveUrl)) {
+    if (provider === 'local-omni' && deps.liveOmni?.isLocalAddress?.(config.skydiveUrl)) {
         const mcSnap = deps.minicpmo?.localStatus?.();
         if (['installing', 'downloading', 'loading'].includes(mcSnap?.state)) {
+            push({
+                liveStt: false,
+                duplex: {
+                    ...state.duplex,
+                    connected: false,
+                    engine: 'skydive',
+                    speaking: false,
+                    trouble: mcSnap.stage || 'MiniCPM-o is loading...',
+                },
+            });
             return;
         }
     }
@@ -1713,7 +1755,7 @@ function openSkydiveSession() {
     });
 
     const session = deps.liveOmni.createSession({
-        provider: config.skydiveProvider,
+        provider,
         model: config.skydiveModel,
         url: config.skydiveUrl,
         voice: config.skydiveVoice,
@@ -1807,14 +1849,16 @@ function openSkydiveSession() {
             if (skydiveSession !== session) return;
             closeSkydiveSession();
             if (!muted) {
+                // Keep liveStt strictly OFF in Skydive mode so voice never silently leaks
+                // into Parakeet + the background chat model behind the user's back.
                 push({
-                    liveStt: voiceSettings().live,
+                    liveStt: false,
                     duplex: {
                         ...state.duplex,
                         connected: false,
-                        engine: 'fallback',
+                        engine: 'skydive',
                         speaking: false,
-                        trouble: String(message || '').slice(0, 140),
+                        trouble: String(message || 'Live voice server disconnected.').slice(0, 140),
                     },
                 });
             }
@@ -1824,12 +1868,13 @@ function openSkydiveSession() {
             closeSkydiveSession();
             if (!muted) {
                 push({
-                    liveStt: voiceSettings().live,
+                    liveStt: false,
                     duplex: {
                         ...state.duplex,
                         connected: false,
-                        engine: 'fallback',
+                        engine: 'skydive',
                         speaking: false,
+                        trouble: state.duplex?.trouble || 'Live voice server disconnected.',
                     },
                 });
             }
@@ -1952,8 +1997,11 @@ function setMuted(nextMuted, { silent = false } = {}) {
         clearPpIdleTimer();
         ensurePpLocalListener();
         muted = false;
-        // Pre-warm the buddy conversation while the user starts speaking so first action has zero cold-start delay.
-        if (!steerable()) {
+        const useSkydive = effectiveLiveEngine() === 'skydive';
+        const skydiveProvider = effectiveSkydiveProvider();
+        // Pre-warm the buddy conversation only in non-Skydive mode; in Skydive mode
+        // the live omni model owns the voice loop and only invokes the chat agent on delegate_to_agent.
+        if (!useSkydive && !steerable()) {
             try {
                 const target = ensureConversation();
                 deps.ai.warm?.(target)?.catch?.(() => {});
@@ -1969,8 +2017,7 @@ function setMuted(nextMuted, { silent = false } = {}) {
                 startPersonaPlex().catch(() => {});
             }
         }
-        const useSkydive = config.liveEngine === 'skydive';
-        if (useSkydive && config.skydiveProvider === 'local-omni' && deps.liveOmni?.isLocalAddress?.(config.skydiveUrl) && config.personaplexLifecycle !== 'manual') {
+        if (useSkydive && skydiveProvider === 'local-omni' && deps.liveOmni?.isLocalAddress?.(config.skydiveUrl) && config.personaplexLifecycle !== 'manual') {
             const mcSnap = deps.minicpmo?.localStatus?.();
             if ((!mcSnap || mcSnap.state === 'stopped' || mcSnap.state === 'error') && deps.minicpmo?.localInstalled?.()) {
                 startMiniCpmO().catch(() => {});
@@ -2091,6 +2138,7 @@ function duplexEvent(sender, payload = {}) {
         return;
     }
     if (type === 'interim') {
+        if (effectiveLiveEngine() === 'skydive') return;
         const text = String(payload.text || '').trim().slice(-400);
         clearTimeout(heardTimer);
         heardTimer = null;
@@ -2105,6 +2153,9 @@ function duplexEvent(sender, payload = {}) {
         return;
     }
     if (type === 'utterance') {
+        // In Skydive mode the live omni model owns the voice conversation and delegates via tools.
+        // Never dispatch stray local-STT utterances directly to the background chat model.
+        if (effectiveLiveEngine() === 'skydive') return;
         const text = String(payload.text || '').trim();
         clearTimeout(heardTimer);
         heardTimer = null;
@@ -3157,9 +3208,19 @@ async function miniCpmOStatus() {
 
 async function startMiniCpmO() {
     ensureMiniCpmOListener();
-    // Ensure liveEngine stays on Skydive Local Omni when the user explicitly starts MiniCPM-o.
+    // Ensure liveEngine stays on Skydive Local Omni and persist it so sync()/restarts keep it.
+    config.mode = 'duplex';
     config.liveEngine = 'skydive';
     config.skydiveProvider = 'local-omni';
+    try {
+        deps.setSettings?.({
+            buddyMode: 'duplex',
+            buddyLiveEngine: 'skydive',
+            buddySkydiveProvider: 'local-omni',
+        });
+    } catch {
+        // Best-effort persistence.
+    }
     let port = 8999;
     try {
         const parsed = new URL(config.skydiveUrl);
