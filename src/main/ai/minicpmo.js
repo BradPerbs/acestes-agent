@@ -27,6 +27,7 @@ const PYTORCH_CUDA_INDEX = 'https://download.pytorch.org/whl/cu124';
 const APPROX_GB = 19.2;
 
 let proc = null;
+let startInFlight = null;
 let installProc = null;
 let installCancelled = false;
 let installPromise = null;
@@ -135,6 +136,9 @@ function notify(patch = {}) {
 function appendLog(line) {
     const clean = String(line || '').replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').trim();
     if (!clean) return;
+    try {
+        fs.appendFileSync(path.join(dataRoot(), 'server.log'), `${new Date().toISOString()} ${clean}\n`, 'utf8');
+    } catch { /* ignore */ }
     const logs = state.logs;
     if (logs.length > 0 && /\d+%\|/.test(clean) && /\d+%\|/.test(logs[logs.length - 1])) {
         logs[logs.length - 1] = clean;
@@ -381,8 +385,16 @@ function handleLine(line, port, gpuName) {
     }
 }
 
-async function startLocal({ port = DEFAULT_PORT, model = DEFAULT_MODEL, fps = 4, quant = '4bit' } = {}) {
-    if (proc && state.state === 'running' && state.model === model) return localStatus();
+async function startLocal(opts = {}) {
+    if (startInFlight) return startInFlight;
+    startInFlight = startLocalImpl(opts).finally(() => { startInFlight = null; });
+    return startInFlight;
+}
+
+async function startLocalImpl({ port = DEFAULT_PORT, model = DEFAULT_MODEL, fps = 4, quant = '4bit' } = {}) {
+    if (proc && ['running', 'loading', 'downloading', 'installing'].includes(state.state) && state.model === model) {
+        return localStatus();
+    }
     if (proc) stopLocal();
 
     const gpu = await personaplex.detectGpu();

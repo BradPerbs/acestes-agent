@@ -13,6 +13,7 @@ Speaks the OpenAI-Realtime-compatible WebSocket protocol on `/v1/realtime`:
 import argparse
 import asyncio
 import base64
+import gc
 import io
 import json
 import os
@@ -115,7 +116,7 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
             kwargs['quantization_config'] = BitsAndBytesConfig(
                 load_in_4bit=True,
                 bnb_4bit_compute_dtype=torch.bfloat16,
-                bnb_4bit_use_double_quant=False,
+                bnb_4bit_use_double_quant=True,
                 bnb_4bit_quant_type='nf4',
                 llm_int8_skip_modules=[
                     'vpm',
@@ -164,8 +165,8 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         enable_float16=False,
         n_timesteps=6,
         sliding_window_mode='basic',
-        basic_window_high_tokens=3000,
-        basic_window_low_tokens=2000,
+        basic_window_high_tokens=2400,
+        basic_window_low_tokens=1600,
         max_new_speak_tokens_per_chunk=14,
     )
 
@@ -200,53 +201,72 @@ class DuplexServer:
         self.max_fps = max(1, min(5, int(max_fps)))
         self.gpu_lock = asyncio.Lock()
         self.is_warm = False
+        self.active_closed = None
+        self.rewarm_task = None
 
     def prepare_sync(self, prompt_text=DEFAULT_SYSTEM_PROMPT):
         t_p = time.time()
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
         self.duplex.prepare(
             prefix_system_prompt=prompt_text,
             ref_audio=self.ref_audio,
             prompt_wav_path=self.ref_wav_path,
         )
+        gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
         self.is_warm = True
-        print(f'[Info] duplex.prepare ready in {time.time() - t_p:.2f}s', flush=True)
+        vram_info = ''
+        if torch.cuda.is_available():
+            alloc_gb = torch.cuda.memory_allocated() / (1024 ** 3)
+            res_gb = torch.cuda.memory_reserved() / (1024 ** 3)
+            vram_info = f' (VRAM alloc={alloc_gb:.2f}GB res={res_gb:.2f}GB)'
+        print(f'[Info] duplex.prepare ready in {time.time() - t_p:.2f}s{vram_info}', flush=True)
+
+    async def _background_rewarm(self):
+        try:
+            async with self.gpu_lock:
+                if not self.is_warm:
+                    await asyncio.to_thread(self.prepare_sync, DEFAULT_SYSTEM_PROMPT)
+        except Exception as exc:
+            print(f'[Warn] background rewarm failed: {exc}', flush=True)
 
     async def handle_client(self, ws):
         print('[Info] Skydive client connected', flush=True)
+        # Immediately cancel any stale previous client loop so it releases gpu_lock promptly.
+        if self.active_closed is not None:
+            self.active_closed.set()
         audio_queue = deque()
         audio_samples_ref = [0]
+        rx_chunks_ref = [0]
         # Keep only the single freshest diff-gated frame per 1-second tick so SigLip2
         # never bloats VRAM past 12.5 GB or stalls the 16 GB laptop GPU into PCIe paging.
         frame_queue = deque(maxlen=1)
         context_queue = deque(maxlen=8)
         closed = asyncio.Event()
+        self.active_closed = closed
         prepared = asyncio.Event()
         call_seq = 0
         turn_text_buf = ''
 
-        # Reuse pre-warmed state on first connect for instant 0 ms handshake;
-        # reset cleanly for subsequent sessions.
-        if self.is_warm:
-            self.is_warm = False
-            prepared.set()
-            await ws.send(json.dumps({'type': 'session.created', 'session': {'model': 'openbmb/MiniCPM-o-4_5'}}))
-        else:
-            try:
-                async with self.gpu_lock:
+        # Reuse pre-warmed state for instant 0 ms handshake; reset cleanly if not warm yet.
+        try:
+            async with self.gpu_lock:
+                if not self.is_warm:
                     await asyncio.to_thread(self.prepare_sync, DEFAULT_SYSTEM_PROMPT)
                 self.is_warm = False
-                prepared.set()
-                await ws.send(json.dumps({'type': 'session.created', 'session': {'model': 'openbmb/MiniCPM-o-4_5'}}))
-            except Exception as exc:
-                print(f'[Error] prepare_session failed: {exc}', flush=True)
-                traceback.print_exc()
-                try:
-                    await ws.send(json.dumps({'type': 'error', 'error': {'message': f'prepare failed: {exc}'}}))
-                except Exception:
-                    pass
-                return
+            prepared.set()
+            await ws.send(json.dumps({'type': 'session.created', 'session': {'model': 'openbmb/MiniCPM-o-4_5'}}))
+        except Exception as exc:
+            print(f'[Error] prepare_session failed: {exc}', flush=True)
+            traceback.print_exc()
+            try:
+                await ws.send(json.dumps({'type': 'error', 'error': {'message': f'prepare failed: {exc}'}}))
+            except Exception:
+                pass
+            return
 
         async def recv_loop():
             try:
@@ -270,6 +290,7 @@ class DuplexServer:
                             if f16.size > 0:
                                 audio_queue.append(f16)
                                 audio_samples_ref[0] += f16.size
+                                rx_chunks_ref[0] += 1
                                 # Cap buffered audio at 1.5s so we never fall behind live speech!
                                 while audio_samples_ref[0] > 24000 and len(audio_queue) > 1:
                                     dropped = audio_queue.popleft()
@@ -338,6 +359,9 @@ class DuplexServer:
                     break
 
                 chunk_16k = pop_audio_1s()
+                rx_now = rx_chunks_ref[0]
+                rx_chunks_ref[0] = 0
+                audio_rms = float(np.sqrt(np.mean(chunk_16k * chunk_16k))) if chunk_16k.size else 0.0
                 frames = list(frame_queue)
                 frame_queue.clear()
                 texts = list(context_queue)
@@ -345,7 +369,7 @@ class DuplexServer:
 
                 def _step():
                     t_pre = time.time()
-                    self.duplex.streaming_prefill(
+                    pre_res = self.duplex.streaming_prefill(
                         audio_waveform=chunk_16k,
                         frame_list=frames if frames else None,
                         text_list=texts if texts else None,
@@ -361,11 +385,11 @@ class DuplexServer:
                         top_p=0.85,
                     )
                     gen_ms = (time.time() - t_gen) * 1000.0
-                    return res, pre_ms, gen_ms
+                    return pre_res, res, pre_ms, gen_ms
 
                 try:
                     async with self.gpu_lock:
-                        res, pre_ms, gen_ms = await asyncio.to_thread(_step)
+                        pre_res, res, pre_ms, gen_ms = await asyncio.to_thread(_step)
                 except Exception as exc:
                     print(f'[Error] duplex step failed: {exc}', flush=True)
                     traceback.print_exc()
@@ -377,9 +401,10 @@ class DuplexServer:
                 is_listen = bool(res.get('is_listen', True))
                 raw_text = str(res.get('text') or '')
                 wav = res.get('audio_waveform')
+                pre_ok = pre_res.get('success', True) if isinstance(pre_res, dict) else True
                 print(
-                    f'[Tick {tick_idx}] frames={len(frames)} listen={is_listen} '
-                    f'prefill={pre_ms:.0f}ms gen={gen_ms:.0f}ms text={raw_text!r}',
+                    f'[Tick {tick_idx}] rx={rx_now} rms={audio_rms:.4f} frames={len(frames)} '
+                    f'pre_ok={pre_ok} listen={is_listen} prefill={pre_ms:.0f}ms gen={gen_ms:.0f}ms text={raw_text!r}',
                     flush=True,
                 )
 
@@ -418,6 +443,10 @@ class DuplexServer:
 
         await asyncio.gather(recv_loop(), duplex_loop(), return_exceptions=True)
         print('[Info] Skydive client disconnected', flush=True)
+        # Re-warm in the background while muted so the next unmute connects in 0 ms!
+        if self.active_closed is closed:
+            self.active_closed = None
+            self.rewarm_task = asyncio.create_task(self._background_rewarm())
 
 
 async def serve(args):
@@ -441,6 +470,33 @@ async def serve(args):
         await asyncio.Future()
 
 
+class _TeeStream:
+    def __init__(self, orig, path):
+        self._orig = orig
+        self._file = open(path, 'a', encoding='utf-8', buffering=1)
+
+    def write(self, data):
+        try:
+            self._orig.write(data)
+        except Exception:
+            pass
+        try:
+            self._file.write(data)
+        except Exception:
+            pass
+        return len(data)
+
+    def flush(self):
+        try:
+            self._orig.flush()
+        except Exception:
+            pass
+        try:
+            self._file.flush()
+        except Exception:
+            pass
+
+
 def main():
     parser = argparse.ArgumentParser(description='Acestes MiniCPM-o 4.5 Full-Duplex Server')
     parser.add_argument('--host', default='127.0.0.1')
@@ -450,6 +506,14 @@ def main():
     parser.add_argument('--device', default='cuda')
     parser.add_argument('--fps', type=int, default=4)
     args = parser.parse_args()
+    try:
+        log_path = os.path.join(os.getcwd(), 'server.log')
+        with open(log_path, 'w', encoding='utf-8') as f:
+            f.write(f'=== MiniCPM-o server start pid={os.getpid()} ===\n')
+        sys.stdout = _TeeStream(sys.stdout, log_path)
+        sys.stderr = _TeeStream(sys.stderr, log_path)
+    except Exception:
+        pass
     os.environ['HF_HUB_ENABLE_HF_TRANSFER'] = '0'
     os.environ.setdefault('HF_HUB_DOWNLOAD_TIMEOUT', '30')
     asyncio.run(serve(args))
