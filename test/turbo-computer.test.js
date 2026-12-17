@@ -70,14 +70,25 @@ async function main() {
         assert.strictEqual(s.buddyMode, 'duplex');
         assert.strictEqual(s.computerPace, 'turbo');
         assert.strictEqual(s.buddyPersonaPlexEnabled, true);
+        assert.strictEqual(s.buddyPersonaPlexModel, 'kyutai/moshika-pytorch-q8');
+        assert.strictEqual(s.buddyPersonaPlexLifecycle, 'auto');
+        assert.strictEqual(s.buddyPersonaPlexIdleMinutes, 10);
         assert.strictEqual(s.buddyPersonaPlexVoice, 'NATF2.pt');
-        assert.ok(s.buddyPersonaPlexUrl.includes('/api/chat'));
+        assert.strictEqual(s.buddyPersonaPlexUrl, 'ws://127.0.0.1:8998/api/chat');
 
-        settings.set({ buddyMode: 'ptt', computerPace: 'fast', buddyPersonaPlexVoice: 'NATM2.pt' });
+        settings.set({
+            buddyMode: 'ptt',
+            computerPace: 'fast',
+            buddyPersonaPlexVoice: 'NATM2.pt',
+            buddyPersonaPlexLifecycle: 'always',
+            buddyPersonaPlexIdleMinutes: 25,
+        });
         const next = settings.get();
         assert.strictEqual(next.buddyMode, 'ptt');
         assert.strictEqual(next.computerPace, 'fast');
         assert.strictEqual(next.buddyPersonaPlexVoice, 'NATM2.pt');
+        assert.strictEqual(next.buddyPersonaPlexLifecycle, 'always');
+        assert.strictEqual(next.buddyPersonaPlexIdleMinutes, 25);
     });
 
     await test('turbo pace uses 0ms glide, batched typing, fast JPEG capture, and skips redundant foreground calls', async () => {

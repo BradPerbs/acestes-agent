@@ -41,6 +41,7 @@ const aiWindows = require('./ai/windows');
 const computer = require('./ai/computer');
 const spaceyard = lazy('./ai/spaceyard');
 const buddy = require('./ai/buddy');
+const personaplex = require('./ai/personaplex');
 const tray = require('./tray');
 const speech = lazy('./ai/speech');
 const updates = require('./updates');
@@ -1901,6 +1902,7 @@ function register(getWindow) {
     handle('buddy-personaplex-install', () => buddy.installPersonaPlex());
     handle('buddy-personaplex-start', () => buddy.startPersonaPlex());
     handle('buddy-personaplex-stop', () => buddy.stopPersonaPlex());
+    personaplex.onLocalChange(snap => broadcast('buddy-personaplex-status', snap));
     // The notch's agents: where they are, so that place alone takes the
     // mouse, and the one clicked. See `hit` and `choose` in ai/buddy.js.
     ipcMain.on('buddy-hit', (event, rect) => {

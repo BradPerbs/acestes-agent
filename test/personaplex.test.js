@@ -429,6 +429,72 @@ async function main() {
         assert.ok(asked.some(a => a[0] === 'interrupt' && a[1] === 'duplex-conv-1'));
     });
 
+    await test('smart auto lifecycle starts local server on unmute, auto-connects on ready, and auto-stops after idle', async () => {
+        let localState = { state: 'stopped', stage: '', model: personaplex.DEFAULT_MODEL };
+        const listeners = new Set();
+        let startCalls = 0;
+        let stopCalls = 0;
+        let lastSessionUrl = '';
+        let sessionObj = null;
+
+        buddy._test.reset();
+        buddy._test.setTiming({ ppIdle: 40 });
+        buddy.configure({
+            personaplex: {
+                ...personaplex,
+                localInstalled: () => true,
+                localStatus: () => ({ ...localState }),
+                onLocalChange: (fn) => {
+                    listeners.add(fn);
+                    return () => listeners.delete(fn);
+                },
+                startLocal: async () => {
+                    startCalls += 1;
+                    localState = { state: 'loading', stage: 'moshi', model: personaplex.DEFAULT_MODEL };
+                    for (const fn of listeners) fn({ ...localState });
+                    return { ...localState };
+                },
+                stopLocal: () => {
+                    stopCalls += 1;
+                    localState = { state: 'stopped', stage: '', model: personaplex.DEFAULT_MODEL };
+                    for (const fn of listeners) fn({ ...localState });
+                    return { ...localState };
+                },
+                createSession: (opts) => {
+                    lastSessionUrl = opts.url;
+                    sessionObj = {
+                        opts,
+                        closed: false,
+                        isReady: () => false,
+                        sendAudio: () => true,
+                        close: () => { sessionObj.closed = true; },
+                    };
+                    return sessionObj;
+                },
+            },
+        });
+
+        await buddy.sync();
+        windows.forEach(w => buddy.ready(w.webContents));
+
+        // Unmuting in 'auto' mode triggers local server start and waits while loading (does not dial prematurely).
+        buddy.toggleMute(windows[0].webContents);
+        assert.strictEqual(startCalls, 1, 'auto-started local GPU server on unmute');
+        assert.strictEqual(sessionObj, null, 'waited for server to finish loading before dialing');
+
+        // When server finishes loading onto GPU, Buddy automatically connects over plain ws:// even if wss:// was saved.
+        localState = { state: 'running', stage: 'running', model: personaplex.DEFAULT_MODEL };
+        for (const fn of listeners) fn({ ...localState });
+        assert.ok(sessionObj && !sessionObj.closed, 'auto-connected once server reached running');
+        assert.ok(lastSessionUrl.startsWith('ws://127.0.0.1:8998'), `normalized local URL to ws://, got ${lastSessionUrl}`);
+
+        // Muting schedules idle VRAM sleep and stops the local server automatically.
+        buddy.toggleMute(windows[0].webContents);
+        assert.strictEqual(stopCalls, 0, 'does not stop immediately on mute');
+        await wait(70);
+        assert.strictEqual(stopCalls, 1, 'auto-stopped local server after idle timeout to free VRAM');
+    });
+
     console.log(`\n${failures ? `${failures} failed` : 'all passed'}`);
     process.exit(failures ? 1 : 0);
 }

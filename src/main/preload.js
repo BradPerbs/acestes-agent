@@ -840,6 +840,7 @@ contextBridge.exposeInMainWorld('api', {
         onDuplexAudio: (callback) => subscribe('buddy-duplex-audio', callback),
         probePersonaPlex: (url) => ipcRenderer.invoke('buddy-personaplex-probe', url),
         personaPlexStatus: () => ipcRenderer.invoke('buddy-personaplex-status'),
+        onPersonaPlexStatus: (callback) => subscribe('buddy-personaplex-status', callback),
         installPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-install'),
         startPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-start'),
         stopPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-stop'),

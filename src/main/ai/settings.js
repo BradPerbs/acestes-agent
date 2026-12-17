@@ -110,6 +110,8 @@ const COMPUTER_PACES = new Set(['slow', 'normal', 'fast', 'turbo']);
 
 /** How the buddy listens: live full-duplex with mute toggle, or legacy push-to-talk. */
 const BUDDY_MODES = new Set(['duplex', 'ptt']);
+/** How the local GPU voice server lifecycle is managed: smart auto (start on unmute, stop when idle), always warm, or manual. */
+const BUDDY_PP_LIFECYCLES = new Set(['auto', 'always', 'manual']);
 
 /** Who turns speech into text, and how big a model. See speech.js. */
 const VOICE_ENGINES = new Set(['parakeet', 'nemotron', 'whisper', 'faster-whisper']);
@@ -327,13 +329,15 @@ const DEFAULTS = {
     buddyAgent: '',
     buddySpeak: true,
     buddyNotch: true,
-    // NVIDIA PersonaPlex full-duplex speech-to-speech server configuration.
+    // Full-duplex speech-to-speech server configuration (Kyutai Moshi / NVIDIA PersonaPlex).
     buddyPersonaPlexEnabled: true,
     buddyPersonaPlexModel: personaplex.DEFAULT_MODEL,
     buddyPersonaPlexUrl: personaplex.DEFAULT_URL,
     buddyPersonaPlexVoice: personaplex.DEFAULT_VOICE,
     buddyPersonaPlexPrompt: '',
     buddyPersonaPlexCpuOffload: false,
+    buddyPersonaPlexLifecycle: 'auto',
+    buddyPersonaPlexIdleMinutes: 10,
     // Where the notch was dragged to, kept across restarts: the display (by
     // its id) and a place on it as fractions of its size, docked to the top
     // edge or a side, or floating. Null for the top middle of the main display. See
@@ -628,6 +632,10 @@ function sanitize(raw) {
         if ('buddyPersonaPlexVoice' in raw) next.buddyPersonaPlexVoice = personaplex.cleanVoice(raw.buddyPersonaPlexVoice);
         if (typeof raw.buddyPersonaPlexPrompt === 'string') next.buddyPersonaPlexPrompt = raw.buddyPersonaPlexPrompt.replace(/\s+/g, ' ').trim().slice(0, 1200);
         if ('buddyPersonaPlexCpuOffload' in raw) next.buddyPersonaPlexCpuOffload = Boolean(raw.buddyPersonaPlexCpuOffload);
+        if (BUDDY_PP_LIFECYCLES.has(raw.buddyPersonaPlexLifecycle)) next.buddyPersonaPlexLifecycle = raw.buddyPersonaPlexLifecycle;
+        if ('buddyPersonaPlexIdleMinutes' in raw) {
+            next.buddyPersonaPlexIdleMinutes = clampNumber(raw.buddyPersonaPlexIdleMinutes, DEFAULTS.buddyPersonaPlexIdleMinutes, 1, 120);
+        }
         if ('buddyNotchPlace' in raw) next.buddyNotchPlace = cleanNotchPlace(raw.buddyNotchPlace);
         if (BUDDY_MARK_COLORS.has(raw.buddyMarkColor) || /^#[0-9a-f]{6}$/i.test(String(raw.buddyMarkColor || ''))) {
             next.buddyMarkColor = String(raw.buddyMarkColor).toLowerCase();

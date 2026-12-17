@@ -1715,6 +1715,10 @@ video {
   width: 2.25rem;
 }
 
+.w-96 {
+  width: 24rem;
+}
+
 .w-\[18px\] {
   width: 18px;
 }
@@ -3329,6 +3333,10 @@ video {
 
 .bg-gray-900\/\[0\.1\] {
   background-color: rgb(17 24 39 / 0.1);
+}
+
+.bg-gray-950\/90 {
+  background-color: rgb(3 7 18 / 0.9);
 }
 
 .bg-green-50 {

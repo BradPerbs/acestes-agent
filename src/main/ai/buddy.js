@@ -212,6 +212,8 @@ let config = {
     personaplexVoice: personaplex.DEFAULT_VOICE,
     personaplexPrompt: '',
     personaplexCpuOffload: false,
+    personaplexLifecycle: 'auto',
+    personaplexIdleMinutes: 10,
     tone: tones.toneOf({}),
     look: lookOf({}),
 };
@@ -223,6 +225,9 @@ let chordDown = null;
 let duplexSession = null;
 let duplexSpeakTimer = null;
 let duplexText = '';
+// Local GPU voice server auto-lifecycle (auto-start on unmute / always-warm / idle VRAM sleep).
+let ppIdleTimer = null;
+let unsubPpLocal = null;
 // Pre-captured screen snapshot started on interim speech so dispatch has 0 ms screenshot lag.
 let preLook = null;
 // Smooth hold for displayed live speech so the notch never jitters closed mid-sentence.
@@ -415,6 +420,10 @@ async function sync() {
         personaplexVoice: personaplex.cleanVoice(current.buddyPersonaPlexVoice),
         personaplexPrompt: String(current.buddyPersonaPlexPrompt || ''),
         personaplexCpuOffload: Boolean(current.buddyPersonaPlexCpuOffload),
+        personaplexLifecycle: ['auto', 'always', 'manual'].includes(current.buddyPersonaPlexLifecycle)
+            ? current.buddyPersonaPlexLifecycle
+            : 'auto',
+        personaplexIdleMinutes: Math.min(120, Math.max(1, Number(current.buddyPersonaPlexIdleMinutes) || 10)),
         tone: tones.toneOf(current),
         look: lookOf(current),
     };
@@ -444,6 +453,7 @@ async function sync() {
             if (enabled && state.phase === 'idle') scheduleIdleHandoff();
         }
     }
+    syncPersonaPlexLifecycle();
     return { enabled };
 }
 
@@ -707,6 +717,7 @@ async function start() {
 function stop() {
     enabled = false;
     stopNativeIdle();
+    clearPpIdleTimer();
     chordDown = null;
     if (!muted) setMuted(true, { silent: true });
     if (press && !press.toggle) {
@@ -1486,6 +1497,62 @@ function onPtt(message = {}) {
  * Full-duplex live voice (PersonaPlex + live Skydive computer use)
  * ------------------------------------------------------------------ */
 
+function clearPpIdleTimer() {
+    if (ppIdleTimer) {
+        clearTimeout(ppIdleTimer);
+        ppIdleTimer = null;
+    }
+}
+
+function isManagedLocalServer() {
+    return Boolean(
+        config.personaplexEnabled
+        && config.personaplexUrl
+        && deps.personaplex?.isLocalAddress?.(config.personaplexUrl),
+    );
+}
+
+function ensurePpLocalListener() {
+    if (unsubPpLocal || typeof deps.personaplex?.onLocalChange !== 'function') return;
+    unsubPpLocal = deps.personaplex.onLocalChange((snap) => {
+        if (!snap || final) return;
+        if (snap.state === 'running' && !muted && config.mode === 'duplex' && config.personaplexEnabled) {
+            if (!duplexSession || !duplexSession.isReady?.()) {
+                openDuplexSession();
+            }
+        }
+    });
+}
+
+function schedulePpIdleStop() {
+    clearPpIdleTimer();
+    if (!muted || final || config.personaplexLifecycle !== 'auto' || !isManagedLocalServer()) return;
+    const snap = deps.personaplex?.localStatus?.(config.personaplexModel);
+    if (!snap || !['running', 'loading', 'downloading', 'starting'].includes(snap.state)) return;
+    const delayMs = timing.ppIdle || (config.personaplexIdleMinutes * 60 * 1000);
+    ppIdleTimer = setTimeout(() => {
+        ppIdleTimer = null;
+        if (muted && !final && config.personaplexLifecycle === 'auto') {
+            deps.personaplex?.stopLocal?.();
+        }
+    }, delayMs);
+    ppIdleTimer.unref?.();
+}
+
+function syncPersonaPlexLifecycle() {
+    ensurePpLocalListener();
+    if (config.personaplexLifecycle !== 'auto') clearPpIdleTimer();
+    if (!enabled || final || config.mode !== 'duplex' || !isManagedLocalServer()) return;
+    if (config.personaplexLifecycle === 'always') {
+        const snap = deps.personaplex?.localStatus?.(config.personaplexModel);
+        if (snap?.state === 'stopped' && deps.personaplex?.localInstalled?.(config.personaplexModel)) {
+            startPersonaPlex().catch(() => {});
+        }
+    } else if (config.personaplexLifecycle === 'auto' && muted) {
+        schedulePpIdleStop();
+    }
+}
+
 function closeDuplexSession() {
     clearTimeout(duplexSpeakTimer);
     duplexSpeakTimer = null;
@@ -1500,6 +1567,20 @@ function closeDuplexSession() {
 function openDuplexSession() {
     closeDuplexSession();
     if (muted || !config.personaplexEnabled || !config.personaplexUrl) return;
+    ensurePpLocalListener();
+    let connectUrl = config.personaplexUrl;
+    const localSnap = deps.personaplex?.localStatus?.(config.personaplexModel);
+    if (isManagedLocalServer()) {
+        // Wait for the managed GPU server if it is currently installing/downloading/loading;
+        // ensurePpLocalListener() connects automatically the instant it reaches 'running'.
+        if (['installing', 'downloading', 'loading', 'starting'].includes(localSnap?.state)) {
+            return;
+        }
+        // Local managed moshi.server speaks plain ws:// on loopback (even if an older config saved wss://).
+        if (localSnap?.state === 'running' && /^wss:/i.test(connectUrl)) {
+            connectUrl = connectUrl.replace(/^wss:/i, 'ws:');
+        }
+    }
     const listed = roster();
     const currentAgent = listed.agents.find(a => a.id === listed.agentId);
     const prompt = deps.personaplex.buildPersonaPrompt({
@@ -1509,7 +1590,7 @@ function openDuplexSession() {
     });
     const apiKey = voiceKey('personaplex');
     const session = deps.personaplex.createSession({
-        url: config.personaplexUrl,
+        url: connectUrl,
         voicePrompt: config.personaplexVoice,
         textPrompt: prompt,
         apiKey,
@@ -1594,6 +1675,8 @@ function setMuted(nextMuted, { silent = false } = {}) {
             return { muted: true };
         }
         clearTimeout(lingerTimer);
+        clearPpIdleTimer();
+        ensurePpLocalListener();
         muted = false;
         // Pre-warm the buddy conversation while the user starts speaking so first action has zero cold-start delay.
         if (!steerable()) {
@@ -1602,6 +1685,14 @@ function setMuted(nextMuted, { silent = false } = {}) {
                 deps.ai.warm?.(target)?.catch?.(() => {});
             } catch {
                 // Handled when an utterance arrives.
+            }
+        }
+        // Smart auto-start: spin up the local GPU voice server automatically when the user unmutes.
+        if (isManagedLocalServer() && config.personaplexLifecycle !== 'manual') {
+            const snap = deps.personaplex?.localStatus?.(config.personaplexModel);
+            if ((!snap || snap.state === 'stopped' || snap.state === 'error')
+                && deps.personaplex?.localInstalled?.(config.personaplexModel)) {
+                startPersonaPlex().catch(() => {});
             }
         }
         push({
@@ -1624,6 +1715,7 @@ function setMuted(nextMuted, { silent = false } = {}) {
 
     muted = true;
     closeDuplexSession();
+    schedulePpIdleStop();
     clearTimeout(heardTimer);
     heardTimer = null;
     heardStale = false;
@@ -2682,7 +2774,10 @@ async function probePersonaPlex(url = '') {
     return deps.personaplex.probe(url || config.personaplexUrl);
 }
 
-function personaPlexStatus() {
+async function personaPlexStatus() {
+    if (typeof deps.personaplex.detectGpu === 'function') {
+        await deps.personaplex.detectGpu().catch(() => {});
+    }
     return {
         ...deps.personaplex.localStatus(config.personaplexModel),
         model: config.personaplexModel,
@@ -2690,6 +2785,8 @@ function personaPlexStatus() {
         url: config.personaplexUrl,
         voice: config.personaplexVoice,
         voices: deps.personaplex.VOICES,
+        lifecycle: config.personaplexLifecycle,
+        idleMinutes: config.personaplexIdleMinutes,
         connected: Boolean(duplexSession?.isReady?.()),
     };
 }
@@ -2699,6 +2796,8 @@ async function installPersonaPlex() {
 }
 
 async function startPersonaPlex() {
+    clearPpIdleTimer();
+    ensurePpLocalListener();
     let port = 8998;
     try {
         const parsed = new URL(config.personaplexUrl);
@@ -2716,6 +2815,7 @@ async function startPersonaPlex() {
 }
 
 function stopPersonaPlex() {
+    clearPpIdleTimer();
     closeDuplexSession();
     return deps.personaplex.stopLocal();
 }
@@ -2777,6 +2877,7 @@ async function speechModels() {
  */
 function shutdown({ final: last = false } = {}) {
     if (last) final = true;
+    clearPpIdleTimer();
     if (enabled) stop();
     leave();
     if (last) deps.personaplex?.stopLocal?.();
@@ -2836,6 +2937,9 @@ module.exports = {
             enabled = false;
             nativeIdle = false;
             clearIdleHandoff();
+            clearPpIdleTimer();
+            unsubPpLocal?.();
+            unsubPpLocal = null;
             closeDuplexSession();
             muted = true;
             chordDown = null;
