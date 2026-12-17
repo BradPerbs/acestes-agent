@@ -2030,7 +2030,7 @@ export default {
      * Settings: Buddy
      * ---------------------------------------------------------------- */
     'settings.buddyPage.title': 'Buddy',
-    'settings.buddyPage.desc': 'Desktop notch, spoken voice (TTS) and voice input (STT).',
+    'settings.buddyPage.desc': 'Desktop notch, NVIDIA PersonaPlex full-duplex voice, and live speech input.',
     'settings.speech.title': 'Spoken voice',
     'settings.speech.desc': 'Voice used for spoken recaps and questions.',
     'settings.speech.engine': 'Engine',

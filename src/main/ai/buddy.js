@@ -214,8 +214,6 @@ let config = {
     tone: tones.toneOf({}),
     look: lookOf({}),
 };
-/** Minimum gap between live mid-turn spoken narrations while acting (ms). */
-const LIVE_NARRATE_GAP_MS = 2200;
 /** Voice stop commands recognized immediately while an agent is working in duplex mode. */
 const VOICE_STOP_RE = /^(stop|stop it|cancel|abort|never mind|nevermind|quit|halt)[.!?]*$/i;
 // Full-duplex live session state.
@@ -224,7 +222,8 @@ let chordDown = null;
 let duplexSession = null;
 let duplexSpeakTimer = null;
 let duplexText = '';
-let lastLiveNarrateAt = 0;
+// Pre-captured screen snapshot started on interim speech so dispatch has 0 ms screenshot lag.
+let preLook = null;
 /** Whose voice says it: this computer's, ElevenLabs', or one of OpenRouter's speech models. */
 const VOICE_ENGINES = ['system', 'elevenlabs', 'openrouter'];
 const engineOf = value => (VOICE_ENGINES.includes(value) ? value : 'system');
@@ -1693,6 +1692,10 @@ function duplexEvent(sender, payload = {}) {
     if (type === 'interim') {
         const text = String(payload.text || '').trim().slice(-400);
         if (text && text !== state.heard) push({ heard: text });
+        // Pre-capture the screen while the user is still speaking so dispatch starts instantly.
+        if (text && !steerable() && (!preLook || Date.now() - preLook.at > 1500)) {
+            preLook = { at: Date.now(), promise: deps.computer.look().catch(() => null) };
+        }
         return;
     }
     if (type === 'utterance') {
@@ -1741,20 +1744,25 @@ async function dispatchDuplexUtterance(text) {
         return;
     }
     shown = target;
+    const cachedLook = preLook && (Date.now() - preLook.at <= 2000) ? preLook.promise : null;
+    preLook = null;
     push({
         heard: text,
-        phase: 'looking',
+        phase: 'thinking',
+        since: Date.now(),
         action: null,
         ask: null,
         held: '',
         said: '',
+        reply: '',
         chat: false,
         title: '',
         agent: '',
         point: null,
         drawing: null,
+        others: othersCount(),
     });
-    const look = await deps.computer.look();
+    const look = await (cachedLook || deps.computer.look());
     if (!deps.ai.has?.(target)) {
         notice('The conversation was closed. Try again.');
         return;
@@ -1775,19 +1783,6 @@ async function dispatchDuplexUtterance(text) {
     }
     texts = [];
     lastTurnAt = Date.now();
-    push({
-        phase: 'thinking',
-        since: Date.now(),
-        action: null,
-        ask: null,
-        reply: '',
-        said: '',
-        held: '',
-        chat: false,
-        title: '',
-        agent: '',
-        others: othersCount(),
-    });
     const result = await deps.ai.send(target, text, look?.ok ? [look.image] : [], [], [], { spoken: true, note });
     if (!result?.success) notice(result?.message || 'The agent did not take that.');
 }
@@ -2155,35 +2150,17 @@ function onEvent(event, info) {
             return;
         case 'tool-call': {
             actionSeq += 1;
-            // What it said before a tool call was narration; in full-duplex mode
-            // speak brief mid-turn updates aloud WHILE the tool executes.
-            let liveSay = null;
+            // What it said before a tool call is shown in the notch; no slow TTS API calls in full-duplex mode.
             if (texts.length) {
                 const rawLine = texts[texts.length - 1];
                 const { body, recap } = readTags(rawLine);
                 const clean = (recap || body || rawLine).replace(/\s+/g, ' ').trim().slice(0, 160);
                 if (clean) push({ said: clean });
-                const now = Date.now();
-                const canSpeakLive = voiced
-                    && config.mode === 'duplex'
-                    && !muted
-                    && !listening
-                    && !state.duplex?.userSpeaking
-                    && !state.duplex?.speaking
-                    && (now - lastLiveNarrateAt >= LIVE_NARRATE_GAP_MS);
-                if (canSpeakLive && clean) {
-                    const spokenLine = recapOf(body, recap);
-                    if (spokenLine && spokenLine.length >= 3) {
-                        lastLiveNarrateAt = now;
-                        liveSay = speak(spokenLine);
-                    }
-                }
             }
             texts = [];
             push({
                 ...(listening ? {} : { phase: 'acting' }),
                 action: { name: event.name || '', input: slim(event.input), aim: '', seq: actionSeq },
-                ...(liveSay ? { say: liveSay } : {}),
             });
             return;
         }
@@ -2201,9 +2178,8 @@ function onEvent(event, info) {
                     options: event.secret ? [] : (event.options || []).slice(0, 4).map(option => String(option).slice(0, 40)),
                 }
                 : { question: `Allow: ${String(event.title || event.name || 'this step').slice(0, 200)}?`, options: ['Yes', 'No'] };
-            // Said aloud too, in the buddy's own turns: it is answered by
-            // voice, often without looking up at the notch.
-            const said = listening || !voiced ? null : speak(questionWords(ask));
+            // Full-duplex mode uses PersonaPlex live audio instead of slow turn-based TTS.
+            const said = listening || !voiced || config.mode === 'duplex' ? null : speak(questionWords(ask));
             push({
                 ...(listening ? {} : { phase: 'waiting' }),
                 action: null,
@@ -2364,7 +2340,8 @@ function finish({ error = '', stopped = false } = {}) {
     // thing drawn, as the hand that draws it, saying nothing of its own.
     const named = voiced && point ? place(point) : null;
     const spot = named || (drawn.length ? { ...anchorOf(drawn[0]), label: '', at: Date.now() } : null);
-    const say = voiced && !state.duplex?.userSpeaking ? speak(short) : null;
+    // Full-duplex mode uses PersonaPlex live audio, never slow turn-based TTS APIs.
+    const say = voiced && config.mode !== 'duplex' ? speak(short) : null;
     push({
         phase: say ? 'speaking' : 'done',
         action: null,
@@ -2828,7 +2805,7 @@ module.exports = {
             closeDuplexSession();
             muted = true;
             chordDown = null;
-            lastLiveNarrateAt = 0;
+            preLook = null;
             press = null;
             lastSeq = 0;
             freshNext = false;

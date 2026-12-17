@@ -7,7 +7,6 @@ import Button from '../ui/Button';
 import Reveal from '../ui/Reveal';
 import SegmentedControl from '../ui/SegmentedControl';
 import { FIELD_CLASS } from './useAssistantSettings';
-import useTrySay, { voiceOptions } from './useTrySay';
 import { useAgents } from '../../hooks/useAgents';
 import { useT } from '../../i18n';
 
@@ -28,7 +27,6 @@ function ToneSettings({ settings, update }) {
     const tone = TONES.includes(settings.buddyTone) ? settings.buddyTone : 'neutral';
     const saved = String(settings.buddyToneNote || '');
     const [note, setNote] = useState(saved);
-    const trySay = useTrySay();
 
     // Changed elsewhere (another window): what is here follows.
     useEffect(() => setNote(saved), [saved]);
@@ -67,18 +65,7 @@ function ToneSettings({ settings, update }) {
                         aria-label={t('settings.buddy.toneNote')}
                         className={`${FIELD_CLASS} min-w-0 flex-1 max-w-md`}
                     />
-                    {/* The tone's own sample line, in the voice as set: the words
-                        above shape what the agent writes, not this line. */}
-                    <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={trySay.trying}
-                        onClick={() => trySay.run({ ...voiceOptions(settings), tone, note })}
-                    >
-                        {trySay.trying ? t('settings.buddy.voiceTrying') : t('settings.buddy.voiceTry')}
-                    </Button>
                 </div>
-                {trySay.error && <p className="text-xs text-red-600 dark:text-red-400">{trySay.error}</p>}
             </div>
         </SettingRow>
     );
@@ -203,20 +190,6 @@ export default function BuddyCard({ settings, update }) {
                 />
 
                 <ToneSettings settings={settings} update={update} />
-
-                <SettingRow
-                    className={DIVIDED}
-                    align="center"
-                    title={t('settings.buddy.speak')}
-                    description={t('settings.buddy.speakDesc')}
-                    control={(
-                        <Toggle
-                            ariaLabel={t('settings.buddy.speak')}
-                            checked={settings.buddySpeak !== false}
-                            onChange={(value) => update({ buddySpeak: value })}
-                        />
-                    )}
-                />
             </Reveal>
 
             {/* For the agents at work as much as for always on. */}

@@ -381,11 +381,12 @@ async function main() {
         assert.strictEqual(fakeSession.closed, true);
     });
 
-    await test('full-duplex Buddy dispatches, speaks while acting, steers live, and supports barge-in + voice stop', async () => {
+    await test('full-duplex Buddy dispatches without slow TTS, pre-captures screen, steers live, and supports voice stop', async () => {
         buddy.toggleMute(windows[0].webContents);
         assert.strictEqual(buddy._test.state().muted, false);
 
-        // 1. Live utterance while idle -> dispatches to agent with duplex briefing.
+        // 1. Interim words pre-capture screen and live utterance dispatches immediately.
+        buddy.duplexEvent(windows[0].webContents, { type: 'interim', text: 'open Chrome' });
         buddy.duplexEvent(windows[0].webContents, { type: 'utterance', text: 'open Chrome and search weather' });
         await wait(20);
         const sentCall = asked.filter(a => a[0] === 'send').pop();
@@ -393,20 +394,17 @@ async function main() {
         assert.strictEqual(sentCall[2], 'open Chrome and search weather');
         assert.ok(sentCall[6].note.includes('full-duplex'), 'briefed for full-duplex live mode');
 
-        // 2. Agent narrates before tool call -> Buddy speaks aloud WHILE tool runs!
+        // 2. Agent narrates before tool call -> shown in notch, zero slow TTS API calls in duplex mode!
         busy.add('duplex-conv-1');
         observer?.({ type: 'assistant-text', text: 'Opening Chrome now.' }, { conversationId: 'duplex-conv-1', remembering: false });
         observer?.({ type: 'tool-call', name: 'open_app', input: { app: 'chrome' } }, { conversationId: 'duplex-conv-1', remembering: false });
         assert.strictEqual(buddy._test.state().phase, 'acting');
-        assert.ok(buddy._test.state().say, 'speaks mid-turn narration while acting');
-        assert.strictEqual(buddy._test.state().say.text, 'Opening Chrome now.');
+        assert.strictEqual(buddy._test.state().said, 'Opening Chrome now.');
+        assert.strictEqual(buddy._test.state().say, null, 'no slow TTS API in full-duplex mode');
 
-        // 3. User starts speaking over it -> instant barge-in clears active TTS.
+        // 3. Utterance while agent is busy -> steers live without stopping mic!
         buddy.duplexEvent(windows[0].webContents, { type: 'speech-start' });
-        assert.strictEqual(buddy._test.state().say, null, 'barge-in silenced fallback TTS');
         assert.strictEqual(buddy._test.state().duplex.userSpeaking, true);
-
-        // 4. Utterance while agent is busy -> steers live without stopping mic!
         buddy.duplexEvent(windows[0].webContents, { type: 'utterance', text: 'make it Tokyo instead' });
         await wait(20);
         const steerCall = asked.filter(a => a[0] === 'steer').pop();
@@ -414,7 +412,7 @@ async function main() {
         assert.ok(steerCall[2].includes('make it Tokyo instead'));
         assert.strictEqual(buddy._test.state().muted, false, 'mic stayed live');
 
-        // 5. Saying "stop" while busy interrupts immediately.
+        // 4. Saying "stop" while busy interrupts immediately.
         buddy.duplexEvent(windows[0].webContents, { type: 'utterance', text: 'stop' });
         await wait(10);
         assert.ok(asked.some(a => a[0] === 'interrupt' && a[1] === 'duplex-conv-1'));

@@ -5,32 +5,31 @@ import { createOpusDuplexCodec } from '../lib/ogg-opus';
  * Continuous full-duplex voice engine for Acestes Desktop Buddy.
  *
  * When unmuted on the primary Buddy window:
- *  1. Opens one persistent 48 kHz mono microphone stream with hardware/browser
- *     AEC (`echoCancellation: true`) so you can talk while Buddy speaks.
- *  2. Streams 20 ms Ogg-Opus pages directly to NVIDIA PersonaPlex (via main's
- *     `/api/chat` WebSocket) AND plays incoming PersonaPlex Ogg-Opus audio
- *     chunks immediately through Web Audio with ~25 ms latency.
- *  3. Simultaneously runs a low-latency energy VAD + 3:1 downsampled (16 kHz)
- *     local streaming STT (Parakeet / Nemotron) so every spoken instruction is
- *     dispatched to the agent (or steers a running computer-use turn!) without
- *     ever stopping the microphone or pressing a key.
- *  4. Detects speech onset (barge-in) immediately to duck/interrupt fallback
- *     TTS so you can always talk over Buddy naturally.
+ *  1. Opens ONE persistent 48 kHz mono microphone stream with hardware/browser
+ *     AEC (`echoCancellation: true`) so you can speak and hear simultaneously.
+ *  2. Streams 20 ms Ogg-Opus pages continuously to NVIDIA PersonaPlex (`/api/chat`)
+ *     and plays incoming PersonaPlex Ogg-Opus audio immediately through Web Audio
+ *     (~25 ms jitter buffer) with zero TTS API calls.
+ *  3. Keeps ONE persistent local streaming STT session open continuously on the
+ *     3:1 downsampled 16 kHz stream (no start/stop turn cycling!). New clauses
+ *     dispatch straight to the agent / live steer after a brief 240 ms stability
+ *     beat (or immediately on sentence boundary / long stream), without ever
+ *     blocking on `dictationStop()` or stopping the microphone.
  */
 
 const CAPTURE_RATE = 48000;
-const STT_RATE = 16000;
 const DECIMATE = 3; // 48000 / 16000 = 3 exact
 const PROC_SIZE = 1024; // ~21.3 ms at 48 kHz
 const OPUS_FRAME_SAMPLES = 960; // exact 20 ms at 48 kHz
 
-// Adaptive VAD thresholds
+// Live speech activity & continuous clause commit timing
 const BASE_SPEECH_RMS = 0.016;
-const SPEECH_MULTIPLIER = 2.6;
-const SILENCE_MS = 580;
-const MIN_SPEECH_MS = 160;
-const MAX_UTTERANCE_MS = 14000;
-const PREROLL_CHUNKS = 14; // ~300 ms pre-roll so initial syllables are never clipped
+const SPEECH_MULTIPLIER = 2.5;
+const SPEECH_HOLD_MS = 260;
+const CLAUSE_STABLE_MS = 240;
+const CONTINUOUS_WORDS_FLUSH = 12;
+const RECYCLE_IDLE_MS = 3200;
+const RECYCLE_CHARS = 360;
 
 /** Fast 3:1 boxcar decimator from 48 kHz mono Float32Array to 16 kHz mono Float32Array. */
 function downsample48To16(input) {
@@ -68,9 +67,8 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
         src.connect(gain);
 
         const now = context.currentTime;
-        if (nextAt < now + 0.012) nextAt = now + 0.025;
-        // Clamp runaway drift if audio lagged behind.
-        if (nextAt > now + 0.35) nextAt = now + 0.03;
+        if (nextAt < now + 0.012) nextAt = now + 0.022;
+        if (nextAt > now + 0.3) nextAt = now + 0.025;
         src.start(nextAt);
         nextAt += buffer.duration;
         active.add(src);
@@ -78,15 +76,6 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
             active.delete(src);
             if (active.size === 0) onLevel(0);
         };
-    }
-
-    function duck(muted) {
-        if (closed) return;
-        try {
-            gain.gain.setTargetAtTime(muted ? 0.18 : 1, context.currentTime, 0.03);
-        } catch {
-            gain.gain.value = muted ? 0.18 : 1;
-        }
     }
 
     function stop() {
@@ -100,7 +89,7 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
         context.close().catch(() => {});
     }
 
-    return { push, duck, stop };
+    return { push, stop };
 }
 
 export default function useDuplexVoice({
@@ -134,15 +123,19 @@ export default function useDuplexVoice({
         let opusBuf = new Float32Array(OPUS_FRAME_SAMPLES);
         let opusFill = 0;
 
-        // Adaptive VAD + streaming STT utterance state
+        // Adaptive voice activity + continuous streaming STT cursor
         let noiseFloor = 0.005;
-        let speaking = false;
-        let speechStartedAt = 0;
+        let userSpeaking = false;
         let lastVoiceAt = 0;
         let outLevel = 0;
         let meterEased = 0;
-        const preRoll = [];
-        let stt = null; // { id, early: Float32Array[], heard: '', opening: Promise, finishing: false }
+
+        let sttId = '';
+        let sttOpening = false;
+        let sttEarly = [];
+        let fullTranscript = '';
+        let committedLen = 0;
+        let clauseTimer = 0;
 
         const setMeter = (micLevel) => {
             const combined = Math.max(micLevel, outLevel * 0.85);
@@ -150,62 +143,66 @@ export default function useDuplexVoice({
             meterRef?.current?.style.setProperty('--level', meterEased.toFixed(3));
         };
 
-        const openUtterance = () => {
-            if (!liveSttRef.current || stt) return;
-            const current = {
-                id: '',
-                early: [...preRoll],
-                heard: '',
-                finishing: false,
-            };
-            stt = current;
+        const openContinuousStt = () => {
+            if (!liveSttRef.current || sttId || sttOpening || cancelled) return;
+            sttOpening = true;
+            sttEarly = [];
+            fullTranscript = '';
+            committedLen = 0;
             Promise.resolve(window.api.ai.dictationStart?.()).then((opened) => {
-                if (cancelled || stt !== current) {
+                sttOpening = false;
+                if (cancelled) {
                     if (opened?.id) window.api.ai.dictationCancel?.(opened.id);
                     return;
                 }
-                if (!opened?.id) {
-                    stt = null;
-                    return;
-                }
-                current.id = opened.id;
-                for (const chunk of current.early) window.api.ai.dictationAudio?.(opened.id, chunk);
-                current.early = [];
-                if (current.finishing) finishUtterance(current);
+                if (!opened?.id) return;
+                sttId = opened.id;
+                for (const chunk of sttEarly) window.api.ai.dictationAudio?.(sttId, chunk);
+                sttEarly = [];
             }).catch(() => {
-                if (stt === current) stt = null;
+                sttOpening = false;
             });
         };
 
-        const finishUtterance = (target = stt) => {
-            if (!target) return;
-            target.finishing = true;
-            if (!target.id) return;
-            if (stt === target) stt = null;
-            const id = target.id;
-            const fallbackHeard = target.heard;
-            Promise.resolve(window.api.ai.dictationStop?.(id)).then((result) => {
-                if (cancelled) return;
-                const finalText = String(result?.text || fallbackHeard || '').trim();
-                if (finalText) {
-                    window.api.buddy.duplexEvent?.({ type: 'utterance', text: finalText });
-                } else {
-                    window.api.buddy.duplexEvent?.({ type: 'speech-end' });
-                }
-            }).catch(() => {
-                if (fallbackHeard && !cancelled) {
-                    window.api.buddy.duplexEvent?.({ type: 'utterance', text: fallbackHeard });
-                }
-            });
+        const recycleStt = () => {
+            if (!sttId) return;
+            const old = sttId;
+            sttId = '';
+            fullTranscript = '';
+            committedLen = 0;
+            window.api.ai.dictationCancel?.(old);
+            openContinuousStt();
+        };
+
+        const commitDelta = () => {
+            clearTimeout(clauseTimer);
+            clauseTimer = 0;
+            if (cancelled) return;
+            const delta = fullTranscript.slice(committedLen).trim();
+            if (!delta) return;
+            committedLen = fullTranscript.length;
+            window.api.buddy.duplexEvent?.({ type: 'utterance', text: delta });
         };
 
         offDictation = window.api.ai.onDictation?.((update) => {
-            if (!stt || !update?.id || update.id !== stt.id) return;
-            if (update.error) return;
-            const text = String(update.text || '').trim();
-            if (text && text !== stt.heard) {
-                stt.heard = text;
-                window.api.buddy.duplexEvent?.({ type: 'interim', text });
+            if (!sttId || !update?.id || update.id !== sttId || update.error) return;
+            const text = String(update.text || '');
+            if (!text || text === fullTranscript) return;
+            // If the recognizer revised earlier text shorter than committedLen, realign safely.
+            if (text.length < committedLen) committedLen = text.length;
+            fullTranscript = text;
+            const delta = fullTranscript.slice(committedLen).trim();
+            if (!delta) return;
+
+            window.api.buddy.duplexEvent?.({ type: 'interim', text: delta });
+
+            const wordCount = delta.split(/\s+/).filter(Boolean).length;
+            const endedSentence = /[.!?]$/.test(delta) && wordCount >= 2;
+            clearTimeout(clauseTimer);
+            if (endedSentence || wordCount >= CONTINUOUS_WORDS_FLUSH) {
+                commitDelta();
+            } else {
+                clauseTimer = setTimeout(commitDelta, CLAUSE_STABLE_MS);
             }
         });
 
@@ -249,7 +246,7 @@ export default function useDuplexVoice({
                     if (!cancelled) outPlayer?.push(samples, rate);
                 },
                 onError: () => {
-                    // Codec warnings are non-fatal; STT duplex path continues uninterrupted.
+                    // Non-fatal codec notice.
                 },
             });
             codec.start();
@@ -264,6 +261,9 @@ export default function useDuplexVoice({
                 }
             });
 
+            // Open ONE continuous streaming STT session immediately so there is zero turn-start lag.
+            openContinuousStt();
+
             context = new AudioContext({ sampleRate: CAPTURE_RATE });
             context.resume?.().catch(() => {});
             const source = context.createMediaStreamSource(stream);
@@ -273,7 +273,7 @@ export default function useDuplexVoice({
                 if (cancelled) return;
                 const input = event.inputBuffer.getChannelData(0);
 
-                // 1. Stream 20 ms frames to PersonaPlex Opus encoder (continuous full-duplex).
+                // 1. Stream 20 ms Ogg-Opus frames non-stop to NVIDIA PersonaPlex.
                 if (personaplexRef.current && codec?.supported) {
                     let read = 0;
                     while (read < input.length) {
@@ -289,54 +289,38 @@ export default function useDuplexVoice({
                     }
                 }
 
-                // 2. Measure mic RMS for meter + adaptive VAD.
+                // 2. Measure live mic energy for indicator & speech-state tracking.
                 let sum = 0;
                 for (let i = 0; i < input.length; i += 1) sum += input[i] * input[i];
                 const rms = Math.sqrt(sum / input.length);
-                const level = Math.min(1, rms * 6.5);
-                setMeter(level);
+                setMeter(Math.min(1, rms * 6.5));
 
-                // 3. Downsample to 16 kHz for local streaming STT & command dispatch.
+                // 3. Stream 16 kHz audio continuously into the open STT worker.
                 const pcm16 = downsample48To16(input);
-                preRoll.push(pcm16);
-                if (preRoll.length > PREROLL_CHUNKS) preRoll.shift();
+                if (liveSttRef.current) {
+                    if (sttId) window.api.ai.dictationAudio?.(sttId, pcm16);
+                    else if (sttOpening && sttEarly.length < 40) sttEarly.push(pcm16);
+                }
 
                 const now = Date.now();
                 const threshold = Math.max(BASE_SPEECH_RMS, noiseFloor * SPEECH_MULTIPLIER);
-
                 if (rms >= threshold) {
                     lastVoiceAt = now;
-                    if (!speaking) {
-                        speaking = true;
-                        speechStartedAt = now;
+                    if (!userSpeaking) {
+                        userSpeaking = true;
                         window.api.buddy.duplexEvent?.({ type: 'speech-start' });
-                        openUtterance();
                     }
-                } else if (!speaking) {
-                    // Slowly adapt background noise floor during quiet moments.
-                    noiseFloor = noiseFloor * 0.96 + rms * 0.04;
-                }
-
-                if (stt && !stt.finishing) {
-                    if (stt.id) window.api.ai.dictationAudio?.(stt.id, pcm16);
-                    else stt.early.push(pcm16);
-                }
-
-                if (speaking) {
-                    const silentFor = now - lastVoiceAt;
-                    const spokeFor = now - speechStartedAt;
-                    if (silentFor >= SILENCE_MS || spokeFor >= MAX_UTTERANCE_MS) {
-                        speaking = false;
-                        if (spokeFor >= MIN_SPEECH_MS && stt) {
-                            finishUtterance(stt);
-                        } else if (stt) {
-                            const dropped = stt;
-                            stt = null;
-                            if (dropped.id) window.api.ai.dictationCancel?.(dropped.id);
-                            window.api.buddy.duplexEvent?.({ type: 'speech-end' });
-                        } else {
-                            window.api.buddy.duplexEvent?.({ type: 'speech-end' });
-                        }
+                } else {
+                    if (!userSpeaking) noiseFloor = noiseFloor * 0.96 + rms * 0.04;
+                    if (userSpeaking && now - lastVoiceAt >= SPEECH_HOLD_MS) {
+                        userSpeaking = false;
+                        window.api.buddy.duplexEvent?.({ type: 'speech-end' });
+                        // Commit any trailing clause immediately when the voice drops.
+                        if (fullTranscript.length > committedLen) commitDelta();
+                    }
+                    // Quietly recycle long accumulated STT buffer only during silence.
+                    if (!userSpeaking && fullTranscript.length >= RECYCLE_CHARS && fullTranscript.length === committedLen && now - lastVoiceAt >= RECYCLE_IDLE_MS) {
+                        recycleStt();
                     }
                 }
             };
@@ -354,10 +338,11 @@ export default function useDuplexVoice({
 
         return () => {
             cancelled = true;
+            clearTimeout(clauseTimer);
             offAudio?.();
             offDictation?.();
-            if (stt?.id) window.api.ai.dictationCancel?.(stt.id);
-            stt = null;
+            if (sttId) window.api.ai.dictationCancel?.(sttId);
+            sttId = '';
             if (processor) processor.onaudioprocess = null;
             stream?.getTracks().forEach(track => track.stop());
             context?.close().catch(() => {});

@@ -79,9 +79,8 @@ const PEEK_AFTER = 450;
 /** The notch at rest, in CSS pixels. */
 const REST_W = 96;
 const REST_H = 18;
-/** The notch at rest in full-duplex mode: room for the live Mute/Unmute button. */
-const DUPLEX_MUTED_W = 112;
-const DUPLEX_LIVE_W = 164;
+/** The notch at rest in full-duplex mode: compact icon-only pill that flips cleanly for side docks. */
+const DUPLEX_REST_W = 48;
 const DUPLEX_REST_H = 26;
 /** Where it is unless it was dragged: hanging from the top edge, in the middle. */
 const TOP_MIDDLE = { x: 0.5, y: 0, dock: 'top' };
@@ -597,26 +596,16 @@ function MicIcon({ muted }) {
     );
 }
 
-function MiniWave({ active }) {
-    return (
-        <span className={`buddy-mini-wave ${active ? 'buddy-mini-wave-live' : ''}`} aria-hidden="true">
-            {[0.45, 0.85, 1, 0.75, 0.5].map((reach, index) => (
-                <span key={index} style={{ '--reach': reach, animationDelay: `${-index * 110}ms` }} />
-            ))}
-        </span>
-    );
-}
-
-function MuteButton({ state, compact = false }) {
+function MuteButton({ state }) {
     const t = useT();
     const muted = Boolean(state.muted);
     const live = !muted;
-    const isPersonaPlex = state.duplex?.engine === 'personaplex' && state.duplex?.connected;
+    const active = live && Boolean(state.duplex?.userSpeaking || state.duplex?.speaking);
     const label = muted ? t('buddy.unmute') : t('buddy.mute');
     return (
         <button
             type="button"
-            className={`buddy-mute-btn ${live ? 'buddy-mute-btn-live' : 'buddy-mute-btn-muted'} ${compact ? 'buddy-mute-btn-compact' : ''}`}
+            className={`buddy-mute-btn ${live ? 'buddy-mute-btn-live' : 'buddy-mute-btn-muted'} ${active ? 'buddy-mute-btn-active' : ''}`}
             title={`${label} (${state.chord || 'Ctrl Alt'})`}
             aria-label={label}
             aria-pressed={live}
@@ -627,18 +616,6 @@ function MuteButton({ state, compact = false }) {
             }}
         >
             <span className="buddy-mute-icon"><MicIcon muted={muted} /></span>
-            {!compact && (
-                live ? (
-                    <>
-                        <MiniWave active={Boolean(state.duplex?.userSpeaking || state.duplex?.speaking || state.say)} />
-                        <span className="buddy-mute-tag">
-                            {isPersonaPlex ? 'PersonaPlex' : t('buddy.live')}
-                        </span>
-                    </>
-                ) : (
-                    <span className="buddy-mute-tag">{t('buddy.muted')}</span>
-                )
-            )}
         </button>
     );
 }
@@ -883,7 +860,7 @@ function WorkControls({ state, showWork = true }) {
     useHitArea(box, `${showWork ? 'work' : 'mute'}:${state.talk}:${state.muted}`);
     return (
         <div ref={box} className="buddy-controls">
-            {state.talk === 'duplex' && <MuteButton state={state} compact />}
+            {state.talk === 'duplex' && <MuteButton state={state} />}
             {showWork && (
                 <>
                     <button
@@ -1103,7 +1080,7 @@ function Notch({ state, cursor, download, heardHere }) {
     // button is always clickable right on the pill.
     const movable = dragging || (peek && !BUSY.has(phase));
     const interactive = movable || (isDuplex && closed);
-    const duplexRestSize = state.muted ? [DUPLEX_MUTED_W, DUPLEX_REST_H] : [DUPLEX_LIVE_W, DUPLEX_REST_H];
+    const duplexRestSize = [DUPLEX_REST_W, DUPLEX_REST_H];
     const [openWidth, least] = closed
         ? (isDuplex ? duplexRestSize : SIZES.idle)
         : picking
@@ -1556,7 +1533,8 @@ export default function BuddyOverlay() {
         meterRef,
     });
 
-    useSpeaker(state?.say, Boolean(hello?.primary));
+    // Legacy TTS speaker only runs in push-to-talk mode; full-duplex uses NVIDIA PersonaPlex directly.
+    useSpeaker(state?.talk === 'duplex' ? null : state?.say, Boolean(hello?.primary));
 
     if (!hello || !state) return null;
 
