@@ -1715,10 +1715,6 @@ video {
   width: 2.25rem;
 }
 
-.w-96 {
-  width: 24rem;
-}
-
 .w-\[18px\] {
   width: 18px;
 }
@@ -3333,10 +3329,6 @@ video {
 
 .bg-gray-900\/\[0\.1\] {
   background-color: rgb(17 24 39 / 0.1);
-}
-
-.bg-gray-950\/90 {
-  background-color: rgb(3 7 18 / 0.9);
 }
 
 .bg-green-50 {
@@ -9373,6 +9365,10 @@ html.dark[data-ambience="vignette"] body::after {
   border-color: rgb(245 158 11 / 0.4);
 }
 
+.dark\:border-amber-800\/60:is(.dark *) {
+  border-color: rgb(146 64 14 / 0.6);
+}
+
 .dark\:border-amber-900\/40:is(.dark *) {
   border-color: rgb(120 53 15 / 0.4);
 }
@@ -9564,6 +9560,10 @@ html.dark[data-ambience="vignette"] body::after {
   background-color: rgb(120 53 15 / 0.2);
 }
 
+.dark\:bg-amber-950\/40:is(.dark *) {
+  background-color: rgb(69 26 3 / 0.4);
+}
+
 .dark\:bg-black:is(.dark *) {
   --tw-bg-opacity: 1;
   background-color: rgb(0 0 0 / var(--tw-bg-opacity, 1));
@@ -9697,6 +9697,10 @@ html.dark[data-ambience="vignette"] body::after {
 .dark\:bg-neutral-900:is(.dark *) {
   --tw-bg-opacity: 1;
   background-color: rgb(var(--app-raised) / var(--tw-bg-opacity, 1));
+}
+
+.dark\:bg-neutral-900\/50:is(.dark *) {
+  background-color: rgb(var(--app-raised) / 0.5);
 }
 
 .dark\:bg-neutral-900\/70:is(.dark *) {

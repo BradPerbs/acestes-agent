@@ -112,17 +112,25 @@ function SecretRow({ engine, title, description, placeholder, has, onSaved }) {
 }
 
 function stageBadge(state, stage, t) {
-    if (state === 'running') return { label: t('settings.personaplex.stateRunning'), dot: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400' };
-    if (state === 'installing') return { label: t('settings.personaplex.stateInstalling'), dot: 'bg-violet-500 animate-pulse', text: 'text-violet-600 dark:text-violet-400' };
-    if (state === 'downloading') return { label: t('settings.personaplex.stateDownloading'), dot: 'bg-sky-500 animate-pulse', text: 'text-sky-600 dark:text-sky-400' };
+    if (state === 'running') {
+        return { label: t('settings.personaplex.stateRunning'), dot: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400' };
+    }
+    if (state === 'installing') {
+        return { label: t('settings.personaplex.stateInstalling'), dot: 'bg-gray-900 dark:bg-white animate-pulse', text: 'text-gray-900 dark:text-white' };
+    }
+    if (state === 'downloading') {
+        return { label: t('settings.personaplex.stateDownloading'), dot: 'bg-gray-900 dark:bg-white animate-pulse', text: 'text-gray-900 dark:text-white' };
+    }
     if (state === 'loading' || state === 'starting') {
         const label = stage === 'warmup'
             ? t('settings.personaplex.stateWarming')
             : t('settings.personaplex.stateLoading');
         return { label, dot: 'bg-amber-500 animate-pulse', text: 'text-amber-600 dark:text-amber-400' };
     }
-    if (state === 'error') return { label: t('settings.personaplex.stateError'), dot: 'bg-rose-500', text: 'text-rose-600 dark:text-rose-400' };
-    return { label: t('settings.personaplex.stateStopped'), dot: 'bg-gray-400 dark:bg-gray-500', text: 'text-gray-500 dark:text-gray-400' };
+    if (state === 'error') {
+        return { label: t('settings.personaplex.stateError'), dot: 'bg-red-500', text: 'text-red-600 dark:text-red-400' };
+    }
+    return { label: t('settings.personaplex.stateStopped'), dot: 'bg-gray-400 dark:bg-neutral-500', text: 'text-gray-500 dark:text-gray-400' };
 }
 
 /**
@@ -268,19 +276,21 @@ export default function PersonaPlexCard({ settings, update }) {
             <Reveal open={enabled}>
                 <SettingRow
                     className={DIVIDED}
+                    align="center"
                     title={t('settings.personaplex.model')}
                     description={isPersonaPlex ? t('settings.personaplex.modelGatedDesc') : t('settings.personaplex.modelOpenDesc')}
-                >
-                    <div className="w-96 max-w-full">
-                        <Select
-                            value={model}
-                            onChange={(value) => update({ buddyPersonaPlexModel: value })}
-                            className={FIELD_CLASS}
-                            aria-label={t('settings.personaplex.model')}
-                            options={DUPLEX_MODELS}
-                        />
-                    </div>
-                </SettingRow>
+                    control={(
+                        <div className="w-80 max-w-full">
+                            <Select
+                                value={model}
+                                onChange={(value) => update({ buddyPersonaPlexModel: value })}
+                                className={FIELD_CLASS}
+                                aria-label={t('settings.personaplex.model')}
+                                options={DUPLEX_MODELS}
+                            />
+                        </div>
+                    )}
+                />
 
                 {!remote && (
                     <>
@@ -289,146 +299,127 @@ export default function PersonaPlexCard({ settings, update }) {
                             title={t('settings.personaplex.lifecycle')}
                             description={t(lifecycleDescKey)}
                         >
-                            <div className="space-y-3">
-                                <SegmentedControl
-                                    ariaLabel={t('settings.personaplex.lifecycle')}
-                                    segments={[
-                                        { value: 'auto', label: t('settings.personaplex.lifecycleAuto') },
-                                        { value: 'always', label: t('settings.personaplex.lifecycleAlways') },
-                                        { value: 'manual', label: t('settings.personaplex.lifecycleManual') },
-                                    ]}
-                                    value={lifecycle}
-                                    onChange={(value) => update({ buddyPersonaPlexLifecycle: value })}
-                                />
-                                {lifecycle === 'auto' && (
-                                    <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-                                        <span>{t('settings.personaplex.idleSleep')}</span>
-                                        <div className="w-32">
-                                            <Select
-                                                value={idleMinutes}
-                                                onChange={(value) => update({ buddyPersonaPlexIdleMinutes: Number(value) || 10 })}
-                                                className={FIELD_CLASS}
-                                                aria-label={t('settings.personaplex.idleSleep')}
-                                                options={IDLE_MINUTES_OPTIONS}
-                                            />
-                                        </div>
+                            <SegmentedControl
+                                ariaLabel={t('settings.personaplex.lifecycle')}
+                                segments={[
+                                    { value: 'auto', label: t('settings.personaplex.lifecycleAuto') },
+                                    { value: 'always', label: t('settings.personaplex.lifecycleAlways') },
+                                    { value: 'manual', label: t('settings.personaplex.lifecycleManual') },
+                                ]}
+                                value={lifecycle}
+                                onChange={(value) => update({ buddyPersonaPlexLifecycle: value })}
+                            />
+                        </SettingRow>
+
+                        <Reveal open={lifecycle === 'auto'}>
+                            <SettingRow
+                                className={DIVIDED}
+                                align="center"
+                                title={t('settings.personaplex.idleSleep')}
+                                description={t('settings.personaplex.idleSleepDesc')}
+                                control={(
+                                    <div className="w-40">
+                                        <Select
+                                            value={idleMinutes}
+                                            onChange={(value) => update({ buddyPersonaPlexIdleMinutes: Number(value) || 10 })}
+                                            className={FIELD_CLASS}
+                                            aria-label={t('settings.personaplex.idleSleep')}
+                                            options={IDLE_MINUTES_OPTIONS}
+                                        />
                                     </div>
                                 )}
-                            </div>
-                        </SettingRow>
+                            />
+                        </Reveal>
 
                         <SettingRow
                             className={DIVIDED}
+                            align="center"
                             title={t('settings.personaplex.local')}
                             description={t('settings.personaplex.localDesc')}
+                            control={canStop ? (
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={busy === 'stop'}
+                                    onClick={stopServer}
+                                >
+                                    {t('settings.personaplex.stop')}
+                                </Button>
+                            ) : (
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={busy === 'start'}
+                                    onClick={startServer}
+                                >
+                                    {localState === 'error'
+                                        ? t('settings.personaplex.retry')
+                                        : t('settings.personaplex.start')}
+                                </Button>
+                            )}
                         >
-                            <div className="space-y-3">
-                                {/* Status header + GPU badge + Start/Stop action */}
-                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.03] px-3 py-2.5">
-                                    <div className="min-w-0 space-y-1">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className={`inline-block h-2 w-2 rounded-full shrink-0 ${badge.dot}`} />
-                                            <span className={`text-xs font-medium ${badge.text}`}>{badge.label}</span>
-                                            {gpu?.hasNvidia && (
-                                                <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                                                    {gpu.name}{gpu.vramMb ? ` · ${Math.round(gpu.vramMb / 1024)} GB` : ''} · CUDA
-                                                </span>
-                                            )}
-                                            {gpu?.checked && !gpu?.hasNvidia && (
-                                                <span className="inline-flex items-center rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                                                    {t('settings.personaplex.noGpu')}
-                                                </span>
-                                            )}
-                                        </div>
-                                        {ppStatus?.message && !isWorking && (
-                                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-md">
-                                                {ppStatus.message}
-                                            </p>
-                                        )}
+                            <div className="rounded-lg border border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-900/50 p-3.5 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <span className={`inline-block h-2 w-2 rounded-full shrink-0 ${badge.dot}`} />
+                                        <span className={`text-sm font-medium ${badge.text}`}>{badge.label}</span>
                                     </div>
-
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        {canStop ? (
-                                            <Button
-                                                size="sm"
-                                                variant="secondary"
-                                                disabled={busy === 'stop'}
-                                                onClick={stopServer}
-                                            >
-                                                {t('settings.personaplex.stop')}
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                size="sm"
-                                                variant="secondary"
-                                                disabled={busy === 'start'}
-                                                onClick={startServer}
-                                            >
-                                                {localState === 'error'
-                                                    ? t('settings.personaplex.retry')
-                                                    : t('settings.personaplex.start')}
-                                            </Button>
-                                        )}
-                                    </div>
+                                    {gpu?.hasNvidia && (
+                                        <span className="inline-flex items-center rounded-md border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-2 py-0.5 text-xs text-gray-700 dark:text-gray-300">
+                                            {gpu.name}{gpu.vramMb ? ` · ${Math.round(gpu.vramMb / 1024)} GB` : ''} · CUDA
+                                        </span>
+                                    )}
+                                    {gpu?.checked && !gpu?.hasNvidia && (
+                                        <span className="inline-flex items-center rounded-md border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">
+                                            {t('settings.personaplex.noGpu')}
+                                        </span>
+                                    )}
                                 </div>
 
-                                {/* Real-time progress bar during setup, download, and GPU loading */}
                                 {isWorking && (
-                                    <div className="space-y-1.5 rounded-lg border border-gray-200/70 dark:border-white/10 bg-white/60 dark:bg-white/[0.02] px-3 py-2.5">
+                                    <div className="space-y-1.5">
                                         <div className="flex items-center justify-between gap-2 text-xs">
-                                            <span className="text-gray-700 dark:text-gray-200 truncate">
+                                            <span className="text-gray-600 dark:text-gray-300 truncate">
                                                 {ppStatus?.message || badge.label}
                                             </span>
                                             {percent !== null && (
-                                                <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400 shrink-0">
+                                                <span className="font-mono text-gray-500 dark:text-gray-400 shrink-0">
                                                     {percent}%
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-white/10">
+                                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-neutral-700">
                                             <div
-                                                className={`h-full rounded-full transition-all duration-300 ${
-                                                    localState === 'downloading'
-                                                        ? 'bg-sky-500'
-                                                        : localState === 'installing'
-                                                            ? 'bg-violet-500'
-                                                            : 'bg-amber-500'
-                                                } ${percent === null ? 'w-1/3 animate-pulse' : ''}`}
+                                                className={`h-full rounded-full bg-gray-900 dark:bg-white transition-all duration-300 ${percent === null ? 'w-1/3 animate-pulse' : ''}`}
                                                 style={percent !== null ? { width: `${Math.max(4, percent)}%` } : undefined}
                                             />
                                         </div>
                                     </div>
                                 )}
 
-                                {/* Collapsible live server output log */}
+                                {!isWorking && ppStatus?.message && (
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                                        {ppStatus.message}
+                                    </p>
+                                )}
+
                                 {logs.length > 0 && (
-                                    <div className="space-y-1.5">
+                                    <div className="space-y-1.5 pt-0.5">
                                         <button
                                             type="button"
                                             onClick={() => setShowLogs(v => !v)}
-                                            className="text-[11px] text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 underline-offset-2 hover:underline"
+                                            className="text-xs text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white underline-offset-2 hover:underline"
                                         >
                                             {showLogs || localState === 'error'
                                                 ? t('settings.personaplex.hideLogs')
                                                 : t('settings.personaplex.showLogs')}
                                         </button>
                                         {(showLogs || localState === 'error') && (
-                                            <pre className="max-h-32 overflow-y-auto rounded-md bg-gray-950/90 px-2.5 py-2 font-mono text-[11px] leading-relaxed text-gray-300 whitespace-pre-wrap break-all">
+                                            <pre className="max-h-36 overflow-y-auto rounded-md border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 font-mono text-[11px] leading-relaxed text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-all">
                                                 {logs.slice(-10).join('\n')}
                                             </pre>
                                         )}
                                     </div>
-                                )}
-
-                                {isPersonaPlex && (
-                                    <label className="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={Boolean(settings.buddyPersonaPlexCpuOffload)}
-                                            onChange={e => update({ buddyPersonaPlexCpuOffload: e.target.checked })}
-                                        />
-                                        {t('settings.personaplex.cpuOffload')}
-                                    </label>
                                 )}
 
                                 {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
@@ -439,21 +430,39 @@ export default function PersonaPlexCard({ settings, update }) {
 
                 {isPersonaPlex && (
                     <>
+                        {!remote && (
+                            <SettingRow
+                                className={DIVIDED}
+                                align="center"
+                                title={t('settings.personaplex.cpuOffload')}
+                                description={t('settings.personaplex.cpuOffloadDesc')}
+                                control={(
+                                    <Toggle
+                                        ariaLabel={t('settings.personaplex.cpuOffload')}
+                                        checked={Boolean(settings.buddyPersonaPlexCpuOffload)}
+                                        onChange={(value) => update({ buddyPersonaPlexCpuOffload: value })}
+                                    />
+                                )}
+                            />
+                        )}
+
                         <SettingRow
                             className={DIVIDED}
+                            align="center"
                             title={t('settings.personaplex.voice')}
                             description={t('settings.personaplex.voiceDesc')}
-                        >
-                            <div className="w-72 max-w-full">
-                                <Select
-                                    value={settings.buddyPersonaPlexVoice || 'NATF2.pt'}
-                                    onChange={(value) => update({ buddyPersonaPlexVoice: value })}
-                                    className={FIELD_CLASS}
-                                    aria-label={t('settings.personaplex.voice')}
-                                    options={PERSONAPLEX_VOICES}
-                                />
-                            </div>
-                        </SettingRow>
+                            control={(
+                                <div className="w-64 max-w-full">
+                                    <Select
+                                        value={settings.buddyPersonaPlexVoice || 'NATF2.pt'}
+                                        onChange={(value) => update({ buddyPersonaPlexVoice: value })}
+                                        className={FIELD_CLASS}
+                                        aria-label={t('settings.personaplex.voice')}
+                                        options={PERSONAPLEX_VOICES}
+                                    />
+                                </div>
+                            )}
+                        />
 
                         <SettingRow
                             className={DIVIDED}

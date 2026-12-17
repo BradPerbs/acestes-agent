@@ -363,6 +363,9 @@ function detectGpu() {
 }
 
 let localProc = null;
+let installProc = null;
+let installCancelled = false;
+let installWatcher = null;
 let downloadWatcher = null;
 let readyPoller = null;
 let installPromise = null;
@@ -489,6 +492,10 @@ function stopWatchers() {
         clearTimeout(logPushTimer);
         logPushTimer = null;
     }
+    if (installWatcher) {
+        clearInterval(installWatcher);
+        installWatcher = null;
+    }
     if (downloadWatcher) {
         clearInterval(downloadWatcher);
         downloadWatcher = null;
@@ -497,6 +504,96 @@ function stopWatchers() {
         clearInterval(readyPoller);
         readyPoller = null;
     }
+}
+
+/** Measure size of a directory tree in MB (bounded depth for fast 1-second polling). */
+function measureDirMb(dir, depth = 0) {
+    if (depth > 4) return 0;
+    let total = 0;
+    try {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+            const full = path.join(dir, entry.name);
+            try {
+                if (entry.isDirectory()) total += measureDirMb(full, depth + 1);
+                else if (entry.isFile()) total += fs.statSync(full).size;
+            } catch { /* ignore transient temp entries */ }
+        }
+    } catch {
+        return 0;
+    }
+    return total / (1024 * 1024);
+}
+
+/** Find the active uv archive extraction folder created since `startedAt` and return its size in MB. */
+function measureActiveUvMb(startedAt) {
+    try {
+        const base = process.platform === 'win32'
+            ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'uv', 'cache', 'archive-v0')
+            : path.join(os.homedir(), '.cache', 'uv', 'archive-v0');
+        if (!fs.existsSync(base)) return 0;
+        let newest = null;
+        let newestMtime = startedAt - 10000;
+        for (const entry of fs.readdirSync(base)) {
+            const full = path.join(base, entry);
+            try {
+                const st = fs.statSync(full);
+                if (st.isDirectory() && st.mtimeMs >= newestMtime) {
+                    newestMtime = st.mtimeMs;
+                    newest = full;
+                }
+            } catch { /* ignore */ }
+        }
+        return newest ? measureDirMb(newest) : 0;
+    } catch {
+        return 0;
+    }
+}
+
+function startInstallWatcher({ label, startPct = 20, endPct = 62, approxMb = 2500 }) {
+    if (installWatcher) {
+        clearInterval(installWatcher);
+        installWatcher = null;
+    }
+    const startedAt = Date.now();
+    let lastMb = 0;
+    let lastAt = startedAt;
+    let speed = 0;
+
+    installWatcher = setInterval(() => {
+        if (!installProc || installCancelled) {
+            clearInterval(installWatcher);
+            installWatcher = null;
+            return;
+        }
+        const now = Date.now();
+        const elapsedSec = Math.max(1, Math.round((now - startedAt) / 1000));
+        const nowMb = measureActiveUvMb(startedAt);
+        const dtSec = Math.max(0.2, (now - lastAt) / 1000);
+        const deltaMb = Math.max(0, nowMb - lastMb);
+        if (deltaMb > 0.5) speed = Math.round((deltaMb / dtSec) * 10) / 10;
+        lastMb = Math.max(lastMb, nowMb);
+        lastAt = now;
+
+        const frac = nowMb > 10
+            ? Math.min(0.96, nowMb / approxMb)
+            : Math.min(0.4, elapsedSec / 180);
+        const pct = Math.round(startPct + frac * (endPct - startPct));
+        const gbNow = (nowMb / 1024).toFixed(2);
+        const gbTot = (approxMb / 1024).toFixed(1);
+        const detail = nowMb > 15
+            ? `${gbNow} / ${gbTot} GB${speed > 0.2 ? `, ${speed} MB/s` : ''}`
+            : `downloading wheel, ${elapsedSec}s`;
+        notifyLocal({
+            state: 'installing',
+            stage: 'cuda',
+            percent: pct,
+            downloadedMb: Math.round(nowMb),
+            totalMb: approxMb,
+            speedMbps: speed,
+            message: `${label} (${detail})`,
+        });
+    }, 1000);
+    installWatcher.unref?.();
 }
 
 function startDownloadWatcher(modelId) {
@@ -512,12 +609,15 @@ function startDownloadWatcher(modelId) {
             downloadWatcher = null;
             return;
         }
-        if (localState.stage !== 'downloading') return;
         const nowMb = measureHfModelMb(modelId);
         const now = Date.now();
         const dtSec = Math.max(0.2, (now - lastAt) / 1000);
         const deltaMb = Math.max(0, nowMb - lastMb);
-        const speed = deltaMb > 0 ? Math.round((deltaMb / dtSec) * 10) / 10 : localState.speedMbps;
+        // NVIDIA PersonaPlex prints "loading mimi"/"loading moshi" before downloading weights;
+        // keep showing download progress whenever HF cache bytes are actively growing.
+        const activelyDownloading = deltaMb > 0.25;
+        if (localState.stage !== 'downloading' && !activelyDownloading) return;
+        const speed = activelyDownloading ? Math.round((deltaMb / dtSec) * 10) / 10 : localState.speedMbps;
         lastMb = nowMb;
         lastAt = now;
         const pct = Math.min(99, Math.round((nowMb / totalMb) * 100));
@@ -525,6 +625,7 @@ function startDownloadWatcher(modelId) {
         const gbTot = (totalMb / 1024).toFixed(1);
         notifyLocal({
             state: 'downloading',
+            stage: 'downloading',
             percent: pct,
             downloadedMb: Math.round(nowMb),
             totalMb,
@@ -567,11 +668,16 @@ function localStatus(modelId = '') {
 
 function runStep(cmd, args, { cwd, env, onLine } = {}) {
     return new Promise((resolve, reject) => {
+        if (installCancelled) {
+            reject(new Error('Installation stopped.'));
+            return;
+        }
         const child = spawn(cmd, args, {
             cwd,
             env: { ...process.env, PYTHONUNBUFFERED: '1', ...(env || {}) },
             windowsHide: true,
         });
+        installProc = child;
         const feed = (chunk) => {
             for (const line of String(chunk || '').split(/[\r\n]+/)) {
                 if (!line.trim()) continue;
@@ -581,9 +687,14 @@ function runStep(cmd, args, { cwd, env, onLine } = {}) {
         };
         child.stdout?.on('data', feed);
         child.stderr?.on('data', feed);
-        child.on('error', reject);
+        child.on('error', (err) => {
+            if (installProc === child) installProc = null;
+            reject(err);
+        });
         child.on('exit', (code) => {
-            if (code === 0) resolve();
+            if (installProc === child) installProc = null;
+            if (installCancelled) reject(new Error('Installation stopped.'));
+            else if (code === 0) resolve();
             else reject(new Error(`${cmd} exited with code ${code}`));
         });
     });
@@ -618,6 +729,7 @@ async function probeVenvCuda() {
 async function installLocal({ model = DEFAULT_MODEL } = {}) {
     if (installPromise) return installPromise;
     const spec = modelInfo(model);
+    installCancelled = false;
     installPromise = (async () => {
         const root = dataRoot();
         const repoDir = path.join(root, 'repo');
@@ -655,27 +767,38 @@ async function installLocal({ model = DEFAULT_MODEL } = {}) {
         const needCudaUpgrade = gpu.hasNvidia && !torchNow.cuda;
         if (!torchNow.ok || needCudaUpgrade) {
             const torchSpec = spec.package === 'personaplex' ? 'torch==2.4.1' : 'torch==2.5.1';
+            const label = gpu.hasNvidia
+                ? `Installing CUDA PyTorch for ${gpu.name}`
+                : 'Installing PyTorch';
             notifyLocal({
                 state: 'installing',
-                percent: 30,
-                message: gpu.hasNvidia
-                    ? `Installing CUDA PyTorch for ${gpu.name} (this makes it run on GPU)...`
-                    : 'Installing PyTorch...',
+                stage: 'cuda',
+                percent: 20,
+                message: `${label} (one-time ~2.4 GB download)...`,
             });
-            if (gpu.hasNvidia) {
-                await pipInstall([torchSpec], ['--index-url', PYTORCH_CUDA_INDEX, '--force-reinstall']);
-            } else {
-                await pipInstall([torchSpec]);
+            startInstallWatcher({ label, startPct: 20, endPct: 62, approxMb: 2500 });
+            try {
+                if (gpu.hasNvidia) {
+                    await pipInstall([torchSpec], ['--index-url', PYTORCH_CUDA_INDEX, '--force-reinstall']);
+                } else {
+                    await pipInstall([torchSpec]);
+                }
+            } finally {
+                if (installWatcher) {
+                    clearInterval(installWatcher);
+                    installWatcher = null;
+                }
             }
         }
 
         // 2. Install moshi / PersonaPlex + bitsandbytes (for 8-bit models) + hf_transfer (for fast downloads).
-        notifyLocal({ state: 'installing', percent: 65, message: `Installing ${spec.package === 'personaplex' ? 'NVIDIA PersonaPlex' : 'Moshi'} & fast downloader...` });
+        notifyLocal({ state: 'installing', stage: 'packages', percent: 68, message: `Installing ${spec.package === 'personaplex' ? 'NVIDIA PersonaPlex' : 'Moshi'} & fast downloader...` });
+        const cudaExtra = gpu.hasNvidia ? ['--extra-index-url', PYTORCH_CUDA_INDEX] : [];
         if (spec.package === 'personaplex') {
             if (!fs.existsSync(repoDir)) {
                 await runStep('git', ['clone', '--depth', '1', REPO_URL, repoDir]);
             }
-            await pipInstall([path.join(repoDir, 'moshi'), 'hf_transfer']);
+            await pipInstall([path.join(repoDir, 'moshi'), 'hf_transfer', 'accelerate'], cudaExtra);
             marker.personaplex = true;
             marker.moshi = true;
         } else {
@@ -684,8 +807,7 @@ async function installLocal({ model = DEFAULT_MODEL } = {}) {
             else await runCapture(venvPython(), ['-m', 'pip', 'uninstall', '-y', 'moshi-personaplex']);
             const pkgs = ['moshi', 'hf_transfer'];
             if (spec.quant) pkgs.push('bitsandbytes>=0.45.0');
-            const extra = gpu.hasNvidia ? ['--extra-index-url', PYTORCH_CUDA_INDEX] : [];
-            await pipInstall(pkgs, extra);
+            await pipInstall(pkgs, cudaExtra);
             marker.moshi = true;
             if (spec.quant) marker.bitsandbytes = true;
         }
@@ -715,6 +837,10 @@ async function installLocal({ model = DEFAULT_MODEL } = {}) {
         });
         return localStatus(spec.id);
     })().catch((error) => {
+        if (installCancelled) {
+            notifyLocal({ state: 'stopped', stage: '', percent: null, pid: 0, message: 'Stopped.' });
+            return localStatus(spec.id);
+        }
         notifyLocal({ state: 'error', stage: 'error', percent: null, message: error.message });
         throw error;
     }).finally(() => {
@@ -914,7 +1040,13 @@ async function startLocal({ port = 8998, model = DEFAULT_MODEL, hfToken = '', cp
 }
 
 function stopLocal() {
+    installCancelled = true;
     stopWatchers();
+    if (installProc) {
+        const proc = installProc;
+        installProc = null;
+        try { proc.kill(); } catch { /* already gone */ }
+    }
     if (!localProc) {
         notifyLocal({ state: 'stopped', stage: '', percent: null, pid: 0, message: '' });
         return localStatus();
