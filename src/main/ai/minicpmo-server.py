@@ -141,13 +141,345 @@ def ensure_english_ref_audio(model_id):
         return None, None
 
 
+def _install_llm_cudagraph(duplex, max_cache_len=3072):
+    """Install a StaticCache + CUDA Graph single-token decode fast path on StreamDecoder."""
+    import types
+    from transformers import DynamicCache, StaticCache
+
+    dec = duplex.decoder
+    llm = dec.m
+    llm_model = llm.model
+    dev = next(llm_model.parameters()).device
+    dtype = torch.bfloat16
+    neg_inf = torch.finfo(dtype).min
+
+    try:
+        sc = StaticCache(config=llm.config, max_batch_size=1, max_cache_len=max_cache_len, device=dev, dtype=dtype)
+        st_emb = torch.zeros(1, 1, llm.config.hidden_size, device=dev, dtype=dtype)
+        st_pos = torch.zeros(1, 1, device=dev, dtype=torch.long)
+        st_cpos = torch.zeros(1, device=dev, dtype=torch.long)
+        st_mask = torch.full((1, 1, 1, max_cache_len), neg_inf, device=dev, dtype=dtype)
+        st_mask[0, 0, 0, 0] = 0.0
+
+        # Warmup on a side stream before CUDA Graph capture.
+        s = torch.cuda.Stream(device=dev)
+        s.wait_stream(torch.cuda.current_stream(device=dev))
+        with torch.cuda.stream(s), torch.no_grad():
+            for _ in range(3):
+                _ = llm_model(
+                    inputs_embeds=st_emb,
+                    position_ids=st_pos,
+                    cache_position=st_cpos,
+                    past_key_values=sc,
+                    attention_mask=st_mask,
+                    use_cache=True,
+                )
+        torch.cuda.current_stream(device=dev).wait_stream(s)
+
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph), torch.no_grad():
+            g_out = llm_model(
+                inputs_embeds=st_emb,
+                position_ids=st_pos,
+                cache_position=st_cpos,
+                past_key_values=sc,
+                attention_mask=st_mask,
+                use_cache=True,
+            )
+            st_hidden = g_out.last_hidden_state
+        torch.cuda.synchronize(dev)
+    except Exception as exc:
+        print(f'[Warn] LLM CUDA Graph capture skipped (falling back to eager): {exc}', flush=True)
+        return
+
+    cur_len_ref = [0]
+    orig_reset = dec.reset
+    utils_mod = sys.modules.get(dec.__class__.__module__)
+    drop_fn = getattr(utils_mod, 'drop_tokens_from_cache', None)
+
+    def _reset(self_dec):
+        orig_reset()
+        cur_len_ref[0] = 0
+        st_mask.fill_(neg_inf)
+        self_dec.cache = sc
+
+    def _get_cache_length(self_dec):
+        return cur_len_ref[0]
+
+    @torch.no_grad()
+    def _fast_feed(self_dec, embeds, return_logits=False):
+        L = embeds.size(0)
+        pos = cur_len_ref[0]
+        if pos + L > max_cache_len:
+            # Emergency trim if caller bypassed enforce_window.
+            trim = (pos + L) - (max_cache_len - 512)
+            self_dec._drop_tokens_from_cache(max(trim, 256))
+            pos = cur_len_ref[0]
+
+        if L == 1:
+            st_emb.copy_(embeds.to(dtype=dtype).view(1, 1, -1))
+            st_pos.fill_(pos)
+            st_cpos.fill_(pos)
+            st_mask[0, 0, 0, pos] = 0.0
+            graph.replay()
+            cur_len_ref[0] = pos + 1
+            self_dec.cache = sc
+            if return_logits:
+                logits = llm.lm_head(st_hidden)[:, -1]
+                return logits, st_hidden.clone()
+            return
+
+        # Batched prefill (L > 1) writing directly into the same StaticCache slots.
+        pos_ids = torch.arange(pos, pos + L, device=dev, dtype=torch.long).unsqueeze(0)
+        cpos = torch.arange(pos, pos + L, device=dev, dtype=torch.long)
+        pmask = torch.full((1, 1, L, max_cache_len), neg_inf, device=dev, dtype=dtype)
+        if pos > 0:
+            pmask[:, :, :, :pos] = 0.0
+        tri = torch.tril(torch.ones((L, L), device=dev, dtype=torch.bool))
+        pmask[:, :, :, pos:pos + L] = torch.where(tri, torch.zeros(1, device=dev, dtype=dtype), torch.tensor(neg_inf, device=dev, dtype=dtype))
+        out = llm_model(
+            inputs_embeds=embeds.to(dtype=dtype).unsqueeze(0),
+            position_ids=pos_ids,
+            cache_position=cpos,
+            past_key_values=sc,
+            attention_mask=pmask,
+            use_cache=True,
+        )
+        st_mask[0, 0, 0, pos:pos + L] = 0.0
+        cur_len_ref[0] = pos + L
+        self_dec.cache = sc
+        if return_logits:
+            last_h = out.last_hidden_state[:, -1:, :]
+            logits = llm.lm_head(last_h)[:, -1]
+            return logits, last_h
+
+    def _drop_tokens(self_dec, length):
+        cur = cur_len_ref[0]
+        if cur <= 0 or length <= 0 or drop_fn is None:
+            return False
+        preserve = self_dec._system_preserve_length
+        if preserve + length > cur:
+            return False
+        # Slice active prefix into a temporary DynamicCache so MiniCPM-o's exact RoPE
+        # position-shift math runs unchanged, then write back in-place into StaticCache.
+        dyn = DynamicCache()
+        for layer_idx in range(len(sc.key_cache)):
+            dyn.key_cache.append(sc.key_cache[layer_idx][:, :, :cur, :].clone())
+            dyn.value_cache.append(sc.value_cache[layer_idx][:, :, :cur, :].clone())
+        new_cache, new_offset, ok = drop_fn(
+            cache=dyn,
+            length=length,
+            preserve=preserve,
+            position_offset=self_dec._position_offset,
+            rope_theta=self_dec._get_rope_theta(),
+            inv_freq_cache=self_dec._rope_inv_freq_cache,
+        )
+        if not ok:
+            return False
+        new_len = new_cache.key_cache[0].shape[2]
+        for layer_idx in range(len(sc.key_cache)):
+            sc.key_cache[layer_idx][:, :, :new_len, :].copy_(new_cache.key_cache[layer_idx])
+            sc.value_cache[layer_idx][:, :, :new_len, :].copy_(new_cache.value_cache[layer_idx])
+        st_mask.fill_(neg_inf)
+        if new_len > 0:
+            st_mask[0, 0, 0, :new_len] = 0.0
+        cur_len_ref[0] = new_len
+        self_dec._position_offset = new_offset
+        self_dec.cache = sc
+        return True
+
+    dec.reset = types.MethodType(_reset, dec)
+    dec.get_cache_length = types.MethodType(_get_cache_length, dec)
+    dec.feed = types.MethodType(_fast_feed, dec)
+    dec._drop_tokens_from_cache = types.MethodType(_drop_tokens, dec)
+    st_mask.fill_(neg_inf)
+    dec.cache = sc
+    print(f'[Info] enabled LLM CUDA Graph StaticCache (max_cache_len={max_cache_len})', flush=True)
+
+
+def _install_tts_cudagraph(tts, max_cache_len=1024):
+    """Install a StaticCache + CUDA Graph single-token decode fast path on CosyVoice2 TTS."""
+    import types
+    import torch.nn.functional as F
+    from transformers import StaticCache
+
+    if getattr(tts, 'num_vq', 1) != 1:
+        return
+    tts_model = tts.model
+    dev = next(tts_model.parameters()).device
+    dtype = next(tts_model.parameters()).dtype
+    neg_inf = torch.finfo(dtype).min
+
+    try:
+        sc = StaticCache(config=tts_model.config, max_batch_size=1, max_cache_len=max_cache_len, device=dev, dtype=dtype)
+        st_emb = torch.zeros(1, 1, tts_model.config.hidden_size, device=dev, dtype=dtype)
+        st_pos = torch.zeros(1, 1, device=dev, dtype=torch.long)
+        st_cpos = torch.zeros(1, device=dev, dtype=torch.long)
+        st_mask = torch.full((1, 1, 1, max_cache_len), neg_inf, device=dev, dtype=dtype)
+        st_mask[0, 0, 0, 0] = 0.0
+
+        s = torch.cuda.Stream(device=dev)
+        s.wait_stream(torch.cuda.current_stream(device=dev))
+        with torch.cuda.stream(s), torch.no_grad():
+            for _ in range(3):
+                out = tts_model(
+                    inputs_embeds=st_emb,
+                    position_ids=st_pos,
+                    cache_position=st_cpos,
+                    past_key_values=sc,
+                    attention_mask=st_mask,
+                    use_cache=True,
+                )
+                _ = tts.head_code[0](out.last_hidden_state[:, -1:, :]).float()
+        torch.cuda.current_stream(device=dev).wait_stream(s)
+
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph), torch.no_grad():
+            g_out = tts_model(
+                inputs_embeds=st_emb,
+                position_ids=st_pos,
+                cache_position=st_cpos,
+                past_key_values=sc,
+                attention_mask=st_mask,
+                use_cache=True,
+            )
+            st_logits = tts.head_code[0](g_out.last_hidden_state[:, -1:, :]).float()
+        torch.cuda.synchronize(dev)
+    except Exception as exc:
+        print(f'[Warn] TTS CUDA Graph capture skipped (falling back to eager): {exc}', flush=True)
+        return
+
+    orig_generate_chunk = tts.generate_chunk
+    tts_mod = sys.modules.get(tts.__class__.__module__)
+    gen_logits_fn = getattr(tts_mod, 'gen_logits', None)
+    tts_len_ref = [0]
+
+    @torch.inference_mode()
+    def _fast_generate_chunk(
+        self_tts,
+        inputs_embeds,
+        temperature,
+        repetition_penalty,
+        eos_token,
+        force_no_stop=False,
+        max_new_token=500,
+        min_new_tokens=0,
+        past_key_values=None,
+        logits_processors=None,
+        text_start_pos=None,
+    ):
+        cond_len = inputs_embeds.shape[1]
+        if past_key_values is None:
+            tts_len_ref[0] = 0
+            st_mask.fill_(neg_inf)
+        elif past_key_values is not sc or (tts_len_ref[0] + cond_len + max_new_token >= max_cache_len):
+            return orig_generate_chunk(
+                inputs_embeds=inputs_embeds,
+                temperature=temperature,
+                repetition_penalty=repetition_penalty,
+                eos_token=eos_token,
+                force_no_stop=force_no_stop,
+                max_new_token=max_new_token,
+                min_new_tokens=min_new_tokens,
+                past_key_values=past_key_values,
+                logits_processors=logits_processors,
+                text_start_pos=text_start_pos,
+            )
+
+        if gen_logits_fn is not None:
+            _, lp_list = gen_logits_fn(num_code=self_tts.config.num_audio_tokens, repetition_penalty=repetition_penalty)
+        else:
+            lp_list = []
+
+        eos_t = eos_token.to(dev)
+        temp = (temperature.unsqueeze(0).expand(1, -1).contiguous().view(-1, 1)).to(dev)
+        new_tokens = torch.zeros(1, max_new_token, 1, device=dev, dtype=torch.long)
+        base_pos = tts_len_ref[0] if text_start_pos is None else int(text_start_pos)
+        if past_key_values is None:
+            base_pos = 0
+
+        end_t = 0
+        for t in range(max_new_token):
+            if t == 0:
+                pos = tts_len_ref[0]
+                pos_ids = torch.arange(base_pos, base_pos + cond_len, device=dev, dtype=torch.long).unsqueeze(0)
+                cpos = torch.arange(pos, pos + cond_len, device=dev, dtype=torch.long)
+                pmask = torch.full((1, 1, cond_len, max_cache_len), neg_inf, device=dev, dtype=dtype)
+                if pos > 0:
+                    pmask[:, :, :, :pos] = 0.0
+                tri = torch.tril(torch.ones((cond_len, cond_len), device=dev, dtype=torch.bool))
+                pmask[:, :, :, pos:pos + cond_len] = torch.where(
+                    tri,
+                    torch.zeros(1, device=dev, dtype=dtype),
+                    torch.tensor(neg_inf, device=dev, dtype=dtype),
+                )
+                out = tts_model(
+                    inputs_embeds=inputs_embeds.to(dtype=dtype),
+                    position_ids=pos_ids,
+                    cache_position=cpos,
+                    past_key_values=sc,
+                    attention_mask=pmask,
+                    use_cache=True,
+                )
+                st_mask[0, 0, 0, pos:pos + cond_len] = 0.0
+                tts_len_ref[0] = pos + cond_len
+                logits = self_tts.head_code[0](out.last_hidden_state[:, -1:, :]).float().squeeze(1)
+            else:
+                pos = tts_len_ref[0]
+                emb_prev = self_tts.emb_code[0](new_tokens[:, t - 1:t, 0]).to(dtype=dtype)
+                st_emb.copy_(emb_prev)
+                st_pos.fill_(base_pos + cond_len + t - 1)
+                st_cpos.fill_(pos)
+                st_mask[0, 0, 0, pos] = 0.0
+                graph.replay()
+                tts_len_ref[0] = pos + 1
+                logits = st_logits.squeeze(1).clone()
+
+            logits = logits / temp
+            if t > 0 and lp_list:
+                prev_ids = new_tokens[:, 0:t, 0]
+                for lp in lp_list:
+                    logits = lp(prev_ids, logits)
+
+            if force_no_stop or t < min_new_tokens:
+                logits[:, eos_t] = -torch.inf
+
+            scores = F.softmax(logits, dim=-1)
+            idx_next = torch.multinomial(scores, num_samples=1)  # [1, 1]
+            new_tokens[:, t, 0] = idx_next[:, 0]
+            end_t = t
+
+            if not force_no_stop and (t == 0 or t >= min_new_tokens):
+                if bool(idx_next.eq(eos_t).any().item()):
+                    break
+        else:
+            # Loop completed all max_new_token steps without EOS; match original behavior
+            # which excludes the final slot `t` (`new_tokens[:, 0:t, :]`).
+            pass
+
+        return new_tokens[:, 0:end_t, :], sc
+
+    tts.generate_chunk = types.MethodType(_fast_generate_chunk, tts)
+    print(f'[Info] enabled TTS CUDA Graph StaticCache (max_cache_len={max_cache_len})', flush=True)
+
+
 def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
     print(f'[Stage] loading {model_id} (quant={quant_mode}, device={device})', flush=True)
     if device == 'cuda' and torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        # Keep cudnn.benchmark=False: HiFT vocoder chunk lengths vary on first/last chunks,
+        # and benchmark autotuning adds ~900ms stalls whenever a new length appears.
+        torch.backends.cudnn.benchmark = False
         try:
-            # Cap PyTorch CUDA allocations to dedicated VRAM (~80% of physical GPU) so
-            # Windows WDDM never spills tensors into slow Shared GPU Memory (system RAM).
-            torch.cuda.set_per_process_memory_fraction(0.80, 0)
+            torch.set_float32_matmul_precision('high')
+        except Exception:
+            pass
+        try:
+            # Cap PyTorch CUDA allocations to dedicated VRAM (~88% of physical GPU) so
+            # Windows WDDM never spills tensors into slow Shared GPU Memory while leaving
+            # enough allocator headroom for prefill bursts without false OOMs.
+            torch.cuda.set_per_process_memory_fraction(0.88, 0)
         except Exception as exc:
             print(f'[Warn] set_per_process_memory_fraction failed: {exc}', flush=True)
 
@@ -163,21 +495,17 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
             kwargs['quantization_config'] = BitsAndBytesConfig(
                 load_in_4bit=True,
                 bnb_4bit_compute_dtype=torch.bfloat16,
-                bnb_4bit_use_double_quant=True,
+                # Disabling double-quant is ~2x faster per token on RTX 4090 (11.6ms vs 22.8ms).
+                bnb_4bit_use_double_quant=False,
                 bnb_4bit_quant_type='nf4',
-                # Keep only small projection/audio heads unquantized; quantizing vpm, apm,
-                # and tts.model.layers saves ~2.5-3 GB VRAM so the whole server stays in
-                # dedicated GPU memory with generous headroom.
+                # Quantize llm + vpm + apm to stay well inside 16 GB dedicated VRAM,
+                # while keeping the small 0.5B tts transformer in native BF16 (~8x faster TTS).
                 llm_int8_skip_modules=[
+                    'tts',
                     'resampler',
                     'audio_projection_layer',
                     'audio_avg_pooler',
                     'lm_head',
-                    'head_code',
-                    'projector_spk',
-                    'projector_semantic',
-                    'emb_code',
-                    'emb_text',
                 ],
             )
             kwargs['device_map'] = {'': 0}
@@ -215,13 +543,38 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         device='cuda' if (device == 'cuda' and torch.cuda.is_available()) else 'cpu',
         generate_audio=True,
         enable_float16=False,
-        n_timesteps=6,
+        n_timesteps=4,
         force_listen_count=2,
         sliding_window_mode='basic',
         basic_window_high_tokens=2400,
         basic_window_low_tokens=1600,
         max_new_speak_tokens_per_chunk=14,
     )
+
+    # Speed optimization 1: CUDA-Graphed StaticCache for StreamDecoder.feed()
+    # Cuts Qwen3-8B single-token decode from ~90ms/tok (Python overhead) to ~14ms/tok
+    # AND skips wasted 152k-vocab lm_head matmul + 37-layer hidden_states on prefill.
+    if device == 'cuda' and torch.cuda.is_available() and hasattr(duplex, 'decoder') and hasattr(duplex.decoder.m, 'model'):
+        _install_llm_cudagraph(duplex, max_cache_len=2560)
+
+    # Speed optimization 2: CUDA-Graphed StaticCache for CosyVoice2 0.5B TTS token generator
+    # Cuts 25-token TTS chunk generation from ~950ms to ~120ms.
+    if device == 'cuda' and torch.cuda.is_available() and hasattr(model, 'tts') and hasattr(model.tts, 'generate_chunk'):
+        _install_tts_cudagraph(model.tts, max_cache_len=1024)
+
+    # Speed optimization 3: run CosyVoice2 DiT flow matching under BF16 Tensor Core autocast
+    # (avoids FP16 Float-vs-Half errors while cutting token2wav from ~1380ms to ~280ms).
+    if device == 'cuda' and torch.cuda.is_available():
+        tok2wav = getattr(getattr(model, 'tts', None), 'audio_tokenizer', None)
+        flow = getattr(tok2wav, 'flow', None)
+        if flow is not None and hasattr(flow, 'inference_chunk'):
+            orig_infer = flow.inference_chunk
+            def _fast_infer_chunk(*f_args, **f_kwargs):
+                with torch.amp.autocast('cuda', dtype=torch.bfloat16):
+                    mel, cache_out = orig_infer(*f_args, **f_kwargs)
+                return mel.float(), cache_out
+            flow.inference_chunk = _fast_infer_chunk
+            print('[Info] enabled BF16 Tensor Core autocast for CosyVoice2 flow', flush=True)
 
     ref_wav_path, ref_audio = ensure_english_ref_audio(model_id)
     if ref_wav_path:
@@ -236,7 +589,7 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
 
 
 DEFAULT_SYSTEM_PROMPT = (
-    'You are Acestes, a helpful, natural live desktop voice and vision assistant watching the user screen in real time. '
+    'You are Acestes, a fast, natural live desktop voice and vision assistant powered by MiniCPM-o 4.5 running locally on the user GPU. '
     'Always speak ONLY in plain, concise English (one or two short sentences). '
     'Stay completely silent and listen until the user speaks to you.'
 )
@@ -451,9 +804,16 @@ class DuplexServer:
                 raw_text = str(res.get('text') or '')
                 wav = res.get('audio_waveform')
                 pre_ok = pre_res.get('success', True) if isinstance(pre_res, dict) else True
+                c_llm = float(res.get('cost_llm') or 0.0) * 1000.0
+                c_tts = float(res.get('cost_tts') or 0.0) * 1000.0
+                c_wav = float(res.get('cost_token2wav') or 0.0) * 1000.0
+                n_tok = int(res.get('n_tokens') or 0)
+                n_tts = int(res.get('n_tts_tokens') or 0)
                 print(
                     f'[Tick {tick_idx}] rx={rx_now} rms={audio_rms:.4f} frames={len(frames)} '
-                    f'pre_ok={pre_ok} listen={is_listen} prefill={pre_ms:.0f}ms gen={gen_ms:.0f}ms text={raw_text!r}',
+                    f'pre_ok={pre_ok} listen={is_listen} prefill={pre_ms:.0f}ms '
+                    f'gen={gen_ms:.0f}ms (llm={c_llm:.0f}ms/{n_tok}t tts={c_tts:.0f}ms/{n_tts}t wav={c_wav:.0f}ms) '
+                    f'text={raw_text!r}',
                     flush=True,
                 )
 
