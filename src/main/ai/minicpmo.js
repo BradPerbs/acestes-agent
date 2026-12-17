@@ -290,7 +290,7 @@ async function installLocal() {
         notify({ state: 'installing', stage: 'packages', percent: 65, message: 'Installing MiniCPM-o 4.5 runtime, CosyVoice2 TTS, and 4-bit CUDA quantizer...' });
         const extra = [...cArgs, ...(gpu.hasNvidia ? ['--extra-index-url', PYTORCH_CUDA_INDEX] : [])];
         await pipInstall([
-            'minicpmo-utils[all]==1.0.7',
+            'minicpmo-utils[all]==1.0.5',
             'transformers==4.51.0',
             'bitsandbytes>=0.45.0',
             'accelerate',
