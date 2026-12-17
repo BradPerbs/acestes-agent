@@ -221,6 +221,17 @@ async function main() {
         assert.strictEqual(headers[1].type, 'tags');
         assert.strictEqual(packets.length, 1);
         assert.deepStrictEqual(packets[0], bigPayload);
+
+        // Verify glitch-free 48 kHz -> 16 kHz resampling across 1024-sample chunks (zero dropped samples).
+        const resampler = ogg.createPcmResampler(48000, 16000);
+        let totalOut = 0;
+        const totalIn = 1024 * 30; // 30720 samples = exact 10240 output samples (minus 2-sample FIR tail)
+        for (let offset = 0; offset < totalIn; offset += 1024) {
+            const block = new Float32Array(1024);
+            for (let i = 0; i < 1024; i += 1) block[i] = Math.sin(2 * Math.PI * 440 * (offset + i) / 48000);
+            totalOut += resampler.push(block).length;
+        }
+        assert.ok(totalOut >= 10238 && totalOut <= 10240, `expected ~10240 samples without drops, got ${totalOut}`);
     });
 
     // Stub Electron for Buddy full-duplex integration tests.

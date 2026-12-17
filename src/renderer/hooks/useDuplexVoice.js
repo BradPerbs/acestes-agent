@@ -1,46 +1,32 @@
 import { useEffect, useRef } from 'react';
-import { createOpusDuplexCodec } from '../lib/ogg-opus';
+import { createOpusDuplexCodec, createPcmResampler } from '../lib/ogg-opus';
 
 /**
  * Continuous full-duplex voice engine for Acestes Desktop Buddy.
  *
  * When unmuted on the primary Buddy window:
- *  1. Opens ONE persistent 48 kHz mono microphone stream with hardware/browser
- *     AEC (`echoCancellation: true`) so you can speak and hear simultaneously.
+ *  1. Opens ONE persistent mono microphone stream with hardware/browser AEC
+ *     (`echoCancellation: true`) so you can talk and listen simultaneously.
  *  2. Streams 20 ms Ogg-Opus pages continuously to NVIDIA PersonaPlex (`/api/chat`)
- *     and plays incoming PersonaPlex Ogg-Opus audio immediately through Web Audio
- *     (~25 ms jitter buffer) with zero TTS API calls.
- *  3. Keeps ONE persistent local streaming STT session open continuously on the
- *     3:1 downsampled 16 kHz stream (no start/stop turn cycling!). New clauses
- *     dispatch straight to the agent / live steer after a brief 240 ms stability
- *     beat (or immediately on sentence boundary / long stream), without ever
- *     blocking on `dictationStop()` or stopping the microphone.
+ *     and plays incoming PersonaPlex Ogg-Opus audio immediately (~22 ms jitter buffer).
+ *  3. Feeds a glitch-free, anti-aliased 16 kHz resampled stream continuously into
+ *     one persistent local STT session (Parakeet / Nemotron). Live `draft` text
+ *     shows in the notch and pre-captures the screen; finalized `piece` utterances
+ *     (decoded whole by Parakeet once Silero VAD cuts a pause) dispatch cleanly to
+ *     the agent or live `<user-steer>` without ever stopping the microphone or
+ *     slicing half-spoken drafts.
  */
 
 const CAPTURE_RATE = 48000;
-const DECIMATE = 3; // 48000 / 16000 = 3 exact
-const PROC_SIZE = 1024; // ~21.3 ms at 48 kHz
+const STT_RATE = 16000;
+const PROC_SIZE = 1024;
 const OPUS_FRAME_SAMPLES = 960; // exact 20 ms at 48 kHz
 
-// Live speech activity & continuous clause commit timing
-const BASE_SPEECH_RMS = 0.016;
-const SPEECH_MULTIPLIER = 2.5;
+const BASE_SPEECH_RMS = 0.014;
+const SPEECH_MULTIPLIER = 2.4;
 const SPEECH_HOLD_MS = 260;
-const CLAUSE_STABLE_MS = 240;
-const CONTINUOUS_WORDS_FLUSH = 12;
-const RECYCLE_IDLE_MS = 3200;
-const RECYCLE_CHARS = 360;
-
-/** Fast 3:1 boxcar decimator from 48 kHz mono Float32Array to 16 kHz mono Float32Array. */
-function downsample48To16(input) {
-    const outLen = Math.floor(input.length / DECIMATE);
-    const out = new Float32Array(outLen);
-    for (let i = 0; i < outLen; i += 1) {
-        const j = i * DECIMATE;
-        out[i] = (input[j] + input[j + 1] + input[j + 2]) / 3;
-    }
-    return out;
-}
+const RECYCLE_IDLE_MS = 15000;
+const RECYCLE_PIECES = 12;
 
 /** Low-latency Float32 PCM streaming player for PersonaPlex decoded audio. */
 function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
@@ -119,11 +105,9 @@ export default function useDuplexVoice({
         let offAudio = null;
         let offDictation = null;
 
-        // 20 ms Opus encoder accumulator (960 samples @ 48 kHz)
         let opusBuf = new Float32Array(OPUS_FRAME_SAMPLES);
         let opusFill = 0;
 
-        // Adaptive voice activity + continuous streaming STT cursor
         let noiseFloor = 0.005;
         let userSpeaking = false;
         let lastVoiceAt = 0;
@@ -133,9 +117,8 @@ export default function useDuplexVoice({
         let sttId = '';
         let sttOpening = false;
         let sttEarly = [];
-        let fullTranscript = '';
-        let committedLen = 0;
-        let clauseTimer = 0;
+        let pieceCount = 0;
+        let activeDraft = '';
 
         const setMeter = (micLevel) => {
             const combined = Math.max(micLevel, outLevel * 0.85);
@@ -147,8 +130,8 @@ export default function useDuplexVoice({
             if (!liveSttRef.current || sttId || sttOpening || cancelled) return;
             sttOpening = true;
             sttEarly = [];
-            fullTranscript = '';
-            committedLen = 0;
+            pieceCount = 0;
+            activeDraft = '';
             Promise.resolve(window.api.ai.dictationStart?.()).then((opened) => {
                 sttOpening = false;
                 if (cancelled) {
@@ -168,41 +151,29 @@ export default function useDuplexVoice({
             if (!sttId) return;
             const old = sttId;
             sttId = '';
-            fullTranscript = '';
-            committedLen = 0;
+            pieceCount = 0;
+            activeDraft = '';
             window.api.ai.dictationCancel?.(old);
             openContinuousStt();
         };
 
-        const commitDelta = () => {
-            clearTimeout(clauseTimer);
-            clauseTimer = 0;
-            if (cancelled) return;
-            const delta = fullTranscript.slice(committedLen).trim();
-            if (!delta) return;
-            committedLen = fullTranscript.length;
-            window.api.buddy.duplexEvent?.({ type: 'utterance', text: delta });
-        };
-
         offDictation = window.api.ai.onDictation?.((update) => {
             if (!sttId || !update?.id || update.id !== sttId || update.error) return;
-            const text = String(update.text || '');
-            if (!text || text === fullTranscript) return;
-            // If the recognizer revised earlier text shorter than committedLen, realign safely.
-            if (text.length < committedLen) committedLen = text.length;
-            fullTranscript = text;
-            const delta = fullTranscript.slice(committedLen).trim();
-            if (!delta) return;
-
-            window.api.buddy.duplexEvent?.({ type: 'interim', text: delta });
-
-            const wordCount = delta.split(/\s+/).filter(Boolean).length;
-            const endedSentence = /[.!?]$/.test(delta) && wordCount >= 2;
-            clearTimeout(clauseTimer);
-            if (endedSentence || wordCount >= CONTINUOUS_WORDS_FLUSH) {
-                commitDelta();
-            } else {
-                clauseTimer = setTimeout(commitDelta, CLAUSE_STABLE_MS);
+            // Finalized Parakeet / Nemotron utterance: clean, full-context, punctuated.
+            if (update.piece) {
+                const cleanPiece = String(update.piece).trim();
+                activeDraft = '';
+                if (cleanPiece) {
+                    pieceCount += 1;
+                    window.api.buddy.duplexEvent?.({ type: 'utterance', text: cleanPiece });
+                }
+                return;
+            }
+            // Live in-progress draft: display in notch and pre-capture screen, never commit half-words.
+            if (typeof update.draft === 'string') {
+                const draft = update.draft.trim();
+                activeDraft = draft;
+                if (draft) window.api.buddy.duplexEvent?.({ type: 'interim', text: draft });
             }
         });
 
@@ -211,7 +182,6 @@ export default function useDuplexVoice({
                 stream = await navigator.mediaDevices.getUserMedia({
                     audio: {
                         channelCount: 1,
-                        sampleRate: CAPTURE_RATE,
                         echoCancellation: true,
                         noiseSuppression: true,
                         autoGainControl: true,
@@ -234,9 +204,14 @@ export default function useDuplexVoice({
                 return;
             }
 
-            outPlayer = createFloatPlayer(CAPTURE_RATE, (lvl) => { outLevel = lvl; });
+            context = new AudioContext({ sampleRate: CAPTURE_RATE });
+            context.resume?.().catch(() => {});
+            const actualRate = context.sampleRate || CAPTURE_RATE;
+            const resampler = createPcmResampler(actualRate, STT_RATE);
+
+            outPlayer = createFloatPlayer(actualRate, (lvl) => { outLevel = lvl; });
             codec = createOpusDuplexCodec({
-                sampleRate: CAPTURE_RATE,
+                sampleRate: actualRate,
                 onEncodedPage: (page, isHeader) => {
                     if (!cancelled && personaplexRef.current) {
                         window.api.buddy.duplexAudio?.(page, isHeader);
@@ -261,11 +236,8 @@ export default function useDuplexVoice({
                 }
             });
 
-            // Open ONE continuous streaming STT session immediately so there is zero turn-start lag.
             openContinuousStt();
 
-            context = new AudioContext({ sampleRate: CAPTURE_RATE });
-            context.resume?.().catch(() => {});
             const source = context.createMediaStreamSource(stream);
             processor = context.createScriptProcessor(PROC_SIZE, 1, 1);
 
@@ -289,17 +261,17 @@ export default function useDuplexVoice({
                     }
                 }
 
-                // 2. Measure live mic energy for indicator & speech-state tracking.
+                // 2. Measure live mic level for notch glow and speech indicator.
                 let sum = 0;
                 for (let i = 0; i < input.length; i += 1) sum += input[i] * input[i];
                 const rms = Math.sqrt(sum / input.length);
                 setMeter(Math.min(1, rms * 6.5));
 
-                // 3. Stream 16 kHz audio continuously into the open STT worker.
-                const pcm16 = downsample48To16(input);
-                if (liveSttRef.current) {
+                // 3. Stream clean, glitch-free, anti-aliased 16 kHz PCM into Parakeet/Nemotron.
+                const pcm16 = resampler.push(input);
+                if (liveSttRef.current && pcm16.length > 0) {
                     if (sttId) window.api.ai.dictationAudio?.(sttId, pcm16);
-                    else if (sttOpening && sttEarly.length < 40) sttEarly.push(pcm16);
+                    else if (sttOpening && sttEarly.length < 60) sttEarly.push(pcm16);
                 }
 
                 const now = Date.now();
@@ -315,11 +287,9 @@ export default function useDuplexVoice({
                     if (userSpeaking && now - lastVoiceAt >= SPEECH_HOLD_MS) {
                         userSpeaking = false;
                         window.api.buddy.duplexEvent?.({ type: 'speech-end' });
-                        // Commit any trailing clause immediately when the voice drops.
-                        if (fullTranscript.length > committedLen) commitDelta();
                     }
-                    // Quietly recycle long accumulated STT buffer only during silence.
-                    if (!userSpeaking && fullTranscript.length >= RECYCLE_CHARS && fullTranscript.length === committedLen && now - lastVoiceAt >= RECYCLE_IDLE_MS) {
+                    // Recycle worker buffer only after a long quiet spell with no active draft.
+                    if (!userSpeaking && !activeDraft && pieceCount >= RECYCLE_PIECES && now - lastVoiceAt >= RECYCLE_IDLE_MS) {
                         recycleStt();
                     }
                 }
@@ -338,7 +308,6 @@ export default function useDuplexVoice({
 
         return () => {
             cancelled = true;
-            clearTimeout(clauseTimer);
             offAudio?.();
             offDictation?.();
             if (sttId) window.api.ai.dictationCancel?.(sttId);

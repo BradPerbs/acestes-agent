@@ -187,7 +187,14 @@ function createLiveEngine(spec) {
             state.process = child;
             child.onMessage((message) => {
                 const session = sessions.get(message?.id);
-                if (message?.type === 'update' && session) session.onUpdate?.({ id: session.id, text: message.text });
+                if (message?.type === 'update' && session) {
+                    session.onUpdate?.({
+                        id: session.id,
+                        text: message.text,
+                        ...(typeof message.draft === 'string' ? { draft: message.draft } : {}),
+                        ...(message.piece ? { piece: message.piece } : {}),
+                    });
+                }
                 else if (message?.type === 'done' && session) {
                     sessions.delete(session.id);
                     session.finish?.({ text: String(message.text || ''), ...(message.error ? { error: message.error } : {}) });

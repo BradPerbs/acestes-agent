@@ -18,6 +18,80 @@ for (let i = 0; i < 256; i += 1) {
     CRC_TABLE[i] = r >>> 0;
 }
 
+/**
+ * Stateful, glitch-free streaming resampler from arbitrary `inputRate` to `outputRate` (default 16 kHz).
+ *
+ * Carries exact leftover samples / fractional phase across callbacks so no samples
+ * are ever dropped at non-multiple callback sizes (like 1024 at 48 kHz -> 16 kHz).
+ * For exact 3:1 (48 kHz -> 16 kHz), applies a 5-tap low-pass anti-aliasing FIR
+ * kernel `[0.1, 0.2, 0.4, 0.2, 0.1]` before decimation.
+ */
+export function createPcmResampler(inputRate = 48000, outputRate = 16000) {
+    if (inputRate === outputRate) {
+        return {
+            push: (chunk) => new Float32Array(chunk),
+            reset: () => {},
+        };
+    }
+
+    if (inputRate === outputRate * 3) {
+        let carry = new Float32Array(0);
+        return {
+            push: (chunk) => {
+                const buf = new Float32Array(carry.length + chunk.length);
+                buf.set(carry, 0);
+                buf.set(chunk, carry.length);
+                if (buf.length < 5) {
+                    carry = buf;
+                    return new Float32Array(0);
+                }
+                const outCount = Math.floor((buf.length - 4) / 3);
+                const out = new Float32Array(outCount);
+                for (let i = 0; i < outCount; i += 1) {
+                    const c = 2 + i * 3;
+                    out[i] = 0.1 * buf[c - 2] + 0.2 * buf[c - 1] + 0.4 * buf[c] + 0.2 * buf[c + 1] + 0.1 * buf[c + 2];
+                }
+                carry = buf.slice(outCount * 3);
+                return out;
+            },
+            reset: () => { carry = new Float32Array(0); },
+        };
+    }
+
+    const step = inputRate / outputRate;
+    let phase = 0;
+    let prev = 0;
+    let hasPrev = false;
+
+    return {
+        push: (chunk) => {
+            if (!chunk.length) return new Float32Array(0);
+            const buf = hasPrev ? new Float32Array(chunk.length + 1) : chunk;
+            if (hasPrev) {
+                buf[0] = prev;
+                buf.set(chunk, 1);
+            }
+            const maxIdx = buf.length - 1;
+            const out = [];
+            while (phase < maxIdx) {
+                const i0 = Math.floor(phase);
+                const frac = phase - i0;
+                out.push(buf[i0] + (buf[i0 + 1] - buf[i0]) * frac);
+                phase += step;
+            }
+            phase -= maxIdx;
+            prev = buf[maxIdx];
+            hasPrev = true;
+            return Float32Array.from(out);
+        },
+        reset: () => {
+            phase = 0;
+            prev = 0;
+            hasPrev = false;
+        },
+    };
+}
+
 export function oggCrc32(bytes) {
     let crc = 0;
     for (let i = 0; i < bytes.length; i += 1) {
