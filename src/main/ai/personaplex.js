@@ -763,10 +763,11 @@ async function installLocal({ model = DEFAULT_MODEL } = {}) {
         const marker = readMarker();
 
         // 1. Install CUDA PyTorch FIRST on NVIDIA GPUs so Windows never gets CPU-only torch!
+        //    torch==2.4.1+cu124 satisfies BOTH Kyutai moshi and NVIDIA moshi-personaplex cleanly.
         const torchNow = await probeVenvCuda();
         const needCudaUpgrade = gpu.hasNvidia && !torchNow.cuda;
         if (!torchNow.ok || needCudaUpgrade) {
-            const torchSpec = spec.package === 'personaplex' ? 'torch==2.4.1' : 'torch==2.5.1';
+            const torchSpec = 'torch==2.4.1';
             const label = gpu.hasNvidia
                 ? `Installing CUDA PyTorch for ${gpu.name}`
                 : 'Installing PyTorch';
@@ -791,9 +792,22 @@ async function installLocal({ model = DEFAULT_MODEL } = {}) {
             }
         }
 
+        // Pin the installed CUDA torch version via a constraints file so step 2 NEVER
+        // re-downloads or upgrades/downgrades torch (prevents a duplicate 2.4 GB download).
+        const afterTorch = await probeVenvCuda();
+        const constraintFile = path.join(root, 'torch-constraint.txt');
+        const constraintArgs = [];
+        if (afterTorch.ok && afterTorch.version) {
+            fs.writeFileSync(constraintFile, `torch==${afterTorch.version}\n`, 'utf8');
+            constraintArgs.push('-c', constraintFile);
+        }
+
         // 2. Install moshi / PersonaPlex + bitsandbytes (for 8-bit models) + hf_transfer (for fast downloads).
         notifyLocal({ state: 'installing', stage: 'packages', percent: 68, message: `Installing ${spec.package === 'personaplex' ? 'NVIDIA PersonaPlex' : 'Moshi'} & fast downloader...` });
-        const cudaExtra = gpu.hasNvidia ? ['--extra-index-url', PYTORCH_CUDA_INDEX] : [];
+        const cudaExtra = [
+            ...constraintArgs,
+            ...(gpu.hasNvidia ? ['--extra-index-url', PYTORCH_CUDA_INDEX] : []),
+        ];
         if (spec.package === 'personaplex') {
             if (!fs.existsSync(repoDir)) {
                 await runStep('git', ['clone', '--depth', '1', REPO_URL, repoDir]);
