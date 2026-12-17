@@ -202,11 +202,13 @@ export default function PersonaPlexCard({ settings, update }) {
     const [prompt, setPrompt] = useState(savedPrompt);
     const [status, setStatus] = useState(null);
     const [ppStatus, setPpStatus] = useState(null);
+    const [mcStatus, setMcStatus] = useState(null);
     const [probeResult, setProbeResult] = useState(null);
     const [probing, setProbing] = useState(false);
     const [busy, setBusy] = useState('');
     const [error, setError] = useState('');
     const [showLogs, setShowLogs] = useState(false);
+    const [showMcLogs, setShowMcLogs] = useState(false);
 
     useEffect(() => setUrl(savedUrl), [savedUrl]);
     useEffect(() => setSkydiveModel(savedSkydiveModel), [savedSkydiveModel]);
@@ -215,12 +217,14 @@ export default function PersonaPlexCard({ settings, update }) {
 
     const refresh = useCallback(async () => {
         try {
-            const [b, pp] = await Promise.all([
+            const [b, pp, mc] = await Promise.all([
                 window.api.buddy?.status?.(),
                 window.api.buddy?.personaPlexStatus?.(),
+                window.api.buddy?.miniCpmOStatus?.(),
             ]);
             setStatus(b || null);
             setPpStatus(pp || null);
+            setMcStatus(mc || null);
         } catch {
             // Ignore transient status failures.
         }
@@ -232,13 +236,20 @@ export default function PersonaPlexCard({ settings, update }) {
 
     // Subscribe to live 1-second GPU install, download MB/s, loading, and ready events.
     useEffect(() => {
-        const unsub = window.api.buddy?.onPersonaPlexStatus?.((snap) => {
+        const unsubPp = window.api.buddy?.onPersonaPlexStatus?.((snap) => {
             if (!snap) return;
             setPpStatus(prev => ({ ...(prev || {}), ...snap }));
             if (snap.state === 'error') setError(snap.message || '');
             else if (snap.state === 'running' || ACTIVE_STATES.has(snap.state)) setError('');
         });
-        return () => { unsub?.(); };
+        const unsubMc = window.api.buddy?.onMiniCpmOStatus?.((snap) => {
+            if (!snap) return;
+            setMcStatus(prev => ({ ...(prev || {}), ...snap }));
+        });
+        return () => {
+            unsubPp?.();
+            unsubMc?.();
+        };
     }, []);
 
     const saveUrl = () => {
@@ -302,6 +313,30 @@ export default function PersonaPlexCard({ settings, update }) {
         }
     };
 
+    const startMcServer = async () => {
+        setBusy('mc-start');
+        try {
+            const res = await window.api.buddy.startMiniCpmO();
+            if (res) setMcStatus(prev => ({ ...(prev || {}), ...res }));
+        } catch {
+            await refresh();
+        } finally {
+            setBusy('');
+        }
+    };
+
+    const stopMcServer = async () => {
+        setBusy('mc-stop');
+        try {
+            const res = await window.api.buddy.stopMiniCpmO();
+            if (res) setMcStatus(prev => ({ ...(prev || {}), ...res }));
+        } catch {
+            await refresh();
+        } finally {
+            setBusy('');
+        }
+    };
+
     const localState = ppStatus?.state || 'stopped';
     const localStage = ppStatus?.stage || '';
     const isWorking = ACTIVE_STATES.has(localState);
@@ -312,6 +347,13 @@ export default function PersonaPlexCard({ settings, update }) {
     const percent = typeof ppStatus?.percent === 'number' ? Math.max(0, Math.min(100, ppStatus.percent)) : null;
     const logs = Array.isArray(ppStatus?.logs) ? ppStatus.logs : [];
     const badge = stageBadge(localState, localStage, t);
+    const mcState = mcStatus?.state || 'stopped';
+    const mcWorking = ACTIVE_STATES.has(mcState);
+    const mcCanStop = mcState === 'running' || mcWorking;
+    const mcPercent = typeof mcStatus?.percent === 'number' ? Math.max(0, Math.min(100, mcStatus.percent)) : null;
+    const mcLogs = Array.isArray(mcStatus?.logs) ? mcStatus.logs : [];
+    const mcGpu = mcStatus?.gpu || gpu;
+    const mcBadge = stageBadge(mcState, mcStatus?.stage || '', t);
     const lifecycleDescKey = lifecycle === 'always'
         ? 'settings.personaplex.lifecycleAlwaysDesc'
         : lifecycle === 'manual'
@@ -394,6 +436,79 @@ export default function PersonaPlexCard({ settings, update }) {
 
                         {skydiveProvider === 'local-omni' && (
                             <>
+                                {isLocalUrl(savedSkydiveUrl) && (
+                                    <SettingRow
+                                        className={DIVIDED}
+                                        align="center"
+                                        title={t('settings.skydive.localServer')}
+                                        description={t('settings.skydive.localServerDesc')}
+                                        control={mcCanStop ? (
+                                            <Button size="sm" variant="secondary" disabled={busy === 'mc-stop'} onClick={stopMcServer}>
+                                                {t('settings.personaplex.stop')}
+                                            </Button>
+                                        ) : (
+                                            <Button size="sm" variant="secondary" disabled={busy === 'mc-start'} onClick={startMcServer}>
+                                                {mcState === 'error' ? t('settings.personaplex.retry') : t('settings.personaplex.start')}
+                                            </Button>
+                                        )}
+                                    >
+                                        <div className="rounded-lg border border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-900/50 p-3.5 space-y-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <span className={`inline-block h-2 w-2 rounded-full shrink-0 ${mcBadge.dot}`} />
+                                                    <span className={`text-sm font-medium ${mcBadge.text}`}>{mcBadge.label}</span>
+                                                </div>
+                                                {mcGpu?.hasNvidia && (
+                                                    <span className="inline-flex items-center rounded-md border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-2 py-0.5 text-xs text-gray-700 dark:text-gray-300">
+                                                        {mcGpu.name}{mcGpu.vramMb ? ` · ${Math.round(mcGpu.vramMb / 1024)} GB` : ''} · 4-bit CUDA
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {mcWorking && (
+                                                <div className="space-y-1.5">
+                                                    <div className="flex items-center justify-between gap-2 text-xs">
+                                                        <span className="text-gray-600 dark:text-gray-300 truncate">
+                                                            {mcStatus?.message || mcBadge.label}
+                                                        </span>
+                                                        {mcPercent !== null && (
+                                                            <span className="font-mono text-gray-500 dark:text-gray-400 shrink-0">
+                                                                {mcPercent}%
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-neutral-700">
+                                                        <div
+                                                            className={`h-full rounded-full bg-gray-900 dark:bg-white transition-all duration-300 ${mcPercent === null ? 'w-1/3 animate-pulse' : ''}`}
+                                                            style={mcPercent !== null ? { width: `${Math.max(4, mcPercent)}%` } : undefined}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            )}
+                                            {!mcWorking && mcStatus?.message && (
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">{mcStatus.message}</p>
+                                            )}
+                                            {mcLogs.length > 0 && (
+                                                <div className="space-y-1.5 pt-0.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowMcLogs(v => !v)}
+                                                        className="text-xs text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white underline-offset-2 hover:underline"
+                                                    >
+                                                        {showMcLogs || mcState === 'error'
+                                                            ? t('settings.personaplex.hideLogs')
+                                                            : t('settings.personaplex.showLogs')}
+                                                    </button>
+                                                    {(showMcLogs || mcState === 'error') && (
+                                                        <pre className="max-h-36 overflow-y-auto rounded-md border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 font-mono text-[11px] leading-relaxed text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-all">
+                                                            {mcLogs.slice(-10).join('\n')}
+                                                        </pre>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </SettingRow>
+                                )}
+
                                 <SettingRow
                                     className={DIVIDED}
                                     title={t('settings.skydive.localUrl')}

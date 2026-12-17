@@ -68,6 +68,7 @@ const path = require('path');
 const elevenlabs = require('./elevenlabs');
 const openrouterTts = require('./openrouter-tts');
 const personaplex = require('./personaplex');
+const minicpmo = require('./minicpmo');
 const liveOmni = require('./live-omni');
 const skydiveTools = require('./skydive-tools');
 const tones = require('./buddy-tone');
@@ -153,6 +154,7 @@ let deps = {
     tts: elevenlabs,
     openrouterTts,
     personaplex,
+    minicpmo,
     liveOmni,
     skydiveTools,
     // The agents (agents.js), to offer in the notch; and a settings change
@@ -244,6 +246,7 @@ let unsubPpLocal = null;
 // Skydive live multimodal (vision + voice + non-blocking tools) session state.
 let skydiveSession = null;
 let unsubScreenFrame = null;
+let unsubMiniCpmO = null;
 let skydiveSessionId = '';
 let lastSkydiveUserText = '';
 // Pre-captured screen snapshot started on interim speech so dispatch has 0 ms screenshot lag.
@@ -1628,10 +1631,32 @@ function skydiveApiKey() {
     return '';
 }
 
+function ensureMiniCpmOListener() {
+    if (unsubMiniCpmO || typeof deps.minicpmo?.onLocalChange !== 'function') return;
+    unsubMiniCpmO = deps.minicpmo.onLocalChange((snap) => {
+        if (!snap || final) return;
+        if (snap.state === 'running' && !muted && config.mode === 'duplex' && config.liveEngine === 'skydive' && config.skydiveProvider === 'local-omni') {
+            if (!skydiveSession || !skydiveSession.isReady?.()) {
+                openSkydiveSession();
+            }
+        }
+    });
+}
+
 function openSkydiveSession() {
     closeSkydiveSession();
     closeDuplexSession();
     if (muted || config.liveEngine !== 'skydive') return;
+    ensureMiniCpmOListener();
+
+    // If using the managed local MiniCPM-o 4.5 server while it is still downloading/loading,
+    // wait for ensureMiniCpmOListener() to auto-connect the instant it becomes ready.
+    if (config.skydiveProvider === 'local-omni' && deps.liveOmni?.isLocalAddress?.(config.skydiveUrl)) {
+        const mcSnap = deps.minicpmo?.localStatus?.();
+        if (['installing', 'downloading', 'loading'].includes(mcSnap?.state)) {
+            return;
+        }
+    }
 
     const listed = roster();
     const currentAgent = listed.agents.find(a => a.id === listed.agentId);
@@ -1945,6 +1970,12 @@ function setMuted(nextMuted, { silent = false } = {}) {
             }
         }
         const useSkydive = config.liveEngine === 'skydive';
+        if (useSkydive && config.skydiveProvider === 'local-omni' && deps.liveOmni?.isLocalAddress?.(config.skydiveUrl) && config.personaplexLifecycle !== 'manual') {
+            const mcSnap = deps.minicpmo?.localStatus?.();
+            if ((!mcSnap || mcSnap.state === 'stopped' || mcSnap.state === 'error') && deps.minicpmo?.localInstalled?.()) {
+                startMiniCpmO().catch(() => {});
+            }
+        }
         push({
             muted: false,
             liveStt: useSkydive ? false : voice.live,
@@ -3109,6 +3140,42 @@ function stopPersonaPlex() {
     return deps.personaplex.stopLocal();
 }
 
+async function miniCpmOStatus() {
+    if (typeof deps.personaplex.detectGpu === 'function') {
+        await deps.personaplex.detectGpu().catch(() => {});
+    }
+    const base = deps.minicpmo.localStatus();
+    const pp = deps.personaplex.localStatus();
+    return {
+        ...base,
+        gpu: base.gpu || pp.gpu || null,
+        url: config.skydiveUrl,
+        fps: config.skydiveFps,
+        connected: Boolean(skydiveSession?.isReady?.() && config.skydiveProvider === 'local-omni'),
+    };
+}
+
+async function startMiniCpmO() {
+    ensureMiniCpmOListener();
+    let port = 8999;
+    try {
+        const parsed = new URL(config.skydiveUrl);
+        if (parsed.port) port = Number(parsed.port) || 8999;
+    } catch {
+        // Default port 8999.
+    }
+    return deps.minicpmo.startLocal({
+        port,
+        model: config.skydiveModel || deps.minicpmo.DEFAULT_MODEL,
+        fps: config.skydiveFps,
+    });
+}
+
+function stopMiniCpmO() {
+    if (config.skydiveProvider === 'local-omni') closeSkydiveSession();
+    return deps.minicpmo.stopLocal();
+}
+
 /**
  * Settings' "Try it": a sentence in the tone picked, so it can be heard
  * with the buddy off. In the ElevenLabs or OpenRouter voice and model
@@ -3169,7 +3236,10 @@ function shutdown({ final: last = false } = {}) {
     clearPpIdleTimer();
     if (enabled) stop();
     leave();
-    if (last) deps.personaplex?.stopLocal?.();
+    if (last) {
+        deps.personaplex?.stopLocal?.();
+        deps.minicpmo?.stopLocal?.();
+    }
 }
 
 module.exports = {
@@ -3204,6 +3274,9 @@ module.exports = {
     installPersonaPlex,
     startPersonaPlex,
     stopPersonaPlex,
+    miniCpmOStatus,
+    startMiniCpmO,
+    stopMiniCpmO,
     aimed,
     held,
     status,
@@ -3230,6 +3303,8 @@ module.exports = {
             clearPpIdleTimer();
             unsubPpLocal?.();
             unsubPpLocal = null;
+            unsubMiniCpmO?.();
+            unsubMiniCpmO = null;
             closeDuplexSession();
             closeSkydiveSession();
             muted = true;

@@ -845,6 +845,10 @@ contextBridge.exposeInMainWorld('api', {
         installPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-install'),
         startPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-start'),
         stopPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-stop'),
+        miniCpmOStatus: () => ipcRenderer.invoke('buddy-minicpmo-status'),
+        onMiniCpmOStatus: (callback) => subscribe('buddy-minicpmo-status', callback),
+        startMiniCpmO: () => ipcRenderer.invoke('buddy-minicpmo-start'),
+        stopMiniCpmO: () => ipcRenderer.invoke('buddy-minicpmo-stop'),
         // ElevenLabs' or OpenRouter's audio for a recap, as it streams in:
         // { id, chunk, rate? } then { id, done } or { id, error }. Raw 16-bit
         // PCM at the chunk's rate when it has one, else the say's.

@@ -545,7 +545,7 @@ function createSession({
         sendFrame(jpegBase64, { minIntervalMs = 0 } = {}) {
             if (closed || !ready || !jpegBase64) return false;
             const now = Date.now();
-            const floor = minIntervalMs || (kind === 'gemini-live' ? 500 : 1000);
+            const floor = minIntervalMs || (kind === 'local-omni' ? 220 : kind === 'gemini-live' ? 500 : 1000);
             if (now - lastFrameSentAt < floor) return false;
             lastFrameSentAt = now;
 

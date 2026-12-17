@@ -1907,6 +1907,8 @@ export default {
     'settings.skydive.openaiKey': 'OpenAI Realtime API key',
     'settings.skydive.openaiKeyDesc': 'Stored in keychain as "openai-realtime" (or reuses your OpenAI provider key if set).',
     'settings.skydive.openaiKeySaved': 'OpenAI Realtime key ready.',
+    'settings.skydive.localServer': 'Local MiniCPM-o 4.5 GPU server',
+    'settings.skydive.localServerDesc': 'Runs openbmb/MiniCPM-o-4_5 (4-bit NF4 + CosyVoice2) locally on your NVIDIA GPU (~9.5 GB VRAM) with live 4 FPS vision.',
     'settings.skydive.localUrl': 'Local Omni server URL',
     'settings.skydive.localUrlDesc': 'WebSocket endpoint for vllm-omni (MiniCPM-o 4.5, Qwen3-Omni, or your fine-tuned Acestes-Live model).',
     'settings.skydive.localKey': 'Local server token',
