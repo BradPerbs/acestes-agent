@@ -3157,6 +3157,9 @@ async function miniCpmOStatus() {
 
 async function startMiniCpmO() {
     ensureMiniCpmOListener();
+    // Ensure liveEngine stays on Skydive Local Omni when the user explicitly starts MiniCPM-o.
+    config.liveEngine = 'skydive';
+    config.skydiveProvider = 'local-omni';
     let port = 8999;
     try {
         const parsed = new URL(config.skydiveUrl);

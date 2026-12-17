@@ -161,6 +161,8 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
     duplex = model.as_duplex(
         device='cuda' if (device == 'cuda' and torch.cuda.is_available()) else 'cpu',
         generate_audio=True,
+        enable_float16=True,
+        n_timesteps=6,
         sliding_window_mode='basic',
         basic_window_high_tokens=6000,
         basic_window_low_tokens=4000,
@@ -184,6 +186,12 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
     return duplex, tokenizer, ref_wav_path, ref_audio
 
 
+DEFAULT_SYSTEM_PROMPT = (
+    'You are Acestes, a helpful, natural live desktop voice and vision assistant watching the user screen in real time. '
+    'Respond concisely in plain spoken English (one or two short sentences) describing what you see or answering the user.'
+)
+
+
 class DuplexServer:
     def __init__(self, duplex, ref_wav_path, ref_audio, max_fps=4):
         self.duplex = duplex
@@ -191,11 +199,22 @@ class DuplexServer:
         self.ref_audio = ref_audio
         self.max_fps = max(1, min(5, int(max_fps)))
         self.gpu_lock = asyncio.Lock()
+        self.is_warm = False
+
+    def prepare_sync(self, prompt_text=DEFAULT_SYSTEM_PROMPT):
+        t_p = time.time()
+        self.duplex.prepare(
+            prefix_system_prompt=prompt_text,
+            ref_audio=self.ref_audio,
+            prompt_wav_path=self.ref_wav_path,
+        )
+        self.is_warm = True
+        print(f'[Info] duplex.prepare ready in {time.time() - t_p:.2f}s', flush=True)
 
     async def handle_client(self, ws):
         print('[Info] Skydive client connected', flush=True)
         audio_queue = deque()
-        audio_samples = 0
+        audio_samples_ref = [0]
         frame_queue = deque(maxlen=self.max_fps)
         context_queue = deque(maxlen=8)
         closed = asyncio.Event()
@@ -203,29 +222,29 @@ class DuplexServer:
         call_seq = 0
         turn_text_buf = ''
 
-        default_prompt = (
-            'You are Acestes, a live full-duplex desktop copilot watching the user screen in real time. '
-            'Keep spoken answers crisp (one short sentence). '
-            'When the user asks you to act on screen, you may append concise tags: '
-            '[CLICK:x,y:label], [TYPE:text], [KEYS:combo], [SCROLL:down], [OPEN:app], '
-            '[DRAW:circle:x,y:label], [AGENT:complex task], or [STOP].'
-        )
-        session_prompt = default_prompt
-
-        async def prepare_session(prompt_text):
-            async with self.gpu_lock:
-                def _prep():
-                    self.duplex.prepare(
-                        prefix_system_prompt=prompt_text,
-                        ref_audio=self.ref_audio,
-                        prompt_wav_path=self.ref_wav_path,
-                    )
-                await asyncio.to_thread(_prep)
+        # Reuse pre-warmed state on first connect for instant 0 ms handshake;
+        # reset cleanly for subsequent sessions.
+        if self.is_warm:
+            self.is_warm = False
             prepared.set()
             await ws.send(json.dumps({'type': 'session.created', 'session': {'model': 'openbmb/MiniCPM-o-4_5'}}))
+        else:
+            try:
+                async with self.gpu_lock:
+                    await asyncio.to_thread(self.prepare_sync, DEFAULT_SYSTEM_PROMPT)
+                self.is_warm = False
+                prepared.set()
+                await ws.send(json.dumps({'type': 'session.created', 'session': {'model': 'openbmb/MiniCPM-o-4_5'}}))
+            except Exception as exc:
+                print(f'[Error] prepare_session failed: {exc}', flush=True)
+                traceback.print_exc()
+                try:
+                    await ws.send(json.dumps({'type': 'error', 'error': {'message': f'prepare failed: {exc}'}}))
+                except Exception:
+                    pass
+                return
 
         async def recv_loop():
-            nonlocal session_prompt
             try:
                 async for raw in ws:
                     try:
@@ -234,18 +253,7 @@ class DuplexServer:
                         continue
                     mtype = msg.get('type', '')
                     if mtype == 'session.update':
-                        inst = (msg.get('session') or {}).get('instructions') or ''
-                        if inst.strip():
-                            session_prompt = (
-                                inst.strip()
-                                + ' If performing a direct action, append compact tags: '
-                                '[CLICK:x,y:label], [TYPE:text], [KEYS:combo], [SCROLL:down], [OPEN:app], '
-                                '[DRAW:circle:x,y:label], [AGENT:task], [STOP].'
-                            )
-                        if not prepared.is_set():
-                            await prepare_session(session_prompt)
-                        else:
-                            await ws.send(json.dumps({'type': 'session.updated'}))
+                        await ws.send(json.dumps({'type': 'session.updated'}))
                     elif mtype == 'input_audio_buffer.append':
                         b64 = msg.get('audio') or ''
                         if b64:
@@ -271,10 +279,11 @@ class DuplexServer:
                                 context_queue.append(str(part['text']))
             except websockets.exceptions.ConnectionClosed:
                 pass
+            except Exception as exc:
+                print(f'[Error] recv_loop failed: {exc}', flush=True)
+                traceback.print_exc()
             finally:
                 closed.set()
-
-        audio_samples_ref = [0]
 
         def pop_audio_1s():
             target = 16000
@@ -300,12 +309,7 @@ class DuplexServer:
 
         async def duplex_loop():
             nonlocal call_seq, turn_text_buf
-            # Wait briefly for session.update, else auto-prepare with default prompt.
-            try:
-                await asyncio.wait_for(prepared.wait(), timeout=2.5)
-            except asyncio.TimeoutError:
-                if not closed.is_set() and not prepared.is_set():
-                    await prepare_session(session_prompt)
+            await prepared.wait()
 
             tick_idx = 0
             while not closed.is_set():
@@ -358,12 +362,11 @@ class DuplexServer:
                 is_listen = bool(res.get('is_listen', True))
                 raw_text = str(res.get('text') or '')
                 wav = res.get('audio_waveform')
-                if tick_idx % 3 == 0 or not is_listen or frames:
-                    print(
-                        f'[Tick {tick_idx}] frames={len(frames)} listen={is_listen} '
-                        f'prefill={pre_ms:.0f}ms gen={gen_ms:.0f}ms text={raw_text!r}',
-                        flush=True,
-                    )
+                print(
+                    f'[Tick {tick_idx}] frames={len(frames)} listen={is_listen} '
+                    f'prefill={pre_ms:.0f}ms gen={gen_ms:.0f}ms text={raw_text!r}',
+                    flush=True,
+                )
 
                 if not is_listen:
                     turn_text_buf += raw_text
@@ -409,6 +412,8 @@ async def serve(args):
         device=args.device,
     )
     server_impl = DuplexServer(duplex, ref_wav_path, ref_audio, max_fps=args.fps)
+    # Pre-warm the duplex session before accepting WebSockets so unmuting is 0 ms instant.
+    await asyncio.to_thread(server_impl.prepare_sync, DEFAULT_SYSTEM_PROMPT)
     print(f'[Stage] ready ws://{args.host}:{args.port}/v1/realtime', flush=True)
     async with websockets.serve(
         server_impl.handle_client,
