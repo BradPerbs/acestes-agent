@@ -1012,7 +1012,8 @@ async function startLocal({ port = 8998, model = DEFAULT_MODEL, hfToken = '', cp
     const env = {
         ...process.env,
         PYTHONUNBUFFERED: '1',
-        HF_HUB_ENABLE_HF_TRANSFER: '1',
+        HF_HUB_ENABLE_HF_TRANSFER: '0',
+        HF_HUB_DOWNLOAD_TIMEOUT: '30',
         // Keep CUDA allocator tight on 16 GB GPUs.
         PYTORCH_CUDA_ALLOC_CONF: 'expandable_segments:True',
         // Windows PyTorch lacks Triton for torch.compile; CUDA Graphs still run at full speed.
@@ -1100,13 +1101,23 @@ async function startLocal({ port = 8998, model = DEFAULT_MODEL, hfToken = '', cp
     return localStatus(spec.id);
 }
 
+function killTree(child) {
+    if (!child) return;
+    if (process.platform === 'win32' && child.pid) {
+        try {
+            spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).unref?.();
+        } catch { /* ignore */ }
+    }
+    try { child.kill(); } catch { /* already gone */ }
+}
+
 function stopLocal() {
     installCancelled = true;
     stopWatchers();
     if (installProc) {
         const proc = installProc;
         installProc = null;
-        try { proc.kill(); } catch { /* already gone */ }
+        killTree(proc);
     }
     if (!localProc) {
         notifyLocal({ state: 'stopped', stage: '', percent: null, pid: 0, message: '' });
@@ -1115,7 +1126,7 @@ function stopLocal() {
     const child = localProc;
     localProc = null;
     notifyLocal({ state: 'stopped', stage: '', percent: null, pid: 0, message: 'Stopped (VRAM freed).' });
-    try { child.kill(); } catch { /* already gone */ }
+    killTree(child);
     return localStatus();
 }
 

@@ -430,7 +430,8 @@ def main():
     parser.add_argument('--device', default='cuda')
     parser.add_argument('--fps', type=int, default=4)
     args = parser.parse_args()
-    os.environ.setdefault('HF_HUB_ENABLE_HF_TRANSFER', '1')
+    os.environ['HF_HUB_ENABLE_HF_TRANSFER'] = '0'
+    os.environ.setdefault('HF_HUB_DOWNLOAD_TIMEOUT', '30')
     asyncio.run(serve(args))
 
 
