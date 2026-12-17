@@ -24,6 +24,7 @@ const tray = require('./tray');
 const failover = require('./failover');
 const channels = require('./channels');
 const fleet = require('./fleet');
+const cloud = require('./cloud');
 
 /*
  * One copy of the app per user. Closing the window can leave the process up
@@ -299,6 +300,7 @@ app.on('before-quit', () => {
     scheduler.stop();
     channels.stop();
     fleet.stop();
+    cloud.shutdown();
     transport.destroyAll();
 });
 
@@ -309,7 +311,7 @@ app.on('window-all-closed', () => {
     // paired chat app, which expects an answer with the window closed, and with
     // a fleet, whose other devices may hand it work. Without any of these the
     // app quits as it always did, everywhere but macOS.
-    if (!quitting && (scheduler.keepAlive() || channels.keepAlive() || fleet.keepAlive())) return;
+    if (!quitting && (scheduler.keepAlive() || channels.keepAlive() || fleet.keepAlive() || cloud.keepAlive())) return;
     transport.destroyAll();
     if (process.platform !== 'darwin') app.quit();
 });

@@ -2566,6 +2566,7 @@ function register(getWindow) {
     handle('cloud-sync', (event, options) => cloud.sync(options || {}));
     handle('cloud-logout', () => cloud.logout());
     handle('cloud-config', (event, patch) => cloud.setConfig(patch || {}));
+    handle('cloud-bridge-sync', () => cloud.bridgeSync());
     handle('cloud-open', (event, subpath) => cloud.openCloud(subpath || ''));
 
     /* ---------------- Startup ---------------- */

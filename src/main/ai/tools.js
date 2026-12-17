@@ -1688,7 +1688,87 @@ const bundleOn = (settings, bundleId) => {
  * first, then the existing per-area switches (allowLocalTools, computerUse,
  * memory) where they overlap.
  */
+/**
+ * Convert an OpenAI JSON Schema node into a Zod schema so remote Acestes Cloud
+ * tool definitions can be served natively through mcp-host and claude-code.
+ */
+function jsonSchemaNodeToZod(node) {
+    if (!node || typeof node !== 'object') return z.any();
+    let schema;
+    if (Array.isArray(node.enum) && node.enum.length > 0 && node.enum.every(v => typeof v === 'string')) {
+        schema = z.enum(node.enum);
+    } else {
+        switch (node.type) {
+            case 'string':
+                schema = z.string();
+                break;
+            case 'number':
+            case 'integer':
+                schema = z.number();
+                break;
+            case 'boolean':
+                schema = z.boolean();
+                break;
+            case 'array':
+                schema = z.array(jsonSchemaNodeToZod(node.items));
+                break;
+            case 'object': {
+                const props = node.properties && typeof node.properties === 'object' ? node.properties : null;
+                if (props && Object.keys(props).length > 0) {
+                    const req = new Set(Array.isArray(node.required) ? node.required : []);
+                    const shape = {};
+                    for (const [k, v] of Object.entries(props)) {
+                        const child = jsonSchemaNodeToZod(v);
+                        shape[k] = req.has(k) ? child : child.optional();
+                    }
+                    schema = z.object(shape).passthrough();
+                } else {
+                    schema = z.record(z.string(), z.any());
+                }
+                break;
+            }
+            default:
+                schema = z.any();
+                break;
+        }
+    }
+    if (typeof node.description === 'string' && node.description.trim() && typeof schema.describe === 'function') {
+        schema = schema.describe(node.description.trim());
+    }
+    return schema;
+}
+
+function buildCloudToolDefinitions(rawTools) {
+    if (!Array.isArray(rawTools)) return [];
+    const out = [];
+    for (const item of rawTools) {
+        const fn = item?.function && typeof item.function === 'object' ? item.function : item;
+        const name = String(fn?.name || '').trim();
+        if (!name) continue;
+        const description = String(fn?.description || '').trim() || name;
+        const params = fn?.parameters && typeof fn.parameters === 'object' ? fn.parameters : {};
+        const props = params.properties && typeof params.properties === 'object' ? params.properties : {};
+        const req = new Set(Array.isArray(params.required) ? params.required : []);
+        const shape = {};
+        for (const [key, propSchema] of Object.entries(props)) {
+            const zodProp = jsonSchemaNodeToZod(propSchema);
+            shape[key] = req.has(key) ? zodProp : zodProp.optional();
+        }
+        out.push({
+            name,
+            title: name,
+            description,
+            shape,
+            handler: async () => ({ text: `${name} requires an active Acestes Cloud bridge.`, isError: true }),
+        });
+    }
+    return out;
+}
+
 function visibleTools(settings) {
+    if (Array.isArray(settings?.cloudTools) && settings.cloudTools.length > 0) {
+        return settings.cloudTools;
+    }
     return TOOLS.filter((tool) => {
         const bundle = bundleOf(tool.name);
         if (!bundleOn(settings, bundle)) return false;
@@ -2361,6 +2441,7 @@ module.exports = {
     bundleOf,
     bundleOn,
     visibleTools,
+    buildCloudToolDefinitions,
     invoke,
     contentOf,
     SECRET_FIELDS,

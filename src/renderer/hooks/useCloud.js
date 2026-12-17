@@ -18,6 +18,7 @@ const EMPTY = {
     usage: null,
     syncedAt: 0,
     lastError: '',
+    bridge: null,
 };
 
 /**
@@ -75,6 +76,11 @@ export default function useCloud() {
         return next;
     }, [api]);
 
+    const bridgeSync = useCallback(async () => {
+        if (!api?.bridgeSync) return { ok: false };
+        return api.bridgeSync();
+    }, [api]);
+
     const open = useCallback((subpath = '') => {
         if (!api) return;
         api.open(subpath).catch(() => {});
@@ -87,6 +93,7 @@ export default function useCloud() {
         sync,
         logout,
         setConfig,
+        bridgeSync,
         open,
     };
 }

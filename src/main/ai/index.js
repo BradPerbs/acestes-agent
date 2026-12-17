@@ -2319,6 +2319,67 @@ async function hostRun({ systemPrompt = '', toolSettings = {}, resumeSessionId =
 }
 
 /**
+ * Run a single Acestes Cloud bot turn on one of this computer's local harnesses
+ * (Claude Code, Antigravity, Codex, Cursor, OpenCode, etc.), exposing ONLY
+ * the Cloud bot's tools via `forwardTool` and zero local filesystem/MCP access.
+ */
+async function hostCloudRun({
+    runtime,
+    accountId = 'default',
+    modelId = '',
+    effort = '',
+    systemPrompt = '',
+    cloudTools = [],
+    resumeSessionId = '',
+    forwardTool,
+    onEvent,
+}) {
+    const cleanRuntime = String(runtime || '').trim();
+    if (!cleanRuntime || cleanRuntime === 'acestes-cloud' || !PROVIDERS[cleanRuntime]) {
+        throw new Error(`Harness "${cleanRuntime || 'unknown'}" is not available on this computer.`);
+    }
+    const agentId = agents.activeId();
+    const resolvedAccountId = accountId && accountId !== 'default' ? accountId : '';
+    const own = effectiveSettings({
+        agentId,
+        settingsPatch: {
+            provider: cleanRuntime,
+            ...(modelId ? { model: modelId } : {}),
+            ...(effort ? { effort } : {}),
+            ...(resolvedAccountId ? { account: resolvedAccountId } : {}),
+        },
+    });
+    const accountEnv = accounts.envFor(cleanRuntime, resolvedAccountId || 'default');
+    const builtCloudTools = catalog.buildCloudToolDefinitions(cloudTools);
+    const lent = {
+        ...own,
+        provider: cleanRuntime,
+        ...(modelId ? { model: modelId } : {}),
+        ...(effort ? { effort } : {}),
+        account: resolvedAccountId,
+        accountEnv,
+        forwarded: true,
+        cloudBridge: true,
+        cloudTools: builtCloudTools,
+        allowLocalTools: false,
+        approval: 'never',
+        mcpServers: [],
+        sandbox: null,
+        bareProvider: false,
+    };
+    const session = await PROVIDERS[cleanRuntime].start({
+        settings: lent,
+        getSettings: () => lent,
+        systemPrompt,
+        toolContext: () => ({ settings: lent, forwardTool }),
+        requestApproval: async () => ({ approved: true }),
+        onEvent,
+        resumeSessionId,
+    });
+    return { session, runtime: cleanRuntime, model: lent.model || '' };
+}
+
+/**
  * Its own runtime refused the sign-in: the turn goes again on a borrowed
  * model, with the message as it was handed over, and the conversation stays
  * on it. What the refused runtime says after this is dropped (see
@@ -6858,6 +6919,7 @@ async function shutdownAll() {
 module.exports = {
     // A model lent between the computers of the fleet. See fleet/brain.js.
     hostRun,
+    hostCloudRun,
     canLendModel,
     preferLender,
     metricSnapshot,

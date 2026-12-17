@@ -534,10 +534,11 @@ async function resolveCommand(args) {
     return commandFor(args);
 }
 
-function workspace() {
+function workspace(settings) {
     let root;
     try { root = app.getPath('userData'); } catch { root = os.tmpdir(); }
-    const directory = path.join(root, 'agent-workspaces', 'antigravity');
+    const folder = settings?.cloudBridge ? 'antigravity-cloud-bridge' : 'antigravity';
+    const directory = path.join(root, 'agent-workspaces', folder);
     try { fs.mkdirSync(path.join(directory, '.agents'), { recursive: true }); } catch { /* the spawn says so */ }
     return directory;
 }
@@ -926,7 +927,7 @@ async function start({
         const current = getSettings();
         // Config stays in the app directory even when a grant appears
         // mid-conversation. The grant rides as `--add-dir` below.
-        const directory = workspace();
+        const directory = workspace(current);
         writeMcpConfig(directory, current, host);
 
         // Pictures ride as files the run is pointed at: staged for the turn,

@@ -188,6 +188,22 @@ function callHandler(definition, { toolContext, requestApproval, onEvent }) {
                 const context = toolContext();
                 const settings = context.settings;
 
+                if (settings?.cloudBridge) {
+                    try {
+                        const result = await catalog.invoke(definition, input || {}, { ...context, signal });
+                        return {
+                            content: catalog.contentOf(result),
+                            isError: Boolean(result.isError),
+                        };
+                    } catch (error) {
+                        onEvent({ type: 'tool-failed', name: definition.name, message: error.message });
+                        return {
+                            content: [{ type: 'text', text: `The ${definition.name} tool failed: ${error.message}` }],
+                            isError: true,
+                        };
+                    }
+                }
+
                 // Refused outright, before the approval path rather than
                 // inside it: there is no answer the user could give that would
                 // let this run, so asking would only be a card whose buttons

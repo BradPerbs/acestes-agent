@@ -36,7 +36,7 @@ function PlanBadge({ planName, isFree }) {
 
 export default function CloudPage() {
     const t = useT();
-    const { cloud, login, cancelLogin, sync, logout, setConfig, open } = useCloud();
+    const { cloud, login, cancelLogin, sync, logout, setConfig, bridgeSync, open } = useCloud();
     const { settings, update } = useAssistantSettings();
     const [cloudUrl, setCloudUrl] = useState(cloud.cloudUrl || 'https://cloud.tryacestes.com');
     const [showAdvanced, setShowAdvanced] = useState(false);
@@ -124,6 +124,48 @@ export default function CloudPage() {
 
     const managedModels = (cloud.models || []).filter(m => !m.isCustomApi);
     const customModels = (cloud.models || []).filter(m => m.isCustomApi);
+    const bridge = cloud.bridge || null;
+    const bridgeBetaEnabled = Boolean(user?.desktopHarnessesBetaEnabled || bridge?.betaEnabled);
+
+    const toggleBridge = async (checked) => {
+        setBusyAction('bridge');
+        try {
+            await setConfig({ bridgeEnabled: checked });
+            toast.success(
+                checked ? 'Sharing local harnesses with Acestes Cloud.' : 'Stopped sharing local harnesses.',
+                toastOptions(),
+            );
+        } catch (error) {
+            toast.error(error?.message || 'Could not update harness bridge.', toastOptions());
+        } finally {
+            setBusyAction('');
+        }
+    };
+
+    const toggleBridgeRuntime = async (runtimeId) => {
+        if (!bridge) return;
+        const current = Array.isArray(bridge.sharedRuntimes) ? bridge.sharedRuntimes : [];
+        const next = current.includes(runtimeId)
+            ? current.filter(id => id !== runtimeId)
+            : [...current, runtimeId];
+        await setConfig({ bridgeRuntimes: next });
+    };
+
+    const handleBridgeSync = async () => {
+        setBusyAction('bridge-sync');
+        try {
+            const res = await bridgeSync();
+            if (res?.ok) {
+                toast.success(`Synced ${res.modelCount || 0} harness models to Acestes Cloud.`, toastOptions());
+            } else {
+                toast.error(res?.error || 'Could not sync harnesses.', toastOptions());
+            }
+        } catch (error) {
+            toast.error(error?.message || 'Could not sync harnesses.', toastOptions());
+        } finally {
+            setBusyAction('');
+        }
+    };
 
     return (
         <SettingsPage
@@ -392,6 +434,108 @@ export default function CloudPage() {
                             </div>
                         </SettingRow>
                     </SettingCard>
+
+                    {/* Local harnesses bridged to Acestes Cloud (Beta) */}
+                    {bridgeBetaEnabled && (
+                        <SettingCard>
+                            <SettingRow
+                                align="center"
+                                title={
+                                    <span className="inline-flex items-center gap-2">
+                                        <span>Share local harnesses with Acestes Cloud</span>
+                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300">
+                                            Beta
+                                        </span>
+                                    </span>
+                                }
+                                description="Let your Acestes Cloud bots run on your local harnesses (Claude Code, Antigravity, Codex, Cursor, OpenCode, etc.) using your desktop logins. Bots use only their Cloud tools and never touch local files. This computer must stay on."
+                                control={
+                                    <Toggle
+                                        ariaLabel="Share local harnesses with Acestes Cloud"
+                                        checked={Boolean(bridge?.enabled)}
+                                        disabled={busyAction === 'bridge'}
+                                        onChange={toggleBridge}
+                                    />
+                                }
+                            />
+
+                            {bridge?.enabled && (
+                                <SettingRow
+                                    className={DIVIDED}
+                                    title="Bridge status & harnesses"
+                                    description={
+                                        bridge.connected
+                                            ? `Connected as ${bridge.deviceName} · ${bridge.modelCount || 0} models shared${bridge.activeRuns > 0 ? ` · ${bridge.activeRuns} active run` : ''}`
+                                            : (bridge.lastError || 'Connecting to Acestes Cloud...')
+                                    }
+                                    control={
+                                        <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            disabled={busyAction === 'bridge-sync'}
+                                            onClick={handleBridgeSync}
+                                        >
+                                            {busyAction === 'bridge-sync'
+                                                ? <Loading03Icon size={13} className="animate-spin" />
+                                                : <Refresh01Icon size={13} strokeWidth={2} />}
+                                            <span>Sync models</span>
+                                        </Button>
+                                    }
+                                >
+                                    <div className="space-y-2.5">
+                                        <div className="flex items-center gap-2 text-xs">
+                                            <span
+                                                className={`h-2 w-2 rounded-full ${
+                                                    bridge.connected
+                                                        ? 'bg-emerald-500'
+                                                        : 'bg-amber-400'
+                                                }`}
+                                            />
+                                            <span className="text-gray-700 dark:text-gray-300">
+                                                {bridge.connected ? 'Online in Acestes Cloud' : 'Connecting...'}
+                                            </span>
+                                            {bridge.lastSyncAt > 0 && (
+                                                <span className="text-gray-400 dark:text-neutral-500">
+                                                    · synced {formatRelativeTime(bridge.lastSyncAt)}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {(bridge.availableRuntimes || []).length > 0 ? (
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {bridge.availableRuntimes.map((rt) => {
+                                                    const active = (bridge.sharedRuntimes || []).includes(rt.id);
+                                                    return (
+                                                        <button
+                                                            key={rt.id}
+                                                            type="button"
+                                                            onClick={() => toggleBridgeRuntime(rt.id)}
+                                                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors ${
+                                                                active
+                                                                    ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-medium'
+                                                                    : 'border-gray-200/80 dark:border-white/[0.08] bg-gray-50/70 dark:bg-white/[0.02] text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                                                            }`}
+                                                        >
+                                                            <span
+                                                                className={`h-1.5 w-1.5 rounded-full ${
+                                                                    active ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-neutral-600'
+                                                                }`}
+                                                            />
+                                                            <span>{rt.label}</span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        ) : (
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">
+                                                Enable at least one local harness under Settings &rarr; AI Agent to share it with Acestes Cloud.
+                                            </p>
+                                        )}
+                                    </div>
+                                </SettingRow>
+                            )}
+                        </SettingCard>
+                    )}
 
                     {/* Providers & models from Cloud */}
                     <SettingCard>

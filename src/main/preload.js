@@ -1068,6 +1068,7 @@ contextBridge.exposeInMainWorld('api', {
         sync: (options) => ipcRenderer.invoke('cloud-sync', options || {}),
         logout: () => ipcRenderer.invoke('cloud-logout'),
         setConfig: (patch) => ipcRenderer.invoke('cloud-config', patch || {}),
+        bridgeSync: () => ipcRenderer.invoke('cloud-bridge-sync'),
         open: (subpath) => ipcRenderer.invoke('cloud-open', subpath || ''),
         onStatus: (callback) => subscribe('cloud-status', callback),
     },

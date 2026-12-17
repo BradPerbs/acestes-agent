@@ -4,6 +4,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
+const cloudBridge = require('./cloud-bridge');
 
 /**
  * Acestes Cloud OAuth 2.0 + PKCE client, encrypted session store, and cloud
@@ -122,6 +123,9 @@ function emptyState() {
         plainToken: '',
         tokenPrefix: '',
         autoSyncAgents: true,
+        bridgeDeviceKey: '',
+        bridgeEnabled: false,
+        bridgeRuntimes: null,
         user: null,
         plan: null,
         models: [],
@@ -146,6 +150,11 @@ function load() {
             base.plainToken = typeof parsed.plainToken === 'string' ? parsed.plainToken : '';
             base.tokenPrefix = typeof parsed.tokenPrefix === 'string' ? parsed.tokenPrefix : '';
             base.autoSyncAgents = parsed.autoSyncAgents !== false;
+            base.bridgeDeviceKey = typeof parsed.bridgeDeviceKey === 'string' ? parsed.bridgeDeviceKey.trim() : '';
+            base.bridgeEnabled = Boolean(parsed.bridgeEnabled);
+            base.bridgeRuntimes = Array.isArray(parsed.bridgeRuntimes)
+                ? parsed.bridgeRuntimes.map(r => String(r || '').trim()).filter(Boolean)
+                : null;
             base.user = parsed.user && typeof parsed.user === 'object' ? parsed.user : null;
             base.plan = parsed.plan && typeof parsed.plan === 'object' ? parsed.plan : null;
             base.models = Array.isArray(parsed.models) ? parsed.models : [];
@@ -159,6 +168,10 @@ function load() {
         // Fresh machine: signed out.
     }
     state = base;
+    if (!state.bridgeDeviceKey) {
+        state.bridgeDeviceKey = `desk-${crypto.randomBytes(12).toString('hex')}`;
+        persist();
+    }
     cachedToken = decryptToken(state);
     return state;
 }
@@ -207,6 +220,7 @@ function status() {
         usage: current.usage,
         syncedAt: current.syncedAt,
         lastError: current.lastError || '',
+        bridge: cloudBridge.status(),
     };
 }
 
@@ -372,6 +386,7 @@ async function sync({ enableProvider = false, importAgents } = {}) {
             });
             pushLimitsFromState();
             emitStatus();
+            cloudBridge.refresh();
 
             try {
                 onModelsChanged('acestes-cloud');
@@ -677,6 +692,7 @@ async function startLogin({ cloudUrl, openBrowser = true } = {}) {
 
 async function logout() {
     cancelLogin();
+    await cloudBridge.stop({ disconnect: true }).catch(() => {});
     const current = load();
     const creds = getCredentials();
 
@@ -734,9 +750,35 @@ function setConfig(patch = {}) {
     if (patch.autoSyncAgents !== undefined) {
         current.autoSyncAgents = Boolean(patch.autoSyncAgents);
     }
+    let bridgeChanged = false;
+    if (patch.bridgeEnabled !== undefined) {
+        current.bridgeEnabled = Boolean(patch.bridgeEnabled);
+        bridgeChanged = true;
+    }
+    if (patch.bridgeRuntimes !== undefined) {
+        current.bridgeRuntimes = Array.isArray(patch.bridgeRuntimes)
+            ? patch.bridgeRuntimes.map(r => String(r || '').trim()).filter(Boolean)
+            : null;
+        bridgeChanged = true;
+    }
     persist();
+    if (bridgeChanged) {
+        cloudBridge.refresh();
+    }
     emitStatus();
     return status();
+}
+
+function bridgeSync() {
+    return cloudBridge.syncNow();
+}
+
+function shutdown() {
+    return cloudBridge.stop({ disconnect: true });
+}
+
+function keepAlive() {
+    return cloudBridge.keepAlive();
 }
 
 function openCloud(subpath = '') {
@@ -750,8 +792,22 @@ function openCloud(subpath = '') {
 
 function init() {
     load();
+    cloudBridge.configure({
+        getCredentials,
+        getBridgeConfig: () => {
+            const current = load();
+            return {
+                enabled: Boolean(current.bridgeEnabled),
+                deviceKey: current.bridgeDeviceKey || '',
+                runtimes: Array.isArray(current.bridgeRuntimes) ? current.bridgeRuntimes : null,
+            };
+        },
+        isBetaEnabled: () => Boolean(load().user?.desktopHarnessesBetaEnabled),
+        onStatusChange: emitStatus,
+    });
     pushLimitsFromState();
     if (isSignedIn()) {
+        cloudBridge.refresh();
         // Quietly refresh cloud profile, models, and plan usage shortly after launch.
         const timer = setTimeout(() => {
             sync({ enableProvider: false, importAgents: false }).catch(() => {});
@@ -774,6 +830,9 @@ module.exports = {
     logout,
     setConfig,
     openCloud,
+    bridgeSync,
+    shutdown,
+    keepAlive,
     _test: {
         reset: () => {
             cleanupPendingLogin();
