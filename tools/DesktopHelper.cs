@@ -306,6 +306,7 @@ static partial class DesktopHelper
             case "drive": return Drive(request);
             case "ptt": return PushToTalk(request);
             case "idle_overlay": return IdleOverlay(request);
+            case "screen_stream": return ScreenStream(request);
             case "place": return Place(request);
             case "forget": return Forget(Text(request, "whose"));
             default: throw new Stop("unknown", "Unknown command: " + Text(request, "cmd"));
@@ -1520,6 +1521,208 @@ static partial class DesktopHelper
             answer["marked"] = drawn;
         }
         return answer;
+    }
+
+    static readonly object StreamLock = new object();
+    static volatile bool streamRunning = false;
+    static int streamGeneration = 0;
+    static Thread streamThread = null;
+
+    static Dictionary<string, object> ScreenStream(Dictionary<string, object> request)
+    {
+        bool on = Flag(request, "on");
+        if (!on)
+        {
+            lock (StreamLock)
+            {
+                streamRunning = false;
+                streamGeneration++;
+            }
+            var stopped = new Dictionary<string, object>();
+            stopped["on"] = false;
+            return stopped;
+        }
+
+        int fps = Math.Max(1, Math.Min(5, Number(request, "fps", 4)));
+        int maxLong = Math.Max(320, Math.Min(1568, Number(request, "maxLong", 1024)));
+        long quality = Math.Max(30, Math.Min(92, Number(request, "quality", 65)));
+        object rawThr;
+        double thrVal = 0.014;
+        if (request.TryGetValue("threshold", out rawThr) && rawThr != null)
+        {
+            try { thrVal = Convert.ToDouble(rawThr); } catch { thrVal = 0.014; }
+        }
+        double threshold = Math.Max(0.0, Math.Min(0.5, thrVal));
+        int heartbeatMs = Math.Max(1000, Math.Min(30000, Number(request, "heartbeatMs", 4000)));
+        bool drawCursor = !request.ContainsKey("cursor") || Flag(request, "cursor");
+
+        int gen;
+        lock (StreamLock)
+        {
+            streamRunning = true;
+            gen = ++streamGeneration;
+            streamThread = new Thread(delegate()
+            {
+                RunScreenStream(gen, fps, maxLong, quality, threshold, heartbeatMs, drawCursor);
+            });
+            streamThread.IsBackground = true;
+            streamThread.Priority = ThreadPriority.BelowNormal;
+            streamThread.Start();
+        }
+
+        var started = new Dictionary<string, object>();
+        started["on"] = true;
+        started["fps"] = fps;
+        started["maxLong"] = maxLong;
+        return started;
+    }
+
+    static byte[] LumaFingerprint(Bitmap bmp)
+    {
+        const int tw = 32;
+        const int th = 18;
+        byte[] fp = new byte[tw * th];
+        using (var tiny = Shrink(bmp, tw, th, true))
+        {
+            var rect = new Rectangle(0, 0, tw, th);
+            var data = tiny.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            try
+            {
+                int stride = data.Stride;
+                byte[] buf = new byte[stride * th];
+                Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+                int idx = 0;
+                for (int y = 0; y < th; y++)
+                {
+                    int row = y * stride;
+                    for (int x = 0; x < tw; x++)
+                    {
+                        int p = row + x * 3;
+                        fp[idx++] = (byte)((buf[p] * 29 + buf[p + 1] * 150 + buf[p + 2] * 77) >> 8);
+                    }
+                }
+            }
+            finally
+            {
+                tiny.UnlockBits(data);
+            }
+        }
+        return fp;
+    }
+
+    static double FingerprintDiff(byte[] a, byte[] b)
+    {
+        if (a == null || b == null || a.Length != b.Length) return 1.0;
+        long sum = 0;
+        for (int i = 0; i < a.Length; i++)
+        {
+            int d = a[i] - b[i];
+            sum += d < 0 ? -d : d;
+        }
+        return (double)sum / (a.Length * 255.0);
+    }
+
+    static void RunScreenStream(int gen, int fps, int maxLong, long quality, double threshold, int heartbeatMs, bool drawCursor)
+    {
+        int intervalMs = Math.Max(180, 1000 / Math.Max(1, fps));
+        byte[] lastFp = null;
+        int lastCx = -99999;
+        int lastCy = -99999;
+        long lastSentTick = 0;
+        int seq = 0;
+        var sw = Stopwatch.StartNew();
+
+        while (streamRunning && streamGeneration == gen)
+        {
+            long frameStart = sw.ElapsedMilliseconds;
+            try
+            {
+                Native.POINT pointer = new Native.POINT();
+                Native.GetCursorPos(out pointer);
+                var info = new Native.MONITORINFO();
+                info.cbSize = Marshal.SizeOf(typeof(Native.MONITORINFO));
+                Native.GetMonitorInfo(Native.MonitorFromPoint(pointer, 2), ref info);
+                int x = info.rcMonitor.Left;
+                int y = info.rcMonitor.Top;
+                int width = info.rcMonitor.Right - info.rcMonitor.Left;
+                int height = info.rcMonitor.Bottom - info.rcMonitor.Top;
+
+                if (width >= 4 && height >= 4)
+                {
+                    double scale = Math.Min(1.0, (double)maxLong / Math.Max(width, height));
+                    int outWidth = Math.Max(1, (int)Math.Round(width * scale));
+                    int outHeight = Math.Max(1, (int)Math.Round(height * scale));
+
+                    using (var shot = new Bitmap(width, height, PixelFormat.Format24bppRgb))
+                    {
+                        using (var g = Graphics.FromImage(shot))
+                        {
+                            g.CopyFromScreen(x, y, 0, 0, new Size(width, height), CopyPixelOperation.SourceCopy);
+                        }
+                        using (var small = scale < 1.0 ? Shrink(shot, outWidth, outHeight, true) : null)
+                        {
+                            Bitmap target = small ?? shot;
+                            byte[] fp = LumaFingerprint(target);
+                            double diff = FingerprintDiff(fp, lastFp);
+                            int dx = pointer.X - lastCx;
+                            int dy = pointer.Y - lastCy;
+                            bool cursorMoved = (dx * dx + dy * dy) >= (48 * 48);
+                            bool heartbeat = (lastSentTick == 0) || (frameStart - lastSentTick >= heartbeatMs);
+
+                            if (lastFp == null || diff >= threshold || cursorMoved || heartbeat)
+                            {
+                                if (drawCursor)
+                                {
+                                    DrawPointer(target, (pointer.X - x) * scale, (pointer.Y - y) * scale);
+                                }
+                                string b64;
+                                using (var ms = new MemoryStream())
+                                {
+                                    var ep = new EncoderParameters(1);
+                                    ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+                                    target.Save(ms, JpegCodec(), ep);
+                                    b64 = Convert.ToBase64String(ms.ToArray());
+                                }
+                                lastFp = fp;
+                                lastCx = pointer.X;
+                                lastCy = pointer.Y;
+                                lastSentTick = sw.ElapsedMilliseconds;
+                                seq++;
+
+                                var ev = new Dictionary<string, object>();
+                                ev["event"] = "screen_frame";
+                                ev["seq"] = seq;
+                                ev["at"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                                ev["width"] = outWidth;
+                                ev["height"] = outHeight;
+                                ev["region"] = new object[] { x, y, width, height };
+                                ev["scale"] = scale;
+                                ev["pointer"] = new object[] { (int)Math.Round((pointer.X - x) * scale), (int)Math.Round((pointer.Y - y) * scale) };
+                                ev["cursor"] = new object[] { pointer.X, pointer.Y };
+                                ev["diff"] = Math.Round(diff, 4);
+                                ev["mediaType"] = "image/jpeg";
+                                ev["data"] = b64;
+                                if (streamRunning && streamGeneration == gen) Emit(ev);
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Transient capture failure (e.g., UAC/lock screen); keep loop alive.
+            }
+
+            int spent = (int)(sw.ElapsedMilliseconds - frameStart);
+            int sleep = Math.Max(30, intervalMs - spent);
+            int slept = 0;
+            while (slept < sleep && streamRunning && streamGeneration == gen)
+            {
+                int step = Math.Min(50, sleep - slept);
+                Thread.Sleep(step);
+                slept += step;
+            }
+        }
     }
 
     /// <summary>

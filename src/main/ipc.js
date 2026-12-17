@@ -1877,6 +1877,9 @@ function register(getWindow) {
             openrouter: 'openrouter',
             personaplex: 'personaplex',
             huggingface: 'huggingface',
+            gemini: 'gemini',
+            'openai-realtime': 'openai-realtime',
+            'local-omni': 'local-omni',
         };
         const name = names[engine] || 'elevenlabs';
         const stored = aiSecrets.set(name, String(value ?? '').trim(), '');
@@ -1893,6 +1896,9 @@ function register(getWindow) {
     });
     ipcMain.on('buddy-duplex-audio', (event, payload) => {
         if (buddy.isBuddyWindow(event.sender)) buddy.duplexAudio(event.sender, payload || {});
+    });
+    ipcMain.on('buddy-duplex-pcm', (event, payload) => {
+        if (buddy.isBuddyWindow(event.sender)) buddy.duplexPcm(event.sender, payload || {});
     });
     ipcMain.on('buddy-duplex-event', (event, payload) => {
         if (buddy.isBuddyWindow(event.sender)) buddy.duplexEvent(event.sender, payload || {});

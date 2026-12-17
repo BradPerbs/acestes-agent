@@ -1554,11 +1554,12 @@ export default function BuddyOverlay() {
         if (dictation.state === 'idle' && state?.phase !== 'listening') setListener(false);
     }, [dictation.state, state?.phase]);
 
-    // Continuous full-duplex voice (PersonaPlex Ogg-Opus + live VAD/STT) when unmuted.
+    // Continuous full-duplex voice (Skydive live vision+voice OR PersonaPlex Ogg-Opus + live VAD/STT) when unmuted.
     useDuplexVoice({
         active: Boolean(state?.talk === 'duplex' && !state?.muted),
         primary: Boolean(hello?.primary),
         personaplexActive: state?.duplex?.engine === 'personaplex',
+        pcmActive: state?.duplex?.engine === 'skydive',
         liveStt: state?.liveStt !== false,
         meterRef,
     });

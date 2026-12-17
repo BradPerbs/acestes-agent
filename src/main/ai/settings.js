@@ -5,6 +5,7 @@ const agents = require('../agents');
 const buddyTone = require('./buddy-tone');
 const openrouterTts = require('./openrouter-tts');
 const personaplex = require('./personaplex');
+const liveOmni = require('./live-omni');
 
 /**
  * How the assistant is configured.
@@ -112,6 +113,8 @@ const COMPUTER_PACES = new Set(['slow', 'normal', 'fast', 'turbo']);
 const BUDDY_MODES = new Set(['duplex', 'ptt']);
 /** How the local GPU voice server lifecycle is managed: smart auto (start on unmute, stop when idle), always warm, or manual. */
 const BUDDY_PP_LIFECYCLES = new Set(['auto', 'always', 'manual']);
+/** Live voice engine: Skydive (live vision + voice + tools) or local audio-only Moshi/PersonaPlex. */
+const BUDDY_LIVE_ENGINES = new Set(['skydive', 'personaplex']);
 
 /** Who turns speech into text, and how big a model. See speech.js. */
 const VOICE_ENGINES = new Set(['parakeet', 'nemotron', 'whisper', 'faster-whisper']);
@@ -338,6 +341,16 @@ const DEFAULTS = {
     buddyPersonaPlexCpuOffload: false,
     buddyPersonaPlexLifecycle: 'auto',
     buddyPersonaPlexIdleMinutes: 10,
+    // Skydive live multimodal (vision + voice + two-tier tools) configuration.
+    buddyLiveEngine: 'personaplex',
+    buddySkydiveProvider: liveOmni.DEFAULT_PROVIDER,
+    buddySkydiveModel: '',
+    buddySkydiveVoice: 'Aoede',
+    buddySkydiveUrl: liveOmni.DEFAULT_LOCAL_OMNI_URL,
+    buddySkydiveVision: true,
+    buddySkydiveFps: 4,
+    buddySkydiveReflexes: true,
+    buddySkydiveRecordTraces: false,
     // Where the notch was dragged to, kept across restarts: the display (by
     // its id) and a place on it as fractions of its size, docked to the top
     // edge or a side, or floating. Null for the top middle of the main display. See
@@ -636,6 +649,15 @@ function sanitize(raw) {
         if ('buddyPersonaPlexIdleMinutes' in raw) {
             next.buddyPersonaPlexIdleMinutes = clampNumber(raw.buddyPersonaPlexIdleMinutes, DEFAULTS.buddyPersonaPlexIdleMinutes, 1, 120);
         }
+        if (BUDDY_LIVE_ENGINES.has(raw.buddyLiveEngine)) next.buddyLiveEngine = raw.buddyLiveEngine;
+        if ('buddySkydiveProvider' in raw) next.buddySkydiveProvider = liveOmni.cleanProvider(raw.buddySkydiveProvider);
+        if (typeof raw.buddySkydiveModel === 'string') next.buddySkydiveModel = raw.buddySkydiveModel.trim().slice(0, 140);
+        if (typeof raw.buddySkydiveVoice === 'string') next.buddySkydiveVoice = raw.buddySkydiveVoice.trim().slice(0, 40) || DEFAULTS.buddySkydiveVoice;
+        if ('buddySkydiveUrl' in raw) next.buddySkydiveUrl = liveOmni.cleanLocalUrl(raw.buddySkydiveUrl, liveOmni.DEFAULT_LOCAL_OMNI_URL);
+        if ('buddySkydiveVision' in raw) next.buddySkydiveVision = Boolean(raw.buddySkydiveVision);
+        if ('buddySkydiveFps' in raw) next.buddySkydiveFps = clampNumber(raw.buddySkydiveFps, DEFAULTS.buddySkydiveFps, 1, 5);
+        if ('buddySkydiveReflexes' in raw) next.buddySkydiveReflexes = Boolean(raw.buddySkydiveReflexes);
+        if ('buddySkydiveRecordTraces' in raw) next.buddySkydiveRecordTraces = Boolean(raw.buddySkydiveRecordTraces);
         if ('buddyNotchPlace' in raw) next.buddyNotchPlace = cleanNotchPlace(raw.buddyNotchPlace);
         if (BUDDY_MARK_COLORS.has(raw.buddyMarkColor) || /^#[0-9a-f]{6}$/i.test(String(raw.buddyMarkColor || ''))) {
             next.buddyMarkColor = String(raw.buddyMarkColor).toLowerCase();

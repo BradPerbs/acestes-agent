@@ -836,6 +836,7 @@ contextBridge.exposeInMainWorld('api', {
         // and PersonaPlex server management.
         toggleMute: () => ipcRenderer.send('buddy-toggle-mute'),
         duplexAudio: (chunk, isHeader = false) => ipcRenderer.send('buddy-duplex-audio', { chunk, isHeader }),
+        duplexPcm: (pcm, rate = 16000) => ipcRenderer.send('buddy-duplex-pcm', { pcm, rate }),
         duplexEvent: (payload) => ipcRenderer.send('buddy-duplex-event', payload || {}),
         onDuplexAudio: (callback) => subscribe('buddy-duplex-audio', callback),
         probePersonaPlex: (url) => ipcRenderer.invoke('buddy-personaplex-probe', url),

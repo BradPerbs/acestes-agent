@@ -272,6 +272,9 @@ function ensureHelper() {
                 if (idleOverlayConfig?.on) {
                     call('idle_overlay', idleOverlayConfig, 5000).catch(() => {});
                 }
+                if (screenStreamConfig?.on) {
+                    call('screen_stream', screenStreamConfig, 5000).catch(() => {});
+                }
             } else {
                 onEvent(message);
             }
@@ -326,6 +329,10 @@ let pushToTalkMods = '';
 let pushToTalkNext = '';
 // Last requested native idle overlay state, re-applied if the helper restarts.
 let idleOverlayConfig = null;
+// Last requested live 4-5 FPS screen stream config, plus rolling latest frame for Skydive live omni.
+let screenStreamConfig = null;
+let latestStreamFrame = null;
+const screenFrameListeners = new Set();
 // When the helper was last started again for push to talk: a helper that
 // dies as it starts is not started forever.
 const revivals = [];
@@ -400,6 +407,109 @@ async function idleOverlay(config = {}) {
     const payload = { ...config, on: true };
     idleOverlayConfig = payload;
     return call('idle_overlay', payload, 5000);
+}
+
+/**
+ * Start or stop the live diff-gated screen frame stream in desktop-helper.exe (1-5 FPS).
+ * Frames are only encoded and emitted when pixels or cursor move past threshold.
+ */
+async function screenStream(config = {}) {
+    const on = Boolean(config?.on);
+    if (!on) {
+        screenStreamConfig = null;
+        if (!helper) return { ok: true, on: false };
+        return call('screen_stream', { on: false }, 5000);
+    }
+    if (platform !== 'win32') return { ok: false, code: 'unsupported' };
+    try {
+        await ensureHelper();
+    } catch (error) {
+        return { ok: false, code: 'helper-failed', error: error.message };
+    }
+    const payload = {
+        on: true,
+        fps: Math.max(1, Math.min(5, Number(config.fps) || 4)),
+        maxLong: Math.max(320, Math.min(1568, Number(config.maxLong) || 1024)),
+        quality: Math.max(30, Math.min(92, Number(config.quality) || 65)),
+        threshold: Number.isFinite(Number(config.threshold)) ? Number(config.threshold) : 0.014,
+        heartbeatMs: Math.max(1000, Math.min(30000, Number(config.heartbeatMs) || 4000)),
+        cursor: config.cursor !== false,
+    };
+    screenStreamConfig = payload;
+    return call('screen_stream', payload, 5000);
+}
+
+/** Subscribe to live diff-gated screen frames from desktop-helper.exe. */
+function onScreenFrame(listener) {
+    if (typeof listener !== 'function') return () => {};
+    screenFrameListeners.add(listener);
+    return () => screenFrameListeners.delete(listener);
+}
+
+/** Most recent live screen frame captured by `screenStream`, or null. */
+function latestScreenFrame() {
+    return latestStreamFrame;
+}
+
+/**
+ * Fast Tier-1 Skydive reflex action directly through desktop-helper.exe (Turbo timing, 0 ms glide).
+ * Used by the live multimodal voice+vision model for instant click/type/keys/scroll/open_app.
+ */
+async function reflexAction(kind, params = {}) {
+    if (platform !== 'win32') return { ok: false, error: 'Desktop reflexes require Windows.' };
+    try {
+        await ensureHelper();
+    } catch (error) {
+        return { ok: false, error: error.message };
+    }
+    if (kind === 'click') {
+        const x = Math.round(Number(params.x));
+        const y = Math.round(Number(params.y));
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return { ok: false, error: 'Invalid click coordinates.' };
+        const button = ['left', 'right', 'middle'].includes(params.button) ? params.button : 'left';
+        const clicks = params.double ? 2 : 1;
+        return call('click', {
+            x,
+            y,
+            button,
+            clicks,
+            glide: 0,
+            settle: 10,
+            pressMs: 6,
+            skipUnder: true,
+        }, 6000);
+    }
+    if (kind === 'type') {
+        const text = String(params.text || '');
+        if (!text) return { ok: false, error: 'No text provided.' };
+        const res = await call('type', { text, cps: 400, batch: true }, 10000);
+        if (res?.ok && params.submit) {
+            await call('keys', { keys: 'enter', holdMs: 4, afterMs: 10 }, 5000);
+        }
+        return res;
+    }
+    if (kind === 'keys') {
+        const keys = String(params.keys || '').trim();
+        if (!keys) return { ok: false, error: 'No keys provided.' };
+        return call('keys', { keys, holdMs: 4, afterMs: 10 }, 6000);
+    }
+    if (kind === 'scroll') {
+        const dir = String(params.direction || 'down').toLowerCase();
+        const clicks = Math.max(1, Math.min(20, Math.round(Number(params.amount) || 4)));
+        const delta = (dir === 'up' ? 1 : -1) * clicks * 120;
+        const payload = { delta };
+        if (Number.isFinite(Number(params.x)) && Number.isFinite(Number(params.y))) {
+            payload.x = Math.round(Number(params.x));
+            payload.y = Math.round(Number(params.y));
+        }
+        return call('scroll', payload, 6000);
+    }
+    if (kind === 'launch') {
+        const target = String(params.name || params.target || '').trim();
+        if (!target) return { ok: false, error: 'No app name provided.' };
+        return call('launch', { target, args: String(params.args || '') }, 10000);
+    }
+    return { ok: false, error: `Unknown reflex action: ${kind}` };
 }
 
 /**
@@ -646,6 +756,24 @@ function onEvent(message) {
             hooks.idleWake(message);
         } catch (error) {
             console.error('Could not wake buddy from idle overlay:', error.message);
+        }
+    }
+    if (message.event === 'screen_frame') {
+        latestStreamFrame = {
+            seq: Number(message.seq) || 0,
+            at: Number(message.at) || Date.now(),
+            width: Number(message.width) || 0,
+            height: Number(message.height) || 0,
+            region: Array.isArray(message.region) ? message.region : [0, 0, 1920, 1080],
+            scale: Number(message.scale) || 1,
+            pointer: Array.isArray(message.pointer) ? message.pointer : null,
+            cursor: Array.isArray(message.cursor) ? message.cursor : null,
+            diff: Number(message.diff) || 0,
+            mediaType: message.mediaType || 'image/jpeg',
+            data: String(message.data || ''),
+        };
+        for (const fn of screenFrameListeners) {
+            try { fn(latestStreamFrame); } catch { /* ignore listener errors */ }
         }
     }
 }
@@ -2503,6 +2631,8 @@ function shutdown() {
     // Not started again for push to talk on the way out.
     pushToTalkMods = '';
     idleOverlayConfig = null;
+    screenStreamConfig = null;
+    latestStreamFrame = null;
     if (!helper) return;
     try { helper.child.kill(); } catch { /* already gone */ }
     helper = null;
@@ -2526,6 +2656,10 @@ module.exports = {
     pageOf,
     pushToTalk,
     idleOverlay,
+    screenStream,
+    onScreenFrame,
+    latestScreenFrame,
+    reflexAction,
     look,
     seed,
     frameToScreen,

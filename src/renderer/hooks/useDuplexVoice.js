@@ -64,29 +64,49 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
         };
     }
 
-    function stop() {
-        if (closed) return;
-        closed = true;
+    function clear() {
         for (const src of active) {
             try { src.stop(); } catch { /* already ended */ }
         }
         active.clear();
+        nextAt = 0;
         onLevel(0);
+    }
+
+    function stop() {
+        if (closed) return;
+        closed = true;
+        clear();
         context.close().catch(() => {});
     }
 
-    return { push, stop };
+    return { push, clear, stop };
+}
+
+/** Convert incoming mono 16-bit signed LE PCM bytes into normalized Float32 samples. */
+function int16BytesToFloat32(bytes) {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const count = Math.floor(u8.byteLength / 2);
+    const view = new DataView(u8.buffer, u8.byteOffset, count * 2);
+    const out = new Float32Array(count);
+    for (let i = 0; i < count; i += 1) {
+        out[i] = view.getInt16(i * 2, true) / 32768;
+    }
+    return out;
 }
 
 export default function useDuplexVoice({
     active,
     primary,
     personaplexActive,
+    pcmActive = false,
     liveStt = true,
     meterRef,
 }) {
     const personaplexRef = useRef(Boolean(personaplexActive));
     personaplexRef.current = Boolean(personaplexActive);
+    const pcmRef = useRef(Boolean(pcmActive));
+    pcmRef.current = Boolean(pcmActive);
     const liveSttRef = useRef(Boolean(liveStt));
     liveSttRef.current = Boolean(liveStt);
 
@@ -107,6 +127,10 @@ export default function useDuplexVoice({
 
         let opusBuf = new Float32Array(OPUS_FRAME_SAMPLES);
         let opusFill = 0;
+        // 16 kHz mono Int16 PCM chunk buffer for Skydive live omni (~128 ms / 2048 samples).
+        const PCM_CHUNK_SAMPLES = 2048;
+        let pcmBuf = new Int16Array(PCM_CHUNK_SAMPLES);
+        let pcmFill = 0;
 
         let noiseFloor = 0.005;
         let userSpeaking = false;
@@ -228,6 +252,15 @@ export default function useDuplexVoice({
 
             offAudio = window.api.buddy.onDuplexAudio?.((message) => {
                 if (cancelled) return;
+                if (message?.clear) {
+                    outPlayer?.clear();
+                    return;
+                }
+                if (message?.pcm) {
+                    const floats = int16BytesToFloat32(message.pcm);
+                    if (floats.length > 0) outPlayer?.push(floats, Number(message.rate) || 24000);
+                    return;
+                }
                 if (message?.chunk) {
                     const bytes = message.chunk instanceof Uint8Array
                         ? message.chunk
@@ -267,11 +300,27 @@ export default function useDuplexVoice({
                 const rms = Math.sqrt(sum / input.length);
                 setMeter(Math.min(1, rms * 6.5));
 
-                // 3. Stream clean, glitch-free, anti-aliased 16 kHz PCM into Parakeet/Nemotron.
+                // 3. Stream clean, glitch-free, anti-aliased 16 kHz PCM into Skydive live omni AND/OR Parakeet.
                 const pcm16 = resampler.push(input);
+                if (pcmRef.current && pcm16.length > 0) {
+                    for (let i = 0; i < pcm16.length; i += 1) {
+                        const s = Math.max(-1, Math.min(1, pcm16[i]));
+                        pcmBuf[pcmFill] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+                        pcmFill += 1;
+                        if (pcmFill === PCM_CHUNK_SAMPLES) {
+                            window.api.buddy.duplexPcm?.(new Uint8Array(pcmBuf.buffer.slice(0)), STT_RATE);
+                            pcmFill = 0;
+                        }
+                    }
+                }
                 if (liveSttRef.current && pcm16.length > 0) {
+                    if (!sttId && !sttOpening) openContinuousStt();
                     if (sttId) window.api.ai.dictationAudio?.(sttId, pcm16);
                     else if (sttOpening && sttEarly.length < 60) sttEarly.push(pcm16);
+                } else if (!liveSttRef.current && sttId) {
+                    const old = sttId;
+                    sttId = '';
+                    window.api.ai.dictationCancel?.(old);
                 }
 
                 const now = Date.now();

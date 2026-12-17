@@ -17,6 +17,41 @@ const DUPLEX_MODELS = [
     { value: 'nvidia/personaplex-7b-v1', label: 'NVIDIA PersonaPlex 7B (18 voices, HF token)' },
 ];
 
+const SKYDIVE_PROVIDERS = [
+    { value: 'gemini-live', label: 'Gemini Live (Vision + Audio + Non-blocking tools)' },
+    { value: 'openai-realtime', label: 'OpenAI Realtime (Vision + Audio + Tools)' },
+    { value: 'local-omni', label: 'Local Omni (MiniCPM-o / Qwen3-Omni / Acestes-Live)' },
+];
+
+const SKYDIVE_GEMINI_VOICES = [
+    { value: 'Aoede', label: 'Aoede' },
+    { value: 'Kore', label: 'Kore' },
+    { value: 'Puck', label: 'Puck' },
+    { value: 'Charon', label: 'Charon' },
+    { value: 'Fenrir', label: 'Fenrir' },
+    { value: 'Zephyr', label: 'Zephyr' },
+];
+
+const SKYDIVE_OPENAI_VOICES = [
+    { value: 'marin', label: 'Marin' },
+    { value: 'cedar', label: 'Cedar' },
+    { value: 'alloy', label: 'Alloy' },
+    { value: 'ash', label: 'Ash' },
+    { value: 'ballad', label: 'Ballad' },
+    { value: 'coral', label: 'Coral' },
+    { value: 'echo', label: 'Echo' },
+    { value: 'sage', label: 'Sage' },
+    { value: 'shimmer', label: 'Shimmer' },
+    { value: 'verse', label: 'Verse' },
+];
+
+const SKYDIVE_FPS_OPTIONS = [
+    { value: '1', label: '1 FPS (lowest cost)' },
+    { value: '2', label: '2 FPS (balanced)' },
+    { value: '4', label: '4 FPS (Skydive fast)' },
+    { value: '5', label: '5 FPS (max responsiveness)' },
+];
+
 const IDLE_MINUTES_OPTIONS = [
     { value: '3', label: '3 minutes' },
     { value: '5', label: '5 minutes' },
@@ -140,6 +175,17 @@ function stageBadge(state, stage, t) {
 export default function PersonaPlexCard({ settings, update }) {
     const t = useT();
     const enabled = settings.buddyPersonaPlexEnabled !== false;
+    const liveEngine = settings.buddyLiveEngine === 'skydive' ? 'skydive' : 'personaplex';
+    const isSkydive = liveEngine === 'skydive';
+    const skydiveProvider = ['gemini-live', 'openai-realtime', 'local-omni'].includes(settings.buddySkydiveProvider)
+        ? settings.buddySkydiveProvider
+        : 'gemini-live';
+    const savedSkydiveModel = settings.buddySkydiveModel || '';
+    const savedSkydiveUrl = settings.buddySkydiveUrl || 'ws://127.0.0.1:8999/v1/realtime';
+    const skydiveVoiceOptions = skydiveProvider === 'gemini-live' ? SKYDIVE_GEMINI_VOICES : SKYDIVE_OPENAI_VOICES;
+    const skydiveVoice = skydiveVoiceOptions.some(v => v.value === settings.buddySkydiveVoice)
+        ? settings.buddySkydiveVoice
+        : skydiveVoiceOptions[0].value;
     const model = settings.buddyPersonaPlexModel || 'kyutai/moshika-pytorch-q8';
     const isPersonaPlex = model === 'nvidia/personaplex-7b-v1';
     const savedUrl = settings.buddyPersonaPlexUrl || 'ws://127.0.0.1:8998/api/chat';
@@ -151,6 +197,8 @@ export default function PersonaPlexCard({ settings, update }) {
     const remote = !isLocalUrl(savedUrl);
 
     const [url, setUrl] = useState(savedUrl);
+    const [skydiveModel, setSkydiveModel] = useState(savedSkydiveModel);
+    const [skydiveUrl, setSkydiveUrl] = useState(savedSkydiveUrl);
     const [prompt, setPrompt] = useState(savedPrompt);
     const [status, setStatus] = useState(null);
     const [ppStatus, setPpStatus] = useState(null);
@@ -161,6 +209,8 @@ export default function PersonaPlexCard({ settings, update }) {
     const [showLogs, setShowLogs] = useState(false);
 
     useEffect(() => setUrl(savedUrl), [savedUrl]);
+    useEffect(() => setSkydiveModel(savedSkydiveModel), [savedSkydiveModel]);
+    useEffect(() => setSkydiveUrl(savedSkydiveUrl), [savedSkydiveUrl]);
     useEffect(() => setPrompt(savedPrompt), [savedPrompt]);
 
     const refresh = useCallback(async () => {
@@ -194,6 +244,16 @@ export default function PersonaPlexCard({ settings, update }) {
     const saveUrl = () => {
         const clean = url.trim();
         if (clean && clean !== savedUrl) update({ buddyPersonaPlexUrl: clean });
+    };
+
+    const saveSkydiveModel = () => {
+        const clean = skydiveModel.trim();
+        if (clean !== savedSkydiveModel) update({ buddySkydiveModel: clean });
+    };
+
+    const saveSkydiveUrl = () => {
+        const clean = skydiveUrl.trim();
+        if (clean && clean !== savedSkydiveUrl) update({ buddySkydiveUrl: clean });
     };
 
     const savePrompt = () => {
@@ -274,6 +334,201 @@ export default function PersonaPlexCard({ settings, update }) {
             />
 
             <Reveal open={enabled}>
+                <SettingRow
+                    className={DIVIDED}
+                    title={t('settings.skydive.engine')}
+                    description={t(isSkydive ? 'settings.skydive.engineSkydiveDesc' : 'settings.skydive.engineMoshiDesc')}
+                >
+                    <SegmentedControl
+                        ariaLabel={t('settings.skydive.engine')}
+                        segments={[
+                            { value: 'skydive', label: t('settings.skydive.engineSkydive') },
+                            { value: 'personaplex', label: t('settings.skydive.engineMoshi') },
+                        ]}
+                        value={liveEngine}
+                        onChange={(value) => update({ buddyLiveEngine: value })}
+                    />
+                </SettingRow>
+
+                {isSkydive && (
+                    <>
+                        <SettingRow
+                            className={DIVIDED}
+                            align="center"
+                            title={t('settings.skydive.provider')}
+                            description={t('settings.skydive.providerDesc')}
+                            control={(
+                                <div className="w-80 max-w-full">
+                                    <Select
+                                        value={skydiveProvider}
+                                        onChange={(value) => update({ buddySkydiveProvider: value })}
+                                        className={FIELD_CLASS}
+                                        aria-label={t('settings.skydive.provider')}
+                                        options={SKYDIVE_PROVIDERS}
+                                    />
+                                </div>
+                            )}
+                        />
+
+                        {skydiveProvider === 'gemini-live' && (
+                            <SecretRow
+                                engine="gemini"
+                                title={t('settings.skydive.geminiKey')}
+                                description={status?.geminiKey ? t('settings.skydive.geminiKeySaved') : t('settings.skydive.geminiKeyDesc')}
+                                placeholder="AIza..."
+                                has={Boolean(status?.geminiKey)}
+                                onSaved={setStatus}
+                            />
+                        )}
+
+                        {skydiveProvider === 'openai-realtime' && (
+                            <SecretRow
+                                engine="openai-realtime"
+                                title={t('settings.skydive.openaiKey')}
+                                description={status?.openaiRealtimeKey ? t('settings.skydive.openaiKeySaved') : t('settings.skydive.openaiKeyDesc')}
+                                placeholder="sk-..."
+                                has={Boolean(status?.openaiRealtimeKey)}
+                                onSaved={setStatus}
+                            />
+                        )}
+
+                        {skydiveProvider === 'local-omni' && (
+                            <>
+                                <SettingRow
+                                    className={DIVIDED}
+                                    title={t('settings.skydive.localUrl')}
+                                    description={t('settings.skydive.localUrlDesc')}
+                                >
+                                    <input
+                                        type="text"
+                                        spellCheck={false}
+                                        value={skydiveUrl}
+                                        onChange={e => setSkydiveUrl(e.target.value)}
+                                        onBlur={saveSkydiveUrl}
+                                        onKeyDown={e => { if (e.key === 'Enter') { saveSkydiveUrl(); e.currentTarget.blur(); } }}
+                                        placeholder="ws://127.0.0.1:8999/v1/realtime"
+                                        aria-label={t('settings.skydive.localUrl')}
+                                        className={`${FIELD_CLASS} w-full max-w-md`}
+                                    />
+                                </SettingRow>
+
+                                <SecretRow
+                                    engine="local-omni"
+                                    title={t('settings.skydive.localKey')}
+                                    description={status?.localOmniKey ? t('settings.skydive.localKeySaved') : t('settings.skydive.localKeyDesc')}
+                                    placeholder="Optional bearer token"
+                                    has={Boolean(status?.localOmniKey)}
+                                    onSaved={setStatus}
+                                />
+                            </>
+                        )}
+
+                        <SettingRow
+                            className={DIVIDED}
+                            align="center"
+                            title={t('settings.skydive.voice')}
+                            description={t('settings.skydive.voiceDesc')}
+                            control={(
+                                <div className="w-48 max-w-full">
+                                    <Select
+                                        value={skydiveVoice}
+                                        onChange={(value) => update({ buddySkydiveVoice: value })}
+                                        className={FIELD_CLASS}
+                                        aria-label={t('settings.skydive.voice')}
+                                        options={skydiveVoiceOptions}
+                                    />
+                                </div>
+                            )}
+                        />
+
+                        <SettingRow
+                            className={DIVIDED}
+                            title={t('settings.skydive.model')}
+                            description={t('settings.skydive.modelDesc')}
+                        >
+                            <input
+                                type="text"
+                                spellCheck={false}
+                                value={skydiveModel}
+                                onChange={e => setSkydiveModel(e.target.value)}
+                                onBlur={saveSkydiveModel}
+                                onKeyDown={e => { if (e.key === 'Enter') { saveSkydiveModel(); e.currentTarget.blur(); } }}
+                                placeholder={skydiveProvider === 'gemini-live'
+                                    ? 'gemini-2.5-flash-native-audio-preview-12-2025'
+                                    : skydiveProvider === 'openai-realtime'
+                                        ? 'gpt-realtime'
+                                        : 'openbmb/MiniCPM-o-4_5'}
+                                aria-label={t('settings.skydive.model')}
+                                className={`${FIELD_CLASS} w-full max-w-md`}
+                            />
+                        </SettingRow>
+
+                        <SettingRow
+                            className={DIVIDED}
+                            align="center"
+                            title={t('settings.skydive.vision')}
+                            description={t('settings.skydive.visionDesc')}
+                            control={(
+                                <Toggle
+                                    ariaLabel={t('settings.skydive.vision')}
+                                    checked={settings.buddySkydiveVision !== false}
+                                    onChange={(value) => update({ buddySkydiveVision: value })}
+                                />
+                            )}
+                        />
+
+                        <Reveal open={settings.buddySkydiveVision !== false}>
+                            <SettingRow
+                                className={DIVIDED}
+                                align="center"
+                                title={t('settings.skydive.fps')}
+                                description={t('settings.skydive.fpsDesc')}
+                                control={(
+                                    <div className="w-56">
+                                        <Select
+                                            value={String(settings.buddySkydiveFps || 4)}
+                                            onChange={(value) => update({ buddySkydiveFps: Number(value) || 4 })}
+                                            className={FIELD_CLASS}
+                                            aria-label={t('settings.skydive.fps')}
+                                            options={SKYDIVE_FPS_OPTIONS}
+                                        />
+                                    </div>
+                                )}
+                            />
+                        </Reveal>
+
+                        <SettingRow
+                            className={DIVIDED}
+                            align="center"
+                            title={t('settings.skydive.reflexes')}
+                            description={t('settings.skydive.reflexesDesc')}
+                            control={(
+                                <Toggle
+                                    ariaLabel={t('settings.skydive.reflexes')}
+                                    checked={settings.buddySkydiveReflexes !== false}
+                                    onChange={(value) => update({ buddySkydiveReflexes: value })}
+                                />
+                            )}
+                        />
+
+                        <SettingRow
+                            className={DIVIDED}
+                            align="center"
+                            title={t('settings.skydive.recordTraces')}
+                            description={t('settings.skydive.recordTracesDesc')}
+                            control={(
+                                <Toggle
+                                    ariaLabel={t('settings.skydive.recordTraces')}
+                                    checked={Boolean(settings.buddySkydiveRecordTraces)}
+                                    onChange={(value) => update({ buddySkydiveRecordTraces: value })}
+                                />
+                            )}
+                        />
+                    </>
+                )}
+
+                {!isSkydive && (
+                    <>
                 <SettingRow
                     className={DIVIDED}
                     align="center"
@@ -536,6 +791,8 @@ export default function PersonaPlexCard({ settings, update }) {
                         has={Boolean(status?.personaplexKey)}
                         onSaved={setStatus}
                     />
+                )}
+                    </>
                 )}
             </Reveal>
         </SettingCard>
