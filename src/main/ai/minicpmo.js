@@ -52,8 +52,17 @@ let state = {
 };
 
 function dataRoot() {
+    if (process.env.ACESTES_MINICPMO_DIR) return process.env.ACESTES_MINICPMO_DIR;
     try {
-        return path.join(electron.app.getPath('userData'), 'minicpmo');
+        const userData = electron.app.getPath('userData');
+        const own = path.join(userData, 'minicpmo');
+        const ownVenv = path.join(own, 'venv');
+        if (fs.existsSync(ownVenv)) return own;
+        // When running a dev profile (--user-data-dir=.../acestes-agent-dev), reuse the
+        // existing CUDA PyTorch + MiniCPM-o venv from the primary acestes-agent folder.
+        const shared = path.join(path.dirname(userData), 'acestes-agent', 'minicpmo');
+        if (shared !== own && fs.existsSync(path.join(shared, 'venv'))) return shared;
+        return own;
     } catch {
         return path.join(process.cwd(), '.minicpmo');
     }

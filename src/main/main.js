@@ -92,6 +92,7 @@ function createWindow() {
     const state = loadWindowState();
 
     mainWindow = new BrowserWindow({
+        title: app.isPackaged ? 'Acestes Agent' : 'Acestes Agent (Dev)',
         width: state?.width || 1200,
         height: state?.height || 800,
         ...(state?.x !== undefined ? { x: state.x, y: state.y } : {}),
@@ -118,6 +119,13 @@ function createWindow() {
             sandbox: true,
         },
     });
+
+    if (!app.isPackaged) {
+        mainWindow.on('page-title-updated', (event) => {
+            event.preventDefault();
+            mainWindow.setTitle('Acestes Agent (Dev)');
+        });
+    }
 
     // The renderer displays untrusted remote output; it must never navigate
     // away from the app or spawn windows.
