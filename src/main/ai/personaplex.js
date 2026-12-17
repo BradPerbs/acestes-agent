@@ -961,9 +961,46 @@ async function startLocal({ port = 8998, model = DEFAULT_MODEL, hfToken = '', cp
     }
 
     const root = dataRoot();
-    const args = ['-m', 'moshi.server', '--host', '127.0.0.1', '--port', String(port), '--static', 'none'];
+    // Write a tiny launcher wrapper that works around Kyutai moshi 0.2.13 casting
+    // quantized `weight_scb` scales to half/bfloat16 when loading q8 safetensors on CUDA.
+    const launcherPath = path.join(root, 'launch_server.py');
+    const launcherSource = [
+        'import runpy, sys, torch',
+        'try:',
+        '    import moshi.models.loaders as _loaders',
+        '    import moshi.utils.quantize as _q',
+        '    _orig_get_lm = _loaders.get_moshi_lm',
+        '    def _patched_get_lm(*args, **kwargs):',
+        '        m = _orig_get_lm(*args, **kwargs)',
+        '        for mod in m.modules():',
+        '            if isinstance(mod, _q.QLinear) and getattr(mod, "weight_scb", None) is not None:',
+        '                if mod.weight_scb.dtype != torch.float32:',
+        '                    mod.weight_scb.data = mod.weight_scb.data.float()',
+        '        return m',
+        '    _loaders.get_moshi_lm = _patched_get_lm',
+        '    _orig_fwd = _q.QLinear.forward',
+        '    def _patched_fwd(self, x):',
+        '        if self.weight_scb.dtype != torch.float32:',
+        '            self.weight_scb.data = self.weight_scb.data.float()',
+        '        y = _orig_fwd(self, x)',
+        '        return y.to(x.dtype) if y.dtype != x.dtype else y',
+        '    _q.QLinear.forward = _patched_fwd',
+        'except Exception:',
+        '    pass',
+        'sys.argv[0] = "moshi.server"',
+        'runpy.run_module("moshi.server", run_name="__main__")',
+        '',
+    ].join('\n');
+    fs.mkdirSync(root, { recursive: true });
+    fs.writeFileSync(launcherPath, launcherSource, 'utf8');
+
+    const args = [launcherPath, '--host', '127.0.0.1', '--port', String(port), '--static', 'none'];
     if (spec.package !== 'personaplex') {
         args.push('--hf-repo', spec.id);
+    }
+    if (spec.quant && gpu.hasNvidia) {
+        // bitsandbytes 8-bit QLinear operates in float16; --half keeps KV cache dtype aligned.
+        args.push('--half');
     }
     if (!gpu.hasNvidia) {
         args.push('--device', 'cpu');
