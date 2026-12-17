@@ -452,11 +452,13 @@ function localInstalled(modelId = '') {
     if (!fs.existsSync(venvPython())) return false;
     if (!fs.existsSync(markerPath())) return false;
     const info = readMarker();
-    if (!modelId) return Boolean(info.moshi || info.personaplex);
+    if (!modelId) return Boolean(info.activePackage || info.moshi || info.personaplex);
     const spec = modelInfo(modelId);
-    if (spec.package === 'personaplex') return Boolean(info.personaplex);
+    // Kyutai `moshi` and NVIDIA `moshi-personaplex` share the `moshi` module namespace,
+    // so only one can be active in site-packages/moshi at a time.
+    if (info.activePackage !== spec.package) return false;
     if (spec.quant && !info.bitsandbytes) return false;
-    return Boolean(info.moshi || info.personaplex);
+    return true;
 }
 
 /** Check real Hugging Face cache bytes on disk for `modelId` (handles active `.incomplete` files on Windows). */
@@ -812,17 +814,25 @@ async function installLocal({ model = DEFAULT_MODEL } = {}) {
             if (!fs.existsSync(repoDir)) {
                 await runStep('git', ['clone', '--depth', '1', REPO_URL, repoDir]);
             }
-            await pipInstall([path.join(repoDir, 'moshi'), 'hf_transfer', 'accelerate'], cudaExtra);
+            // Uninstall Kyutai moshi so its server.py never collides with NVIDIA moshi-personaplex.
+            if (useUv) await runCapture('uv', ['pip', 'uninstall', '--python', venvPython(), 'moshi']);
+            else await runCapture(venvPython(), ['-m', 'pip', 'uninstall', '-y', 'moshi']);
+            const ppExtra = [...cudaExtra, ...(useUv ? ['--reinstall-package', 'moshi-personaplex'] : ['--force-reinstall', '--no-deps'])];
+            await pipInstall([path.join(repoDir, 'moshi'), 'hf_transfer', 'accelerate'], ppExtra);
+            marker.activePackage = 'personaplex';
             marker.personaplex = true;
-            marker.moshi = true;
+            marker.moshi = false;
         } else {
-            // Remove older NVIDIA fork if present so its torch<2.5 pin does not conflict with moshi.
+            // Uninstall NVIDIA moshi-personaplex so its server.py (which requests voices.tgz) never collides with Kyutai moshi.
             if (useUv) await runCapture('uv', ['pip', 'uninstall', '--python', venvPython(), 'moshi-personaplex']);
             else await runCapture(venvPython(), ['-m', 'pip', 'uninstall', '-y', 'moshi-personaplex']);
             const pkgs = ['moshi', 'hf_transfer'];
             if (spec.quant) pkgs.push('bitsandbytes>=0.45.0');
-            await pipInstall(pkgs, cudaExtra);
+            const moshiExtra = [...cudaExtra, ...(useUv ? ['--reinstall-package', 'moshi'] : [])];
+            await pipInstall(pkgs, moshiExtra);
+            marker.activePackage = 'moshi';
             marker.moshi = true;
+            marker.personaplex = false;
             if (spec.quant) marker.bitsandbytes = true;
         }
 
