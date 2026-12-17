@@ -511,13 +511,23 @@ async function startLocal({ port = DEFAULT_PORT, model = DEFAULT_MODEL, fps = 4,
     return localStatus();
 }
 
+function killTree(child) {
+    if (!child) return;
+    if (process.platform === 'win32' && child.pid) {
+        try {
+            spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).unref?.();
+        } catch { /* ignore */ }
+    }
+    try { child.kill(); } catch { /* already gone */ }
+}
+
 function stopLocal() {
     installCancelled = true;
     stopWatchers();
     if (installProc) {
         const p = installProc;
         installProc = null;
-        try { p.kill(); } catch { /* ignore */ }
+        killTree(p);
     }
     if (!proc) {
         notify({ state: 'stopped', stage: '', percent: null, pid: 0, message: '' });
