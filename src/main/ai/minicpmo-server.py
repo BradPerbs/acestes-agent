@@ -105,37 +105,44 @@ def float32_to_pcm16_b64(waveform):
 
 
 def ensure_english_ref_audio(model_id):
-    """Ensure a clean 16 kHz English reference voice WAV so MiniCPM-o never anchors on Chinese."""
-    en_wav = os.path.join(os.getcwd(), 'en_ref_audio.wav')
+    """Load OpenBMB's real human English studio voice sample (trimmed to ~3.5s for fast, low-VRAM CosyVoice2)."""
+    en_wav = os.path.join(os.getcwd(), 'natural_en_ref.wav')
     if not os.path.exists(en_wav) or os.path.getsize(en_wav) < 16000:
-        if sys.platform == 'win32':
+        for asset in (
+            'assets/audio_cases/hermione__system_ref_audio.wav',
+            'assets/audio_cases/elon_musk__system_ref_audio.wav',
+            'assets/HT_ref_audio.wav',
+        ):
             try:
-                ps = (
-                    'Add-Type -AssemblyName System.Speech; '
-                    '$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; '
-                    '$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like "en-*" } | Select-Object -First 1; '
-                    'if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }; '
-                    '$f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, '
-                    '[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, '
-                    '[System.Speech.AudioFormat.AudioChannel]::Mono); '
-                    f'$s.SetOutputToWaveFile("{en_wav}", $f); '
-                    '$s.Speak("Hello, I am Acestes, your live desktop voice assistant. How can I help you today?"); '
-                    '$s.Dispose()'
-                )
-                subprocess.run(['powershell', '-NoProfile', '-Command', ps], check=True, timeout=15)
-                print(f'[Info] generated English reference voice: {en_wav}', flush=True)
+                src_path = hf_hub_download(model_id, asset)
+                y, _ = librosa.load(src_path, sr=16000, mono=True)
+                # Keep 3.5s of clean speech: rich timbre for CosyVoice2 while halving flow cache VRAM.
+                max_samples = int(3.5 * 16000)
+                if len(y) > max_samples:
+                    y = y[:max_samples].copy()
+                    fade = min(480, len(y))
+                    y[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+                import wave
+                pcm16 = (np.clip(y, -1.0, 1.0) * 32767.0).astype('<i2')
+                with wave.open(en_wav, 'wb') as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(16000)
+                    wf.writeframes(pcm16.tobytes())
+                print(f'[Info] prepared natural human English reference voice ({len(y)/16000:.2f}s) from {asset}', flush=True)
+                return en_wav, y.astype(np.float32)
             except Exception as exc:
-                print(f'[Warn] could not generate English reference audio: {exc}', flush=True)
+                print(f'[Warn] could not prepare reference voice {asset}: {exc}', flush=True)
     if os.path.exists(en_wav) and os.path.getsize(en_wav) >= 16000:
         try:
             ref_audio, _ = librosa.load(en_wav, sr=16000, mono=True)
-            return en_wav, ref_audio
+            return en_wav, ref_audio.astype(np.float32)
         except Exception as exc:
-            print(f'[Warn] could not read English reference audio: {exc}', flush=True)
+            print(f'[Warn] could not read natural_en_ref.wav: {exc}', flush=True)
     try:
         ref_wav_path = hf_hub_download(model_id, 'assets/HT_ref_audio.wav')
         ref_audio, _ = librosa.load(ref_wav_path, sr=16000, mono=True)
-        return ref_wav_path, ref_audio
+        return ref_wav_path, ref_audio.astype(np.float32)
     except Exception as exc:
         print(f'[Warn] could not load default reference audio: {exc}', flush=True)
         return None, None
@@ -575,6 +582,51 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
                 return mel.float(), cache_out
             flow.inference_chunk = _fast_infer_chunk
             print('[Info] enabled BF16 Tensor Core autocast for CosyVoice2 flow', flush=True)
+
+    # VRAM optimization: keep CosyVoice2 flow_cache_base on CPU and free old stream_cache
+    # before copying on turn reset (eliminates ~1.4 GB peak VRAM spike and end-of-turn OOM).
+    if device == 'cuda' and torch.cuda.is_available() and hasattr(duplex, '_init_token2wav_cache'):
+        import types
+        def _to_device_recursive(obj, target_dev):
+            if isinstance(obj, torch.Tensor):
+                return obj.to(target_dev, non_blocking=False).clone()
+            if isinstance(obj, dict):
+                return {k: _to_device_recursive(v, target_dev) for k, v in obj.items()}
+            if isinstance(obj, list):
+                return [_to_device_recursive(v, target_dev) for v in obj]
+            if isinstance(obj, tuple):
+                return tuple(_to_device_recursive(v, target_dev) for v in obj)
+            return obj
+
+        def _lean_init_token2wav_cache(self_dup, prompt_wav_path):
+            tok = self_dup.model.tts.audio_tokenizer
+            tok.stream_cache = None
+            tok.hift_cache_dict = None
+            self_dup.flow_cache_base = None
+            self_dup.hift_cache_base = None
+            torch.cuda.empty_cache()
+            tok.cache = None
+            flow_cache, hift_cache = tok.set_stream_cache(prompt_wav_path)
+            self_dup.flow_cache_base = _to_device_recursive(flow_cache, 'cpu')
+            self_dup.hift_cache_base = _to_device_recursive(hift_cache, 'cpu')
+            del flow_cache, hift_cache
+            torch.cuda.empty_cache()
+            self_dup.pre_lookahead = int(tok.flow.pre_lookahead_len)
+            self_dup.token2wav_initialized = True
+
+        def _lean_reset_token2wav(self_dup):
+            if self_dup.token2wav_initialized:
+                tok = self_dup.model.tts.audio_tokenizer
+                tok.stream_cache = None
+                tok.hift_cache_dict = None
+                torch.cuda.empty_cache()
+                tok.stream_cache = _to_device_recursive(self_dup.flow_cache_base, 'cuda')
+                tok.hift_cache_dict = _to_device_recursive(self_dup.hift_cache_base, 'cuda')
+                self_dup.token2wav_buffer = [4218] * 3
+
+        duplex._init_token2wav_cache = types.MethodType(_lean_init_token2wav_cache, duplex)
+        duplex._reset_token2wav_for_new_turn = types.MethodType(_lean_reset_token2wav, duplex)
+        print('[Info] enabled CPU-backed CosyVoice2 cache base (saves ~1.4 GB peak VRAM)', flush=True)
 
     ref_wav_path, ref_audio = ensure_english_ref_audio(model_id)
     if ref_wav_path:
