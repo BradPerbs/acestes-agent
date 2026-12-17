@@ -1,3 +1,4 @@
+import type { SiteLocale } from "@/lib/i18n";
 import { PiIcon } from "@hugeicons/core-free-icons";
 import type { BrandName } from "@/lib/brand-paths";
 import { Section } from "../frame";
@@ -35,15 +36,20 @@ function Chip({ r }: { r: Runtime }) {
   );
 }
 
-export function Runtimes() {
+export function Runtimes({ locale = "en" }: { locale?: SiteLocale }) {
+  const zh = locale === "zh";
   const first = runtimes.slice(0, 7);
   const second = runtimes.slice(7);
   return (
-    <Section id="runtimes" label="Runtimes">
+    <Section id="runtimes" label={zh ? "支持的 AI 模型与工具" : "Runtimes"}>
       <SectionHeader
-        eyebrow="any AI"
-        title="Works with the AI you already pay for."
-        sub="Grok, Claude Code, Codex, Cursor and nine more. No new subscription."
+        eyebrow={zh ? "任意 AI" : "any AI"}
+        title={zh ? "直接用你已经订阅的 AI。" : "Works with the AI you already pay for."}
+        sub={
+          zh
+            ? "支持 Grok、Claude Code、Codex、Cursor 以及另外九种工具，无需重复付费。"
+            : "Grok, Claude Code, Codex, Cursor and nine more. No new subscription."
+        }
         className="pb-10 sm:pb-12"
       />
       <ul className="sr-only">

@@ -1,0 +1,93 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import Hero from "@/components/sections/Hero.astro";
+import { Roles } from "@/components/sections/roles";
+import { GroupChats } from "@/components/sections/group-chats";
+import { TasksBoard } from "@/components/sections/tasks-board";
+import { Security } from "@/components/sections/security";
+import { ScreenAndVoice } from "@/components/ScreenAndVoice";
+import { Devices } from "@/components/sections/devices";
+import { Channels } from "@/components/sections/channels";
+import { Runtimes } from "@/components/sections/runtimes";
+import { Pricing } from "@/components/sections/pricing";
+import { Faq } from "@/components/sections/faq";
+import { Cta } from "@/components/sections/cta";
+import { FAQ_ZH, HOME_ALTERNATES, SEO_META } from "@/lib/i18n";
+import { site, siteUrl } from "@/lib/site";
+
+const meta = SEO_META.zh;
+
+const jsonLd = [
+  {
+    "@type": "SoftwareApplication",
+    "@id": `${siteUrl}/zh#software`,
+    name: site.name,
+    inLanguage: "zh-Hans",
+    description: meta.description,
+    keywords: meta.softwareKeywords,
+    isAccessibleForFree: true,
+    applicationCategory: "DeveloperApplication",
+    applicationSubCategory: "AI 智能体, IT 运维, 桌面与云端自动化",
+    operatingSystem: "Windows, macOS, Linux, Web",
+    softwareVersion: site.version,
+    url: `${siteUrl}/zh`,
+    downloadUrl: site.latest,
+    license: site.license,
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+      description: meta.softwareOfferDesc,
+    },
+  },
+  {
+    "@type": "FAQPage",
+    "@id": `${siteUrl}/zh#faq`,
+    inLanguage: "zh-Hans",
+    mainEntity: FAQ_ZH.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  locale="zh"
+  title={meta.title}
+  description={meta.description}
+  canonicalPath="/zh"
+  activePath="/zh"
+  alternates={HOME_ALTERNATES}
+  jsonLd={jsonLd}
+>
+  <Hero locale="zh" />
+  <Gap />
+  <div class="cv-auto"><Roles locale="zh" client:visible={{ rootMargin: "50px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><GroupChats locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><TasksBoard locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><Security locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><ScreenAndVoice locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><Devices locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><Channels locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><Runtimes locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><Pricing locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><Faq locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+  <div class="cv-auto"><Cta locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <Gap />
+</BaseLayout>

@@ -1,35 +1,43 @@
 ---
 import { site } from "@/lib/site";
+import { CHROME_COPY, homeHref, type SiteLocale } from "@/lib/i18n";
 import { DotWave } from "./dot-wave";
 import { BrandIcon } from "./icon";
 import { ThemeSwitch } from "./theme-toggle";
 
+interface Props {
+  locale?: SiteLocale;
+}
+
+const { locale = "en" } = Astro.props;
+const copy = CHROME_COPY[locale];
+
 const links = [
-  { label: "Desktop", href: "/desktop" },
-  { label: "Cloud", href: "/cloud" },
-  { label: "Connectors", href: "/connectors" },
-  { label: "Templates", href: "/templates" },
-  { label: "Security", href: "/security" },
-  { label: "Pricing", href: "/pricing" },
-  { label: "Alternatives", href: "/alternatives" },
-  { label: "FAQ", href: "/#faq" },
-  { label: "vs OpenAI Dots", href: "/dots-alternative" },
-  { label: "vs Meta Muse", href: "/muse-alternative" },
-  { label: "vs Grok Bot", href: "/grok-bot-alternative" },
-  { label: "vs OpenClaw", href: "/openclaw-alternative" },
-  { label: "Releases", href: site.releases, external: true },
-  { label: "GitHub", href: site.repo, external: true },
-  { label: "Devices", href: "/#devices" },
-  { label: "Channels", href: "/#channels" },
+  { label: copy.footerLinks.desktop, href: "/desktop" },
+  { label: copy.footerLinks.cloud, href: "/cloud" },
+  { label: copy.footerLinks.connectors, href: "/connectors" },
+  { label: copy.footerLinks.templates, href: "/templates" },
+  { label: copy.footerLinks.security, href: "/security" },
+  { label: copy.footerLinks.pricing, href: "/pricing" },
+  { label: copy.footerLinks.alternatives, href: "/alternatives" },
+  { label: copy.footerLinks.faq, href: homeHref(locale, "#faq") },
+  { label: copy.footerLinks.vsDots, href: "/dots-alternative" },
+  { label: copy.footerLinks.vsMuse, href: "/muse-alternative" },
+  { label: copy.footerLinks.vsGrok, href: "/grok-bot-alternative" },
+  { label: copy.footerLinks.vsOpenClaw, href: "/openclaw-alternative" },
+  { label: copy.footerLinks.releases, href: site.releases, external: true },
+  { label: copy.footerLinks.github, href: site.repo, external: true },
+  { label: copy.footerLinks.devices, href: homeHref(locale, "#devices") },
+  { label: copy.footerLinks.channels, href: homeHref(locale, "#channels") },
 ];
 
 const year = new Date().getFullYear();
 ---
 
-<footer aria-label="Footer" class="relative">
+<footer aria-label={copy.footerAria} class="relative">
   <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
     <div class="grid border-b border-line lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-      <nav aria-label="Footer navigation" class="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
+      <nav aria-label={copy.footerNavAria} class="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
         {
           links.map((l) => (
             <a
@@ -59,21 +67,21 @@ const year = new Date().getFullYear();
             class="inline-block mask-brand"
             style="mask-image: url(/brand/wordmark.png); -webkit-mask-image: url(/brand/wordmark.png); height: 46px; aspect-ratio: 1320 / 344;"
           ></span>
-          <p class="font-mono text-[11.5px] text-muted">Desktop (Free) · Cloud (Live)</p>
+          <p class="font-mono text-[11.5px] text-muted">{copy.footerTagline}</p>
         </div>
       </div>
     </div>
 
     <div class="flex flex-col items-center justify-between gap-4 px-6 py-6 text-[13px] text-muted sm:flex-row">
       <p>
-        © {year} Acestes Agent. Fair-code licensed, built for security, IT and computer use.{" "}
+        {copy.copyright(year)}{" "}
         <a
           href={site.license}
           target="_blank"
           rel="noopener noreferrer"
           class="underline decoration-line underline-offset-4 hover:text-fg hover:decoration-fg"
         >
-          License
+          {copy.license}
         </a>
         {" · "}
         <a
@@ -82,10 +90,29 @@ const year = new Date().getFullYear();
           rel="noopener noreferrer"
           class="underline decoration-line underline-offset-4 hover:text-fg hover:decoration-fg"
         >
-          Report an issue
+          {copy.reportIssue}
         </a>
       </p>
       <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1.5 text-[12.5px]">
+          <a
+            href="/"
+            hreflang="en"
+            lang="en"
+            class={locale === "en" ? "font-medium text-fg" : "text-muted hover:text-fg"}
+          >
+            English
+          </a>
+          <span aria-hidden="true" class="text-subtle">·</span>
+          <a
+            href="/zh"
+            hreflang="zh-Hans"
+            lang="zh-Hans"
+            class={locale === "zh" ? "font-medium text-fg" : "text-muted hover:text-fg"}
+          >
+            简体中文
+          </a>
+        </span>
         <a
           href={site.latest}
           target="_blank"
@@ -98,7 +125,7 @@ const year = new Date().getFullYear();
           href={site.x}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Follow Acestes on X"
+          aria-label={copy.followX}
           class="inline-flex h-[34px] items-center gap-1.5 rounded-full border border-line px-3 text-[13px] text-muted transition-colors hover:border-fg/25 hover:bg-panel-2 hover:text-fg"
         >
           <BrandIcon name="x" size={13} className="shrink-0" />

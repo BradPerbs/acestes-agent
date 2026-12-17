@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { createPortal } from "react-dom";
 import { ArrowDown01Icon, Download04Icon } from "@hugeicons/core-free-icons";
 import { builds, downloadUrl, osLabel, primaryBuild, site } from "@/lib/site";
+import type { SiteLocale } from "@/lib/i18n";
 import { useOS } from "@/lib/use-client-info";
 import { Icon } from "./icon";
 import { OSIcon } from "./os-icons";
@@ -30,6 +31,7 @@ export function DownloadButton({
   other = true,
   split = false,
   className = "",
+  locale = "en",
 }: {
   size?: "md" | "lg";
   /** light: white pill for dark, coloured backdrops. accent: violet pill. */
@@ -39,7 +41,9 @@ export function DownloadButton({
   /** Join the platforms menu to the pill as a chevron segment. */
   split?: boolean;
   className?: string;
+  locale?: SiteLocale;
 }) {
+  const zh = locale === "zh";
   const os = useOS();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<CSSProperties>({});
@@ -50,7 +54,7 @@ export function DownloadButton({
 
   const build = os ? primaryBuild[os] : null;
   const href = build ? downloadUrl(build.file) : site.latest;
-  const label = os ? `Download for ${osLabel[os]}` : "Download";
+  const label = os ? (zh ? `下载 ${osLabel[os]} 版` : `Download for ${osLabel[os]}`) : zh ? "下载" : "Download";
 
   // Place the menu under (or over) its trigger before it paints.
   useLayoutEffect(() => {

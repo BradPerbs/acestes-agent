@@ -1,13 +1,23 @@
 ---
 import "@/styles/globals.css";
 import { site, siteUrl } from "@/lib/site";
+import {
+  htmlLangFor,
+  ogAlternateLocalesFor,
+  ogLocaleFor,
+  SEO_META,
+  type HreflangAlternate,
+  type SiteLocale,
+} from "@/lib/i18n";
 import SiteHeader from "@/components/SiteHeader.astro";
 import SiteFooter from "@/components/SiteFooter.astro";
 
 interface Props {
+  locale?: SiteLocale;
   title?: string;
   description?: string;
   canonicalPath?: string;
+  alternates?: readonly HreflangAlternate[];
   ogImage?: string;
   ogAlt?: string;
   jsonLd?: Record<string, unknown>[];
@@ -16,36 +26,36 @@ interface Props {
 }
 
 const {
-  title = site.title,
-  description = site.description,
+  locale = "en",
+  title: titleProp,
+  description: descriptionProp,
   canonicalPath = "/",
+  alternates = [],
   ogImage = "/og-image.png",
-  ogAlt = "Acestes Agent: your personal AI bots, always working for you.",
+  ogAlt: ogAltProp,
   jsonLd = [],
-  keywords = [
-    "open source Grok bot",
-    "Grok bot",
-    "Grok AI agent",
-    "open source AI agent",
-    "AI agent",
-    "Acestes Agent",
-    "Acestes Cloud",
-    "desktop AI agent",
-    "browser AI agent",
-    "computer use agent",
-    "cloud desktop sandbox",
-    "Spaceyard AI Sandboxes",
-    "IT operations automation",
-    "cybersecurity AI agent",
-    "SSH AI client",
-    "Claude Code GUI",
-    "Codex desktop app",
-  ],
+  keywords: keywordsProp,
   activePath = "/",
 } = Astro.props;
 
-const canonicalUrl = new URL(canonicalPath, siteUrl).toString().replace(/\/$/, canonicalPath === "/" ? "/" : "");
+const metaDefaults = SEO_META[locale];
+const title = titleProp ?? metaDefaults.title;
+const description = descriptionProp ?? metaDefaults.description;
+const ogAlt = ogAltProp ?? metaDefaults.ogAlt;
+const keywords = keywordsProp ?? metaDefaults.keywords;
+const htmlLang = htmlLangFor(locale);
+const ogLocale = ogLocaleFor(locale);
+const ogAlternateLocales = alternates.length > 0 ? ogAlternateLocalesFor(locale) : [];
+
+const toAbsUrl = (p: string) =>
+  new URL(p, siteUrl).toString().replace(/\/$/, p === "/" ? "/" : "");
+
+const canonicalUrl = toAbsUrl(canonicalPath);
 const ogImageUrl = new URL(ogImage, siteUrl).toString();
+const resolvedAlternates = alternates.map((alt) => ({
+  hreflang: alt.hreflang,
+  href: toAbsUrl(alt.href),
+}));
 
 const baseGraph: Record<string, unknown>[] = [
   {
@@ -61,8 +71,18 @@ const baseGraph: Record<string, unknown>[] = [
     "@id": `${siteUrl}/#website`,
     name: site.name,
     url: siteUrl,
-    description: site.description,
+    description,
+    inLanguage: ["en", "zh-Hans"],
     publisher: { "@id": `${siteUrl}/#organization` },
+  },
+  {
+    "@type": "WebPage",
+    "@id": `${canonicalUrl}#webpage`,
+    url: canonicalUrl,
+    name: title,
+    description,
+    inLanguage: htmlLang,
+    isPartOf: { "@id": `${siteUrl}/#website` },
   },
   ...jsonLd,
 ];
@@ -74,7 +94,7 @@ const structuredData = JSON.stringify({
 ---
 
 <!doctype html>
-<html lang="en" class="dark antialiased">
+<html lang={htmlLang} class="dark antialiased">
   <head>
     <!-- Google tag (gtag.js) deferred past initial load to keep TBT at zero -->
     <script is:inline>
@@ -109,6 +129,11 @@ const structuredData = JSON.stringify({
     <meta name="color-scheme" content="dark light" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <link rel="canonical" href={canonicalUrl} />
+    {
+      resolvedAlternates.map((alt) => (
+        <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />
+      ))
+    }
 
     <!-- Favicons -->
     <link rel="icon" type="image/png" href="/favicon.png" />
@@ -120,6 +145,8 @@ const structuredData = JSON.stringify({
     <!-- OpenGraph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content={ogLocale} />
+    {ogAlternateLocales.map((altLocale) => <meta property="og:locale:alternate" content={altLocale} />)}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
@@ -172,9 +199,9 @@ const structuredData = JSON.stringify({
       href="#main"
       class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-full focus:bg-fg focus:px-4 focus:py-2 focus:text-bg"
     >
-      Skip to content
+      {metaDefaults.skipToContent}
     </a>
-    <SiteHeader activePath={activePath} />
+    <SiteHeader activePath={activePath} locale={locale} />
     <div class="relative overflow-x-clip">
       <div aria-hidden="true" class="pointer-events-none absolute inset-0 hidden sm:block">
         <div class="relative mx-auto h-full w-[calc(100%-3rem)] max-w-[1440px]">
@@ -189,7 +216,7 @@ const structuredData = JSON.stringify({
       <main id="main">
         <slot />
       </main>
-      <div class="cv-auto"><SiteFooter /></div>
+      <div class="cv-auto"><SiteFooter locale={locale} /></div>
     </div>
     <script src="../scripts/motion.ts"></script>
   </body>

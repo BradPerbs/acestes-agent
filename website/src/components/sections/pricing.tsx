@@ -1,4 +1,5 @@
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import type { SiteLocale } from "@/lib/i18n";
 import { site } from "@/lib/site";
 import { Section } from "../frame";
 import { Icon } from "../icon";
@@ -6,17 +7,18 @@ import { PlanCards } from "../pricing-page";
 import { SectionHeader } from "../section-header";
 
 /** The same three plans as /pricing, with a way through to the full comparison. */
-export function Pricing() {
+export function Pricing({ locale = "en" }: { locale?: SiteLocale }) {
+  const zh = locale === "zh";
   return (
-    <Section id="download" label="Pricing and downloads">
+    <Section id="download" label={zh ? "定价与下载" : "Pricing and downloads"}>
       <SectionHeader
-        eyebrow="pricing"
-        title="Free on desktop. Ready in the cloud."
+        eyebrow={zh ? "定价" : "pricing"}
+        title={zh ? "桌面端免费，云端随时可用。" : "Free on desktop. Ready in the cloud."}
         className="border-b border-line"
       />
 
       <div className="px-4 py-10 sm:px-8 sm:py-14">
-        <PlanCards />
+        <PlanCards locale={locale} />
 
         <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <a
@@ -25,11 +27,11 @@ export function Pricing() {
             data-press
             className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-6 text-[14.5px] font-medium text-fg transition-colors hover:border-fg/35 hover:bg-panel-2"
           >
-            <span>Compare all plans</span>
+            <span>{zh ? "对比全部套餐" : "Compare all plans"}</span>
             <Icon icon={ArrowRight01Icon} size={15} strokeWidth={2} nudge="x" />
           </a>
           <a href={site.latest} target="_blank" rel="noopener noreferrer" className="text-[14px] text-muted hover:text-fg">
-            All downloads ↗
+            {zh ? "全部安装包 ↗" : "All downloads ↗"}
           </a>
         </div>
       </div>

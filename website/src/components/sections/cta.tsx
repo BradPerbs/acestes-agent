@@ -1,4 +1,5 @@
 import type { ShapeId } from "@/lib/face/renderer";
+import type { SiteLocale } from "@/lib/i18n";
 import { StillFace } from "../still-face";
 import { BlockGrid, type Block } from "../block-grid";
 import { DownloadButton } from "../download-button";
@@ -34,7 +35,8 @@ const crew: { from: string; to: string; shape: ShapeId }[] = [
   { from: "#307AF0", to: "#38D2F2", shape: "spark" },
 ];
 
-export function Cta() {
+export function Cta({ locale = "en" }: { locale?: SiteLocale }) {
+  const zh = locale === "zh";
   return (
     <section aria-labelledby="cta-title" className="relative">
       <Container className="border-x border-line">
@@ -53,7 +55,7 @@ export function Cta() {
                   </span>
                 ))}
                 <span className="-ml-2.5 grid h-10 place-items-center rounded-full border-2 border-bg bg-panel-2 px-3 font-mono text-[12px] text-muted">
-                  + yours
+                  {zh ? "+ 你的" : "+ yours"}
                 </span>
               </div>
               <h2
@@ -61,15 +63,15 @@ export function Cta() {
                 data-r
                 className="mt-7 max-w-[560px] font-display text-[34px] leading-[1.05] font-medium tracking-[-0.035em] sm:text-[44px]"
               >
-                Hand it the work you keep putting off.
+                {zh ? "把你一直拖着的事交给它。" : "Hand it the work you keep putting off."}
               </h2>
               <p data-r className="mt-5 max-w-[520px] text-[16px] leading-relaxed text-muted">
-                Free on Windows, macOS and Linux.
+                {zh ? "Windows、macOS 与 Linux 免费下载。" : "Free on Windows, macOS and Linux."}
               </p>
               <div data-r className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <DownloadButton other={false} />
+                <DownloadButton other={false} locale={locale} />
                 <ButtonLink href="/cloud" variant="outline" size="lg">
-                  Explore Acestes Cloud
+                  {zh ? "了解 Acestes Cloud" : "Explore Acestes Cloud"}
                 </ButtonLink>
               </div>
             </Reveal>

@@ -21,6 +21,7 @@ import {
   SlidersHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import type { ShapeId } from "@/lib/face/renderer";
+import { homeHref, type SiteLocale } from "@/lib/i18n";
 import { Section } from "../frame";
 import { Icon } from "../icon";
 import { StillFace } from "../still-face";
@@ -164,6 +165,104 @@ const ROOMS: GroupRoom[] = [
   },
 ];
 
+const ROOMS_ZH: GroupRoom[] = [
+  {
+    id: "release",
+    name: "发布小组",
+    preview: "Achates：完整结账流程 1.4 秒通过。",
+    time: "10:16",
+    members: [BOTS.palinurus, BOTS.ace, BOTS.achates],
+    messages: [
+      {
+        id: "r1",
+        sender: "user",
+        mention: "@Palinurus",
+        text: "第 218 次发布后，测试环境的结账接口开始超时。查出原因并把修复验证通过。",
+      },
+      {
+        id: "r2",
+        sender: "palinurus",
+        text: "已排查 staging-2 日志。请求卡在 checkout.ts:142 的会话锁上。",
+        handoff: "@Ace",
+      },
+      {
+        id: "r3",
+        sender: "ace",
+        replyTo: { author: "Palinurus", excerpt: "请求卡在 checkout.ts:142 的会话锁上。" },
+        text: "已修复异常路径上的锁释放，跑通全部 24 项结账测试，并推送了 fix/checkout-lock。",
+        handoff: "@Achates",
+      },
+      {
+        id: "r4",
+        sender: "achates",
+        text: "已在测试环境的真实浏览器里跑完加购到回执全流程，耗时 1.4 秒，零报错。",
+      },
+    ],
+  },
+  {
+    id: "ops",
+    name: "运维作战室",
+    preview: "Achates：线上接口恢复到 140ms 以内。",
+    time: "09:13",
+    members: [BOTS.palinurus, BOTS.achates, BOTS.backups],
+    silentNote: "Backup Checker 保持静默",
+    messages: [
+      {
+        id: "o1",
+        sender: "user",
+        text: "09:10 的时候 API 延迟为什么突然飙升？",
+      },
+      {
+        id: "o2",
+        sender: "palinurus",
+        text: "db-01 上有一笔大导出任务占着读锁，同时触发了 Postgres autovacuum。09:11 已解除，CPU 回到 18%。",
+        handoff: "@Achates",
+      },
+      {
+        id: "o3",
+        sender: "achates",
+        text: "已连续巡检 10 次，tryacestes.com 线上接口 p95 恢复在 140ms 以内。",
+      },
+    ],
+  },
+  {
+    id: "morning",
+    name: "早间工作台",
+    preview: "Sales Desk：已发给 Dana 并抄送 Mark。",
+    time: "08:03",
+    members: [BOTS.chief, BOTS.sales, BOTS.ace],
+    messages: [
+      {
+        id: "m1",
+        sender: "user",
+        mention: "@所有人",
+        text: "中午前有哪些事情需要我处理？",
+      },
+      {
+        id: "m2",
+        sender: "chief",
+        text: "今天有两场会：10:30 设计评审、14:00 Brightside Health 沟通。会前纪要已写进 Notion。",
+      },
+      {
+        id: "m3",
+        sender: "sales",
+        text: "Brightside 的 Dana Kim 询问 180 席位报价。已在 Gmail 起草回复，并把商机录进 HubSpot。",
+      },
+      {
+        id: "m4",
+        sender: "user",
+        replyTo: { author: "Sales Desk", excerpt: "Brightside 的 Dana Kim 询问 180 席位报价..." },
+        text: "把那封草稿发出去，抄送 Mark。",
+      },
+      {
+        id: "m5",
+        sender: "sales",
+        text: "已发送给 Dana 并抄送 Mark，同时把 HubSpot 商机阶段更新为“已发方案”。",
+      },
+    ],
+  },
+];
+
 function GroupAvatarStack({ members, size = 34 }: { members: BotMember[]; size?: number }) {
   const shown = members.slice(0, 4);
   const cell = Math.max(12, Math.round(size * 0.48));
@@ -182,11 +281,13 @@ function GroupAvatarStack({ members, size = 34 }: { members: BotMember[]; size?:
   );
 }
 
-export function GroupChats() {
-  const [roomId, setRoomId] = useState<string>(ROOMS[0].id);
+export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
+  const isZh = locale === "zh";
+  const rooms = isZh ? ROOMS_ZH : ROOMS;
+  const [roomId, setRoomId] = useState<string>(rooms[0].id);
   const [focusedBotId, setFocusedBotId] = useState<string | null>(null);
 
-  const room = ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
+  const room = rooms.find((r) => r.id === roomId) ?? rooms[0];
   const memberById = new Map(room.members.map((m) => [m.id, m]));
 
   const selectRoom = (id: string) => {
@@ -195,18 +296,24 @@ export function GroupChats() {
   };
 
   return (
-    <Section id="groups" label="Multi-bot group chats">
+    <Section id="groups" label={isZh ? "多机器人群聊" : "Multi-bot group chats"}>
       <div className="flex flex-col justify-between gap-6 border-b border-line px-5 py-12 sm:px-10 sm:py-16 lg:flex-row lg:items-end lg:px-12">
         <div className="max-w-[960px]">
           <h2 className="font-display text-[32px] leading-[1.06] font-medium tracking-[-0.03em] sm:text-[42px]">
-            <span className="block text-fg">Put your bots in one room.</span>
-            <span className="block text-muted">Tag one with @, reply to any message, or let them hand work off.</span>
+            <span className="block text-fg">
+              {isZh ? "把你的机器人放进同一个群聊。" : "Put your bots in one room."}
+            </span>
+            <span className="block text-muted">
+              {isZh
+                ? "用 @ 指定成员、直接回复任意消息，或让它们自动交接任务。"
+                : "Tag one with @, reply to any message, or let them hand work off."}
+            </span>
           </h2>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <ButtonLink href="/#download" variant="outline" size="md" arrow>
-            Try group chats
+          <ButtonLink href={homeHref(locale, "download")} variant="outline" size="md" arrow>
+            {isZh ? "体验群聊协作" : "Try group chats"}
           </ButtonLink>
         </div>
       </div>
@@ -220,7 +327,7 @@ export function GroupChats() {
           <div className="flex min-h-[560px] flex-col gap-3 lg:flex-row">
             {/* Real Acestes Cloud Sidebar (left icon rail + Groups column on flat #000 ground) */}
             <nav
-              aria-label="Group chats"
+              aria-label={isZh ? "群聊列表" : "Group chats"}
               className="flex shrink-0 flex-col lg:w-[272px] lg:flex-row"
             >
               {/* Left 44px icon rail (desktop) */}
@@ -255,7 +362,7 @@ export function GroupChats() {
               <div className="flex min-w-0 flex-1 flex-col lg:pl-2">
                 <div className="mx-1 flex h-9 shrink-0 items-center gap-0.5">
                   <span className="flex-1 truncate px-1.5 text-[15px] leading-5 font-semibold tracking-[-0.015em] text-white">
-                    Groups
+                    {isZh ? "群聊" : "Groups"}
                   </span>
                   <span className="grid size-7 place-items-center rounded-full text-neutral-500">
                     <Icon icon={PlusSignIcon} size={15} strokeWidth={2} />
@@ -267,10 +374,10 @@ export function GroupChats() {
 
                 <div
                   role="tablist"
-                  aria-label="Example group rooms"
+                  aria-label={isZh ? "示例群聊房间" : "Example group rooms"}
                   className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-3 lg:grid-cols-1 lg:gap-0.5"
                 >
-                  {ROOMS.map((item) => {
+                  {rooms.map((item) => {
                     const active = item.id === room.id;
                     return (
                       <button
@@ -425,7 +532,9 @@ export function GroupChats() {
                 <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
                   <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
                     <div className="min-h-[2.4rem] px-3.5 pt-2.5 pb-1 text-[13px] text-neutral-500">
-                      Message {room.name}... type @ to mention a bot
+                      {isZh
+                        ? `给 ${room.name} 发消息... 输入 @ 提及机器人`
+                        : `Message ${room.name}... type @ to mention a bot`}
                     </div>
                     <div className="flex items-center gap-1 px-2 pb-1.5">
                       <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-neutral-500">

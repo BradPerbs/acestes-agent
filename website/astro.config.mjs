@@ -70,7 +70,27 @@ export default defineConfig({
   // Keep Cloudflare Pages output directory as `out/` so existing deploys work unchanged.
   outDir: "./out",
   trailingSlash: "never",
-  integrations: [react(), sitemap()],
+  integrations: [
+    react(),
+    sitemap({
+      serialize(item) {
+        const homeEn = `${siteUrl}/`;
+        const homeZh = `${siteUrl}/zh`;
+        if (item.url === homeEn || item.url === homeZh) {
+          return {
+            ...item,
+            links: [
+              { lang: "en", url: homeEn },
+              { lang: "zh-Hans", url: homeZh },
+              { lang: "zh-CN", url: homeZh },
+              { lang: "x-default", url: homeEn },
+            ],
+          };
+        }
+        return item;
+      },
+    }),
+  ],
   vite: {
     plugins: [tailwindcss()],
     // Prevent Vite from walking up into the parent Electron repo's Tailwind v3 postcss.config.js.

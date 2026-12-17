@@ -5,6 +5,7 @@ import { CloudIcon, ComputerIcon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { brandPaths } from "@/lib/brand-paths";
 import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
 import { downloadUrl, osLabel, primaryBuild, site } from "@/lib/site";
+import type { SiteLocale } from "@/lib/i18n";
 import { useOS } from "@/lib/use-client-info";
 import { BrandIcon, Icon } from "./icon";
 
@@ -76,6 +77,45 @@ const PLANS: Plan[] = [
   },
 ];
 
+const PLANS_ZH: Plan[] = [
+  {
+    id: "free",
+    name: "免费版",
+    priceMonthly: 0,
+    per: "/ 永久免费",
+    blurb: "开源桌面应用，运行在你自己的电脑上。",
+    badge: "开源",
+    points: [
+      "全部功能开放，无使用限制",
+      "直接操控你的服务器与桌面应用",
+      "通过 Telegram、Discord、Slack 或 Matrix 发消息",
+      "源码托管在 GitHub",
+    ],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    priceMonthly: 20,
+    priceYearly: 200,
+    per: "/ 月",
+    blurb: "专属云电脑，内置前沿 AI 模型额度。",
+    badge: "推荐",
+    featured: true,
+    creditUsd: 50,
+    points: ["包含免费版全部功能", "电脑关机也照常在云端运行", "任意浏览器打开即用", "机器人全天候 24/7 在线"],
+  },
+  {
+    id: "max",
+    name: "Max",
+    priceMonthly: 100,
+    priceYearly: 1000,
+    per: "/ 月",
+    blurb: "适合全天候高强度运行，5 倍 AI 额度。",
+    creditUsd: 250,
+    points: ["包含 Pro 全部功能", "每月 5 倍 AI 额度", "电脑关机也照常在云端运行", "机器人全天候 24/7 在线"],
+  },
+];
+
 function formatDollars(amount: number): string {
   return Number.isInteger(amount) ? `$${amount.toLocaleString("en-US")}` : `$${amount.toFixed(2)}`;
 }
@@ -114,7 +154,15 @@ function Label({ children }: { children: ReactNode }) {
 }
 
 /** Two billing cycle options under one pill that slides to the picked one. */
-function BillingSwitch({ cycle, onChange }: { cycle: BillingCycle; onChange: (c: BillingCycle) => void }) {
+function BillingSwitch({
+  cycle,
+  onChange,
+  zh,
+}: {
+  cycle: BillingCycle;
+  onChange: (c: BillingCycle) => void;
+  zh: boolean;
+}) {
   const buttons = useRef<Partial<Record<BillingCycle, HTMLButtonElement | null>>>({});
   const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
   // Slide only after the first placement, so the pill doesn't glide in from the left on load.
@@ -141,7 +189,7 @@ function BillingSwitch({ cycle, onChange }: { cycle: BillingCycle; onChange: (c:
     <div className="flex flex-col items-center gap-3">
       <div
         role="radiogroup"
-        aria-label="Billing cycle"
+        aria-label={zh ? "计费周期" : "Billing cycle"}
         className="relative inline-flex rounded-full border border-line bg-panel p-1"
       >
         <span
@@ -167,14 +215,14 @@ function BillingSwitch({ cycle, onChange }: { cycle: BillingCycle; onChange: (c:
                 active ? `text-bg ${pill ? "" : "bg-fg"}` : "text-muted hover:text-fg"
               }`}
             >
-              <span>{c === "monthly" ? "Monthly" : "Yearly"}</span>
+              <span>{c === "monthly" ? (zh ? "按月" : "Monthly") : zh ? "按年" : "Yearly"}</span>
               {c === "yearly" ? (
                 <span
                   className={`rounded-full px-2 py-0.5 text-[12px] font-medium transition-colors duration-300 ${
                     active ? "bg-bg/15 text-bg" : "bg-accent/15 text-accent"
                   }`}
                 >
-                  2 months free
+                  {zh ? "赠送 2 个月" : "2 months free"}
                 </span>
               ) : null}
             </button>
@@ -185,7 +233,7 @@ function BillingSwitch({ cycle, onChange }: { cycle: BillingCycle; onChange: (c:
   );
 }
 
-function Cta({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
+function Cta({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolean }) {
   const os = useOS();
   const base =
     "flex h-11 w-full items-center justify-center rounded-full text-[14.5px] font-medium transition-colors duration-200";
@@ -193,7 +241,7 @@ function Cta({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
     const build = os ? primaryBuild[os] : null;
     return (
       <a href={build ? downloadUrl(build.file) : site.latest} data-press className={`${base} bg-fg text-bg hover:bg-fg/85`}>
-        {os ? `Download for ${osLabel[os]}` : "Download"}
+        {os ? (zh ? `下载 ${osLabel[os]} 版` : `Download for ${osLabel[os]}`) : zh ? "下载" : "Download"}
       </a>
     );
   }
@@ -210,12 +258,12 @@ function Cta({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
           : "border border-line text-fg hover:border-fg/35 hover:bg-panel-2"
       }`}
     >
-      Start with {plan.name}
+      {zh ? `选择 ${plan.name}` : `Start with ${plan.name}`}
     </a>
   );
 }
 
-function Card({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
+function Card({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolean }) {
   const isPaid = plan.priceMonthly > 0;
   const yearlyTotal = plan.priceYearly ?? plan.priceMonthly * 10;
   const displayPrice =
@@ -261,28 +309,34 @@ function Card({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
         </p>
         <p className="mt-2.5 text-[13px] text-subtle tabular-nums">
           {!isPaid
-            ? "No account or card needed"
+            ? zh
+              ? "无需账号或银行卡"
+              : "No account or card needed"
             : cycle === "yearly"
-              ? `Billed ${formatDollars(yearlyTotal)} yearly · 2 months free`
-              : "Billed monthly · cancel anytime"}
+              ? zh
+                ? `按年支付 ${formatDollars(yearlyTotal)} · 赠送 2 个月`
+                : `Billed ${formatDollars(yearlyTotal)} yearly · 2 months free`
+              : zh
+                ? "按月计费 · 随时取消"
+                : "Billed monthly · cancel anytime"}
         </p>
       </div>
       <p className="mt-3 text-[15px] leading-snug text-muted">{plan.blurb}</p>
 
       <div className="mt-7">
-        <Cta plan={plan} cycle={cycle} />
+        <Cta plan={plan} cycle={cycle} zh={zh} />
       </div>
 
       {/* The AI */}
       <div className="mt-6 rounded-xl border border-line bg-bg/60 p-4">
         {plan.creditUsd ? (
           <>
-            <Label>Included every month</Label>
+            <Label>{zh ? "每月包含" : "Included every month"}</Label>
             <div className="mt-2.5 flex items-baseline gap-2">
               <span className="font-display text-[30px] leading-none font-medium tracking-[-0.035em] tabular-nums">
                 ${plan.creditUsd}
               </span>
-              <span className="text-[14.5px] text-muted">worth of AI credits</span>
+              <span className="text-[14.5px] text-muted">{zh ? "AI 额度" : "worth of AI credits"}</span>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               {INCLUDED_MODELS.map((m) => (
@@ -298,16 +352,18 @@ function Card({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
           </>
         ) : (
           <>
-            <Label>Bring your own AI</Label>
+            <Label>{zh ? "自带 AI 账号" : "Bring your own AI"}</Label>
             <div className="mt-3 flex h-7 items-center gap-3">
               <BrandIcon name="grok" size={20} className="text-fg" />
               <AiMark ai="openai" size={20} />
               <AiMark ai="claude" size={20} />
               <AiMark ai="gemini" size={20} />
               <BrandIcon name="ollama" size={20} className="text-fg" />
-              <span className="text-[13px] text-subtle">and more</span>
+              <span className="text-[13px] text-subtle">{zh ? "及更多" : "and more"}</span>
             </div>
-            <p className="mt-3 text-[12.5px] text-subtle">Use the accounts you already pay for.</p>
+            <p className="mt-3 text-[12.5px] text-subtle">
+              {zh ? "直接使用你已付费的 AI 订阅账号。" : "Use the accounts you already pay for."}
+            </p>
           </>
         )}
       </div>
@@ -316,10 +372,10 @@ function Card({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-line px-4 py-3">
         <span className="flex items-center gap-2 text-[14px] whitespace-nowrap">
           <Icon icon={plan.creditUsd ? CloudIcon : ComputerIcon} size={16} strokeWidth={1.8} className="text-muted" />
-          {plan.creditUsd ? "Cloud computer" : "Your own computer"}
+          {plan.creditUsd ? (zh ? "云电脑" : "Cloud computer") : zh ? "你自己的电脑" : "Your own computer"}
         </span>
         <span className="text-[13px] whitespace-nowrap text-muted">
-          {plan.creditUsd ? SPEC : "Windows, Mac, Linux"}
+          {plan.creditUsd ? (zh ? "2 核 · 4 GB 内存" : SPEC) : "Windows, Mac, Linux"}
         </span>
       </div>
 
@@ -336,7 +392,15 @@ function Card({ plan, cycle }: { plan: Plan; cycle: BillingCycle }) {
 }
 
 /** The billing switch and three plan cards, as on /pricing, /cloud and the homepage. */
-export function PlanCards({ className = "" }: { className?: string }) {
+export function PlanCards({
+  className = "",
+  locale = "en",
+}: {
+  className?: string;
+  locale?: SiteLocale;
+}) {
+  const zh = locale === "zh";
+  const plans = zh ? PLANS_ZH : PLANS;
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const root = useRef<HTMLDivElement>(null);
 
@@ -366,11 +430,11 @@ export function PlanCards({ className = "" }: { className?: string }) {
   return (
     <div ref={root} className={className}>
       <div data-pp-switch className="flex justify-center">
-        <BillingSwitch cycle={cycle} onChange={setCycle} />
+        <BillingSwitch cycle={cycle} onChange={setCycle} zh={zh} />
       </div>
       <div className="mx-auto mt-10 grid max-w-[1240px] gap-4 lg:grid-cols-3">
-        {PLANS.map((p) => (
-          <Card key={p.id} plan={p} cycle={cycle} />
+        {plans.map((p) => (
+          <Card key={p.id} plan={p} cycle={cycle} zh={zh} />
         ))}
       </div>
     </div>

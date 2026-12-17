@@ -5,7 +5,15 @@ import { CloudAppMock } from "@/components/cloud-app-mock";
 import HeroDownload from "@/components/HeroDownload.astro";
 import { BrandIcon, Icon } from "@/components/icon";
 import { site } from "@/lib/site";
+import { HERO_COPY, type SiteLocale } from "@/lib/i18n";
 import type { BrandName } from "@/lib/brand-paths";
+
+interface Props {
+  locale?: SiteLocale;
+}
+
+const { locale = "en" } = Astro.props;
+const copy = HERO_COPY[locale];
 
 const MODELS: { name: string; brand: BrandName; tint: string }[] = [
   { name: "Grok", brand: "grok", tint: "text-white" },
@@ -39,23 +47,23 @@ const MODELS: { name: string; brand: BrandName; tint: string }[] = [
           class="max-w-[1000px] font-display text-[40px] leading-[1.03] font-medium tracking-[-0.035em] [font-kerning:none] min-[400px]:text-[44px] sm:text-[56px] lg:text-[70px]"
         >
           <span class="mb-5 block font-sans text-[15px] font-medium tracking-normal text-white/75 sm:text-[16px]">
-            Open source Grok bot
+            {copy.eyebrow}
           </span>
           <span data-title-line class="block sm:whitespace-nowrap">
-            Your personal AI bots.
+            {copy.titleLine1}
           </span>
           <span data-title-line class="block text-balance text-[#d8c4ff]">
-            Always working for you.
+            {copy.titleLine2}
           </span>
         </h1>
 
         <p class="mt-5 max-w-[860px] text-[17px] leading-relaxed text-balance text-white/75 sm:text-[19px]">
-          Run{" "}
-          {MODELS.map((m, i) => (<><span class="font-medium whitespace-nowrap text-white"><BrandIcon name={m.brand} size={17} className={`mr-1.5 inline-block -translate-y-px align-middle ${m.tint}`} />{m.name}</span>{i < MODELS.length - 1 ? ", " : " "}</>))}and your own models as one open source bot that works your servers and desktop apps.
+          {copy.subPrefix}
+          {MODELS.map((m, i) => (<><span class="font-medium whitespace-nowrap text-white"><BrandIcon name={m.brand} size={17} className={`mr-1.5 inline-block -translate-y-px align-middle ${m.tint}`} />{m.name}</span>{i < MODELS.length - 1 ? (locale === "zh" ? "、" : ", ") : " "}</>))}{copy.subSuffix}
         </p>
 
         <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3.5">
-          <HeroDownload />
+          <HeroDownload locale={locale} />
           <a
             href="/cloud"
             data-hover
@@ -63,7 +71,7 @@ const MODELS: { name: string; brand: BrandName; tint: string }[] = [
             class="inline-flex h-[52px] items-center gap-2.5 rounded-full border border-white/25 bg-white/[0.06] px-6 text-[15.5px] font-medium text-white transition-colors hover:border-white/40 hover:bg-white/[0.12]"
           >
             <Icon icon={CloudIcon} size={18} strokeWidth={1.8} />
-            <span>Acestes Cloud</span>
+            <span>{copy.cloudCta}</span>
           </a>
         </div>
       </div>
@@ -92,7 +100,7 @@ const MODELS: { name: string; brand: BrandName; tint: string }[] = [
 
       <div class="relative flex items-end justify-between gap-4 px-5 pt-8 pb-4 font-mono text-[11.5px] tracking-wide text-white/70 sm:px-7 sm:pt-10 sm:pb-5 sm:text-[12px]">
         <p>
-          v{site.version} · Free Desktop · Acestes Cloud live
+          v{site.version} · {copy.statusSuffix}
         </p>
       </div>
     </div>

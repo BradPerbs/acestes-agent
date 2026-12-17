@@ -2,6 +2,7 @@
 
 import { useRef, type ReactNode } from "react";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import type { SiteLocale } from "@/lib/i18n";
 import { ChannelMark } from "../channel-mark";
 import { Section } from "../frame";
 import { SectionHeader } from "../section-header";
@@ -114,7 +115,7 @@ function StatusIcons() {
   );
 }
 
-function Phone() {
+function Phone({ zh }: { zh: boolean }) {
   return (
     <div className="mx-auto w-full max-w-[360px] rounded-[54px] bg-[#0b0b0c] p-[11px] shadow-[0_40px_100px_-30px_rgb(0_0_0/0.8)] ring-1 ring-white/15">
       <div className="relative flex h-[720px] flex-col overflow-hidden rounded-[44px] bg-[#f7f7f7] font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Text','Segoe_UI',Roboto,sans-serif] antialiased">
@@ -131,16 +132,16 @@ function Phone() {
             <svg width="12" height="20" viewBox="0 0 12 20" fill="none" aria-hidden="true">
               <path d="M10 2L2.5 10 10 18" stroke={BLUE} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            Chats
+            {zh ? "聊天" : "Chats"}
           </span>
           <div className="absolute inset-x-0 flex flex-col items-center leading-tight">
             <span className="text-[16.5px] font-semibold text-black">Acestes</span>
             <span className="relative h-[16px] text-[13px]">
               <span data-sub-idle className="text-[#636369]">
-                bot
+                {zh ? "机器人" : "bot"}
               </span>
               <span data-sub-typing className="absolute top-0 left-1/2 -translate-x-1/2 whitespace-nowrap opacity-0" style={{ color: BLUE }}>
-                typing…
+                {zh ? "正在输入..." : "typing…"}
               </span>
             </span>
           </div>
@@ -165,11 +166,13 @@ function Phone() {
           <div data-chat data-reveal className="absolute inset-0 flex flex-col justify-end gap-[7px] overflow-hidden px-1.5 pb-2.5">
             <div data-msg className="flex shrink-0 justify-center pb-1">
               <span className="rounded-full bg-black/[0.18] px-2.5 py-[3px] text-[13px] font-medium text-white backdrop-blur">
-                Today
+                {zh ? "今天" : "Today"}
               </span>
             </div>
 
-            <Me time="9:41">Is the shop website down? A customer says it won't load</Me>
+            <Me time="9:41">
+              {zh ? "商城网站是不是挂了？客户说打不开" : "Is the shop website down? A customer says it won't load"}
+            </Me>
 
             <Bot
               time="9:42"
@@ -179,20 +182,26 @@ function Phone() {
                     data-press-target
                     className="flex h-[38px] items-center justify-center rounded-[11px] bg-black/[0.22] text-[15px] font-medium text-white backdrop-blur"
                   >
-                    Restart it
+                    {zh ? "立即重启" : "Restart it"}
                   </span>
                   <span className="flex h-[38px] items-center justify-center rounded-[11px] bg-black/[0.22] text-[15px] font-medium text-white backdrop-blur">
-                    Not now
+                    {zh ? "先等等" : "Not now"}
                   </span>
                 </div>
               }
             >
-              It is. The server ran out of memory after last night's update. A restart fixes it.
+              {zh
+                ? "是的。昨晚更新后服务器内存耗尽，重启一下即可恢复。"
+                : "It is. The server ran out of memory after last night's update. A restart fixes it."}
             </Bot>
 
-            <Bot time="9:42">Done ✅ The site is back and loading fast. I'll keep an eye on it tonight.</Bot>
+            <Bot time="9:42">
+              {zh
+                ? "已处理 ✅ 网站已恢复且打开很快，今晚我会继续盯着。"
+                : "Done ✅ The site is back and loading fast. I'll keep an eye on it tonight."}
+            </Bot>
 
-            <Me time="9:43">Legend 🙏</Me>
+            <Me time="9:43">{zh ? "太靠谱了 🙏" : "Legend 🙏"}</Me>
           </div>
         </div>
 
@@ -208,7 +217,7 @@ function Phone() {
             />
           </svg>
           <span className="flex h-[34px] min-w-0 flex-1 items-center rounded-full border border-black/[0.12] bg-white pr-2 pl-3.5 text-[16px] text-[#6e6e73]">
-            Message
+            {zh ? "发消息" : "Message"}
             <span className="ml-auto grid size-[22px] place-items-center rounded-[6px] border-[1.6px] border-[#6e6e73] text-[13px] leading-none font-semibold text-[#6e6e73]">
               /
             </span>
@@ -224,7 +233,8 @@ function Phone() {
   );
 }
 
-export function Channels() {
+export function Channels({ locale = "en" }: { locale?: SiteLocale }) {
+  const zh = locale === "zh";
   const root = useRef<HTMLDivElement>(null);
 
   // The exchange, message by message, once the section is in view; it
@@ -288,11 +298,15 @@ export function Channels() {
   );
 
   return (
-    <Section id="channels" label="Channels">
+    <Section id="channels" label={zh ? "消息渠道" : "Channels"}>
       <SectionHeader
-        eyebrow="on your phone"
-        title="Message it from anywhere."
-        sub="Send it work from Telegram, Discord, Slack or Matrix, and get answers back."
+        eyebrow={zh ? "随时在手机上" : "on your phone"}
+        title={zh ? "走到哪都能直接派活。" : "Message it from anywhere."}
+        sub={
+          zh
+            ? "通过 Telegram、Discord、Slack 或 Matrix 随时发消息派发任务，并实时收到执行结果。"
+            : "Send it work from Telegram, Discord, Slack or Matrix, and get answers back."
+        }
         className="border-b border-line"
       />
 
@@ -302,9 +316,9 @@ export function Channels() {
           className="pointer-events-none absolute inset-0 [background-image:radial-gradient(var(--dot)_1px,transparent_1.4px)] [mask-image:linear-gradient(to_bottom,transparent,#000_70%)] [background-size:16px_16px]"
         />
         <div className="relative">
-          <Phone />
+          <Phone zh={zh} />
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-[14px] text-muted">
-            <span>Also in</span>
+            <span>{zh ? "同样支持" : "Also in"}</span>
             {(["discord", "slack", "matrix"] as const).map((n) => (
               <span key={n} className="inline-flex items-center gap-2 text-fg">
                 <ChannelMark name={n} tone="color" size={18} className="text-fg" />

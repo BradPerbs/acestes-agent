@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ShapeId } from "@/lib/face/renderer";
+import type { SiteLocale } from "@/lib/i18n";
 import { Section } from "../frame";
 import { StillFace } from "../still-face";
 import { ButtonLink } from "../ui";
@@ -155,6 +156,74 @@ const ROUTINES: RoutineItem[] = [
   },
 ];
 
+const ROUTINES_ZH: RoutineItem[] = [
+  {
+    id: "morning",
+    time: "08:00",
+    name: "每日早报",
+    schedule: "每天早上 8:00",
+    bot: { name: "幕僚长", shape: "halo", from: "#D97706", to: "#FBBF24" },
+    apps: ["gmail", "googlecalendar", "notion"],
+    ranAt: "今天 08:00",
+    headline: "今天有 3 场会议、2 封重点回复已起草，Q4 纪要已同步。",
+    rows: [
+      { app: "googlecalendar", label: "日历", detail: "10:30 设计评审，14:00 Brightside Health 沟通。" },
+      { app: "gmail", label: "收件箱", detail: "已起草给 Sarah 和 Mark 的回复，归档 34 封订阅邮件。" },
+      { app: "notion", label: "Notion", detail: "已把会前纪要和待办事项写入“今日计划”。" },
+    ],
+    deliveredTo: "已发送至 Telegram 和 Acestes",
+  },
+  {
+    id: "leads",
+    time: "08:15",
+    name: "收件箱与商机",
+    schedule: "每 15 分钟",
+    bot: { name: "销售台", shape: "squircle", from: "#7C3AED", to: "#C084FC" },
+    apps: ["gmail", "hubspot", "slack"],
+    ranAt: "今天 08:15",
+    headline: "已筛选 Brightside Health 询盘，并准备好定制回复草稿。",
+    rows: [
+      { app: "gmail", label: "Gmail", detail: "标记来自 Dana Kim（运营副总裁）的企业试用咨询。" },
+      { app: "hubspot", label: "HubSpot", detail: "创建商机、补全企业规模（180 席位）并记录邮件往来。" },
+      { app: "slack", label: "Slack", detail: "在 #leads 频道发出摘要，回复草稿随时可发。" },
+    ],
+    deliveredTo: "已保存至 Gmail 草稿箱",
+  },
+  {
+    id: "metrics",
+    time: "09:00",
+    name: "营收与发布",
+    schedule: "工作日 9:00",
+    bot: { name: "产品运营", shape: "triangle", from: "#059669", to: "#34D399" },
+    apps: ["stripe", "linear", "github"],
+    ranAt: "今天 09:00",
+    headline: "新增订阅 $4,280（周环比 +18%），昨夜合并 4 个 PR。",
+    rows: [
+      { app: "stripe", label: "Stripe", detail: "新增 12 位 Pro 升级、1 位 Max 升级，零续费失败。" },
+      { app: "github", label: "GitHub", detail: "4 个 PR 已合入 main，已起草下个版本的更新说明。" },
+      { app: "linear", label: "Linear", detail: "关闭 6 个已上线问题，将 2 个阻塞项置顶到当前周期。" },
+    ],
+    deliveredTo: "已发布至 #daily-pulse",
+  },
+  {
+    id: "research",
+    time: "周一",
+    name: "竞品动态监测",
+    schedule: "每周一 8:00",
+    paused: true,
+    bot: { name: "研究台", shape: "orb", from: "#E11D48", to: "#FB7185" },
+    apps: ["notion", "github", "slack"],
+    ranAt: "周一 08:00",
+    headline: "持续跟踪 8 款竞品的定价变动与更新日志。",
+    rows: [
+      { app: "notion", label: "Notion", detail: "更新了对比矩阵，记录两款产品的套餐涨价。" },
+      { app: "github", label: "GitHub", detail: "汇总了 3 个开源新版本发布与功能差异。" },
+      { app: "slack", label: "Slack", detail: "分享了 5 条核心结论并附上原始来源链接。" },
+    ],
+    deliveredTo: "已暂停至下周一",
+  },
+];
+
 const HIGHLIGHTS = [
   {
     title: "180+ connectors",
@@ -170,9 +239,28 @@ const HIGHLIGHTS = [
   },
 ];
 
+const HIGHLIGHTS_ZH = [
+  {
+    title: "180+ 连接器",
+    line: "原生接入 Gmail、Slack、Notion、Linear、GitHub、Stripe、日历及任意 MCP 服务。",
+  },
+  {
+    title: "关机也不停工",
+    line: "在 Acestes Cloud 上 7×24 持续运行，或在你自己的电脑上本地执行。",
+  },
+  {
+    title: "你的规则，你的模型",
+    line: "可全自动放手执行，也可在关键步骤先由你确认，支持主流前沿模型与本地模型。",
+  },
+];
+
 const STEP_MS = 4400;
 
-export function Security() {
+export function Security({ locale = "en" }: { locale?: SiteLocale }) {
+  const isZh = locale === "zh";
+  const routines = isZh ? ROUTINES_ZH : ROUTINES;
+  const highlights = isZh ? HIGHLIGHTS_ZH : HIGHLIGHTS;
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [pausedLoop, setPausedLoop] = useState(false);
   const [inView, setInView] = useState(false);
@@ -193,27 +281,29 @@ export function Security() {
     if (!inView || pausedLoop) return;
     if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % ROUTINES.length);
+      setActiveIndex((prev) => (prev + 1) % routines.length);
     }, STEP_MS);
     return () => window.clearInterval(id);
-  }, [inView, pausedLoop]);
+  }, [inView, pausedLoop, routines.length]);
 
-  const current = ROUTINES[activeIndex] ?? ROUTINES[0];
+  const current = routines[activeIndex] ?? routines[0];
 
   return (
-    <Section id="security" label="Routines">
+    <Section id="security" label={isZh ? "定时例行任务" : "Routines"}>
       {/* Editorial left-aligned opener, matching Roles above */}
       <div className="flex flex-col justify-between gap-6 border-b border-line px-5 py-12 sm:px-10 sm:py-16 lg:flex-row lg:items-end lg:px-12">
         <div className="max-w-[960px]">
           <h2 className="font-display text-[32px] leading-[1.06] font-medium tracking-[-0.03em] sm:text-[42px]">
-            <span className="block text-fg">Works on your schedule.</span>
-            <span className="block text-muted">Set a routine once. Wake up to finished work.</span>
+            <span className="block text-fg">{isZh ? "按你的时间表自动开工。" : "Works on your schedule."}</span>
+            <span className="block text-muted">
+              {isZh ? "设好一次例行任务，醒来直接看结果。" : "Set a routine once. Wake up to finished work."}
+            </span>
           </h2>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-3">
           <ButtonLink href="/connectors" variant="outline" size="md" arrow>
-            Browse connectors
+            {isZh ? "浏览连接器" : "Browse connectors"}
           </ButtonLink>
         </div>
       </div>
@@ -227,11 +317,11 @@ export function Security() {
       >
         {/* Left: Minimal vertical timeline */}
         <div className="flex flex-col border-b border-line px-5 py-6 sm:px-10 sm:py-8 lg:border-b-0 lg:px-12">
-          {ROUTINES.map((item, idx) => {
+          {routines.map((item, idx) => {
             const active = idx === activeIndex;
             const passed = idx < activeIndex;
             const isFirst = idx === 0;
-            const isLast = idx === ROUTINES.length - 1;
+            const isLast = idx === routines.length - 1;
             return (
               <button
                 key={item.id}
@@ -295,7 +385,7 @@ export function Security() {
                       {item.name}
                     </span>
                     <span className="mt-0.5 block truncate text-[13px] text-muted">
-                      {item.paused ? "Paused" : item.schedule}
+                      {item.paused ? (isZh ? "已暂停" : "Paused") : item.schedule}
                     </span>
                   </span>
 
@@ -340,7 +430,7 @@ export function Security() {
                     current.paused ? "bg-subtle" : "bg-emerald-500"
                   }`}
                 />
-                <span>{current.paused ? "Paused" : "Completed"}</span>
+                <span>{current.paused ? (isZh ? "已暂停" : "Paused") : isZh ? "已完成" : "Completed"}</span>
               </span>
             </div>
 
@@ -375,7 +465,7 @@ export function Security() {
 
       {/* Quiet 3-column typographic strip (no boxed icons) */}
       <div className="grid divide-y divide-line border-t border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {HIGHLIGHTS.map((item) => (
+        {highlights.map((item) => (
           <div key={item.title} className="px-5 py-7 sm:px-8 sm:py-8 lg:px-10">
             <h3 className="text-[15.5px] font-medium tracking-[-0.01em] text-fg">{item.title}</h3>
             <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{item.line}</p>

@@ -4,6 +4,7 @@ import { useRef, type ReactNode } from "react";
 import { CloudIcon, Home01Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import type { OS } from "@/lib/site";
+import type { SiteLocale } from "@/lib/i18n";
 import { gsap, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { Section } from "../frame";
 import { Icon } from "../icon";
@@ -128,7 +129,19 @@ const CLOUD: Machine[] = [
   { os: "cloud", name: "New sandbox", task: "", screen: <NewSandbox />, fresh: true },
 ];
 
-function Card({ m }: { m: Machine }) {
+const HOME_ZH: Machine[] = [
+  { os: "mac", name: "MacBook", task: "正在整理本周日程", screen: <MacScreen /> },
+  { os: "windows", name: "客厅电脑", task: "正在安装系统更新", screen: <WindowsScreen /> },
+  { os: "linux", name: "家用服务器", task: "正在备份家庭相册", screen: <LinuxScreen /> },
+];
+
+const CLOUD_ZH: Machine[] = [
+  { os: "windows", name: "Windows 云电脑", task: "正在试装未知安装包", screen: <WindowsScreen /> },
+  { os: "linux", name: "Linux 云电脑", task: "正在测试新网站", screen: <LinuxScreen /> },
+  { os: "cloud", name: "新建云电脑", task: "", screen: <NewSandbox />, fresh: true },
+];
+
+function Card({ m, zh }: { m: Machine; zh: boolean }) {
   return (
     <div className="rounded-2xl border border-line bg-panel/50 p-2.5">
       <div className="relative aspect-[16/10] overflow-hidden rounded-[10px] ring-1 ring-black/10 dark:ring-white/10">
@@ -147,9 +160,9 @@ function Card({ m }: { m: Machine }) {
       <p className="mt-1 min-h-[20px] truncate px-1 text-[13.5px] text-muted">
         {m.fresh ? (
           <span className="relative">
-            <span data-boot>Starting a fresh one…</span>
+            <span data-boot>{zh ? "正在启动一台新电脑..." : "Starting a fresh one…"}</span>
             <span data-booted className="absolute top-0 left-0 whitespace-nowrap opacity-0">
-              Ready in 6 seconds
+              {zh ? "6 秒内就绪" : "Ready in 6 seconds"}
             </span>
           </span>
         ) : (
@@ -160,7 +173,19 @@ function Card({ m }: { m: Machine }) {
   );
 }
 
-function Group({ icon, label, note, machines }: { icon: IconSvgElement; label: string; note: string; machines: Machine[] }) {
+function Group({
+  icon,
+  label,
+  note,
+  machines,
+  zh,
+}: {
+  icon: IconSvgElement;
+  label: string;
+  note: string;
+  machines: Machine[];
+  zh: boolean;
+}) {
   return (
     <div className="px-4 py-8 sm:px-8 sm:py-10">
       <div className="flex items-baseline gap-3">
@@ -172,14 +197,15 @@ function Group({ icon, label, note, machines }: { icon: IconSvgElement; label: s
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         {machines.map((m) => (
-          <Card key={m.name} m={m} />
+          <Card key={m.name} m={m} zh={zh} />
         ))}
       </div>
     </div>
   );
 }
 
-export function Devices() {
+export function Devices({ locale = "en" }: { locale?: SiteLocale }) {
+  const zh = locale === "zh";
   const root = useRef<HTMLDivElement>(null);
 
   useGSAP(
@@ -243,19 +269,35 @@ export function Devices() {
   );
 
   return (
-    <Section id="devices" label="Your computers">
+    <Section id="devices" label={zh ? "你的所有电脑" : "Your computers"}>
       <SectionHeader
-        eyebrow="your computers"
-        title="Works across all your computers."
-        sub="The ones at home, plus throwaway cloud computers that start in seconds."
+        eyebrow={zh ? "你的电脑" : "your computers"}
+        title={zh ? "跨所有电脑协同工作。" : "Works across all your computers."}
+        sub={
+          zh
+            ? "既能操控家里的电脑，也能在几秒内启动随用随停的云电脑。"
+            : "The ones at home, plus throwaway cloud computers that start in seconds."
+        }
         className="border-b border-line"
       />
 
       <div ref={root} className="grid lg:grid-cols-2">
         <div className="border-b border-line lg:border-r lg:border-b-0">
-          <Group icon={Home01Icon} label="At home" note="Connect them with a code." machines={HOME} />
+          <Group
+            icon={Home01Icon}
+            label={zh ? "在本地" : "At home"}
+            note={zh ? "输入配对码即可连接。" : "Connect them with a code."}
+            machines={zh ? HOME_ZH : HOME}
+            zh={zh}
+          />
         </div>
-        <Group icon={CloudIcon} label="In the cloud" note="Gone when you're done." machines={CLOUD} />
+        <Group
+          icon={CloudIcon}
+          label={zh ? "在云端" : "In the cloud"}
+          note={zh ? "用完即停，按需启动。" : "Gone when you're done."}
+          machines={zh ? CLOUD_ZH : CLOUD}
+          zh={zh}
+        />
       </div>
     </Section>
   );

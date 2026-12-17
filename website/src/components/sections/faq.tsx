@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { faqItems, type FaqItem } from "@/lib/faq-data";
+import { FAQ_ZH, type SiteLocale } from "@/lib/i18n";
 import { site } from "@/lib/site";
 import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
 import { Turn } from "../motion-fx";
@@ -69,44 +70,82 @@ function Item({ item, open, onToggle }: { item: FaqItem; open: boolean; onToggle
   );
 }
 
-export function Faq({ items = faqItems }: { items?: FaqItem[] }) {
+export function Faq({ items, locale = "en" }: { items?: FaqItem[]; locale?: SiteLocale }) {
+  const zh = locale === "zh";
+  const resolvedItems = items ?? (zh ? FAQ_ZH : faqItems);
   const [open, setOpen] = useState(0);
   return (
-    <Section id="faq" label="Frequently asked questions">
+    <Section id="faq" label={zh ? "常见问题" : "Frequently asked questions"}>
       <div className="grid lg:grid-cols-[2fr_3fr]">
         <div className="border-b border-line px-5 py-12 sm:px-10 lg:border-r lg:border-b-0">
           <div className="lg:sticky lg:top-28">
-            <Eyebrow>faq</Eyebrow>
+            <Eyebrow>{zh ? "常见问题" : "faq"}</Eyebrow>
             <h2 className="mt-4 font-display text-[36px] leading-[1.05] font-medium tracking-[-0.03em] sm:text-[40px]">
-              Questions,
-              <br />
-              answered.
+              {zh ? (
+                <>
+                  疑问，
+                  <br />
+                  逐一解答。
+                </>
+              ) : (
+                <>
+                  Questions,
+                  <br />
+                  answered.
+                </>
+              )}
             </h2>
             <p className="mt-5 max-w-[340px] text-[15px] leading-relaxed text-muted">
-              Still curious? Read the{" "}
-              <a
-                href={`${site.repo}#readme`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-fg underline decoration-line underline-offset-4 hover:decoration-fg"
-              >
-                README
-              </a>{" "}
-              or{" "}
-              <a
-                href={site.issues}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-fg underline decoration-line underline-offset-4 hover:decoration-fg"
-              >
-                open an issue
-              </a>
-              .
+              {zh ? (
+                <>
+                  还有其他问题？查看{" "}
+                  <a
+                    href={`${site.repo}/blob/main/README.zh-CN.md`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-fg underline decoration-line underline-offset-4 hover:decoration-fg"
+                  >
+                    中文说明文档
+                  </a>{" "}
+                  或{" "}
+                  <a
+                    href={site.issues}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-fg underline decoration-line underline-offset-4 hover:decoration-fg"
+                  >
+                    提交 Issue
+                  </a>
+                  。
+                </>
+              ) : (
+                <>
+                  Still curious? Read the{" "}
+                  <a
+                    href={`${site.repo}#readme`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-fg underline decoration-line underline-offset-4 hover:decoration-fg"
+                  >
+                    README
+                  </a>{" "}
+                  or{" "}
+                  <a
+                    href={site.issues}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-fg underline decoration-line underline-offset-4 hover:decoration-fg"
+                  >
+                    open an issue
+                  </a>
+                  .
+                </>
+              )}
             </p>
           </div>
         </div>
         <div>
-          {items.map((item, i) => (
+          {resolvedItems.map((item, i) => (
             <Item
               key={item.q}
               item={item}
