@@ -232,8 +232,8 @@ function ScheduleRow({ job, owner, showAgent, runs, expanded, onExpand, onEdit, 
                                     <span className="truncate">{owner.name}</span>
                                 </span>
                             )}
-                            {(job.model || job.effort) ? (
-                                <ModelBadge provider={job.provider} model={job.model} effort={job.effort} t={t} />
+                            {(job.model || job.modelLabel || job.effort) ? (
+                                <ModelBadge provider={job.provider} model={job.model} modelLabel={job.modelLabel} effort={job.effort} t={t} />
                             ) : (
                                 <MetaChip>{t('jobs.detail.agentDefault')}</MetaChip>
                             )}
@@ -621,7 +621,7 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
             if (filter === 'attention' && !needsAttention(job)) return false;
             if (!needle) return true;
             const ownerName = agentById.get(job.agentId)?.name || '';
-            return [job.name, job.prompt, job.scheduleText, job.model, job.provider, ownerName]
+            return [job.name, job.prompt, job.scheduleText, job.modelLabel, job.model, job.provider, ownerName]
                 .some(text => String(text || '').toLowerCase().includes(needle));
         });
         return sortSchedules(filtered, sort);

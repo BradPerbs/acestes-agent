@@ -238,8 +238,8 @@ export default function TaskDrawer({
                             )}
 
                             <div className="flex flex-wrap items-center gap-1.5">
-                                {(task.model || task.effort) && (
-                                    <ModelBadge provider={task.provider} model={task.model} effort={task.effort} t={t} />
+                                {(task.model || task.modelLabel || task.effort) && (
+                                    <ModelBadge provider={task.provider} model={task.model} modelLabel={task.modelLabel} effort={task.effort} t={t} />
                                 )}
                                 {task.policy?.approvals && (
                                     <PermissionBadge value={task.policy.approvals} t={t} />

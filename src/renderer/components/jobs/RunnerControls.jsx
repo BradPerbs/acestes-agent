@@ -99,20 +99,50 @@ export function PermissionBadge({ value = 'park', t }) {
     );
 }
 
-/** Compact model + effort badge on Schedule cards, matching the composer chip. */
-export function ModelBadge({ provider, model, effort, t }) {
-    if (!model && !effort) return null;
+/** Turn raw structured model IDs (e.g. `byok:<connId>:<model>` or `desktop:<bridge>:<rt>:<acct>:<model>`) into a clean display label. */
+export function formatModelBadgeLabel(model, modelLabel = '') {
+    const explicit = String(modelLabel || '').trim();
+    if (explicit) return explicit;
+    const raw = String(model || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('byok:')) {
+        const rest = raw.slice('byok:'.length);
+        const colon = rest.indexOf(':');
+        if (colon > 0 && colon < rest.length - 1) {
+            return rest.slice(colon + 1).trim();
+        }
+    }
+    if (raw.startsWith('desktop:')) {
+        const rest = raw.slice('desktop:'.length);
+        const first = rest.indexOf(':');
+        const second = first > 0 ? rest.indexOf(':', first + 1) : -1;
+        const third = second > 0 ? rest.indexOf(':', second + 1) : -1;
+        if (third > 0 && third < rest.length - 1) {
+            return rest.slice(third + 1).trim();
+        }
+    }
+    return raw;
+}
+
+/** Compact model + effort badge on Schedule and Task cards, matching the composer chip. */
+export function ModelBadge({ provider, model, modelLabel = '', effort, t }) {
+    if (!model && !modelLabel && !effort) return null;
     const stop = effort ? EFFORTS.find(item => item.value === effort) : null;
     const effortText = stop ? effortLabel(stop) : effort;
+    const displayModel = formatModelBadgeLabel(model, modelLabel);
+    const labelText = displayModel || t('jobs.detail.agentDefault');
     return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium
-            bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 max-w-[16rem]">
+        <span
+            title={effortText ? `${labelText} · ${effortText}` : labelText}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium
+                bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300 max-w-[16rem]"
+        >
             {provider && (
                 <span className="shrink-0 flex items-center">
                     <ProviderMark provider={provider} size={12} />
                 </span>
             )}
-            <span className="truncate">{model || t('jobs.detail.agentDefault')}</span>
+            <span className="truncate">{labelText}</span>
             {effortText && (
                 <span className="shrink-0 opacity-65">{effortText}</span>
             )}
