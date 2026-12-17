@@ -10,7 +10,7 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
-const { spawn, execFile } = require('child_process');
+const { spawn, spawnSync, execFile } = require('child_process');
 const personaplex = require('./personaplex');
 
 let electron = {};
@@ -456,9 +456,9 @@ async function startLocalImpl({ port = DEFAULT_PORT, model = DEFAULT_MODEL, fps 
         env: {
             ...process.env,
             PYTHONUNBUFFERED: '1',
+            CUDA_DEVICE_ORDER: 'PCI_BUS_ID',
             HF_HUB_ENABLE_HF_TRANSFER: '0',
             HF_HUB_DOWNLOAD_TIMEOUT: '30',
-            PYTORCH_CUDA_ALLOC_CONF: 'expandable_segments:True',
         },
         windowsHide: true,
     });
@@ -558,6 +558,44 @@ function killTree(child) {
     try { child.kill(); } catch { /* already gone */ }
 }
 
+function killByPid(pid) {
+    const num = Number(pid);
+    if (!Number.isFinite(num) || num <= 0) return;
+    if (process.platform === 'win32') {
+        try {
+            spawnSync('taskkill', ['/PID', String(num), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 4000 });
+        } catch { /* ignore */ }
+    } else {
+        try { process.kill(num, 'SIGKILL'); } catch { /* ignore */ }
+    }
+}
+
+function killExternalServer() {
+    const pidFile = path.join(dataRoot(), 'server.pid');
+    try {
+        if (fs.existsSync(pidFile)) {
+            const raw = fs.readFileSync(pidFile, 'utf8').trim();
+            fs.unlinkSync(pidFile);
+            if (raw) killByPid(raw);
+        }
+    } catch { /* ignore */ }
+    // Also terminate any stray/attached minicpmo-server.py process holding GPU VRAM on Windows.
+    if (process.platform === 'win32') {
+        try {
+            spawnSync(
+                'powershell',
+                [
+                    '-NoProfile', '-Command',
+                    'Get-CimInstance Win32_Process -Filter "Name=\'python.exe\'" '
+                    + '| Where-Object { $_.CommandLine -like \'*minicpmo-server.py*\' } '
+                    + '| ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null }',
+                ],
+                { windowsHide: true, stdio: 'ignore', timeout: 6000 },
+            );
+        } catch { /* ignore */ }
+    }
+}
+
 function stopLocal() {
     installCancelled = true;
     stopWatchers();
@@ -566,14 +604,11 @@ function stopLocal() {
         installProc = null;
         killTree(p);
     }
-    if (!proc) {
-        notify({ state: 'stopped', stage: '', percent: null, pid: 0, message: '' });
-        return localStatus();
-    }
     const child = proc;
     proc = null;
+    if (child) killTree(child);
+    killExternalServer();
     notify({ state: 'stopped', stage: '', percent: null, pid: 0, message: 'Stopped (VRAM freed).' });
-    killTree(child);
     return localStatus();
 }
 

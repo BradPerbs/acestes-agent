@@ -12,12 +12,14 @@ Speaks the OpenAI-Realtime-compatible WebSocket protocol on `/v1/realtime`:
 
 import argparse
 import asyncio
+import atexit
 import base64
 import gc
 import io
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import traceback
@@ -102,8 +104,53 @@ def float32_to_pcm16_b64(waveform):
     return base64.b64encode(pcm16.tobytes()).decode('ascii')
 
 
+def ensure_english_ref_audio(model_id):
+    """Ensure a clean 16 kHz English reference voice WAV so MiniCPM-o never anchors on Chinese."""
+    en_wav = os.path.join(os.getcwd(), 'en_ref_audio.wav')
+    if not os.path.exists(en_wav) or os.path.getsize(en_wav) < 16000:
+        if sys.platform == 'win32':
+            try:
+                ps = (
+                    'Add-Type -AssemblyName System.Speech; '
+                    '$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; '
+                    '$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like "en-*" } | Select-Object -First 1; '
+                    'if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }; '
+                    '$f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, '
+                    '[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, '
+                    '[System.Speech.AudioFormat.AudioChannel]::Mono); '
+                    f'$s.SetOutputToWaveFile("{en_wav}", $f); '
+                    '$s.Speak("Hello, I am Acestes, your live desktop voice assistant. How can I help you today?"); '
+                    '$s.Dispose()'
+                )
+                subprocess.run(['powershell', '-NoProfile', '-Command', ps], check=True, timeout=15)
+                print(f'[Info] generated English reference voice: {en_wav}', flush=True)
+            except Exception as exc:
+                print(f'[Warn] could not generate English reference audio: {exc}', flush=True)
+    if os.path.exists(en_wav) and os.path.getsize(en_wav) >= 16000:
+        try:
+            ref_audio, _ = librosa.load(en_wav, sr=16000, mono=True)
+            return en_wav, ref_audio
+        except Exception as exc:
+            print(f'[Warn] could not read English reference audio: {exc}', flush=True)
+    try:
+        ref_wav_path = hf_hub_download(model_id, 'assets/HT_ref_audio.wav')
+        ref_audio, _ = librosa.load(ref_wav_path, sr=16000, mono=True)
+        return ref_wav_path, ref_audio
+    except Exception as exc:
+        print(f'[Warn] could not load default reference audio: {exc}', flush=True)
+        return None, None
+
+
 def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
     print(f'[Stage] loading {model_id} (quant={quant_mode}, device={device})', flush=True)
+    if device == 'cuda' and torch.cuda.is_available():
+        try:
+            # Cap PyTorch CUDA allocations to dedicated VRAM (~80% of physical GPU) so
+            # Windows WDDM never spills tensors into slow Shared GPU Memory (system RAM).
+            torch.cuda.set_per_process_memory_fraction(0.80, 0)
+        except Exception as exc:
+            print(f'[Warn] set_per_process_memory_fraction failed: {exc}', flush=True)
+
     kwargs = {
         'trust_remote_code': True,
         'attn_implementation': 'sdpa',
@@ -118,14 +165,19 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
                 bnb_4bit_compute_dtype=torch.bfloat16,
                 bnb_4bit_use_double_quant=True,
                 bnb_4bit_quant_type='nf4',
+                # Keep only small projection/audio heads unquantized; quantizing vpm, apm,
+                # and tts.model.layers saves ~2.5-3 GB VRAM so the whole server stays in
+                # dedicated GPU memory with generous headroom.
                 llm_int8_skip_modules=[
-                    'vpm',
-                    'apm',
                     'resampler',
                     'audio_projection_layer',
                     'audio_avg_pooler',
-                    'tts',
                     'lm_head',
+                    'head_code',
+                    'projector_spk',
+                    'projector_semantic',
+                    'emb_code',
+                    'emb_text',
                 ],
             )
             kwargs['device_map'] = {'': 0}
@@ -164,20 +216,16 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         generate_audio=True,
         enable_float16=False,
         n_timesteps=6,
+        force_listen_count=2,
         sliding_window_mode='basic',
         basic_window_high_tokens=2400,
         basic_window_low_tokens=1600,
         max_new_speak_tokens_per_chunk=14,
     )
 
-    ref_wav_path = None
-    ref_audio = None
-    try:
-        ref_wav_path = hf_hub_download(model_id, 'assets/HT_ref_audio.wav')
-        ref_audio, _ = librosa.load(ref_wav_path, sr=16000, mono=True)
+    ref_wav_path, ref_audio = ensure_english_ref_audio(model_id)
+    if ref_wav_path:
         print(f'[Info] loaded reference voice: {ref_wav_path}', flush=True)
-    except Exception as exc:
-        print(f'[Warn] could not load default reference audio: {exc}', flush=True)
 
     if torch.cuda.is_available():
         alloc_gb = torch.cuda.memory_allocated() / (1024 ** 3)
@@ -189,7 +237,8 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
 
 DEFAULT_SYSTEM_PROMPT = (
     'You are Acestes, a helpful, natural live desktop voice and vision assistant watching the user screen in real time. '
-    'Respond concisely in plain spoken English (one or two short sentences) describing what you see or answering the user.'
+    'Always speak ONLY in plain, concise English (one or two short sentences). '
+    'Stay completely silent and listen until the user speaks to you.'
 )
 
 
@@ -506,6 +555,19 @@ def main():
     parser.add_argument('--device', default='cuda')
     parser.add_argument('--fps', type=int, default=4)
     args = parser.parse_args()
+    pid_path = os.path.join(os.getcwd(), 'server.pid')
+    try:
+        with open(pid_path, 'w', encoding='utf-8') as f:
+            f.write(str(os.getpid()))
+        def _rm_pid():
+            try:
+                if os.path.exists(pid_path) and open(pid_path, encoding='utf-8').read().strip() == str(os.getpid()):
+                    os.remove(pid_path)
+            except Exception:
+                pass
+        atexit.register(_rm_pid)
+    except Exception:
+        pass
     try:
         log_path = os.path.join(os.getcwd(), 'server.log')
         with open(log_path, 'w', encoding='utf-8') as f:
@@ -514,6 +576,7 @@ def main():
         sys.stderr = _TeeStream(sys.stderr, log_path)
     except Exception:
         pass
+    os.environ['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
     os.environ['HF_HUB_ENABLE_HF_TRANSFER'] = '0'
     os.environ.setdefault('HF_HUB_DOWNLOAD_TIMEOUT', '30')
     asyncio.run(serve(args))
