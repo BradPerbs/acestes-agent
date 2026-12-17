@@ -34,11 +34,28 @@ const path = require('path');
 const readline = require('readline');
 const captcha = require('./captcha');
 
-/** How fast the cursor travels and the keys go in, per agent. */
+/** How fast the cursor travels, keys go in, and windows settle, per agent. */
 const PACES = {
-    slow: { glide: 550, cps: 14 },
-    normal: { glide: 320, cps: 30 },
-    fast: { glide: 120, cps: 90 },
+    slow: {
+        glide: 550, cps: 14, clickSettle: 120, pressMs: 25, keyHold: 20, keyGap: 40, keyAfter: 80,
+        scrollGap: 40, scrollAfter: 100, settleAfter: 1500, settleBetween: 800, settlePoll: 70,
+        hideMs: 60, batchType: false, fastCapture: false,
+    },
+    normal: {
+        glide: 260, cps: 40, clickSettle: 70, pressMs: 18, keyHold: 14, keyGap: 25, keyAfter: 45,
+        scrollGap: 24, scrollAfter: 60, settleAfter: 1000, settleBetween: 500, settlePoll: 45,
+        hideMs: 35, batchType: false, fastCapture: false,
+    },
+    fast: {
+        glide: 120, cps: 90, clickSettle: 35, pressMs: 12, keyHold: 10, keyGap: 16, keyAfter: 25,
+        scrollGap: 14, scrollAfter: 30, settleAfter: 650, settleBetween: 280, settlePoll: 30,
+        hideMs: 20, batchType: false, fastCapture: false,
+    },
+    turbo: {
+        glide: 0, cps: 400, clickSettle: 10, pressMs: 6, keyHold: 4, keyGap: 6, keyAfter: 10,
+        scrollGap: 5, scrollAfter: 15, settleAfter: 280, settleBetween: 90, settlePoll: 20,
+        hideMs: 10, batchType: true, fastCapture: true,
+    },
 };
 
 const OPTION_ALLOW = 'Allow in this conversation';
@@ -743,10 +760,14 @@ function apiFor(state) {
      * way a hand is not.
      */
     const pace = () => {
-        const base = PACES[settings().computerPace] || PACES.normal;
+        const base = PACES[settings().computerPace] || PACES.turbo;
         const hurry = waiting > 0 ? 0.55 : 1;
-        const vary = 0.85 + Math.random() * 0.3;
-        return { glide: Math.round(base.glide * hurry * vary), cps: Math.round(base.cps / hurry) };
+        const vary = base.glide > 0 ? (0.85 + Math.random() * 0.3) : 1;
+        return {
+            ...base,
+            glide: Math.round(base.glide * hurry * vary),
+            cps: Math.min(MAX_CPS, Math.round(base.cps / hurry)),
+        };
     };
 
     /** May this conversation use the computer at all. */
@@ -799,7 +820,11 @@ function apiFor(state) {
     };
 
     /** The window in front after an action is where this agent is working now. */
-    const remember = async () => {
+    const remember = async (knownWindow = null) => {
+        if (pace().fastCapture && knownWindow && !knownWindow.protected) {
+            homes.set(state.id, knownWindow);
+            return;
+        }
         const answer = await callFor('foreground');
         if (answer.ok && answer.window && !answer.window.protected) homes.set(state.id, answer.window);
     };
@@ -977,15 +1002,17 @@ function apiFor(state) {
      * than pixels. A picture asked for clean stays clean after actions too.
      */
     const snap = async (window, { screen = false, marks, full = true } = {}) => {
+        const p = pace();
         const numbered = windowsOnly() && (marks ?? frames.get(state.id)?.marks ?? true);
         hooks.hideFromCapture(true);
-        await new Promise(resolve => setTimeout(resolve, 60));
+        if (p.hideMs > 0) await new Promise(resolve => setTimeout(resolve, p.hideMs));
         let answer;
         try {
             answer = await callFor('capture', {
                 hwnd: window.hwnd,
                 monitor: screen,
                 ...IMAGE,
+                ...(p.fastCapture ? { format: 'jpeg', fast: true } : {}),
                 ...(numbered ? { marks: true, maxNodes: 300 } : {}),
             }, 20000);
         } finally {
@@ -1074,10 +1101,12 @@ function apiFor(state) {
      * off has finished before it is looked at, and no turn goes on reading a
      * dialog half open. Windows only; a failure here costs nothing but the wait.
      */
-    const settle = async (max = SETTLE.after) => {
+    const settle = async (max = null) => {
         if (!windowsOnly()) return;
+        const p = pace();
+        const limit = max ?? p.settleAfter;
         const window = homes.get(state.id);
-        await callFor('settle', { hwnd: window ? window.hwnd : 0, max }, max + 5000);
+        await callFor('settle', { hwnd: window ? window.hwnd : 0, max: limit, poll: p.settlePoll }, limit + 5000);
     };
 
     /**
@@ -1114,7 +1143,8 @@ function apiFor(state) {
         return answer.ok ? { screen: describe(answer, { full, limit }) } : {};
     };
 
-    const clickAt = async (target, { button = 'left', count = 1, modifiers = '' } = {}) => {
+    const clickAt = async (target, { button = 'left', count = 1, modifiers = '', skipUnder = false } = {}) => {
+        const p = pace();
         const answer = await callFor('click', {
             x: target.x,
             y: target.y,
@@ -1122,7 +1152,10 @@ function apiFor(state) {
             button,
             count,
             modifiers,
-            glide: pace().glide,
+            glide: p.glide,
+            settle: p.clickSettle,
+            pressMs: p.pressMs,
+            ...(skipUnder ? { skipUnder: true } : {}),
         });
         return answer.ok ? { answer } : { error: explain(answer) };
     };
@@ -1152,12 +1185,15 @@ function apiFor(state) {
 
     /* The actions themselves, each one step: no taking the mouse, no look after. */
 
-    const doClick = async ({ element, x, y, button, count, modifiers }) => {
+    const doClick = async ({ element, x, y, button, count, modifiers, skipUnder }) => {
         const aimed = await aim({ element, x, y });
         if (aimed.error) return aimed;
-        const clicked = await clickAt(aimed.target, { button, count, modifiers });
+        const clicked = await clickAt(aimed.target, { button, count, modifiers, skipUnder });
         if (clicked.error) return clicked;
-        return settled(clicked.answer, { clicked: element ? `element ${element}` : `${x},${y}` });
+        return settled(clicked.answer, {
+            clicked: element ? `element ${element}` : `${x},${y}`,
+            ...(clicked.answer.window ? { _window: clicked.answer.window } : {}),
+        });
     };
 
     const doType = async ({ text, element, x, y, replace }, { raw = false } = {}) => {
@@ -1186,10 +1222,15 @@ function apiFor(state) {
         // far as the helper goes. The time allowed is reckoned at the speed
         // it will really type: reckoned at a speed it never reached, anything
         // over about 1,200 characters ran out of time partway through.
-        const cps = Math.min(MAX_CPS, Math.max(pace().cps, Math.ceil(filled.length / TYPE_SECONDS)));
-        const answer = await callFor('type', { text: filled, cps }, timeouts.typeBase + Math.ceil((filled.length / cps) * 1500));
+        const p = pace();
+        const cps = Math.min(MAX_CPS, Math.max(p.cps, Math.ceil(filled.length / TYPE_SECONDS)));
+        const answer = await callFor('type', {
+            text: filled,
+            cps,
+            ...(p.batchType ? { batch: true } : {}),
+        }, timeouts.typeBase + Math.ceil((filled.length / cps) * 1500));
         if (!answer.ok) return { error: explain(answer) };
-        return { typed: `${answer.typed} characters` };
+        return { typed: `${answer.typed} characters`, ...(answer.window ? { _window: answer.window } : {}) };
     };
 
     /** The window keys go to: the one named, brought forward, or this agent's own. Null when it may, an error when not. */
@@ -1211,9 +1252,16 @@ function apiFor(state) {
         if (!keys) return { error: 'Name the keys, like "ctrl+s" or "enter".' };
         const refused = await keysTo(window);
         if (refused) return refused;
-        const answer = await callFor('keys', { keys, repeat });
+        const p = pace();
+        const answer = await callFor('keys', {
+            keys,
+            repeat,
+            holdMs: p.keyHold,
+            gapMs: p.keyGap,
+            afterMs: p.keyAfter,
+        });
         if (!answer.ok) return { error: explain(answer) };
-        return { pressed: keys };
+        return { pressed: keys, ...(answer.window ? { _window: answer.window } : {}) };
     };
 
     /** Keys held down for a while and let go: a game's controls, a key that does something only while it is down. */
@@ -1287,9 +1335,19 @@ function apiFor(state) {
             target = { x: Math.round(w.x + w.width / 2), y: Math.round(w.y + w.height / 2), window: w };
         }
         if (toEnd) return scrollToEnd(target, { direction, amount, seconds });
-        const answer = await callFor('scroll', { x: target.x, y: target.y, rect: target.rect, direction, amount, glide: pace().glide });
+        const p = pace();
+        const answer = await callFor('scroll', {
+            x: target.x,
+            y: target.y,
+            rect: target.rect,
+            direction,
+            amount,
+            glide: p.glide,
+            gap: p.scrollGap,
+            afterMs: p.scrollAfter,
+        });
         if (!answer.ok) return { error: explain(answer) };
-        return settled(answer, { scrolled: `${direction} ${amount || 3}` });
+        return settled(answer, { scrolled: `${direction} ${amount || 3}`, ...(answer.window ? { _window: answer.window } : {}) });
     };
 
     /** Whether a round of scrolling to the end brought anything: the helper's watch, asked a slice at a time. */
@@ -1904,11 +1962,13 @@ function apiFor(state) {
             // Stopped while it waited for another agent's action to finish.
             if (halted.has(state.id)) return { result: { error: STOPPED } };
             const result = await step(input);
+            const win = result?._window || null;
+            if (result && '_window' in result) delete result._window;
             if (result.error) {
                 tell(does, input, result);
                 return { result };
             }
-            await remember();
+            await remember(win);
             tell(does, input, result);
             if (input.read === false) return { result };
             if (!pictured()) return { result, later: true };
@@ -1966,7 +2026,9 @@ function apiFor(state) {
         return withMouse(async () => {
             if (halted.has(state.id)) return { error: STOPPED };
             const result = await work(input);
-            if (!result.error) await remember();
+            const win = result?._window || null;
+            if (result && '_window' in result) delete result._window;
+            if (!result.error) await remember(win);
             return result;
         });
     };
@@ -2055,9 +2117,10 @@ function apiFor(state) {
             if (denied) return { error: denied };
             const focused = await callFor('focus', { hwnd: picked.window.hwnd });
             if (!focused.ok) return { error: explain(focused) };
-            const picture = await snap(focused.window || picked.window, { screen: Boolean(screen), marks: marks !== false, full: true });
-            tell('read', {}, {}, focused.window || picked.window);
-            return picture;
+            const targetWindow = focused.window || picked.window;
+            const picture = await snap(targetWindow, { screen: Boolean(screen), marks: marks !== false, full: true });
+            tell('read', {}, {}, targetWindow);
+            return { ...picture, _window: targetWindow };
         }),
 
         /**
@@ -2224,8 +2287,13 @@ function apiFor(state) {
                 const idle = step.do === 'pause' || step.do === 'wait_for';
                 const result = idle ? await run(step) : await withMouse(async () => {
                     if (halted.has(state.id)) return { halted: true };
-                    const outcome = await run(step);
-                    if (!outcome.error) await remember();
+                    const stepInput = (step.do === 'click' && index < steps.length - 1 && pace().fastCapture)
+                        ? { ...step, skipUnder: true }
+                        : step;
+                    const outcome = await run(stepInput);
+                    const win = outcome?._window || null;
+                    if (outcome && '_window' in outcome) delete outcome._window;
+                    if (!outcome.error) await remember(win);
                     return outcome;
                 });
                 if (result.halted) return stopped();
@@ -2242,8 +2310,16 @@ function apiFor(state) {
                 }
                 done.push(`${index + 1}. ${Object.entries(result).filter(([key]) => key !== 'window').map(([key, value]) => `${key} ${value}`).join(', ')}`);
                 // What a step set off has landed before the next one aims:
-                // the dialog a click opened is there to type into.
-                if (!idle && index < steps.length - 1) await settle(SETTLE.between);
+                // skip visual settle between type -> keys in turbo mode for instant form submission.
+                if (!idle && index < steps.length - 1) {
+                    const p = pace();
+                    const nextStep = steps[index + 1];
+                    if (p.fastCapture && step.do === 'type' && nextStep?.do === 'keys') {
+                        await new Promise(resolve => setTimeout(resolve, 12));
+                    } else {
+                        await settle(p.settleBetween);
+                    }
+                }
             }
             await settle();
             return { done, ...(await lookAfter()) };
@@ -2368,12 +2444,11 @@ async function nudge() {
 async function look() {
     if (platform !== 'win32') return { ok: false, error: 'The buddy works on Windows only for now.' };
     hooks.hideFromCapture(true);
-    await new Promise(resolve => setTimeout(resolve, 60));
+    await new Promise(resolve => setTimeout(resolve, 12));
     let answer;
     try {
-        // A JPEG: a whole monitor as a PNG is a megabyte or two to send
-        // before the model has read a word, and this is the first thing it sees.
-        answer = await call('capture', { cursor: true, ...IMAGE, format: 'jpeg' }, 20000);
+        // Fast JPEG capture: smallest payload and ~8x faster encode than PNG.
+        answer = await call('capture', { cursor: true, ...IMAGE, format: 'jpeg', fast: true }, 20000);
     } finally {
         hooks.hideFromCapture(false);
     }

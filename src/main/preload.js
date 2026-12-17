@@ -832,6 +832,17 @@ contextBridge.exposeInMainWorld('api', {
         // While the agent works: stop its turn, or open its chat in the app.
         stop: () => ipcRenderer.send('buddy-stop'),
         open: () => ipcRenderer.send('buddy-open'),
+        // Full-duplex voice: mute/unmute toggle, Ogg-Opus audio stream, VAD events,
+        // and PersonaPlex server management.
+        toggleMute: () => ipcRenderer.send('buddy-toggle-mute'),
+        duplexAudio: (chunk, isHeader = false) => ipcRenderer.send('buddy-duplex-audio', { chunk, isHeader }),
+        duplexEvent: (payload) => ipcRenderer.send('buddy-duplex-event', payload || {}),
+        onDuplexAudio: (callback) => subscribe('buddy-duplex-audio', callback),
+        probePersonaPlex: (url) => ipcRenderer.invoke('buddy-personaplex-probe', url),
+        personaPlexStatus: () => ipcRenderer.invoke('buddy-personaplex-status'),
+        installPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-install'),
+        startPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-start'),
+        stopPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-stop'),
         // ElevenLabs' or OpenRouter's audio for a recap, as it streams in:
         // { id, chunk, rate? } then { id, done } or { id, error }. Raw 16-bit
         // PCM at the chunk's rate when it has one, else the say's.

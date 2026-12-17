@@ -67,6 +67,7 @@
 const path = require('path');
 const elevenlabs = require('./elevenlabs');
 const openrouterTts = require('./openrouter-tts');
+const personaplex = require('./personaplex');
 const tones = require('./buddy-tone');
 
 let electron = {};
@@ -149,6 +150,7 @@ let deps = {
     secrets: null,
     tts: elevenlabs,
     openrouterTts,
+    personaplex,
     // The agents (agents.js), to offer in the notch; and a settings change
     // made as Settings makes it, so the rest of the app hears of it.
     agents: null,
@@ -193,7 +195,36 @@ let nativeIdle = false;
 let idleHandoffTimer = null;
 // The app is quitting: nothing comes up again.
 let final = false;
-let config = { notch: true, place: null, speak: true, agentId: '', voice: 'system', voiceModel: '', voiceId: '', orModel: '', orVoice: '', tone: tones.toneOf({}), look: lookOf({}) };
+let config = {
+    mode: 'ptt',
+    notch: true,
+    place: null,
+    speak: true,
+    agentId: '',
+    voice: 'system',
+    voiceModel: '',
+    voiceId: '',
+    orModel: '',
+    orVoice: '',
+    personaplexEnabled: true,
+    personaplexUrl: personaplex.DEFAULT_URL,
+    personaplexVoice: personaplex.DEFAULT_VOICE,
+    personaplexPrompt: '',
+    personaplexCpuOffload: false,
+    tone: tones.toneOf({}),
+    look: lookOf({}),
+};
+/** Minimum gap between live mid-turn spoken narrations while acting (ms). */
+const LIVE_NARRATE_GAP_MS = 2200;
+/** Voice stop commands recognized immediately while an agent is working in duplex mode. */
+const VOICE_STOP_RE = /^(stop|stop it|cancel|abort|never mind|nevermind|quit|halt)[.!?]*$/i;
+// Full-duplex live session state.
+let muted = true;
+let chordDown = null;
+let duplexSession = null;
+let duplexSpeakTimer = null;
+let duplexText = '';
+let lastLiveNarrateAt = 0;
 /** Whose voice says it: this computer's, ElevenLabs', or one of OpenRouter's speech models. */
 const VOICE_ENGINES = ['system', 'elevenlabs', 'openrouter'];
 const engineOf = value => (VOICE_ENGINES.includes(value) ? value : 'system');
@@ -272,9 +303,20 @@ function fresh() {
         agent: '',
         // How many more agents are at work on the desktop than the one shown.
         others: 0,
-        // How to talk to it: 'hold' the chord (on for good), or 'press' the
-        // voice key while an agent drives; and whether this listening is a press.
+        // How to talk to it: 'duplex' (live mic with mute button + Ctrl+Alt toggle),
+        // 'hold' (legacy push-to-talk chord), or 'press' (voice key while driving).
         talk: 'press',
+        // Full-duplex mute state and live channel status.
+        muted: true,
+        liveStt: true,
+        duplex: {
+            connected: false,
+            engine: 'fallback',
+            speaking: false,
+            userSpeaking: false,
+            text: '',
+            trouble: '',
+        },
         toggle: false,
         voiceChord: VOICE_LABEL,
         point: null,
@@ -351,7 +393,10 @@ async function sync() {
         current = {};
     }
     const before = enabled ? roster().agentId : '';
+    const prevMode = config.mode;
+    const prevPpKey = `${config.personaplexEnabled}:${config.personaplexUrl}:${config.personaplexVoice}:${config.personaplexPrompt}`;
     config = {
+        mode: current.buddyMode === 'duplex' ? 'duplex' : 'ptt',
         notch: current.buddyNotch !== false,
         place: current.buddyNotchPlace && typeof current.buddyNotchPlace === 'object' ? current.buddyNotchPlace : null,
         speak: current.buddySpeak !== false,
@@ -361,9 +406,16 @@ async function sync() {
         voiceId: String(current.buddyVoiceId || ''),
         orModel: String(current.buddyOpenRouterModel || ''),
         orVoice: String(current.buddyOpenRouterVoice || ''),
+        personaplexEnabled: current.buddyPersonaPlexEnabled !== false,
+        personaplexUrl: personaplex.cleanUrl(current.buddyPersonaPlexUrl, personaplex.DEFAULT_URL),
+        personaplexVoice: personaplex.cleanVoice(current.buddyPersonaPlexVoice),
+        personaplexPrompt: String(current.buddyPersonaPlexPrompt || ''),
+        personaplexCpuOffload: Boolean(current.buddyPersonaPlexCpuOffload),
         tone: tones.toneOf(current),
         look: lookOf(current),
     };
+    const nextPpKey = `${config.personaplexEnabled}:${config.personaplexUrl}:${config.personaplexVoice}:${config.personaplexPrompt}`;
+    const talk = enabled ? (config.mode === 'duplex' ? 'duplex' : 'hold') : 'press';
     const wanted = Boolean(current.buddy) && supported();
     if (wanted && !enabled) await start();
     else if (!wanted && enabled) stop();
@@ -371,15 +423,20 @@ async function sync() {
         const now = roster();
         // Pointed at another agent in Settings: the next hold talks to it.
         if (enabled && before && now.agentId !== before) freshNext = true;
+        if (prevMode === 'duplex' && config.mode !== 'duplex' && !muted) setMuted(true);
+        if (config.mode === 'duplex' && !muted && prevPpKey !== nextPpKey) {
+            closeDuplexSession();
+            if (config.personaplexEnabled) openDuplexSession();
+        }
         if (nativeIdle && !present) {
-            state = { ...state, notch: config.notch, place: placeOf(), look: config.look, ...now };
+            state = { ...state, talk, liveStt: voiceSettings().live, notch: config.notch, place: placeOf(), look: config.look, ...now };
             if (canUseNativeIdle()) {
                 deps.computer?.idleOverlay?.({ on: true, ...nativePayload() }).catch(() => {});
             } else {
                 wakeForActive();
             }
         } else {
-            push({ notch: config.notch, place: placeOf(), look: config.look, ...now });
+            push({ talk, liveStt: voiceSettings().live, notch: config.notch, place: placeOf(), look: config.look, ...now });
             if (enabled && state.phase === 'idle') scheduleIdleHandoff();
         }
     }
@@ -388,6 +445,9 @@ async function sync() {
 
 function canUseNativeIdle() {
     if (!enabled || final || platform !== 'win32') return false;
+    // In full-duplex mode the notch hosts a live 1-click Mute/Unmute button
+    // (and owns WebAudio/WebCodecs when unmuted), so keep Electron ready.
+    if (config.mode === 'duplex') return false;
     if (typeof deps.computer?.idleOverlay !== 'function') return false;
     const look = config.look || {};
     if (look.trail && look.trail !== 'none') return false;
@@ -614,11 +674,12 @@ async function start() {
     const { BrowserWindow } = electron;
     if (typeof BrowserWindow !== 'function' || final) return;
     enabled = true;
-    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk: 'hold', ...roster() };
+    const talk = config.mode === 'duplex' ? 'duplex' : 'hold';
+    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: voiceSettings().live, ...roster() };
     const armed = await deps.computer?.pushToTalk(CHORD, { next: SWITCH_KEY });
     if (armed && !armed.ok) {
         appear();
-        push({ talk: 'hold', notch: config.notch, look: config.look, ...roster() });
+        push({ talk, muted, liveStt: voiceSettings().live, notch: config.notch, look: config.look, ...roster() });
         notice(`Ctrl+Alt is not being watched: ${armed.error || 'the desktop helper did not start'}.`);
         deps.changed(true);
         return;
@@ -634,7 +695,7 @@ async function start() {
     }
     if (!enabled || final) return;
     appear();
-    push({ talk: 'hold', notch: config.notch, look: config.look, ...roster() });
+    push({ talk, muted, liveStt: voiceSettings().live, notch: config.notch, look: config.look, ...roster() });
     deps.changed(true);
 }
 
@@ -642,6 +703,8 @@ async function start() {
 function stop() {
     enabled = false;
     stopNativeIdle();
+    chordDown = null;
+    if (!muted) setMuted(true, { silent: true });
     if (press && !press.toggle) {
         sendTo(press.displayId, 'buddy-listen', { action: 'cancel' });
         dropPress();
@@ -657,7 +720,7 @@ function stop() {
         leave();
         return;
     }
-    push({ talk: 'press' });
+    push({ talk: 'press', muted: true });
 }
 
 /** The windows up, one per display, following the cursor and the conversations. */
@@ -669,7 +732,8 @@ function appear() {
     const { BrowserWindow } = electron;
     if (typeof BrowserWindow !== 'function' || !canShow()) return;
     present = true;
-    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk: enabled ? 'hold' : 'press', ...roster() };
+    const talk = enabled ? (config.mode === 'duplex' ? 'duplex' : 'hold') : 'press';
+    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: voiceSettings().live, ...roster() };
     const url = deps.urlOf?.();
     if (url) baseUrl = url;
     layout();
@@ -697,6 +761,9 @@ function leave({ keepObserve = false } = {}) {
     if (!present) return;
     present = false;
     hush();
+    closeDuplexSession();
+    muted = true;
+    chordDown = null;
     if (press) dropPress();
     if (followTimer) clearInterval(followTimer);
     followTimer = null;
@@ -1387,10 +1454,342 @@ function onPtt(message = {}) {
     // Listening on a press of the voice key: the chord coming up is not the end of it.
     if (press?.toggle && message.state !== 'next') return;
     if (message.state === 'down' || message.state === 'next') wakeForActive();
+    if (config.mode === 'duplex') {
+        if (message.state === 'down') {
+            chordDown = { seq, at: Date.now(), spoiled: false };
+        } else if (message.state === 'cancel') {
+            chordDown = null;
+        } else if (message.state === 'next') {
+            chordDown = null;
+            nextAgent();
+        } else if (message.state === 'up') {
+            if (chordDown && !chordDown.spoiled) {
+                chordDown = null;
+                toggleMute();
+            } else {
+                chordDown = null;
+            }
+        }
+        return;
+    }
     if (message.state === 'down') pressed();
     else if (message.state === 'up') released();
     else if (message.state === 'cancel') cancelled();
     else if (message.state === 'next') nextAgent();
+}
+
+/* ------------------------------------------------------------------ *
+ * Full-duplex live voice (PersonaPlex + live Skydive computer use)
+ * ------------------------------------------------------------------ */
+
+function closeDuplexSession() {
+    clearTimeout(duplexSpeakTimer);
+    duplexSpeakTimer = null;
+    duplexText = '';
+    if (duplexSession) {
+        const active = duplexSession;
+        duplexSession = null;
+        try { active.close(); } catch { /* ignore */ }
+    }
+}
+
+function openDuplexSession() {
+    closeDuplexSession();
+    if (muted || !config.personaplexEnabled || !config.personaplexUrl) return;
+    const listed = roster();
+    const currentAgent = listed.agents.find(a => a.id === listed.agentId);
+    const prompt = deps.personaplex.buildPersonaPrompt({
+        agentName: currentAgent?.name || 'Acestes',
+        tone: config.tone,
+        customPrompt: config.personaplexPrompt,
+    });
+    const apiKey = voiceKey('personaplex');
+    const session = deps.personaplex.createSession({
+        url: config.personaplexUrl,
+        voicePrompt: config.personaplexVoice,
+        textPrompt: prompt,
+        apiKey,
+        onReady: () => {
+            if (duplexSession !== session || muted) return;
+            push({
+                duplex: {
+                    ...state.duplex,
+                    connected: true,
+                    engine: 'personaplex',
+                    trouble: '',
+                },
+            });
+        },
+        onAudio: (chunk) => {
+            if (duplexSession !== session || muted) return;
+            const to = primaryId();
+            sendTo(to, 'buddy-duplex-audio', { chunk });
+            clearTimeout(duplexSpeakTimer);
+            if (!state.duplex?.speaking) {
+                push({ duplex: { ...state.duplex, speaking: true } });
+            }
+            duplexSpeakTimer = setTimeout(() => {
+                duplexSpeakTimer = null;
+                if (state.duplex?.speaking) {
+                    push({ duplex: { ...state.duplex, speaking: false } });
+                }
+            }, 450);
+        },
+        onText: (token) => {
+            if (duplexSession !== session || muted) return;
+            duplexText = `${duplexText}${token}`.replace(/\s+/g, ' ').slice(-220);
+            push({ duplex: { ...state.duplex, text: duplexText.trim() } });
+        },
+        onError: (message) => {
+            if (duplexSession !== session) return;
+            // PersonaPlex server unreachable: seamlessly keep full-duplex live mode running via local STT + live TTS.
+            closeDuplexSession();
+            if (!muted) {
+                push({
+                    duplex: {
+                        ...state.duplex,
+                        engine: 'fallback',
+                        speaking: false,
+                        trouble: String(message || '').slice(0, 140),
+                    },
+                });
+            }
+        },
+        onClose: () => {
+            if (duplexSession !== session) return;
+            duplexSession = null;
+            clearTimeout(duplexSpeakTimer);
+            duplexSpeakTimer = null;
+            if (!muted) {
+                push({
+                    duplex: {
+                        ...state.duplex,
+                        engine: 'fallback',
+                        speaking: false,
+                    },
+                });
+            }
+        },
+    });
+    duplexSession = session;
+}
+
+/** Mute or unmute the live full-duplex microphone. */
+function setMuted(nextMuted, { silent = false } = {}) {
+    const want = Boolean(nextMuted);
+    if (!want) {
+        if (!present && enabled && !final) appear();
+        if (!present) return { muted: true };
+        if (deps.isLocked()) {
+            notice('Acestes is locked. Unlock it first.');
+            return { muted: true };
+        }
+        const voice = voiceSettings();
+        if (!voice.enabled) {
+            notice('Voice input is switched off in Settings, under Buddy.');
+            return { muted: true };
+        }
+        clearTimeout(lingerTimer);
+        muted = false;
+        // Pre-warm the buddy conversation while the user starts speaking so first action has zero cold-start delay.
+        if (!steerable()) {
+            try {
+                const target = ensureConversation();
+                deps.ai.warm?.(target)?.catch?.(() => {});
+            } catch {
+                // Handled when an utterance arrives.
+            }
+        }
+        push({
+            muted: false,
+            liveStt: voice.live,
+            heard: '',
+            notice: '',
+            duplex: {
+                connected: false,
+                engine: config.personaplexEnabled ? 'personaplex' : 'fallback',
+                speaking: false,
+                userSpeaking: false,
+                text: '',
+                trouble: '',
+            },
+        });
+        if (config.personaplexEnabled) openDuplexSession();
+        return { muted: false };
+    }
+
+    muted = true;
+    closeDuplexSession();
+    hush();
+    if (!silent && present) {
+        const idleReset = !isBusy(shown) && ['listening', 'hearing', 'speaking', 'done'].includes(state.phase)
+            ? { phase: 'idle' }
+            : {};
+        push({
+            ...idleReset,
+            muted: true,
+            heard: '',
+            say: null,
+            duplex: {
+                connected: false,
+                engine: 'fallback',
+                speaking: false,
+                userSpeaking: false,
+                text: '',
+                trouble: '',
+            },
+        });
+    }
+    return { muted: true };
+}
+
+/** Toggle microphone mute/unmute (clicked on notch button OR pressed Ctrl+Alt). */
+function toggleMute(sender) {
+    if (sender && !isBuddyWindow(sender)) return false;
+    if (!enabled && !present) return false;
+    setMuted(!muted);
+    return true;
+}
+
+/** Forward encoded Ogg-Opus mic page from Buddy renderer directly to PersonaPlex WebSocket. */
+function duplexAudio(sender, payload = {}) {
+    if (sender && !isBuddyWindow(sender)) return false;
+    if (muted || !duplexSession || !payload?.chunk) return false;
+    return duplexSession.sendAudio(payload.chunk, { isHeader: Boolean(payload.isHeader) });
+}
+
+/** Handle real-time VAD / utterance / barge-in events from the Buddy renderer's live mic. */
+function duplexEvent(sender, payload = {}) {
+    if (sender && !isBuddyWindow(sender)) return;
+    if (!present) return;
+    const type = String(payload.type || '');
+    if (type === 'ready') {
+        if (!muted) push({ duplex: { ...state.duplex, connected: true } });
+        return;
+    }
+    if (type === 'error') {
+        const msg = String(payload.message || 'Microphone error.');
+        setMuted(true);
+        notice(msg);
+        return;
+    }
+    if (muted) return;
+
+    if (type === 'speech-start') {
+        // True full-duplex barge-in: talking immediately stops any fallback TTS readout.
+        hush();
+        push({
+            say: null,
+            duplex: { ...state.duplex, userSpeaking: true },
+        });
+        return;
+    }
+    if (type === 'speech-end') {
+        if (state.duplex?.userSpeaking) {
+            push({ duplex: { ...state.duplex, userSpeaking: false } });
+        }
+        return;
+    }
+    if (type === 'interim') {
+        const text = String(payload.text || '').trim().slice(-400);
+        if (text && text !== state.heard) push({ heard: text });
+        return;
+    }
+    if (type === 'utterance') {
+        const text = String(payload.text || '').trim();
+        push({ duplex: { ...state.duplex, userSpeaking: false } });
+        if (!text) return;
+        // Instant voice stop while an agent is actively driving the desktop.
+        if (VOICE_STOP_RE.test(text) && isBusy(shown)) {
+            hush();
+            push({ heard: text, phase: state.action ? 'acting' : 'thinking', held: 'escape', ask: null, say: null });
+            Promise.resolve(deps.ai.interrupt?.(shown)).catch(() => {});
+            return;
+        }
+        dispatchDuplexUtterance(text).catch((error) => {
+            notice(`Could not send that: ${error.message}`);
+        });
+    }
+}
+
+/** Dispatch a live spoken utterance to steer an active agent OR start a new desktop action immediately. */
+async function dispatchDuplexUtterance(text) {
+    const busyTarget = steerable();
+    if (busyTarget) {
+        push({ heard: text });
+        const where = pointerWords(busyTarget);
+        const result = await deps.ai.steer(busyTarget, where ? `${text} ${where}` : text);
+        if (!result?.success) {
+            notice(result?.message || 'That did not reach the agent.');
+            return;
+        }
+        if (shown === busyTarget) {
+            push({
+                phase: state.action ? 'acting' : 'thinking',
+                ask: result.answered ? null : state.ask,
+                said: result.answered ? 'Answered' : 'Got it',
+            });
+        }
+        return;
+    }
+
+    let target;
+    try {
+        target = ensureConversation();
+    } catch (error) {
+        notice(`Could not start a conversation: ${error.message}`);
+        return;
+    }
+    shown = target;
+    push({
+        heard: text,
+        phase: 'looking',
+        action: null,
+        ask: null,
+        held: '',
+        said: '',
+        chat: false,
+        title: '',
+        agent: '',
+        point: null,
+        drawing: null,
+    });
+    const look = await deps.computer.look();
+    if (!deps.ai.has?.(target)) {
+        notice('The conversation was closed. Try again.');
+        return;
+    }
+    if (look?.ok) deps.computer.seed(target, look.frame);
+    const note = noteFor(target, look, { duplex: true });
+    briefed.add(target);
+    conversationId = target;
+    mine.add(target);
+    shown = target;
+    if (!tabbed.has(target)) {
+        tabbed.add(target);
+        try {
+            deps.showConversation?.(target);
+        } catch (error) {
+            console.error('The buddy\'s conversation could not be opened in the app:', error.message);
+        }
+    }
+    texts = [];
+    lastTurnAt = Date.now();
+    push({
+        phase: 'thinking',
+        since: Date.now(),
+        action: null,
+        ask: null,
+        reply: '',
+        said: '',
+        held: '',
+        chat: false,
+        title: '',
+        agent: '',
+        others: othersCount(),
+    });
+    const result = await deps.ai.send(target, text, look?.ok ? [look.image] : [], [], [], { spoken: true, note });
+    if (!result?.success) notice(result?.message || 'The agent did not take that.');
 }
 
 function voiceSettings() {
@@ -1661,29 +2060,34 @@ async function act(taken, text) {
  * What the agent is told with the message: the first time, how the buddy
  * works and how to answer through it; after that, only what this picture is.
  */
-function noteFor(id, look) {
+function noteFor(id, look, { duplex = false } = {}) {
     const picture = look?.ok
         ? (look.pointer
-            ? `The picture with this message is the monitor their pointer is on, taken as they let go of the keys. The red ring at (${look.pointer[0]}, ${look.pointer[1]}) is the tip of their pointer: "this", "that", "here" and "it" mean what is under the ring. The picture is ${look.width}x${look.height} and it is already your latest screenshot: x and y in click, scroll, drag and hover can be pixels of it, so the first action needs no screenshot before it.`
+            ? `The picture with this message is the monitor their pointer is on${duplex ? ', taken as they spoke' : ', taken as they let go of the keys'}. The red ring at (${look.pointer[0]}, ${look.pointer[1]}) is the tip of their pointer: "this", "that", "here" and "it" mean what is under the ring. The picture is ${look.width}x${look.height} and it is already your latest screenshot: x and y in click, scroll, drag and hover can be pixels of it, so the first action needs no screenshot before it.`
             : `The picture with this message is the monitor their pointer is on, ${look.width}x${look.height}, and it is already your latest screenshot.`)
         : `No picture of their screen could be taken (${look?.error || 'unknown reason'}): take a screenshot before acting.`;
     // How the spoken lines sound, as set now: it may have changed since the
     // last message, so it is said every time.
     const said = tones.brief(config.tone, { cues: canCue() });
     if (briefed.has(id)) {
-        return `Said through the buddy again, by voice. ${picture} ${said.short}, and point with [POINT:x,y:label] or draw with [CIRCLE], [HIGHLIGHT], [ARROW] and [UNDERLINE] when it helps.`;
+        return `${duplex ? 'Said live through full-duplex Buddy.' : 'Said through the buddy again, by voice.'} ${picture} ${said.short}, and point with [POINT:x,y:label] or draw with [CIRCLE], [HIGHLIGHT], [ARROW] and [UNDERLINE] when it helps.`;
     }
     return [
-        'The user is talking to you through the Acestes buddy: they held Ctrl+Alt wherever they were on their desktop and spoke, so this message is their speech, transcribed (allow for misheard words). Acestes stays in the background meanwhile: they are looking at their own screen, not at this chat, and do not read your replies as you work.',
+        duplex
+            ? 'The user is talking to you LIVE in full-duplex voice through the Acestes Buddy: their microphone stays open while you act, and they can talk over you or steer you at any moment. Acestes stays in the background: they are looking at their own screen, not at this chat.'
+            : 'The user is talking to you through the Acestes buddy: they held Ctrl+Alt wherever they were on their desktop and spoke, so this message is their speech, transcribed (allow for misheard words). Acestes stays in the background meanwhile: they are looking at their own screen, not at this chat, and do not read your replies as you work.',
         picture,
         'How to work:',
-        '- Do what they ask straight away with the computer tools. Do not ask before ordinary steps; ask only when the request is truly unclear, or would delete or send something that cannot be taken back.',
+        '- Act immediately and fast with computer tools (batch multi-step UI sequences with do_steps whenever possible). Do not ask before ordinary steps; ask only when the request is truly unclear, or would delete or send something that cannot be taken back.',
+        ...(duplex ? ['- Speak WHILE you work: before calling a tool, write one short, natural status line (5-12 words, e.g. "Opening Settings now" or "Filling in your search") so Buddy reads it aloud in real time while your hands act.'] : []),
         `- End every turn with one line: [SAY: a spoken recap of what you did or found, ${said.length}, plain speech with no square brackets, symbols or links]. Only that line is read aloud to them; the rest of your reply is there to read later and may be as long as it needs.`,
         ...(said.voice ? [`- Your spoken lines (the [SAY] recap, and any question you ask them) are in this voice: ${said.voice}. The work itself, and the rest of your reply, stay as careful as ever.`] : []),
         ...(said.cueLine ? [`- ${said.cueLine}`] : []),
         '- When they ask where something is, or how to do something themselves, point rather than act: also end your reply with [POINT:x,y:label], x and y in pixels of your latest screenshot and the label one to three words, and the buddy flies there. Leave it out when there is nothing to point at.',
         `- To show rather than tell (where to click, what to look at, the steps in order, what a part of the screen is), draw on their screen too, up to ${MOST_SHAPES} shapes at the end of your reply, in the order to look at them: [CIRCLE:x,y,r:label] a loop around a button or icon, x,y its centre and r its radius; [HIGHLIGHT:x,y,w,h:label] a box over a region, x,y its top left corner; [ARROW:x1,y1,x2,y2:label] an arrow from x1,y1 to the thing at x2,y2, the label written at its tail; [UNDERLINE:x,y,w:label] a line under some words, from x to x+w along their baseline y. All in pixels of your latest screenshot, on the exact thing; the label is one to four words and may be left out ([CIRCLE:x,y,r]). They are drawn as your recap is said and fade a few seconds later. For steps, number the labels (1 Settings, 2 Privacy). Draw only what helps; most replies need none.`,
-        '- They can hold Ctrl+Alt again while you work: what they say then reaches you as a <user-steer>. A question you ask them is read aloud too, so keep it short.',
+        duplex
+            ? '- They can talk while you work at any time: what they say arrives as a <user-steer> on your next tool result. A question you ask them is read aloud too, so keep it short.'
+            : '- They can hold Ctrl+Alt again while you work: what they say then reaches you as a <user-steer>. A question you ask them is read aloud too, so keep it short.',
     ].join('\n');
 }
 
@@ -1749,17 +2153,40 @@ function onEvent(event, info) {
             if (voiced) lastTurnAt = Date.now();
             if (!listening && state.phase !== 'thinking') push({ phase: 'thinking', since: Date.now(), reply: '', action: null });
             return;
-        case 'tool-call':
+        case 'tool-call': {
             actionSeq += 1;
-            // What it said before a tool call was narration; the reply is
-            // what it says after the last one.
-            if (texts.length) push({ said: texts[texts.length - 1].replace(/\s+/g, ' ').slice(0, 160) });
+            // What it said before a tool call was narration; in full-duplex mode
+            // speak brief mid-turn updates aloud WHILE the tool executes.
+            let liveSay = null;
+            if (texts.length) {
+                const rawLine = texts[texts.length - 1];
+                const { body, recap } = readTags(rawLine);
+                const clean = (recap || body || rawLine).replace(/\s+/g, ' ').trim().slice(0, 160);
+                if (clean) push({ said: clean });
+                const now = Date.now();
+                const canSpeakLive = voiced
+                    && config.mode === 'duplex'
+                    && !muted
+                    && !listening
+                    && !state.duplex?.userSpeaking
+                    && !state.duplex?.speaking
+                    && (now - lastLiveNarrateAt >= LIVE_NARRATE_GAP_MS);
+                if (canSpeakLive && clean) {
+                    const spokenLine = recapOf(body, recap);
+                    if (spokenLine && spokenLine.length >= 3) {
+                        lastLiveNarrateAt = now;
+                        liveSay = speak(spokenLine);
+                    }
+                }
+            }
             texts = [];
             push({
                 ...(listening ? {} : { phase: 'acting' }),
                 action: { name: event.name || '', input: slim(event.input), aim: '', seq: actionSeq },
+                ...(liveSay ? { say: liveSay } : {}),
             });
             return;
+        }
         case 'tool-result':
             push({ ...(listening ? {} : { phase: 'thinking' }), action: null });
             return;
@@ -1937,7 +2364,7 @@ function finish({ error = '', stopped = false } = {}) {
     // thing drawn, as the hand that draws it, saying nothing of its own.
     const named = voiced && point ? place(point) : null;
     const spot = named || (drawn.length ? { ...anchorOf(drawn[0]), label: '', at: Date.now() } : null);
-    const say = voiced ? speak(short) : null;
+    const say = voiced && !state.duplex?.userSpeaking ? speak(short) : null;
     push({
         phase: say ? 'speaking' : 'done',
         action: null,
@@ -2036,7 +2463,12 @@ function eraseLater(drawing, ms) {
  * ------------------------------------------------------------------ */
 
 /** The voices that need a key, by the name a person knows them by. */
-const VOICE_NAMES = { elevenlabs: 'ElevenLabs', openrouter: 'OpenRouter' };
+const VOICE_NAMES = {
+    elevenlabs: 'ElevenLabs',
+    openrouter: 'OpenRouter',
+    personaplex: 'PersonaPlex',
+    huggingface: 'Hugging Face',
+};
 
 const hostOf = (url) => {
     try {
@@ -2057,7 +2489,13 @@ function keySource(engine = config.voice) {
     if (!VOICE_NAMES[engine]) return { key: '', from: '' };
     try {
         const current = deps.settings?.get(config.agentId || undefined) || {};
-        const secret = engine === 'openrouter' ? openrouterTts.SECRET : elevenlabs.SECRET;
+        const secretMap = {
+            openrouter: openrouterTts.SECRET,
+            elevenlabs: elevenlabs.SECRET,
+            personaplex: personaplex.SECRET,
+            huggingface: personaplex.HF_SECRET,
+        };
+        const secret = secretMap[engine] || elevenlabs.SECRET;
         const stored = deps.secrets?.read(secret, current.agentId || '') || '';
         if (stored) return { key: stored, from: 'keychain' };
         if (engine === 'openrouter' && current.apiKeys?.openai && /(^|\.)openrouter\.ai$/i.test(hostOf(current.apiBaseUrl))) {
@@ -2223,8 +2661,52 @@ function status() {
         // Where its OpenRouter key would come from: 'keychain', 'provider'
         // (the OpenAI-compatible API's, on OpenRouter), or '' for none.
         openrouterKey: keySource('openrouter').from,
+        personaplexKey: Boolean(deps.secrets?.has(personaplex.SECRET, current.agentId || '')),
+        huggingfaceKey: Boolean(deps.secrets?.has(personaplex.HF_SECRET, current.agentId || '')),
+        personaplex: deps.personaplex?.localStatus?.() || null,
+        muted,
+        mode: config.mode,
         conversationId,
     };
+}
+
+async function probePersonaPlex(url = '') {
+    return deps.personaplex.probe(url || config.personaplexUrl);
+}
+
+function personaPlexStatus() {
+    return {
+        ...deps.personaplex.localStatus(),
+        url: config.personaplexUrl,
+        voice: config.personaplexVoice,
+        voices: deps.personaplex.VOICES,
+        connected: Boolean(duplexSession?.isReady?.()),
+    };
+}
+
+async function installPersonaPlex() {
+    return deps.personaplex.installLocal();
+}
+
+async function startPersonaPlex() {
+    let port = 8998;
+    try {
+        const parsed = new URL(config.personaplexUrl);
+        if (parsed.port) port = Number(parsed.port) || 8998;
+    } catch {
+        // Default port 8998.
+    }
+    const hfToken = voiceKey('huggingface');
+    return deps.personaplex.startLocal({
+        port,
+        hfToken,
+        cpuOffload: Boolean(config.personaplexCpuOffload),
+    });
+}
+
+function stopPersonaPlex() {
+    closeDuplexSession();
+    return deps.personaplex.stopLocal();
 }
 
 /**
@@ -2286,6 +2768,7 @@ function shutdown({ final: last = false } = {}) {
     if (last) final = true;
     if (enabled) stop();
     leave();
+    if (last) deps.personaplex?.stopLocal?.();
 }
 
 module.exports = {
@@ -2310,6 +2793,15 @@ module.exports = {
     cursorNow,
     stopTurn,
     openInApp,
+    toggleMute,
+    setMuted,
+    duplexAudio,
+    duplexEvent,
+    probePersonaPlex,
+    personaPlexStatus,
+    installPersonaPlex,
+    startPersonaPlex,
+    stopPersonaPlex,
     aimed,
     held,
     status,
@@ -2333,6 +2825,10 @@ module.exports = {
             enabled = false;
             nativeIdle = false;
             clearIdleHandoff();
+            closeDuplexSession();
+            muted = true;
+            chordDown = null;
+            lastLiveNarrateAt = 0;
             press = null;
             lastSeq = 0;
             freshNext = false;

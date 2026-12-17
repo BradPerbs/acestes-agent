@@ -32,7 +32,7 @@ import { useT } from '../../i18n';
 const COMMAND_MODES = ['terminal', 'background'];
 
 /** How fast the agent's cursor and typing go. See main/ai/computer.js. */
-const COMPUTER_PACES = ['slow', 'normal', 'fast'];
+const COMPUTER_PACES = ['slow', 'normal', 'fast', 'turbo'];
 
 /**
  * The step slider's last notch, which is "no limit" rather than a number.

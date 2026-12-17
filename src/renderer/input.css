@@ -1561,7 +1561,7 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 .buddy-notch-body-controls > :first-child {
-    padding-right: 52px;
+    padding-right: 76px;
 }
 
 .buddy-control {
@@ -1591,6 +1591,95 @@ input[type="color"]::-webkit-color-swatch {
     height: 8px;
     border-radius: 2px;
     background: currentColor;
+}
+
+/* Full-duplex live notch resting pill + Mute/Unmute button */
+.buddy-notch.buddy-notch-duplex-rest {
+    pointer-events: auto;
+    border-radius: 0 0 13px 13px;
+}
+
+.buddy-notch.buddy-notch-duplex-rest.buddy-notch-float {
+    border-radius: 13px;
+}
+
+.buddy-notch.buddy-notch-live {
+    box-shadow: 0 12px 30px -10px rgb(16 185 129 / 0.42), 0 0 0 1px rgb(52 211 153 / 0.28);
+}
+
+.buddy-mute-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 20px;
+    padding: 0 9px;
+    border-radius: 9999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    pointer-events: auto;
+    cursor: pointer;
+    border: none;
+    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.buddy-mute-btn-compact {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+}
+
+.buddy-mute-btn-muted {
+    color: rgb(255 255 255 / 0.68);
+    background: rgb(255 255 255 / 0.09);
+}
+
+.buddy-mute-btn-muted:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.18);
+}
+
+.buddy-mute-btn-live {
+    color: rgb(236 253 245);
+    background: rgb(16 185 129 / 0.28);
+    box-shadow: inset 0 0 0 1px rgb(52 211 153 / 0.65);
+}
+
+.buddy-mute-btn-live:hover {
+    background: rgb(16 185 129 / 0.42);
+}
+
+.buddy-mute-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.buddy-mute-tag {
+    white-space: nowrap;
+    line-height: 1;
+}
+
+.buddy-mini-wave {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.5px;
+    height: 11px;
+}
+
+.buddy-mini-wave > span {
+    width: 2px;
+    height: 100%;
+    border-radius: 2px;
+    background: rgb(52 211 153);
+    transform: scaleY(calc(0.24 + var(--level, 0) * var(--reach, 1) * 0.76));
+    transition: transform 60ms linear;
+}
+
+.buddy-mini-wave-live > span {
+    background: rgb(110 231 183);
 }
 
 .buddy-tone-switch {

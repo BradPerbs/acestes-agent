@@ -4,6 +4,7 @@ const fs = require('fs');
 const agents = require('../agents');
 const buddyTone = require('./buddy-tone');
 const openrouterTts = require('./openrouter-tts');
+const personaplex = require('./personaplex');
 
 /**
  * How the assistant is configured.
@@ -105,7 +106,10 @@ const APPROVALS = new Set(['always', 'writes', 'never', 'full']);
 const COMMAND_MODES = new Set(['terminal', 'background']);
 
 /** How fast the agent's cursor and typing go on this computer. See computer.js. */
-const COMPUTER_PACES = new Set(['slow', 'normal', 'fast']);
+const COMPUTER_PACES = new Set(['slow', 'normal', 'fast', 'turbo']);
+
+/** How the buddy listens: live full-duplex with mute toggle, or legacy push-to-talk. */
+const BUDDY_MODES = new Set(['duplex', 'ptt']);
 
 /** Who turns speech into text, and how big a model. See speech.js. */
 const VOICE_ENGINES = new Set(['parakeet', 'nemotron', 'whisper', 'faster-whisper']);
@@ -294,8 +298,8 @@ const DEFAULTS = {
     // CLI's own permission model answers for its native tools. Only CLI
     // runtimes honour it; direct-API modes are unchanged. Off by default.
     bareProvider: false,
-    // How fast the cursor travels and the typing goes, so it can be followed.
-    computerPace: 'normal',
+    // How fast the cursor travels and the typing goes. Turbo is instant glide + batched typing.
+    computerPace: 'turbo',
     // Speaking a message instead of typing it: the composer's microphone,
     // transcribed on this machine. On from the start with Parakeet, which
     // writes as the user talks and needs nothing installed; the two Whispers
@@ -318,9 +322,17 @@ const DEFAULTS = {
      * work too. See buddy.js.
      */
     buddy: true,
+    // Full-duplex live voice (mute button + Ctrl+Alt toggle) vs legacy push-to-talk hold.
+    buddyMode: 'duplex',
     buddyAgent: '',
     buddySpeak: true,
     buddyNotch: true,
+    // NVIDIA PersonaPlex full-duplex speech-to-speech server configuration.
+    buddyPersonaPlexEnabled: true,
+    buddyPersonaPlexUrl: personaplex.DEFAULT_URL,
+    buddyPersonaPlexVoice: personaplex.DEFAULT_VOICE,
+    buddyPersonaPlexPrompt: '',
+    buddyPersonaPlexCpuOffload: false,
     // Where the notch was dragged to, kept across restarts: the display (by
     // its id) and a place on it as fractions of its size, docked to the top
     // edge or a side, or floating. Null for the top middle of the main display. See
@@ -605,9 +617,15 @@ function sanitize(raw) {
         if (VOICE_MODELS.has(raw.voiceModel)) next.voiceModel = raw.voiceModel;
         if (typeof raw.voiceLanguage === 'string' && /^[a-z]{0,3}$/.test(raw.voiceLanguage)) next.voiceLanguage = raw.voiceLanguage;
         if ('buddy' in raw) next.buddy = Boolean(raw.buddy);
+        if (BUDDY_MODES.has(raw.buddyMode)) next.buddyMode = raw.buddyMode;
         if (typeof raw.buddyAgent === 'string') next.buddyAgent = raw.buddyAgent.trim().slice(0, 200);
         if ('buddySpeak' in raw) next.buddySpeak = Boolean(raw.buddySpeak);
         if ('buddyNotch' in raw) next.buddyNotch = Boolean(raw.buddyNotch);
+        if ('buddyPersonaPlexEnabled' in raw) next.buddyPersonaPlexEnabled = Boolean(raw.buddyPersonaPlexEnabled);
+        if ('buddyPersonaPlexUrl' in raw) next.buddyPersonaPlexUrl = personaplex.cleanUrl(raw.buddyPersonaPlexUrl, personaplex.DEFAULT_URL);
+        if ('buddyPersonaPlexVoice' in raw) next.buddyPersonaPlexVoice = personaplex.cleanVoice(raw.buddyPersonaPlexVoice);
+        if (typeof raw.buddyPersonaPlexPrompt === 'string') next.buddyPersonaPlexPrompt = raw.buddyPersonaPlexPrompt.replace(/\s+/g, ' ').trim().slice(0, 1200);
+        if ('buddyPersonaPlexCpuOffload' in raw) next.buddyPersonaPlexCpuOffload = Boolean(raw.buddyPersonaPlexCpuOffload);
         if ('buddyNotchPlace' in raw) next.buddyNotchPlace = cleanNotchPlace(raw.buddyNotchPlace);
         if (BUDDY_MARK_COLORS.has(raw.buddyMarkColor) || /^#[0-9a-f]{6}$/i.test(String(raw.buddyMarkColor || ''))) {
             next.buddyMarkColor = String(raw.buddyMarkColor).toLowerCase();

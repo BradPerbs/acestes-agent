@@ -1295,8 +1295,8 @@ static partial class DesktopHelper
             KeyTap(0x12);
             Native.SetForegroundWindow(window);
         }
-        for (int wait = 0; wait < 20 && Native.GetForegroundWindow() != window; wait++) Thread.Sleep(25);
-        Thread.Sleep(40);
+        for (int wait = 0; wait < 20 && Native.GetForegroundWindow() != window; wait++) Thread.Sleep(10);
+        Thread.Sleep(15);
     }
 
     static Dictionary<string, object> Launch(string target, string arguments)
@@ -1463,6 +1463,7 @@ static partial class DesktopHelper
         if (width < 4 || height < 4) throw new Stop("off-screen", "That is not on any screen.");
 
         bool jpeg = Text(request, "format") == "jpeg";
+        bool fast = Flag(request, "fast");
         int maxLong = Math.Max(256, Number(request, "maxLong", 1568));
         double maxPixels = Math.Max(65536, Number(request, "maxPixels", 1150000));
         double scale = Math.Min(1.0, Math.Min((double)maxLong / Math.Max(width, height), Math.Sqrt(maxPixels / ((double)width * height))));
@@ -1477,7 +1478,7 @@ static partial class DesktopHelper
             {
                 g.CopyFromScreen(x, y, 0, 0, new Size(width, height), CopyPixelOperation.SourceCopy);
             }
-            using (var small = scale < 1.0 ? Shrink(shot, outWidth, outHeight) : null)
+            using (var small = scale < 1.0 ? Shrink(shot, outWidth, outHeight, fast) : null)
             using (var stream = new MemoryStream())
             {
                 // Drawn at the size the model sees, so the numbers stay sharp.
@@ -1485,10 +1486,9 @@ static partial class DesktopHelper
                 if (atCursor) DrawPointer(small ?? shot, (pointer.X - x) * scale, (pointer.Y - y) * scale);
                 if (jpeg)
                 {
-                    // For a captcha service, which caps what it takes: a grid
-                    // of photos is several times smaller this way.
+                    // Fast JPEG encoding for low-latency vision and captcha payloads.
                     var quality = new EncoderParameters(1);
-                    quality.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 88L);
+                    quality.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, fast ? 82L : 88L);
                     (small ?? shot).Save(stream, JpegCodec(), quality);
                 }
                 else
@@ -1540,23 +1540,31 @@ static partial class DesktopHelper
         }
     }
 
+    static ImageCodecInfo cachedJpegCodec;
+
     static ImageCodecInfo JpegCodec()
     {
+        if (cachedJpegCodec != null) return cachedJpegCodec;
         foreach (var codec in ImageCodecInfo.GetImageEncoders())
         {
-            if (codec.FormatID == ImageFormat.Jpeg.Guid) return codec;
+            if (codec.FormatID == ImageFormat.Jpeg.Guid)
+            {
+                cachedJpegCodec = codec;
+                return codec;
+            }
         }
         throw new Stop("failed", "This Windows has no JPEG encoder.");
     }
 
-    static Bitmap Shrink(Bitmap source, int width, int height)
+    static Bitmap Shrink(Bitmap source, int width, int height, bool fast = false)
     {
         var small = new Bitmap(width, height, PixelFormat.Format24bppRgb);
         using (var g = Graphics.FromImage(small))
         {
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.InterpolationMode = fast ? InterpolationMode.Bilinear : InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = fast ? PixelOffsetMode.HighSpeed : PixelOffsetMode.HighQuality;
+            g.SmoothingMode = fast ? SmoothingMode.HighSpeed : SmoothingMode.HighQuality;
+            g.CompositingQuality = fast ? CompositingQuality.HighSpeed : CompositingQuality.HighQuality;
             g.DrawImage(source, new Rectangle(0, 0, width, height));
         }
         return small;
@@ -1649,7 +1657,8 @@ static partial class DesktopHelper
         // A round of scrolling to the end asks for a watch instead (below).
         if (Text(request, "from").Length > 0) return Follow(request);
         IntPtr window = Handle(request, "hwnd");
-        int max = Math.Max(100, Math.Min(5000, Number(request, "max", 1500)));
+        int max = Math.Max(40, Math.Min(5000, Number(request, "max", 1500)));
+        int poll = Math.Max(15, Math.Min(200, Number(request, "poll", 70)));
         var clock = Stopwatch.StartNew();
         int[] last = null;
         bool still = false;
@@ -1665,7 +1674,7 @@ static partial class DesktopHelper
             }
             last = now;
             if (clock.ElapsedMilliseconds >= max) break;
-            Thread.Sleep(70);
+            Thread.Sleep(poll);
         }
         var answer = new Dictionary<string, object>();
         answer["settled"] = still;
@@ -2182,6 +2191,9 @@ static partial class DesktopHelper
         string button = Text(request, "button");
         int count = Math.Max(1, Math.Min(3, Number(request, "count", 1)));
         int glide = Number(request, "glide", 300);
+        int pressMs = Math.Max(2, Math.Min(120, Number(request, "pressMs", 25)));
+        int settleMs = Math.Max(0, Math.Min(1000, Number(request, "settle", 120)));
+        bool skipUnder = Flag(request, "skipUnder");
         var modifiers = Combo(Text(request, "modifiers"), true);
         bool natural = Flag(request, "natural");
 
@@ -2205,15 +2217,15 @@ static partial class DesktopHelper
         for (int index = 0; index < count; index++)
         {
             MouseEvent(down, 0);
-            Thread.Sleep(natural ? 55 + Chance.Next(75) : 25);
+            Thread.Sleep(natural ? 55 + Chance.Next(75) : pressMs);
             MouseEvent(up, 0);
-            if (index < count - 1) Thread.Sleep(70);
+            if (index < count - 1) Thread.Sleep(Math.Max(20, pressMs * 2));
         }
         for (int index = modifiers.Count - 1; index >= 0; index--) KeyEvent(modifiers[index], true);
 
         Ui(delegate { overlay.Ripple(x, y); overlay.FadeOutline(); });
-        Thread.Sleep(Number(request, "settle", 120));
-        return After(x, y);
+        if (settleMs > 0) Thread.Sleep(settleMs);
+        return After(x, y, skipUnder);
     }
 
     static Dictionary<string, object> Scroll(Dictionary<string, object> request)
@@ -2223,8 +2235,9 @@ static partial class DesktopHelper
         int y = Number(request, "y", 0);
         string direction = Text(request, "direction");
         int amount = Math.Max(1, Math.Min(30, Number(request, "amount", 3)));
-        // Between notches: a hand's pace, or quicker when scrolling to the end.
-        int gap = Math.Max(10, Math.Min(200, Number(request, "gap", 40)));
+        // Between notches: a hand's pace, or quicker in turbo / scroll-to-end.
+        int gap = Math.Max(2, Math.Min(200, Number(request, "gap", 40)));
+        int afterMs = Math.Max(0, Math.Min(500, Number(request, "afterMs", 100)));
 
         ShowOutline(request);
         Glide(x, y, Number(request, "glide", 300));
@@ -2237,10 +2250,10 @@ static partial class DesktopHelper
         {
             Guard();
             MouseEvent(sideways ? 0x01000u : 0x0800u, delta);
-            Thread.Sleep(gap);
+            if (gap > 0) Thread.Sleep(gap);
         }
         Ui(delegate { overlay.FadeOutline(); });
-        Thread.Sleep(100);
+        if (afterMs > 0) Thread.Sleep(afterMs);
         return After(x, y);
     }
 
@@ -2485,46 +2498,93 @@ static partial class DesktopHelper
     {
         RequireDriving();
         string text = Text(request, "text");
+        bool batch = Flag(request, "batch");
         int perSecond = Math.Max(5, Math.Min(MaxCps, Number(request, "cps", 30)));
         double pause = 1000.0 / perSecond;
         IntPtr front = Native.GetForegroundWindow();
         Allowed(front);
 
-        // Each key is timed against a clock, with a sleep only while ahead of
-        // it. A sleep is never shorter than a tick of the system timer, 15.6 ms
-        // unless the process asks for finer, so one sleep per key held typing
-        // near 64 keys a second whatever the pace, and long text outran the
-        // time the app allowed it. The timer is made fine while typing, too, so
-        // a quick pace comes out even rather than in bursts.
         Native.timeBeginPeriod(1);
         var clock = Stopwatch.StartNew();
         double due = 0;
         int index = 0;
         try
         {
-            for (; index < text.Length; index++)
+            if (batch)
             {
-                Guard();
-                // Typing into whatever took the focus meanwhile is worse than stopping.
-                if (Native.GetForegroundWindow() != front) throw new Stop("focus-moved", "The window in front changed while typing.");
-                char letter = text[index];
-                if (letter == '\r') continue;
-                if (letter == '\n') KeyTap(0x0D);
-                else if (letter == '\t') KeyTap(0x09);
-                else
+                // Turbo batched SendInput: sends up to 32 Unicode characters per kernel call
+                // while checking Guard() and foreground window between batches.
+                var inputs = new List<Native.INPUT>(64);
+                int structSize = Marshal.SizeOf(typeof(Native.INPUT));
+                Action flush = delegate()
                 {
-                    UnicodeEvent(letter, false);
-                    UnicodeEvent(letter, true);
+                    if (inputs.Count == 0) return;
+                    Native.SendInput((uint)inputs.Count, inputs.ToArray(), structSize);
+                    inputs.Clear();
+                };
+                for (; index < text.Length; index++)
+                {
+                    if ((index & 31) == 0)
+                    {
+                        flush();
+                        Guard();
+                        if (Native.GetForegroundWindow() != front) throw new Stop("focus-moved", "The window in front changed while typing.");
+                    }
+                    char letter = text[index];
+                    if (letter == '\r') continue;
+                    if (letter == '\n')
+                    {
+                        flush();
+                        KeyTap(0x0D);
+                    }
+                    else if (letter == '\t')
+                    {
+                        flush();
+                        KeyTap(0x09);
+                    }
+                    else
+                    {
+                        var downIn = new Native.INPUT { type = 1 };
+                        downIn.U.ki.wScan = letter;
+                        downIn.U.ki.dwFlags = 0x0004u;
+                        downIn.U.ki.dwExtraInfo = Mark;
+                        var upIn = new Native.INPUT { type = 1 };
+                        upIn.U.ki.wScan = letter;
+                        upIn.U.ki.dwFlags = 0x0004u | 0x0002u;
+                        upIn.U.ki.dwExtraInfo = Mark;
+                        inputs.Add(downIn);
+                        inputs.Add(upIn);
+                    }
                 }
-                // The same average pace, never the same gap twice: a metronome
-                // reads as a machine, a rhythm as someone typing.
-                double spread;
-                lock (Chance) spread = 0.55 + Chance.NextDouble() * 0.9;
-                due += pause * spread;
-                int ahead = (int)(due - clock.Elapsed.TotalMilliseconds);
-                if (ahead > 0) Thread.Sleep(ahead);
+                flush();
+                if (text.Length > 24) CatchUp(true);
             }
-            if (perSecond > 100) CatchUp();
+            else
+            {
+                for (; index < text.Length; index++)
+                {
+                    Guard();
+                    // Typing into whatever took the focus meanwhile is worse than stopping.
+                    if (Native.GetForegroundWindow() != front) throw new Stop("focus-moved", "The window in front changed while typing.");
+                    char letter = text[index];
+                    if (letter == '\r') continue;
+                    if (letter == '\n') KeyTap(0x0D);
+                    else if (letter == '\t') KeyTap(0x09);
+                    else
+                    {
+                        UnicodeEvent(letter, false);
+                        UnicodeEvent(letter, true);
+                    }
+                    // The same average pace, never the same gap twice: a metronome
+                    // reads as a machine, a rhythm as someone typing.
+                    double spread;
+                    lock (Chance) spread = 0.55 + Chance.NextDouble() * 0.9;
+                    due += pause * spread;
+                    int ahead = (int)(due - clock.Elapsed.TotalMilliseconds);
+                    if (ahead > 0) Thread.Sleep(ahead);
+                }
+                if (perSecond > 100) CatchUp(false);
+            }
         }
         catch (Stop stop)
         {
@@ -2541,26 +2601,19 @@ static partial class DesktopHelper
         return answer;
     }
 
-    /// <summary>
-    /// After fast typing, until the control with the focus has taken in what
-    /// it was sent. An app can fall behind keys that arrive hundreds a second:
-    /// Character Map was 115 short of 1,350 when typing at 400 a second ended,
-    /// and level half a second later, so a read straight after showed a field
-    /// missing text that was still on its way. The value is watched until it
-    /// holds still, for two seconds at most; a control with no value to watch
-    /// gets a moment instead.
-    /// </summary>
-    static void CatchUp()
+    static void CatchUp(bool fast = false)
     {
         var value = FocusedValue();
         if (value == null)
         {
-            Thread.Sleep(400);
+            Thread.Sleep(fast ? 35 : 400);
             return;
         }
         int last = -1;
+        int poll = fast ? 25 : 120;
+        int limit = fast ? 500 : 2000;
         var clock = Stopwatch.StartNew();
-        while (clock.ElapsedMilliseconds < 2000)
+        while (clock.ElapsedMilliseconds < limit)
         {
             int length;
             try
@@ -2573,7 +2626,7 @@ static partial class DesktopHelper
             }
             if (length == last) return;
             last = length;
-            Thread.Sleep(120);
+            Thread.Sleep(poll);
         }
     }
 
@@ -2607,15 +2660,18 @@ static partial class DesktopHelper
             }
         }
         int repeat = hold > 0 ? 0 : Math.Max(1, Math.Min(50, Number(request, "repeat", 1)));
+        int holdMs = Math.Max(2, Math.Min(200, Number(request, "holdMs", 20)));
+        int gapMs = Math.Max(0, Math.Min(200, Number(request, "gapMs", 40)));
+        int afterMs = Math.Max(0, Math.Min(500, Number(request, "afterMs", 80)));
         for (int time = 0; time < repeat; time++)
         {
             Guard();
             foreach (var key in keys) KeyEvent(key, false);
-            Thread.Sleep(20);
+            Thread.Sleep(holdMs);
             for (int index = keys.Count - 1; index >= 0; index--) KeyEvent(keys[index], true);
-            Thread.Sleep(40);
+            if (gapMs > 0 && time < repeat - 1) Thread.Sleep(gapMs);
         }
-        Thread.Sleep(80);
+        if (afterMs > 0) Thread.Sleep(afterMs);
         var answer = new Dictionary<string, object>();
         IntPtr now = Native.GetForegroundWindow();
         if (now != IntPtr.Zero) answer["window"] = Describe(now);
@@ -2623,11 +2679,14 @@ static partial class DesktopHelper
     }
 
     /// <summary>What the cursor is on now, and which window is in front: how the agent knows the click landed.</summary>
-    static Dictionary<string, object> After(int x, int y)
+    static Dictionary<string, object> After(int x, int y, bool skipUnder = false)
     {
         var answer = new Dictionary<string, object>();
-        var under = At(x, y);
-        if (under != null) answer["under"] = Summary(under);
+        if (!skipUnder)
+        {
+            var under = At(x, y);
+            if (under != null) answer["under"] = Summary(under);
+        }
         IntPtr front = Native.GetForegroundWindow();
         if (front != IntPtr.Zero) answer["window"] = Describe(front);
         return answer;

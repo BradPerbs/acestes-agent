@@ -5,6 +5,7 @@ import Toggle from './ui/Toggle';
 import Select from '../ui/Select';
 import Button from '../ui/Button';
 import Reveal from '../ui/Reveal';
+import SegmentedControl from '../ui/SegmentedControl';
 import { FIELD_CLASS } from './useAssistantSettings';
 import useTrySay, { voiceOptions } from './useTrySay';
 import { useAgents } from '../../hooks/useAgents';
@@ -164,6 +165,22 @@ export default function BuddyCard({ settings, update }) {
                         <p className="text-amber-600 dark:text-amber-400">{t('settings.buddy.needsVoice')}</p>
                     )}
                 </div>
+
+                <SettingRow
+                    className={DIVIDED}
+                    title={t('settings.buddy.mode')}
+                    description={t(settings.buddyMode === 'ptt' ? 'settings.buddy.modePttDesc' : 'settings.buddy.modeDuplexDesc')}
+                >
+                    <SegmentedControl
+                        ariaLabel={t('settings.buddy.mode')}
+                        segments={[
+                            { value: 'duplex', label: t('settings.buddy.modeDuplex') },
+                            { value: 'ptt', label: t('settings.buddy.modePtt') },
+                        ]}
+                        value={settings.buddyMode === 'ptt' ? 'ptt' : 'duplex'}
+                        onChange={(value) => update({ buddyMode: value })}
+                    />
+                </SettingRow>
 
                 <SettingRow
                     className={DIVIDED}

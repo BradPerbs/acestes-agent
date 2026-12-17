@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { describeCall } from '../../lib/describe-call';
 import { Ring, RollingPhrase, elapsed, usePhrase, useSeconds } from './WorkingIndicator';
 import useDictation from '../../hooks/useDictation';
+import useDuplexVoice from '../../hooks/useDuplexVoice';
 import { createPcmPlayer } from '../../lib/pcm-player';
 import { speakSystem } from '../../lib/system-voice';
 import { agentColor } from '../../lib/agent-colors';
@@ -78,6 +79,10 @@ const PEEK_AFTER = 450;
 /** The notch at rest, in CSS pixels. */
 const REST_W = 96;
 const REST_H = 18;
+/** The notch at rest in full-duplex mode: room for the live Mute/Unmute button. */
+const DUPLEX_MUTED_W = 112;
+const DUPLEX_LIVE_W = 164;
+const DUPLEX_REST_H = 26;
 /** Where it is unless it was dragged: hanging from the top edge, in the middle. */
 const TOP_MIDDLE = { x: 0.5, y: 0, dock: 'top' };
 /** How near an edge a notch let go of docks there. Kept with DOCK_ZONE in buddy.js. */
@@ -480,7 +485,9 @@ function Mark({ state, cursor }) {
         };
     }, [look.trail, look.shape, look.emoji, look.color, scale]);
 
-    const listening = phase === 'listening';
+    const duplexLive = state?.talk === 'duplex' && !state?.muted;
+    const listening = phase === 'listening' || (duplexLive && Boolean(state?.duplex?.userSpeaking));
+    const duplexSpeaking = duplexLive && (Boolean(state?.duplex?.speaking) || Boolean(state?.say));
     const busy = ['hearing', 'looking', 'thinking', 'acting'].includes(phase) && !state?.held;
     const shape = pointing ? 'arrow' : listening ? 'wave' : busy ? 'ring' : phase === 'waiting' ? 'ask' : 'arrow';
 
@@ -488,7 +495,7 @@ function Mark({ state, cursor }) {
         <>
         <div ref={layer} className="buddy-trail-layer" aria-hidden="true" />
         <div ref={node} className={`buddy-mark ${elsewhere ? 'buddy-mark-away' : ''}`} data-phase={phase} style={{ opacity: 0 }}>
-            <div className={`buddy-glyph buddy-glyph-${shape} ${phase === 'speaking' ? 'buddy-speaking' : ''}`}>
+            <div className={`buddy-glyph buddy-glyph-${shape} ${phase === 'speaking' || duplexSpeaking ? 'buddy-speaking' : ''}`}>
                 <span ref={face} className="buddy-face buddy-face-arrow">
                     <BuddyMarkFace shape={look.shape} emoji={look.emoji} />
                 </span>
@@ -559,11 +566,91 @@ function Speaking() {
     );
 }
 
+/** Compact live microphone mute / unmute button shown on the Buddy notch in full-duplex mode. */
+function MicIcon({ muted }) {
+    if (muted) {
+        return (
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                <path
+                    d="M5.5 3.5a2.5 2.5 0 0 1 5 0v3.3M10.2 9.4A2.5 2.5 0 0 1 5.5 8V6.2M3.2 7.8a4.8 4.8 0 0 0 6.9 4.3M8 12.6v1.9M6 14.5h4M2.5 2.5l11 11"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.45"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                />
+            </svg>
+        );
+    }
+    return (
+        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <rect x="5.5" y="1.8" width="5" height="8" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.45" />
+            <path
+                d="M3.2 7.6a4.8 4.8 0 0 0 9.6 0M8 12.4v2.1M5.8 14.5h4.4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.45"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            />
+        </svg>
+    );
+}
+
+function MiniWave({ active }) {
+    return (
+        <span className={`buddy-mini-wave ${active ? 'buddy-mini-wave-live' : ''}`} aria-hidden="true">
+            {[0.45, 0.85, 1, 0.75, 0.5].map((reach, index) => (
+                <span key={index} style={{ '--reach': reach, animationDelay: `${-index * 110}ms` }} />
+            ))}
+        </span>
+    );
+}
+
+function MuteButton({ state, compact = false }) {
+    const t = useT();
+    const muted = Boolean(state.muted);
+    const live = !muted;
+    const isPersonaPlex = state.duplex?.engine === 'personaplex' && state.duplex?.connected;
+    const label = muted ? t('buddy.unmute') : t('buddy.mute');
+    return (
+        <button
+            type="button"
+            className={`buddy-mute-btn ${live ? 'buddy-mute-btn-live' : 'buddy-mute-btn-muted'} ${compact ? 'buddy-mute-btn-compact' : ''}`}
+            title={`${label} (${state.chord || 'Ctrl Alt'})`}
+            aria-label={label}
+            aria-pressed={live}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+                e.stopPropagation();
+                window.api.buddy.toggleMute();
+            }}
+        >
+            <span className="buddy-mute-icon"><MicIcon muted={muted} /></span>
+            {!compact && (
+                live ? (
+                    <>
+                        <MiniWave active={Boolean(state.duplex?.userSpeaking || state.duplex?.speaking || state.say)} />
+                        <span className="buddy-mute-tag">
+                            {isPersonaPlex ? 'PersonaPlex' : t('buddy.live')}
+                        </span>
+                    </>
+                ) : (
+                    <span className="buddy-mute-tag">{t('buddy.muted')}</span>
+                )
+            )}
+        </button>
+    );
+}
+
 /**
- * How to talk to it now, as a hint: hold the chord, with the buddy on for
- * good; else press the voice key, which works while an agent drives.
+ * How to talk to it now, as a hint: toggle mute in full-duplex mode, hold
+ * the chord in push-to-talk mode, or press the voice key while driving.
  */
 function talkHint(t, state, kind) {
+    if (state.talk === 'duplex') {
+        return { text: t(state.muted ? 'buddy.unmuteHint' : 'buddy.muteHint'), chord: state.chord || 'Ctrl Alt' };
+    }
     return state.talk === 'hold'
         ? { text: t(`buddy.${kind}Hint`), chord: state.chord || 'Ctrl Alt' }
         : { text: t(`buddy.${kind}HintPress`), chord: state.voiceChord || 'Ctrl S' };
@@ -661,6 +748,9 @@ function NotchBody({ state, peek, download, heardHere }) {
             }
             const tool = state.phase === 'acting' ? state.action : null;
             const named = Boolean(tool && DOING[tool.name]);
+            const liveCaption = state.talk === 'duplex' && !state.muted
+                ? (state.duplex?.userSpeaking && state.heard ? state.heard : (state.duplex?.text || ''))
+                : '';
             return (
                 <>
                     {who}
@@ -670,6 +760,7 @@ function NotchBody({ state, peek, download, heardHere }) {
                         { cue: named ? `act:${tool.seq}` : phrase },
                     )}
                     {state.said && <div className="buddy-said">{state.said}</div>}
+                    {liveCaption && <div className="buddy-heard">{tail(liveCaption)}</div>}
                     {peek && <div className="mt-2 flex justify-end"><Hint text={steer.text} chord={steer.chord} /></div>}
                 </>
             );
@@ -713,7 +804,29 @@ function NotchBody({ state, peek, download, heardHere }) {
         case 'notice':
             return line(<span className="text-[12px] leading-none text-amber-300">!</span>, state.notice, { tone: 'text-amber-100', meta: '' });
         default:
-            // At rest: nothing, unless the cursor rests on it.
+            // Full-duplex mode: always show the sleek Mute/Unmute button right in the notch,
+            // plus live transcript/reply when unmuted and talking.
+            if (state.talk === 'duplex') {
+                const live = !state.muted;
+                const liveLine = live ? (state.duplex?.text || state.heard || '') : '';
+                if (!peek && !liveLine) {
+                    return <MuteButton state={state} />;
+                }
+                return (
+                    <>
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                            <MuteButton state={state} />
+                            <Hint text={t(live ? 'buddy.muteHint' : 'buddy.unmuteHint')} chord={chord} />
+                        </div>
+                        {liveLine && <div className="buddy-heard">{tail(liveLine)}</div>}
+                        {state.duplex?.trouble && live && !liveLine && (
+                            <div className="buddy-trouble">{state.duplex.trouble}</div>
+                        )}
+                        {!liveLine && state.reply && <div className="buddy-reply buddy-reply-old">{state.reply}</div>}
+                    </>
+                );
+            }
+            // Legacy push-to-talk at rest: nothing, unless the cursor rests on it.
             if (!peek) return <span className="buddy-rest-dot" aria-hidden="true" />;
             return (
                 <>
@@ -761,36 +874,42 @@ function useHitArea(ref, key, on = true, at = '') {
 }
 
 /**
- * While the agent works: open its chat in the app, or stop it, as the Stop
- * button there does. In the notch's top corner, the same through every step
- * of the turn.
+ * While the agent works (or in full-duplex open states): mute/unmute the mic,
+ * open its chat in the app, or stop it.
  */
-function WorkControls() {
+function WorkControls({ state, showWork = true }) {
     const t = useT();
     const box = useRef(null);
-    useHitArea(box, 'work');
+    useHitArea(box, `${showWork ? 'work' : 'mute'}:${state.talk}:${state.muted}`);
     return (
         <div ref={box} className="buddy-controls">
-            <button
-                type="button"
-                className="buddy-control"
-                title={t('buddy.openInApp')}
-                aria-label={t('buddy.openInApp')}
-                onClick={() => window.api.buddy.open()}
-            >
-                <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
-                    <path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-            </button>
-            <button
-                type="button"
-                className="buddy-control buddy-control-stop"
-                title={t('buddy.stop')}
-                aria-label={t('buddy.stop')}
-                onClick={() => window.api.buddy.stop()}
-            >
-                <span className="buddy-stop-square" />
-            </button>
+            {state.talk === 'duplex' && <MuteButton state={state} compact />}
+            {showWork && (
+                <>
+                    <button
+                        type="button"
+                        className="buddy-control"
+                        title={t('buddy.openInApp')}
+                        aria-label={t('buddy.openInApp')}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => window.api.buddy.open()}
+                    >
+                        <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+                            <path d="M4.5 2.5h5v5M9.5 2.5 3 9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                    </button>
+                    <button
+                        type="button"
+                        className="buddy-control buddy-control-stop"
+                        title={t('buddy.stop')}
+                        aria-label={t('buddy.stop')}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => window.api.buddy.stop()}
+                    >
+                        <span className="buddy-stop-square" />
+                    </button>
+                </>
+            )}
         </div>
     );
 }
@@ -954,6 +1073,7 @@ function notchStyle(place, view, width, height) {
 }
 
 function Notch({ state, cursor, download, heardHere }) {
+    const t = useT();
     const box = useRef(null);
     const body = useRef(null);
     const view = useViewport();
@@ -967,19 +1087,30 @@ function Notch({ state, cursor, download, heardHere }) {
     const dragging = Boolean(drag);
     const phase = state.phase || 'idle';
     const resting = phase === 'idle';
+    const isDuplex = state.talk === 'duplex';
+    const duplexLiveText = isDuplex && !state.muted && Boolean(state.duplex?.text || state.heard);
     // The agents show with the cursor resting on it at rest, and for a moment
-    // after a switch whatever it is doing. Only with the buddy on for good:
-    // otherwise it is up for the agents at work, and nothing is talked to.
+    // after a switch whatever it is doing.
     const switched = useFlash(state.switcher);
-    const picking = !dragging && state.talk === 'hold' && ((peek && resting) || switched);
+    const picking = !dragging && (state.talk === 'hold' || isDuplex) && ((peek && resting) || switched);
     // Carried about, it is the small one at rest.
-    const closed = dragging || (resting && !picking);
+    const closed = dragging || (resting && !picking && !duplexLiveText);
     // A turn under way: it can be stopped, or opened in the app, from here.
     const working = !picking && !dragging && ['thinking', 'acting', 'waiting'].includes(phase);
+    const showCornerControls = working || (isDuplex && !closed && !picking);
     // It can be picked up with the pointer resting on it, unless a turn is
-    // under way or someone is talking to it; all of it takes the mouse then.
+    // under way or someone is talking to it; in duplex mode at rest the mute
+    // button is always clickable right on the pill.
     const movable = dragging || (peek && !BUSY.has(phase));
-    const [openWidth, least] = closed ? SIZES.idle : picking ? [PICKER_W, 0] : (SIZES[phase] || SIZES.idle);
+    const interactive = movable || (isDuplex && closed);
+    const duplexRestSize = state.muted ? [DUPLEX_MUTED_W, DUPLEX_REST_H] : [DUPLEX_LIVE_W, DUPLEX_REST_H];
+    const [openWidth, least] = closed
+        ? (isDuplex ? duplexRestSize : SIZES.idle)
+        : picking
+            ? [PICKER_W, 0]
+            : duplexLiveText && resting
+                ? [340, 0]
+                : (SIZES[phase] || SIZES.idle);
 
     const saved = state.place;
     const savedKey = saved ? `${saved.display}:${saved.x}:${saved.y}:${saved.dock}` : '';
@@ -994,11 +1125,12 @@ function Notch({ state, cursor, download, heardHere }) {
     // Docked to a side, it stands on end at rest; open, it is the same panel
     // as anywhere else, flush with that side.
     const side = onSide(place);
-    const width = closed && side ? REST_H : openWidth;
-    const drawnHeight = closed ? (side ? REST_W : REST_H) : height;
+    const restH = isDuplex ? DUPLEX_REST_H : REST_H;
+    const width = closed && side ? restH : openWidth;
+    const drawnHeight = closed ? (side ? openWidth : restH) : height;
     const at = notchStyle(place, view, width, drawnHeight);
-    const spot = `${at.left}:${at.right}:${at.top}:${at.bottom}`;
-    useHitArea(box, 'notch', movable, `${spot}:${view.width}:${view.height}`);
+    const spot = `${at.left}:${at.right}:${at.top}:${at.bottom}:${width}:${drawnHeight}`;
+    useHitArea(box, 'notch', interactive, `${spot}:${view.width}:${view.height}`);
 
     // The height follows what is in it, so the notch eases open to fit. What
     // is in it is laid out at the open width already, so this is one height
@@ -1072,6 +1204,7 @@ function Notch({ state, cursor, download, heardHere }) {
 
     const onPointerDown = (event) => {
         if (!movable || event.button !== 0) return;
+        if (event.target?.closest?.('button')) return;
         press.current?.stop();
         const held = { id: event.pointerId, x: event.clientX, y: event.clientY, moving: false, last: null };
         const finish = (end) => {
@@ -1123,6 +1256,8 @@ function Notch({ state, cursor, download, heardHere }) {
     const classes = [
         'buddy-notch',
         closed && 'buddy-notch-rest',
+        isDuplex && closed && 'buddy-notch-duplex-rest',
+        isDuplex && !state.muted && 'buddy-notch-live',
         !place.dock && 'buddy-notch-float',
         side && `buddy-notch-${place.dock}`,
         movable && 'buddy-notch-movable',
@@ -1140,18 +1275,28 @@ function Notch({ state, cursor, download, heardHere }) {
             <div className="buddy-notch-clip">
                 <div
                     ref={body}
-                    key={closed ? 'rest' : picking ? 'agents' : `open:${phase}`}
-                    className={`buddy-notch-body ${working ? 'buddy-notch-body-controls' : ''}`}
+                    key={closed ? (isDuplex ? `rest-duplex:${state.muted ? 'm' : 'l'}` : 'rest') : picking ? 'agents' : `open:${phase}`}
+                    className={`buddy-notch-body ${showCornerControls ? 'buddy-notch-body-controls' : ''}`}
                     // At the width it opens to from the first frame, so its
                     // height is measured once rather than as it widens.
                     style={closed ? undefined : { width }}
                 >
                     {picking
-                        ? <AgentPicker state={state} peek={peek} switched={switched} own={!movable} />
+                        ? (
+                            <>
+                                {isDuplex && (
+                                    <div className="mb-2 flex items-center justify-between gap-2">
+                                        <MuteButton state={state} />
+                                        <Hint text={t(state.muted ? 'buddy.unmuteHint' : 'buddy.muteHint')} chord={state.chord || 'Ctrl Alt'} />
+                                    </div>
+                                )}
+                                <AgentPicker state={state} peek={peek} switched={switched} own={!movable} />
+                            </>
+                        )
                         : <NotchBody state={state} peek={peek} download={download} heardHere={heardHere} />}
                 </div>
             </div>
-            {working && <WorkControls />}
+            {showCornerControls && <WorkControls state={state} showWork={working} />}
         </div>
     );
 }
@@ -1401,6 +1546,15 @@ export default function BuddyOverlay() {
     useEffect(() => {
         if (dictation.state === 'idle' && state?.phase !== 'listening') setListener(false);
     }, [dictation.state, state?.phase]);
+
+    // Continuous full-duplex voice (PersonaPlex Ogg-Opus + live VAD/STT) when unmuted.
+    useDuplexVoice({
+        active: Boolean(state?.talk === 'duplex' && !state?.muted),
+        primary: Boolean(hello?.primary),
+        personaplexActive: state?.duplex?.engine === 'personaplex',
+        liveStt: state?.liveStt !== false,
+        meterRef,
+    });
 
     useSpeaker(state?.say, Boolean(hello?.primary));
 

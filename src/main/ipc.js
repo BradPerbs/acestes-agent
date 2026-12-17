@@ -1868,18 +1868,39 @@ function register(getWindow) {
         notify('ai-settings', assistant.settings.get());
         return buddy.status();
     });
-    // Its voice: the ElevenLabs or OpenRouter key goes into the keychain as
-    // the shared secret `elevenlabs` or `openrouter` (typed once, never sent
-    // back; empty removes it), ElevenLabs' voices and OpenRouter's speech
-    // models are listed for picking, and one can be tried.
+    // Its voice: the ElevenLabs, OpenRouter, PersonaPlex, or HuggingFace key
+    // goes into the keychain as a shared secret (typed once, never sent back).
     handle('buddy-voice-key', (event, value, engine) => {
-        const name = engine === 'openrouter' ? 'openrouter' : 'elevenlabs';
+        const names = {
+            elevenlabs: 'elevenlabs',
+            openrouter: 'openrouter',
+            personaplex: 'personaplex',
+            huggingface: 'huggingface',
+        };
+        const name = names[engine] || 'elevenlabs';
         const stored = aiSecrets.set(name, String(value ?? '').trim(), '');
         if (stored?.error) return { ...buddy.status(), keyError: stored.error };
         return buddy.status();
     });
     handle('buddy-voices', () => buddy.voices());
     handle('buddy-speech-models', () => buddy.speechModels());
+    // Full-duplex voice (PersonaPlex + live mute toggle): mute/unmute button,
+    // streaming Ogg-Opus audio from renderer, VAD/utterance events, and local
+    // PersonaPlex server controls.
+    ipcMain.on('buddy-toggle-mute', (event) => {
+        if (buddy.isBuddyWindow(event.sender)) buddy.toggleMute(event.sender);
+    });
+    ipcMain.on('buddy-duplex-audio', (event, payload) => {
+        if (buddy.isBuddyWindow(event.sender)) buddy.duplexAudio(event.sender, payload || {});
+    });
+    ipcMain.on('buddy-duplex-event', (event, payload) => {
+        if (buddy.isBuddyWindow(event.sender)) buddy.duplexEvent(event.sender, payload || {});
+    });
+    handle('buddy-personaplex-probe', (event, url) => buddy.probePersonaPlex(url));
+    handle('buddy-personaplex-status', () => buddy.personaPlexStatus());
+    handle('buddy-personaplex-install', () => buddy.installPersonaPlex());
+    handle('buddy-personaplex-start', () => buddy.startPersonaPlex());
+    handle('buddy-personaplex-stop', () => buddy.stopPersonaPlex());
     // The notch's agents: where they are, so that place alone takes the
     // mouse, and the one clicked. See `hit` and `choose` in ai/buddy.js.
     ipcMain.on('buddy-hit', (event, rect) => {
