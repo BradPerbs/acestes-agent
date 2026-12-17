@@ -33,10 +33,47 @@ try {
 
 const DEFAULT_URL = 'wss://127.0.0.1:8998/api/chat';
 const DEFAULT_VOICE = 'NATF2.pt';
+const DEFAULT_MODEL = 'kyutai/moshika-pytorch-bf16';
 const SAMPLE_RATE = 24000;
 const SECRET = 'personaplex';
 const HF_SECRET = 'huggingface';
 const REPO_URL = 'https://github.com/NVIDIA/personaplex.git';
+
+/**
+ * Full-duplex speech-to-speech models that speak the identical `/api/chat` Ogg-Opus protocol.
+ * Moshika & Moshiko (Kyutai, CC-BY-4.0) are completely ungated and require ZERO API keys!
+ */
+const MODELS = [
+    { id: 'kyutai/moshika-pytorch-bf16', label: 'Moshika (Female, no key needed)', gated: false, package: 'moshi' },
+    { id: 'kyutai/moshiko-pytorch-bf16', label: 'Moshiko (Male, no key needed)', gated: false, package: 'moshi' },
+    { id: 'nvidia/personaplex-7b-v1', label: 'NVIDIA PersonaPlex 7B (18 voices, HF token)', gated: true, package: 'personaplex' },
+];
+const MODEL_IDS = new Set(MODELS.map(m => m.id));
+
+function cleanModel(value) {
+    const raw = String(value || '').trim();
+    return MODEL_IDS.has(raw) ? raw : DEFAULT_MODEL;
+}
+
+function modelInfo(id) {
+    return MODELS.find(m => m.id === cleanModel(id)) || MODELS[0];
+}
+
+/** Check whether the user already logged in via `huggingface-cli login` on this computer. */
+function hasCachedHfToken() {
+    const home = process.env.USERPROFILE || process.env.HOME || '';
+    const candidates = [
+        process.env.HF_TOKEN ? 'env' : '',
+        home ? path.join(home, '.cache', 'huggingface', 'token') : '',
+    ].filter(Boolean);
+    for (const c of candidates) {
+        if (c === 'env') return true;
+        try {
+            if (fs.existsSync(c) && fs.readFileSync(c, 'utf8').trim()) return true;
+        } catch { /* ignore */ }
+    }
+    return false;
+}
 
 const MSG_HANDSHAKE = 0x00;
 const MSG_AUDIO = 0x01;
@@ -344,8 +381,19 @@ function venvPython() {
         : path.join(base, 'bin', 'python');
 }
 
-function localInstalled() {
-    return fs.existsSync(venvPython()) && fs.existsSync(path.join(dataRoot(), 'installed.json'));
+function localInstalled(modelId = '') {
+    if (!fs.existsSync(venvPython())) return false;
+    const marker = path.join(dataRoot(), 'installed.json');
+    if (!fs.existsSync(marker)) return false;
+    if (!modelId) return true;
+    try {
+        const info = JSON.parse(fs.readFileSync(marker, 'utf8'));
+        const wantedPkg = modelInfo(modelId).package;
+        if (wantedPkg === 'personaplex') return Boolean(info.personaplex);
+        return Boolean(info.moshi || info.personaplex);
+    } catch {
+        return true;
+    }
 }
 
 function onLocalChange(fn) {
@@ -353,9 +401,10 @@ function onLocalChange(fn) {
     return () => localListeners.delete(fn);
 }
 
-function localStatus() {
+function localStatus(modelId = '') {
     return {
-        installed: localInstalled(),
+        installed: localInstalled(modelId),
+        hasCachedHfToken: hasCachedHfToken(),
         state: localState.state,
         pid: localState.pid,
         port: localState.port,
@@ -391,35 +440,53 @@ async function hasTool(name) {
     }
 }
 
-/** Install NVIDIA PersonaPlex into an isolated venv under userData/personaplex. */
-async function installLocal() {
+/**
+ * Install the local full-duplex voice runtime into an isolated venv under userData/personaplex.
+ * - For ungated Kyutai Moshi (`moshika` / `moshiko`): installs PyPI `moshi` directly (no git clone, no HF key!).
+ * - For gated NVIDIA PersonaPlex 7B: clones `NVIDIA/personaplex` and installs its `moshi/` package.
+ */
+async function installLocal({ model = DEFAULT_MODEL } = {}) {
     if (installPromise) return installPromise;
+    const spec = modelInfo(model);
     installPromise = (async () => {
         const root = dataRoot();
         const repoDir = path.join(root, 'repo');
         const venvDir = path.join(root, 'venv');
         fs.mkdirSync(root, { recursive: true });
-        notifyLocal({ state: 'installing', message: 'Preparing PersonaPlex environment...' });
+        notifyLocal({ state: 'installing', message: 'Preparing local full-duplex voice environment...' });
 
         const useUv = await hasTool('uv');
-        if (!fs.existsSync(repoDir)) {
-            notifyLocal({ state: 'installing', message: 'Cloning NVIDIA/personaplex...' });
-            await runStep('git', ['clone', '--depth', '1', REPO_URL, repoDir]);
-        }
         if (!fs.existsSync(venvPython())) {
             notifyLocal({ state: 'installing', message: 'Creating Python virtual environment...' });
             if (useUv) await runStep('uv', ['venv', venvDir, '--python', '3.11']);
             else await runStep('python', ['-m', 'venv', venvDir]);
         }
-        notifyLocal({ state: 'installing', message: 'Installing PersonaPlex (moshi)...' });
-        if (useUv) {
-            await runStep('uv', ['pip', 'install', '--python', venvPython(), path.join(repoDir, 'moshi')]);
+
+        const markerPath = path.join(root, 'installed.json');
+        let marker = {};
+        try { marker = JSON.parse(fs.readFileSync(markerPath, 'utf8')); } catch { marker = {}; }
+
+        if (spec.package === 'personaplex') {
+            if (!fs.existsSync(repoDir)) {
+                notifyLocal({ state: 'installing', message: 'Cloning NVIDIA/personaplex...' });
+                await runStep('git', ['clone', '--depth', '1', REPO_URL, repoDir]);
+            }
+            notifyLocal({ state: 'installing', message: 'Installing NVIDIA PersonaPlex (moshi)...' });
+            if (useUv) await runStep('uv', ['pip', 'install', '--python', venvPython(), path.join(repoDir, 'moshi')]);
+            else await runStep(venvPython(), ['-m', 'pip', 'install', path.join(repoDir, 'moshi')]);
+            marker.personaplex = true;
+            marker.moshi = true;
         } else {
-            await runStep(venvPython(), ['-m', 'pip', 'install', path.join(repoDir, 'moshi')]);
+            notifyLocal({ state: 'installing', message: 'Installing Moshi full-duplex server (no API key needed)...' });
+            if (useUv) await runStep('uv', ['pip', 'install', '--python', venvPython(), 'moshi']);
+            else await runStep(venvPython(), ['-m', 'pip', 'install', 'moshi']);
+            marker.moshi = true;
         }
-        fs.writeFileSync(path.join(root, 'installed.json'), JSON.stringify({ installedAt: Date.now() }), 'utf8');
-        notifyLocal({ state: 'stopped', message: 'PersonaPlex installed and ready to launch.' });
-        return localStatus();
+
+        marker.installedAt = Date.now();
+        fs.writeFileSync(markerPath, JSON.stringify(marker), 'utf8');
+        notifyLocal({ state: 'stopped', message: 'Installed and ready to launch.' });
+        return localStatus(spec.id);
     })().catch((error) => {
         notifyLocal({ state: 'error', message: error.message });
         throw error;
@@ -429,22 +496,26 @@ async function installLocal() {
     return installPromise;
 }
 
-/** Start the local PersonaPlex server (`python -m moshi.server`). */
-async function startLocal({ port = 8998, hfToken = '', cpuOffload = false } = {}) {
-    if (localProc && localState.state === 'running') return localStatus();
-    if (!localInstalled()) {
-        throw new Error('Local PersonaPlex is not installed yet. Click Install in Settings > Buddy > Full-Duplex Voice.');
+/** Start the local full-duplex server (`python -m moshi.server`), auto-installing if needed. */
+async function startLocal({ port = 8998, model = DEFAULT_MODEL, hfToken = '', cpuOffload = false } = {}) {
+    if (localProc && localState.state === 'running') return localStatus(model);
+    const spec = modelInfo(model);
+    if (!localInstalled(spec.id)) {
+        await installLocal({ model: spec.id });
     }
     const root = dataRoot();
     const sslDir = path.join(root, 'ssl');
     fs.mkdirSync(sslDir, { recursive: true });
 
     const args = ['-m', 'moshi.server', '--host', '127.0.0.1', '--port', String(port), '--ssl', sslDir];
+    if (spec.package !== 'personaplex') {
+        args.push('--hf-repo', spec.id);
+    }
     if (cpuOffload) args.push('--cpu-offload');
     const env = { ...process.env };
     if (hfToken) env.HF_TOKEN = hfToken;
 
-    notifyLocal({ state: 'starting', port, message: 'Loading PersonaPlex 7B weights...' });
+    notifyLocal({ state: 'starting', port, message: `Loading ${spec.label}...` });
     const child = spawn(venvPython(), args, { cwd: root, env, windowsHide: true });
     localProc = child;
     notifyLocal({ pid: child.pid || 0 });
@@ -454,7 +525,7 @@ async function startLocal({ port = 8998, hfToken = '', cpuOffload = false } = {}
             if (!line.trim()) continue;
             appendLog(line);
             if (/running on|access the web ui|listening on|server started|uvicorn running/i.test(line)) {
-                notifyLocal({ state: 'running', message: `PersonaPlex running on 127.0.0.1:${port}` });
+                notifyLocal({ state: 'running', message: `Full-duplex voice running on 127.0.0.1:${port}` });
             }
         }
     };
@@ -470,22 +541,21 @@ async function startLocal({ port = 8998, hfToken = '', cpuOffload = false } = {}
             notifyLocal({
                 state: code === 0 ? 'stopped' : 'error',
                 pid: 0,
-                message: code === 0 ? 'PersonaPlex stopped.' : `PersonaPlex exited (code ${code}).`,
+                message: code === 0 ? 'Voice server stopped.' : `Voice server exited (code ${code}).`,
             });
         }
     });
 
-    // Wait briefly for port to accept connections (model load can take 10-60s).
     const deadline = Date.now() + 90000;
     while (localProc === child && Date.now() < deadline) {
         const checked = await probe(`wss://127.0.0.1:${port}/api/chat`, { timeout: 600 });
         if (checked.reachable) {
-            notifyLocal({ state: 'running', message: `PersonaPlex running on 127.0.0.1:${port}` });
-            return localStatus();
+            notifyLocal({ state: 'running', message: `Full-duplex voice running on 127.0.0.1:${port}` });
+            return localStatus(spec.id);
         }
         await new Promise(resolve => setTimeout(resolve, 600));
     }
-    return localStatus();
+    return localStatus(spec.id);
 }
 
 function stopLocal() {
@@ -503,9 +573,12 @@ function stopLocal() {
 module.exports = {
     DEFAULT_URL,
     DEFAULT_VOICE,
+    DEFAULT_MODEL,
     SAMPLE_RATE,
     SECRET,
     HF_SECRET,
+    MODELS,
+    MODEL_IDS,
     VOICES,
     VOICE_IDS,
     MSG_HANDSHAKE,
@@ -514,6 +587,9 @@ module.exports = {
     MSG_CONTROL,
     MSG_METADATA,
     MSG_ERROR,
+    cleanModel,
+    modelInfo,
+    hasCachedHfToken,
     cleanVoice,
     cleanUrl,
     isLocalAddress,

@@ -8,6 +8,12 @@ import Reveal from '../ui/Reveal';
 import { FIELD_CLASS } from './useAssistantSettings';
 import { useT } from '../../i18n';
 
+const DUPLEX_MODELS = [
+    { value: 'kyutai/moshika-pytorch-bf16', label: 'Moshika (Female, no key needed)' },
+    { value: 'kyutai/moshiko-pytorch-bf16', label: 'Moshiko (Male, no key needed)' },
+    { value: 'nvidia/personaplex-7b-v1', label: 'NVIDIA PersonaPlex 7B (18 voices, HF token)' },
+];
+
 const PERSONAPLEX_VOICES = [
     { value: 'heading:natf', label: 'Natural Female', heading: true },
     { value: 'NATF0.pt', label: 'Natural Female 0 (NATF0)' },
@@ -32,6 +38,15 @@ const PERSONAPLEX_VOICES = [
     { value: 'VARM3.pt', label: 'Variety Male 3 (VARM3)' },
     { value: 'VARM4.pt', label: 'Variety Male 4 (VARM4)' },
 ];
+
+function isLocalUrl(value) {
+    try {
+        const host = new URL(String(value || '')).hostname.toLowerCase();
+        return host === '127.0.0.1' || host === 'localhost' || host === '::1';
+    } catch {
+        return true;
+    }
+}
 
 function SecretRow({ engine, title, description, placeholder, has, onSaved }) {
     const t = useT();
@@ -83,13 +98,17 @@ function SecretRow({ engine, title, description, placeholder, has, onSaved }) {
 }
 
 /**
- * NVIDIA PersonaPlex full-duplex voice configuration and local server controls.
+ * Full-duplex live voice engine (Kyutai Moshi ungated by default, zero API keys,
+ * plus optional NVIDIA PersonaPlex 7B with 18 voices and custom role prompts).
  */
 export default function PersonaPlexCard({ settings, update }) {
     const t = useT();
     const enabled = settings.buddyPersonaPlexEnabled !== false;
+    const model = settings.buddyPersonaPlexModel || 'kyutai/moshika-pytorch-bf16';
+    const isPersonaPlex = model === 'nvidia/personaplex-7b-v1';
     const savedUrl = settings.buddyPersonaPlexUrl || 'wss://127.0.0.1:8998/api/chat';
     const savedPrompt = settings.buddyPersonaPlexPrompt || '';
+    const remote = !isLocalUrl(savedUrl);
 
     const [url, setUrl] = useState(savedUrl);
     const [prompt, setPrompt] = useState(savedPrompt);
@@ -118,7 +137,7 @@ export default function PersonaPlexCard({ settings, update }) {
 
     useEffect(() => {
         refresh();
-    }, [refresh, settings.buddyPersonaPlexEnabled, settings.buddyPersonaPlexUrl]);
+    }, [refresh, settings.buddyPersonaPlexEnabled, settings.buddyPersonaPlexModel, settings.buddyPersonaPlexUrl]);
 
     const saveUrl = () => {
         const clean = url.trim();
@@ -159,8 +178,8 @@ export default function PersonaPlexCard({ settings, update }) {
     };
 
     const localState = ppStatus?.state || 'stopped';
-    const localInstalled = Boolean(ppStatus?.installed);
     const running = localState === 'running' || localState === 'starting';
+    const hasCachedHf = Boolean(ppStatus?.hasCachedHfToken);
 
     return (
         <SettingCard>
@@ -178,6 +197,124 @@ export default function PersonaPlexCard({ settings, update }) {
             />
 
             <Reveal open={enabled}>
+                <SettingRow
+                    className={DIVIDED}
+                    title={t('settings.personaplex.model')}
+                    description={isPersonaPlex ? t('settings.personaplex.modelGatedDesc') : t('settings.personaplex.modelOpenDesc')}
+                >
+                    <div className="w-80 max-w-full">
+                        <Select
+                            value={model}
+                            onChange={(value) => update({ buddyPersonaPlexModel: value })}
+                            className={FIELD_CLASS}
+                            aria-label={t('settings.personaplex.model')}
+                            options={DUPLEX_MODELS}
+                        />
+                    </div>
+                </SettingRow>
+
+                <SettingRow
+                    className={DIVIDED}
+                    title={t('settings.personaplex.local')}
+                    description={ppStatus?.message || t('settings.personaplex.localDesc')}
+                >
+                    <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                            {!running && (
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={Boolean(busy) || localState === 'installing'}
+                                    onClick={() => runAction('start', () => window.api.buddy.startPersonaPlex())}
+                                >
+                                    {busy === 'start' || localState === 'installing'
+                                        ? t('settings.personaplex.starting')
+                                        : t('settings.personaplex.start')}
+                                </Button>
+                            )}
+                            {running && (
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={Boolean(busy)}
+                                    onClick={() => runAction('stop', () => window.api.buddy.stopPersonaPlex())}
+                                >
+                                    {t('settings.personaplex.stop')}
+                                </Button>
+                            )}
+                            <span className="text-xs text-gray-500 dark:text-gray-400">
+                                {localState === 'running'
+                                    ? t('settings.personaplex.stateRunning')
+                                    : localState === 'starting'
+                                        ? t('settings.personaplex.stateStarting')
+                                        : localState === 'installing'
+                                            ? t('settings.personaplex.stateInstalling')
+                                            : ppStatus?.installed
+                                                ? t('settings.personaplex.stateInstalled')
+                                                : t('settings.personaplex.stateReadyOneClick')}
+                            </span>
+                        </div>
+                        <label className="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={Boolean(settings.buddyPersonaPlexCpuOffload)}
+                                onChange={e => update({ buddyPersonaPlexCpuOffload: e.target.checked })}
+                            />
+                            {t('settings.personaplex.cpuOffload')}
+                        </label>
+                        {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+                    </div>
+                </SettingRow>
+
+                {isPersonaPlex && (
+                    <>
+                        <SettingRow
+                            className={DIVIDED}
+                            title={t('settings.personaplex.voice')}
+                            description={t('settings.personaplex.voiceDesc')}
+                        >
+                            <div className="w-72 max-w-full">
+                                <Select
+                                    value={settings.buddyPersonaPlexVoice || 'NATF2.pt'}
+                                    onChange={(value) => update({ buddyPersonaPlexVoice: value })}
+                                    className={FIELD_CLASS}
+                                    aria-label={t('settings.personaplex.voice')}
+                                    options={PERSONAPLEX_VOICES}
+                                />
+                            </div>
+                        </SettingRow>
+
+                        <SettingRow
+                            className={DIVIDED}
+                            title={t('settings.personaplex.prompt')}
+                            description={t('settings.personaplex.promptDesc')}
+                        >
+                            <input
+                                type="text"
+                                maxLength={1200}
+                                value={prompt}
+                                onChange={e => setPrompt(e.target.value)}
+                                onBlur={savePrompt}
+                                onKeyDown={e => { if (e.key === 'Enter') { savePrompt(); e.currentTarget.blur(); } }}
+                                placeholder={t('settings.personaplex.promptPlaceholder')}
+                                aria-label={t('settings.personaplex.prompt')}
+                                className={`${FIELD_CLASS} w-full max-w-lg`}
+                            />
+                        </SettingRow>
+
+                        {!hasCachedHf && (
+                            <SecretRow
+                                engine="huggingface"
+                                title={t('settings.personaplex.hfToken')}
+                                description={status?.huggingfaceKey ? t('settings.personaplex.hfTokenSaved') : t('settings.personaplex.hfTokenDesc')}
+                                placeholder="hf_..."
+                                has={Boolean(status?.huggingfaceKey)}
+                                onSaved={setStatus}
+                            />
+                        )}
+                    </>
+                )}
+
                 <SettingRow
                     className={DIVIDED}
                     title={t('settings.personaplex.url')}
@@ -210,120 +347,16 @@ export default function PersonaPlexCard({ settings, update }) {
                     </div>
                 </SettingRow>
 
-                <SettingRow
-                    className={DIVIDED}
-                    title={t('settings.personaplex.voice')}
-                    description={t('settings.personaplex.voiceDesc')}
-                >
-                    <div className="w-72 max-w-full">
-                        <Select
-                            value={settings.buddyPersonaPlexVoice || 'NATF2.pt'}
-                            onChange={(value) => update({ buddyPersonaPlexVoice: value })}
-                            className={FIELD_CLASS}
-                            aria-label={t('settings.personaplex.voice')}
-                            options={PERSONAPLEX_VOICES}
-                        />
-                    </div>
-                </SettingRow>
-
-                <SettingRow
-                    className={DIVIDED}
-                    title={t('settings.personaplex.prompt')}
-                    description={t('settings.personaplex.promptDesc')}
-                >
-                    <input
-                        type="text"
-                        maxLength={1200}
-                        value={prompt}
-                        onChange={e => setPrompt(e.target.value)}
-                        onBlur={savePrompt}
-                        onKeyDown={e => { if (e.key === 'Enter') { savePrompt(); e.currentTarget.blur(); } }}
-                        placeholder={t('settings.personaplex.promptPlaceholder')}
-                        aria-label={t('settings.personaplex.prompt')}
-                        className={`${FIELD_CLASS} w-full max-w-lg`}
+                {remote && (
+                    <SecretRow
+                        engine="personaplex"
+                        title={t('settings.personaplex.apiKey')}
+                        description={status?.personaplexKey ? t('settings.personaplex.apiKeySaved') : t('settings.personaplex.apiKeyDesc')}
+                        placeholder="Optional API key for remote server"
+                        has={Boolean(status?.personaplexKey)}
+                        onSaved={setStatus}
                     />
-                </SettingRow>
-
-                <SecretRow
-                    engine="personaplex"
-                    title={t('settings.personaplex.apiKey')}
-                    description={status?.personaplexKey ? t('settings.personaplex.apiKeySaved') : t('settings.personaplex.apiKeyDesc')}
-                    placeholder="Optional API key for remote server"
-                    has={Boolean(status?.personaplexKey)}
-                    onSaved={setStatus}
-                />
-
-                <SecretRow
-                    engine="huggingface"
-                    title={t('settings.personaplex.hfToken')}
-                    description={status?.huggingfaceKey ? t('settings.personaplex.hfTokenSaved') : t('settings.personaplex.hfTokenDesc')}
-                    placeholder="hf_..."
-                    has={Boolean(status?.huggingfaceKey)}
-                    onSaved={setStatus}
-                />
-
-                <SettingRow
-                    className={DIVIDED}
-                    title={t('settings.personaplex.local')}
-                    description={ppStatus?.message || t('settings.personaplex.localDesc')}
-                >
-                    <div className="space-y-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                            {!localInstalled && (
-                                <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    disabled={Boolean(busy) || localState === 'installing'}
-                                    onClick={() => runAction('install', () => window.api.buddy.installPersonaPlex())}
-                                >
-                                    {busy === 'install' || localState === 'installing'
-                                        ? t('settings.personaplex.installing')
-                                        : t('settings.personaplex.install')}
-                                </Button>
-                            )}
-                            {localInstalled && !running && (
-                                <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    disabled={Boolean(busy)}
-                                    onClick={() => runAction('start', () => window.api.buddy.startPersonaPlex())}
-                                >
-                                    {busy === 'start' ? t('settings.personaplex.starting') : t('settings.personaplex.start')}
-                                </Button>
-                            )}
-                            {running && (
-                                <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    disabled={Boolean(busy)}
-                                    onClick={() => runAction('stop', () => window.api.buddy.stopPersonaPlex())}
-                                >
-                                    {t('settings.personaplex.stop')}
-                                </Button>
-                            )}
-                            <span className="text-xs text-gray-500 dark:text-gray-400">
-                                {localState === 'running'
-                                    ? t('settings.personaplex.stateRunning')
-                                    : localState === 'starting'
-                                        ? t('settings.personaplex.stateStarting')
-                                        : localState === 'installing'
-                                            ? t('settings.personaplex.stateInstalling')
-                                            : localInstalled
-                                                ? t('settings.personaplex.stateInstalled')
-                                                : t('settings.personaplex.stateNotInstalled')}
-                            </span>
-                        </div>
-                        <label className="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={Boolean(settings.buddyPersonaPlexCpuOffload)}
-                                onChange={e => update({ buddyPersonaPlexCpuOffload: e.target.checked })}
-                            />
-                            {t('settings.personaplex.cpuOffload')}
-                        </label>
-                        {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
-                    </div>
-                </SettingRow>
+                )}
             </Reveal>
         </SettingCard>
     );

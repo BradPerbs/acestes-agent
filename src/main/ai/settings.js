@@ -329,6 +329,7 @@ const DEFAULTS = {
     buddyNotch: true,
     // NVIDIA PersonaPlex full-duplex speech-to-speech server configuration.
     buddyPersonaPlexEnabled: true,
+    buddyPersonaPlexModel: personaplex.DEFAULT_MODEL,
     buddyPersonaPlexUrl: personaplex.DEFAULT_URL,
     buddyPersonaPlexVoice: personaplex.DEFAULT_VOICE,
     buddyPersonaPlexPrompt: '',
@@ -622,6 +623,7 @@ function sanitize(raw) {
         if ('buddySpeak' in raw) next.buddySpeak = Boolean(raw.buddySpeak);
         if ('buddyNotch' in raw) next.buddyNotch = Boolean(raw.buddyNotch);
         if ('buddyPersonaPlexEnabled' in raw) next.buddyPersonaPlexEnabled = Boolean(raw.buddyPersonaPlexEnabled);
+        if ('buddyPersonaPlexModel' in raw) next.buddyPersonaPlexModel = personaplex.cleanModel(raw.buddyPersonaPlexModel);
         if ('buddyPersonaPlexUrl' in raw) next.buddyPersonaPlexUrl = personaplex.cleanUrl(raw.buddyPersonaPlexUrl, personaplex.DEFAULT_URL);
         if ('buddyPersonaPlexVoice' in raw) next.buddyPersonaPlexVoice = personaplex.cleanVoice(raw.buddyPersonaPlexVoice);
         if (typeof raw.buddyPersonaPlexPrompt === 'string') next.buddyPersonaPlexPrompt = raw.buddyPersonaPlexPrompt.replace(/\s+/g, ' ').trim().slice(0, 1200);

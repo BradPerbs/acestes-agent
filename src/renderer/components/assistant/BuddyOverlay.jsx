@@ -654,6 +654,29 @@ function Who({ state }) {
     );
 }
 
+/** Consistent live speech strip shown across all phases whenever you speak in full-duplex mode. */
+function LiveSpeechStrip({ state }) {
+    const t = useT();
+    if (state.talk !== 'duplex' || state.muted) return null;
+    const speakingNow = Boolean(state.duplex?.userSpeaking);
+    const heard = state.heard || '';
+    const reply = state.duplex?.text || '';
+    if (!speakingNow && !heard && !reply) return null;
+    return (
+        <div className="buddy-live-strip">
+            {(speakingNow || heard) && (
+                <div className="buddy-live-row">
+                    <span className={`buddy-live-dot ${speakingNow ? 'buddy-live-dot-on' : ''}`} aria-hidden="true" />
+                    <span className={`buddy-live-text ${!heard ? 'text-white/50' : ''}`}>
+                        {heard ? tail(heard, 140) : t('buddy.listening')}
+                    </span>
+                </div>
+            )}
+            {reply && <div className="buddy-live-reply">{tail(reply, 140)}</div>}
+        </div>
+    );
+}
+
 function NotchBody({ state, peek, download, heardHere }) {
     const t = useT();
     const needsPhrase = Boolean(!state.held && (state.phase === 'thinking' || state.phase === 'acting'));
@@ -725,9 +748,6 @@ function NotchBody({ state, peek, download, heardHere }) {
             }
             const tool = state.phase === 'acting' ? state.action : null;
             const named = Boolean(tool && DOING[tool.name]);
-            const liveCaption = state.talk === 'duplex' && !state.muted
-                ? (state.duplex?.userSpeaking && state.heard ? state.heard : (state.duplex?.text || ''))
-                : '';
             return (
                 <>
                     {who}
@@ -737,7 +757,7 @@ function NotchBody({ state, peek, download, heardHere }) {
                         { cue: named ? `act:${tool.seq}` : phrase },
                     )}
                     {state.said && <div className="buddy-said">{state.said}</div>}
-                    {liveCaption && <div className="buddy-heard">{tail(liveCaption)}</div>}
+                    <LiveSpeechStrip state={state} />
                     {peek && <div className="mt-2 flex justify-end"><Hint text={steer.text} chord={steer.chord} /></div>}
                 </>
             );
@@ -774,6 +794,7 @@ function NotchBody({ state, peek, download, heardHere }) {
                         <span className="buddy-recap">{lead}</span>
                     </div>
                     {rest && <div className="buddy-reply buddy-reply-old">{rest}</div>}
+                    <LiveSpeechStrip state={state} />
                     {state.say?.trouble && <div className="buddy-trouble">{state.say.trouble}</div>}
                 </>
             );
@@ -781,13 +802,20 @@ function NotchBody({ state, peek, download, heardHere }) {
         case 'notice':
             return line(<span className="text-[12px] leading-none text-amber-300">!</span>, state.notice, { tone: 'text-amber-100', meta: '' });
         default:
-            // Full-duplex mode: always show the sleek Mute/Unmute button right in the notch,
-            // plus live transcript/reply when unmuted and talking.
+            // Full-duplex mode: icon-only pill at rest, opening immediately the instant you speak.
             if (state.talk === 'duplex') {
                 const live = !state.muted;
-                const liveLine = live ? (state.duplex?.text || state.heard || '') : '';
-                if (!peek && !liveLine) {
+                const liveActive = live && (
+                    Boolean(state.duplex?.userSpeaking)
+                    || Boolean(state.duplex?.speaking)
+                    || Boolean(state.duplex?.text)
+                    || Boolean(state.heard)
+                );
+                if (!peek && !liveActive) {
                     return <MuteButton state={state} />;
+                }
+                if (liveActive && !peek) {
+                    return <LiveSpeechStrip state={state} />;
                 }
                 return (
                     <>
@@ -795,11 +823,8 @@ function NotchBody({ state, peek, download, heardHere }) {
                             <MuteButton state={state} />
                             <Hint text={t(live ? 'buddy.muteHint' : 'buddy.unmuteHint')} chord={chord} />
                         </div>
-                        {liveLine && <div className="buddy-heard">{tail(liveLine)}</div>}
-                        {state.duplex?.trouble && live && !liveLine && (
-                            <div className="buddy-trouble">{state.duplex.trouble}</div>
-                        )}
-                        {!liveLine && state.reply && <div className="buddy-reply buddy-reply-old">{state.reply}</div>}
+                        <LiveSpeechStrip state={state} />
+                        {!liveActive && state.reply && <div className="buddy-reply buddy-reply-old">{state.reply}</div>}
                     </>
                 );
             }
@@ -1065,13 +1090,18 @@ function Notch({ state, cursor, download, heardHere }) {
     const phase = state.phase || 'idle';
     const resting = phase === 'idle';
     const isDuplex = state.talk === 'duplex';
-    const duplexLiveText = isDuplex && !state.muted && Boolean(state.duplex?.text || state.heard);
+    const duplexActive = isDuplex && !state.muted && (
+        Boolean(state.duplex?.userSpeaking)
+        || Boolean(state.duplex?.speaking)
+        || Boolean(state.duplex?.text)
+        || Boolean(state.heard)
+    );
     // The agents show with the cursor resting on it at rest, and for a moment
     // after a switch whatever it is doing.
     const switched = useFlash(state.switcher);
     const picking = !dragging && (state.talk === 'hold' || isDuplex) && ((peek && resting) || switched);
     // Carried about, it is the small one at rest.
-    const closed = dragging || (resting && !picking && !duplexLiveText);
+    const closed = dragging || (resting && !picking && !duplexActive);
     // A turn under way: it can be stopped, or opened in the app, from here.
     const working = !picking && !dragging && ['thinking', 'acting', 'waiting'].includes(phase);
     const showCornerControls = working || (isDuplex && !closed && !picking);
@@ -1085,7 +1115,7 @@ function Notch({ state, cursor, download, heardHere }) {
         ? (isDuplex ? duplexRestSize : SIZES.idle)
         : picking
             ? [PICKER_W, 0]
-            : duplexLiveText && resting
+            : duplexActive && resting
                 ? [340, 0]
                 : (SIZES[phase] || SIZES.idle);
 
@@ -1252,7 +1282,7 @@ function Notch({ state, cursor, download, heardHere }) {
             <div className="buddy-notch-clip">
                 <div
                     ref={body}
-                    key={closed ? (isDuplex ? `rest-duplex:${state.muted ? 'm' : 'l'}` : 'rest') : picking ? 'agents' : `open:${phase}`}
+                    key={closed ? 'rest' : picking ? 'agents' : 'open'}
                     className={`buddy-notch-body ${showCornerControls ? 'buddy-notch-body-controls' : ''}`}
                     // At the width it opens to from the first frame, so its
                     // height is measured once rather than as it widens.

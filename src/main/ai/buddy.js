@@ -207,6 +207,7 @@ let config = {
     orModel: '',
     orVoice: '',
     personaplexEnabled: true,
+    personaplexModel: personaplex.DEFAULT_MODEL,
     personaplexUrl: personaplex.DEFAULT_URL,
     personaplexVoice: personaplex.DEFAULT_VOICE,
     personaplexPrompt: '',
@@ -224,6 +225,9 @@ let duplexSpeakTimer = null;
 let duplexText = '';
 // Pre-captured screen snapshot started on interim speech so dispatch has 0 ms screenshot lag.
 let preLook = null;
+// Smooth hold for displayed live speech so the notch never jitters closed mid-sentence.
+let heardTimer = null;
+let heardStale = false;
 /** Whose voice says it: this computer's, ElevenLabs', or one of OpenRouter's speech models. */
 const VOICE_ENGINES = ['system', 'elevenlabs', 'openrouter'];
 const engineOf = value => (VOICE_ENGINES.includes(value) ? value : 'system');
@@ -406,6 +410,7 @@ async function sync() {
         orModel: String(current.buddyOpenRouterModel || ''),
         orVoice: String(current.buddyOpenRouterVoice || ''),
         personaplexEnabled: current.buddyPersonaPlexEnabled !== false,
+        personaplexModel: personaplex.cleanModel(current.buddyPersonaPlexModel),
         personaplexUrl: personaplex.cleanUrl(current.buddyPersonaPlexUrl, personaplex.DEFAULT_URL),
         personaplexVoice: personaplex.cleanVoice(current.buddyPersonaPlexVoice),
         personaplexPrompt: String(current.buddyPersonaPlexPrompt || ''),
@@ -1619,6 +1624,9 @@ function setMuted(nextMuted, { silent = false } = {}) {
 
     muted = true;
     closeDuplexSession();
+    clearTimeout(heardTimer);
+    heardTimer = null;
+    heardStale = false;
     hush();
     if (!silent && present) {
         const idleReset = !isBusy(shown) && ['listening', 'hearing', 'speaking', 'done'].includes(state.phase)
@@ -1675,9 +1683,14 @@ function duplexEvent(sender, payload = {}) {
     if (muted) return;
 
     if (type === 'speech-start') {
-        // True full-duplex barge-in: talking immediately stops any fallback TTS readout.
+        // True full-duplex barge-in: clear stale text from a prior utterance and open the notch immediately.
         hush();
+        clearTimeout(heardTimer);
+        heardTimer = null;
+        const resetHeard = heardStale ? { heard: '' } : {};
+        heardStale = false;
         push({
+            ...resetHeard,
             say: null,
             duplex: { ...state.duplex, userSpeaking: true },
         });
@@ -1687,11 +1700,22 @@ function duplexEvent(sender, payload = {}) {
         if (state.duplex?.userSpeaking) {
             push({ duplex: { ...state.duplex, userSpeaking: false } });
         }
+        if (state.heard && !heardTimer) {
+            heardTimer = setTimeout(() => {
+                heardTimer = null;
+                if (!state.duplex?.userSpeaking && state.phase === 'idle') push({ heard: '' });
+            }, 1400);
+        }
         return;
     }
     if (type === 'interim') {
         const text = String(payload.text || '').trim().slice(-400);
-        if (text && text !== state.heard) push({ heard: text });
+        clearTimeout(heardTimer);
+        heardTimer = null;
+        heardStale = false;
+        if (text && (text !== state.heard || !state.duplex?.userSpeaking)) {
+            push({ heard: text, duplex: { ...state.duplex, userSpeaking: true } });
+        }
         // Pre-capture the screen while the user is still speaking so dispatch starts instantly.
         if (text && !steerable() && (!preLook || Date.now() - preLook.at > 1500)) {
             preLook = { at: Date.now(), promise: deps.computer.look().catch(() => null) };
@@ -1700,8 +1724,15 @@ function duplexEvent(sender, payload = {}) {
     }
     if (type === 'utterance') {
         const text = String(payload.text || '').trim();
-        push({ duplex: { ...state.duplex, userSpeaking: false } });
+        clearTimeout(heardTimer);
+        heardTimer = null;
+        heardStale = true;
+        push({ ...(text ? { heard: text } : {}), duplex: { ...state.duplex, userSpeaking: false } });
         if (!text) return;
+        heardTimer = setTimeout(() => {
+            heardTimer = null;
+            if (!state.duplex?.userSpeaking && heardStale) push({ heard: '' });
+        }, 2200);
         // Instant voice stop while an agent is actively driving the desktop.
         if (VOICE_STOP_RE.test(text) && isBusy(shown)) {
             hush();
@@ -2653,7 +2684,9 @@ async function probePersonaPlex(url = '') {
 
 function personaPlexStatus() {
     return {
-        ...deps.personaplex.localStatus(),
+        ...deps.personaplex.localStatus(config.personaplexModel),
+        model: config.personaplexModel,
+        models: deps.personaplex.MODELS,
         url: config.personaplexUrl,
         voice: config.personaplexVoice,
         voices: deps.personaplex.VOICES,
@@ -2662,7 +2695,7 @@ function personaPlexStatus() {
 }
 
 async function installPersonaPlex() {
-    return deps.personaplex.installLocal();
+    return deps.personaplex.installLocal({ model: config.personaplexModel });
 }
 
 async function startPersonaPlex() {
@@ -2676,6 +2709,7 @@ async function startPersonaPlex() {
     const hfToken = voiceKey('huggingface');
     return deps.personaplex.startLocal({
         port,
+        model: config.personaplexModel,
         hfToken,
         cpuOffload: Boolean(config.personaplexCpuOffload),
     });
@@ -2806,6 +2840,9 @@ module.exports = {
             muted = true;
             chordDown = null;
             preLook = null;
+            clearTimeout(heardTimer);
+            heardTimer = null;
+            heardStale = false;
             press = null;
             lastSeq = 0;
             freshNext = false;
