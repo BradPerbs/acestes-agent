@@ -268,6 +268,7 @@ export const HERO_COPY: Record<
     subPrefix: string;
     subSuffix: string;
     cloudCta: string;
+    cloudTrialBadge: string;
     statusSuffix: string;
     downloadDefault: string;
     downloadForOs: string;
@@ -284,7 +285,8 @@ export const HERO_COPY: Record<
     subPrefix: "Run ",
     subSuffix: "and your own models as one open source bot that works your servers and desktop apps.",
     cloudCta: "Acestes Cloud",
-    statusSuffix: "Free Desktop · Acestes Cloud live",
+    cloudTrialBadge: "7-day free trial",
+    statusSuffix: "Free Desktop · Cloud 7-day free trial",
     downloadDefault: "Download",
     downloadForOs: "Download for {os}",
     otherPlatforms: "Other platforms",
@@ -305,7 +307,8 @@ export const HERO_COPY: Record<
     subPrefix: "用 ",
     subSuffix: "或你自己的本地模型，以一个开源机器人同时操作你的服务器与桌面应用。",
     cloudCta: "Acestes Cloud 云端版",
-    statusSuffix: "桌面端免费 · Acestes Cloud 已上线",
+    cloudTrialBadge: "7 天免费试用",
+    statusSuffix: "桌面端免费 · 云端 7 天免费试用",
     downloadDefault: "下载",
     downloadForOs: "下载 {os} 版",
     otherPlatforms: "其他平台",
@@ -392,7 +395,7 @@ export const FAQ_ZH: FaqItem[] = [
   {
     category: "general",
     q: "Acestes 桌面端和 Acestes Cloud 云端版有什么区别？",
-    a: "桌面端是永久免费的本地应用，直接使用你已有的 AI 账号。云端版直接在浏览器中运行，自带专属云电脑并内置前沿模型额度。",
+    a: "桌面端是永久免费的本地应用，直接使用你已有的 AI 账号。云端版直接在浏览器中运行，自带专属云电脑并内置前沿模型额度，Pro 套餐提供 7 天免费试用。",
   },
   {
     category: "general",

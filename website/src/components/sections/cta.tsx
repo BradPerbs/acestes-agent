@@ -66,12 +66,14 @@ export function Cta({ locale = "en" }: { locale?: SiteLocale }) {
                 {zh ? "把你一直拖着的事交给它。" : "Hand it the work you keep putting off."}
               </h2>
               <p data-r className="mt-5 max-w-[520px] text-[16px] leading-relaxed text-muted">
-                {zh ? "Windows、macOS 与 Linux 免费下载。" : "Free on Windows, macOS and Linux."}
+                {zh
+                  ? "Windows、macOS 与 Linux 免费下载，或免费试用 Acestes Cloud 7 天。"
+                  : "Free on Windows, macOS and Linux. Or start a 7-day free trial in the cloud."}
               </p>
               <div data-r className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <DownloadButton other={false} locale={locale} />
                 <ButtonLink href="/cloud" variant="outline" size="lg">
-                  {zh ? "了解 Acestes Cloud" : "Explore Acestes Cloud"}
+                  {zh ? "7 天免费试用云端版" : "Start 7-day Cloud trial"}
                 </ButtonLink>
               </div>
             </Reveal>

@@ -14,6 +14,11 @@ export function Pricing({ locale = "en" }: { locale?: SiteLocale }) {
       <SectionHeader
         eyebrow={zh ? "定价" : "pricing"}
         title={zh ? "桌面端免费，云端随时可用。" : "Free on desktop. Ready in the cloud."}
+        sub={
+          zh
+            ? "云端 Pro 享 7 天免费试用，桌面端永久免费使用。"
+            : "Start Cloud Pro with a 7-day free trial, or run Desktop free forever."
+        }
         className="border-b border-line"
       />
 

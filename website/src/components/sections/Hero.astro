@@ -68,10 +68,13 @@ const MODELS: { name: string; brand: BrandName; tint: string }[] = [
             href="/cloud"
             data-hover
             data-press
-            class="inline-flex h-[52px] items-center gap-2.5 rounded-full border border-white/25 bg-white/[0.06] px-6 text-[15.5px] font-medium text-white transition-colors hover:border-white/40 hover:bg-white/[0.12]"
+            class="inline-flex h-[52px] items-center gap-2.5 rounded-full border border-white/25 bg-white/[0.06] px-5 text-[15.5px] font-medium text-white transition-colors hover:border-white/40 hover:bg-white/[0.12] sm:px-6"
           >
             <Icon icon={CloudIcon} size={18} strokeWidth={1.8} />
             <span>{copy.cloudCta}</span>
+            <span class="rounded-full bg-[#d8c4ff]/15 px-2.5 py-0.5 text-[12px] font-medium text-[#d8c4ff]">
+              {copy.cloudTrialBadge}
+            </span>
           </a>
         </div>
       </div>

@@ -34,6 +34,7 @@ type Plan = {
   blurb: string;
   badge?: string;
   featured?: boolean;
+  trialDays?: number;
   creditUsd?: number;
   points: string[];
 };
@@ -60,8 +61,9 @@ const PLANS: Plan[] = [
     priceYearly: 200,
     per: "/ month",
     blurb: "Its own computer in the cloud, with AI included.",
-    badge: "Recommended",
+    badge: "7-day free trial",
     featured: true,
+    trialDays: 7,
     creditUsd: 50,
     points: ["Everything in Free", "Works while your computer is off", "Use it from any browser", "Bots online 24/7"],
   },
@@ -99,8 +101,9 @@ const PLANS_ZH: Plan[] = [
     priceYearly: 200,
     per: "/ 月",
     blurb: "专属云电脑，内置前沿 AI 模型额度。",
-    badge: "推荐",
+    badge: "7 天免费试用",
     featured: true,
+    trialDays: 7,
     creditUsd: 50,
     points: ["包含免费版全部功能", "电脑关机也照常在云端运行", "任意浏览器打开即用", "机器人全天候 24/7 在线"],
   },
@@ -258,7 +261,13 @@ function Cta({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolean
           : "border border-line text-fg hover:border-fg/35 hover:bg-panel-2"
       }`}
     >
-      {zh ? `选择 ${plan.name}` : `Start with ${plan.name}`}
+      {plan.trialDays
+        ? zh
+          ? `开始 ${plan.trialDays} 天免费试用`
+          : `Start ${plan.trialDays}-day free trial`
+        : zh
+          ? `选择 ${plan.name}`
+          : `Start with ${plan.name}`}
     </a>
   );
 }
@@ -312,13 +321,21 @@ function Card({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolea
             ? zh
               ? "无需账号或银行卡"
               : "No account or card needed"
-            : cycle === "yearly"
-              ? zh
-                ? `按年支付 ${formatDollars(yearlyTotal)} · 赠送 2 个月`
-                : `Billed ${formatDollars(yearlyTotal)} yearly · 2 months free`
-              : zh
-                ? "按月计费 · 随时取消"
-                : "Billed monthly · cancel anytime"}
+            : plan.trialDays
+              ? cycle === "yearly"
+                ? zh
+                  ? `${plan.trialDays} 天免费试用 · 之后按年 ${formatDollars(yearlyTotal)} · 赠送 2 个月`
+                  : `${plan.trialDays}-day free trial · then ${formatDollars(yearlyTotal)}/yr · 2 months free`
+                : zh
+                  ? `${plan.trialDays} 天免费试用 · 之后按月 ${formatDollars(plan.priceMonthly)} · 随时取消`
+                  : `${plan.trialDays}-day free trial · then ${formatDollars(plan.priceMonthly)}/mo · cancel anytime`
+              : cycle === "yearly"
+                ? zh
+                  ? `按年支付 ${formatDollars(yearlyTotal)} · 赠送 2 个月`
+                  : `Billed ${formatDollars(yearlyTotal)} yearly · 2 months free`
+                : zh
+                  ? "按月计费 · 随时取消"
+                  : "Billed monthly · cancel anytime"}
         </p>
       </div>
       <p className="mt-3 text-[15px] leading-snug text-muted">{plan.blurb}</p>
@@ -461,9 +478,9 @@ export function PricingPlans() {
         >
           Plans and pricing
         </h1>
-        <p data-pp-fade className="mx-auto mt-5 max-w-[580px] text-[17px] leading-relaxed text-muted">
-          Free and open source on your computer. Or give it a computer in the cloud, with GPT 6.3 Astra, Opus 5.5 and
-          Gemini Neon included.
+        <p data-pp-fade className="mx-auto mt-5 max-w-[600px] text-[17px] leading-relaxed text-muted">
+          Free and open source on your computer. Or start a 7-day free trial in the cloud, with GPT 6.3 Astra, Opus 5.5
+          and Gemini Neon included.
         </p>
       </div>
       <PlanCards className="mt-12" />
@@ -543,6 +560,7 @@ export function ComparePlans() {
     priceMonthly: p.priceMonthly,
     priceYearly: p.priceYearly,
     featured: p.featured,
+    trialDays: p.trialDays,
   }));
   return (
     <div className="px-4 py-14 sm:px-10 sm:py-20">
@@ -560,6 +578,11 @@ export function ComparePlans() {
                   className={`w-[21%] px-4 pb-5 align-bottom ${c.featured ? "rounded-t-xl bg-accent/[0.07] pt-5" : ""}`}
                 >
                   <span className="block text-[16px] font-medium">{c.name}</span>
+                  {c.trialDays ? (
+                    <span className="mt-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 text-[11.5px] font-medium text-accent">
+                      {c.trialDays}-day free trial
+                    </span>
+                  ) : null}
                   <span className="mt-1 block text-[14px] font-normal text-muted tabular-nums">
                     {formatDollars(c.priceMonthly)}
                     {c.priceMonthly === 0 ? "" : "/month"}
