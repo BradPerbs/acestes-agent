@@ -536,7 +536,7 @@ function stopLocal() {
     const child = proc;
     proc = null;
     notify({ state: 'stopped', stage: '', percent: null, pid: 0, message: 'Stopped (VRAM freed).' });
-    try { child.kill(); } catch { /* ignore */ }
+    killTree(child);
     return localStatus();
 }
 
