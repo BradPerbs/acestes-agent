@@ -40,7 +40,7 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
     let nextAt = 0;
     let closed = false;
 
-    function push(samples, rate = sampleRate) {
+    function push(samples, rate = sampleRate, maxLeadSec = 0.3) {
         if (closed || !samples?.length) return;
         let sum = 0;
         for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
@@ -54,7 +54,7 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
 
         const now = context.currentTime;
         if (nextAt < now + 0.012) nextAt = now + 0.022;
-        if (nextAt > now + 0.3) nextAt = now + 0.025;
+        if (nextAt > now + maxLeadSec) nextAt = now + 0.025;
         src.start(nextAt);
         nextAt += buffer.duration;
         active.add(src);
@@ -258,7 +258,9 @@ export default function useDuplexVoice({
                 }
                 if (message?.pcm) {
                     const floats = int16BytesToFloat32(message.pcm);
-                    if (floats.length > 0) outPlayer?.push(floats, Number(message.rate) || 24000);
+                    // Live omni PCM arrives in ~0.5-1.5s chunks: allow up to 4.0s queue lead
+                    // so consecutive chunks play back-to-back instead of overlapping on top of each other.
+                    if (floats.length > 0) outPlayer?.push(floats, Number(message.rate) || 24000, 4.0);
                     return;
                 }
                 if (message?.chunk) {

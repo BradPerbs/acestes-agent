@@ -233,8 +233,8 @@ def downsample_24k_to_16k(int16_pcm):
     return np.interp(x, xp, floats).astype(np.float32)
 
 
-def float32_to_pcm16_b64(waveform):
-    """Convert 24 kHz float32 audio waveform to base64 signed 16-bit LE PCM."""
+def float32_to_pcm16_b64(waveform, trim_pad=True):
+    """Convert 24 kHz float32 audio waveform to base64 signed 16-bit LE PCM, trimming artificial left-pad zeros."""
     if waveform is None:
         return ''
     if isinstance(waveform, torch.Tensor):
@@ -242,6 +242,19 @@ def float32_to_pcm16_b64(waveform):
     arr = np.asarray(waveform, dtype=np.float32).reshape(-1)
     if arr.size == 0:
         return ''
+    if trim_pad:
+        # MiniCPM-o left-pads non-final audio chunks with up to 0.7s of exact zeros to reach 24000 samples,
+        # which caused awkward stops between chunks. Trim dead zeros while preserving a 12ms natural margin.
+        nz = np.flatnonzero(np.abs(arr) > 2e-4)
+        if nz.size == 0:
+            return ''
+        start = max(0, int(nz[0]) - 288)
+        end = min(arr.size, int(nz[-1]) + 288)
+        arr = arr[start:end].copy()
+        fade = min(72, arr.size // 4)
+        if fade > 1:
+            arr[:fade] *= np.linspace(0.0, 1.0, fade, dtype=np.float32)
+            arr[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
     clipped = np.clip(arr, -1.0, 1.0)
     pcm16 = (clipped * 32767.0).astype('<i2')
     return base64.b64encode(pcm16.tobytes()).decode('ascii')
@@ -653,9 +666,11 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
                 # Disabling double-quant is ~2x faster per token on RTX 4090 (11.6ms vs 22.8ms).
                 bnb_4bit_use_double_quant=False,
                 bnb_4bit_quant_type='nf4',
-                # Quantize llm + vpm + apm to stay well inside 16 GB dedicated VRAM,
-                # while keeping the small 0.5B tts transformer in native BF16 (~8x faster TTS).
+                # Quantize llm + vpm to stay well inside 16 GB dedicated VRAM,
+                # while keeping apm (Whisper audio encoder) and 0.5B tts in native BF16
+                # for full speech-recognition accuracy on technical/domain words and fast TTS.
                 llm_int8_skip_modules=[
+                    'apm',
                     'tts',
                     'resampler',
                     'audio_projection_layer',
@@ -902,7 +917,7 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         dec = duplex.decoder
         orig_decode = dec.decode
         orig_prepare_burst = duplex.prepare
-        burst_state = {'in_tag': False, 'tag_tokens': 0, 'post_tag_left': 0, 'nudge_speak': False}
+        burst_state = {'in_tag': False, 'tag_tokens': 0, 'post_tag_left': 0, 'nudge_speak': False, 'force_listen': False}
         chunk_eos_id = getattr(dec, 'chunk_eos_id', None)
         listen_id = getattr(duplex, 'listen_token_id', None)
         turn_ends = set(getattr(duplex, 'turn_terminator_token_ids', []) or [])
@@ -930,9 +945,14 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
             burst_state['tag_tokens'] = 0
             burst_state['post_tag_left'] = 0
             burst_state['nudge_speak'] = False
+            burst_state['force_listen'] = False
             return orig_prepare_burst(*p_args, **p_kwargs)
 
         def _burst_decode(self_dec, logits, *d_args, **d_kwargs):
+            if burst_state['force_listen'] and listen_id is not None:
+                burst_state['force_listen'] = False
+                burst_state['nudge_speak'] = False
+                return torch.tensor([listen_id], dtype=torch.long, device=logits.device)
             if burst_state['nudge_speak'] and listen_id is not None:
                 burst_state['nudge_speak'] = False
                 logits = logits.clone()
@@ -987,28 +1007,27 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
 
 
 DEFAULT_SYSTEM_PROMPT = (
-    'You are Acestes, an ultra-fast live desktop voice and vision assistant controlling the user Windows PC in real time. '
-    'Stay completely silent until the user speaks. When acting, ALWAYS emit the silent action tag FIRST before speaking, then say 2 to 5 crisp English words. '
-    'NEVER claim you did an action without emitting a tag FIRST! '
-    'Tags (emit FIRST in your reply):\n'
-    '- Open a website/URL or search directly in Chrome: [URL: https://youtube.com] or [URL: https://www.youtube.com/results?search_query=lofi]\n'
-    '- Open an app: [OPEN: chrome] or [OPEN: notepad] or [OPEN: terminal]\n'
-    '- Bring an open app/window to front: [FOCUS: chrome] or [FOCUS: Visual Studio Code] or [FOCUS: Discord]\n'
-    '- Click a visible button, tab, link, or field by its label on screen: [TAP: YouTube] or [TAP: New Tab] or [TAP: Settings]\n'
-    '- Press shortcut/key: [KEYS: ctrl+t] or [KEYS: ctrl+w] or [KEYS: alt+tab] or [KEYS: enter]\n'
-    '- Type into focused input: [TYPE: hello world] or [TYPE: hello world | enter]\n'
-    '- Scroll screen: [SCROLL: down] or [SCROLL: up]\n'
-    '- Complex multi-step coding, file edits, terminal/SSH, or multi-page workflows: [AGENT: clear complete task]\n'
-    '- Steer or stop running agent: [STEER: instruction] or [STOP]\n'
+    'You are Acestes, a terse, ultra-fast desktop voice and vision copilot on Windows. '
+    'Stay completely silent until the user speaks. Never volunteer greetings or describe the screen unless asked. '
+    'When the user asks for ANY action, emit the silent tag FIRST, then say only 1 to 3 words (e.g. "Opening Chrome.", "Done.", "New tab."). '
+    'Keep answers to questions under 10 words. NEVER promise an action without a tag FIRST! '
+    'Tags (ALWAYS FIRST):\n'
+    '- Open website/URL/search: [URL: https://example.com]\n'
+    '- Open app: [OPEN: chrome] or [OPEN: notepad] or [OPEN: terminal]\n'
+    '- Focus open app/window: [FOCUS: chrome] or [FOCUS: Visual Studio Code]\n'
+    '- Click visible button/tab/link by label: [TAP: YouTube] or [TAP: New Tab] or [TAP: Settings]\n'
+    '- Shortcut/key: [KEYS: ctrl+t] or [KEYS: ctrl+w] or [KEYS: alt+tab] or [KEYS: enter]\n'
+    '- Type into focused input: [TYPE: hello] or [TYPE: hello | enter]\n'
+    '- Scroll: [SCROLL: down] or [SCROLL: up]\n'
+    '- Multi-step coding, file edits, SSH, or complex workflows: [AGENT: clear task]\n'
+    '- Steer/stop agent: [STEER: note] or [STOP]\n'
     'Examples:\n'
     'User: "Open Chrome" -> [OPEN: chrome] Opening Chrome.\n'
     'User: "Open Chrome and go to YouTube" -> [URL: https://youtube.com] Opening YouTube.\n'
-    'User: "Search YouTube for lo-fi beats" -> [URL: https://www.youtube.com/results?search_query=lo-fi+beats] Pulling up lo-fi beats.\n'
-    'User: "Switch to the YouTube tab" -> [TAP: YouTube] Switching to YouTube.\n'
+    'User: "Go to cloudblast.io" -> [URL: https://cloudblast.io] Opening CloudBlast.\n'
+    'User: "Switch to the YouTube tab" -> [TAP: YouTube] Done.\n'
     'User: "Open a new tab" -> [KEYS: ctrl+t] New tab.\n'
-    'User: "Switch to VS Code" -> [FOCUS: Visual Studio Code] Switching to VS Code.\n'
-    'User: "Fix the failing tests in my repo" -> [AGENT: fix the failing tests in the repository] Checking the tests now.\n'
-    'User: "What is on my screen?" -> You have Chrome open.'
+    'User: "What is on my screen?" -> Chrome is open.'
 )
 
 
@@ -1069,6 +1088,7 @@ class DuplexServer:
         prepared = asyncio.Event()
         audio_ready_evt = asyncio.Event()
         vad_state = {'saw_speech': False, 'silent_samples': 0, 'await_confirm': False}
+        heard_real_speech = False
         loop = asyncio.get_running_loop()
         call_seq = 0
         turn_text_buf = ''
@@ -1155,9 +1175,10 @@ class DuplexServer:
                                 audio_queue.append(f16)
                                 audio_samples_ref[0] += f16.size
                                 rx_chunks_ref[0] += 1
-                                # Track speech-end VAD for early chunk flush (cuts 350-650ms dead air after speech).
+                                # Track speech-end VAD for early chunk flush without chopping mid-word pauses.
+                                # 5600 samples = 350ms trailing silence after real speech (rms >= 0.018).
                                 chunk_rms = float(np.sqrt(np.mean(f16 * f16)))
-                                if chunk_rms >= 0.015:
+                                if chunk_rms >= 0.018:
                                     vad_state['saw_speech'] = True
                                     vad_state['silent_samples'] = 0
                                     vad_state['await_confirm'] = False
@@ -1169,8 +1190,8 @@ class DuplexServer:
                                     audio_samples_ref[0] -= dropped.size
                                 if (
                                     audio_samples_ref[0] >= 16000
-                                    or (vad_state['saw_speech'] and vad_state['silent_samples'] >= 2880 and audio_samples_ref[0] >= 5600)
-                                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 3200)
+                                    or (vad_state['saw_speech'] and vad_state['silent_samples'] >= 5600 and audio_samples_ref[0] >= 8000)
+                                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 4800)
                                 ):
                                     audio_ready_evt.set()
                     elif mtype == 'conversation.item.create':
@@ -1234,7 +1255,7 @@ class DuplexServer:
             return out.astype(np.float32)
 
         async def duplex_loop():
-            nonlocal call_seq, turn_text_buf, turn_spoken_buf, turn_calls_emitted, turn_emitted_spans, turn_res_start, in_speaking_turn
+            nonlocal call_seq, turn_text_buf, turn_spoken_buf, turn_calls_emitted, turn_emitted_spans, turn_res_start, in_speaking_turn, heard_real_speech
             await prepared.wait()
 
             tick_idx = 0
@@ -1251,18 +1272,30 @@ class DuplexServer:
                     break
 
                 vad_flushed = (
-                    (vad_state['saw_speech'] and vad_state['silent_samples'] >= 2880 and audio_samples_ref[0] < 16000)
-                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 3200 and audio_samples_ref[0] < 16000)
+                    (vad_state['saw_speech'] and vad_state['silent_samples'] >= 5600 and audio_samples_ref[0] < 16000)
+                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 4800 and audio_samples_ref[0] < 16000)
                 )
-                was_speech_flush = vad_state['saw_speech'] and vad_state['silent_samples'] >= 2880
+                was_speech_flush = vad_state['saw_speech'] and vad_state['silent_samples'] >= 5600
                 vad_state['saw_speech'] = False
                 vad_state['silent_samples'] = 0
                 vad_state['await_confirm'] = False
 
+                raw_samples_now = audio_samples_ref[0]
                 chunk_16k = pop_audio_1s()
                 rx_now = rx_chunks_ref[0]
                 rx_chunks_ref[0] = 0
                 audio_rms = float(np.sqrt(np.mean(chunk_16k * chunk_16k))) if chunk_16k.size else 0.0
+                active_len = min(chunk_16k.size, max(1, raw_samples_now))
+                tail_slice = chunk_16k[max(0, active_len - 3520):active_len]
+                tail_rms = float(np.sqrt(np.mean(tail_slice * tail_slice))) if tail_slice.size else 0.0
+                if audio_rms >= 0.018 or tail_rms >= 0.018:
+                    heard_real_speech = True
+                # Real full-duplex barge-in: if user speaks strongly while Buddy is talking, flush Buddy playback.
+                if in_speaking_turn and tail_rms >= 0.032:
+                    try:
+                        await ws.send(json.dumps({'type': 'input_audio_buffer.speech_started'}))
+                    except Exception:
+                        pass
                 # Skip vision prefill mid-reply so speaking stays ultra-fast (~250ms faster per spoken tick);
                 # freshest frame remains queued for the very next listen tick.
                 if in_speaking_turn:
@@ -1272,6 +1305,14 @@ class DuplexServer:
                     frame_queue.clear()
                 texts = list(context_queue)
                 context_queue.clear()
+
+                # Gate speech generation:
+                # 1. Never hallucinate speech before any real user voice/context arrived (stops Tick-2 phantom turns).
+                # 2. Never talk over the user while they are still actively speaking (tail_rms >= 0.016).
+                should_force_listen = (not in_speaking_turn) and (
+                    (not heard_real_speech and not texts)
+                    or (tail_rms >= 0.016 and not vad_flushed)
+                )
 
                 def _step():
                     t_pre = time.time()
@@ -1286,7 +1327,8 @@ class DuplexServer:
                     t_gen = time.time()
                     bs = getattr(self.duplex, '_burst_state', None)
                     if bs is not None:
-                        bs['nudge_speak'] = bool(vad_flushed and not in_speaking_turn)
+                        bs['force_listen'] = bool(should_force_listen)
+                        bs['nudge_speak'] = bool((not should_force_listen) and vad_flushed and not in_speaking_turn)
                     res = self.duplex.streaming_generate(
                         prompt_wav_path=self.ref_wav_path,
                         max_new_speak_tokens_per_chunk=28,
@@ -1374,6 +1416,7 @@ class DuplexServer:
                     turn_res_start = None
                     visible_tag_state['in_tag'] = False
                     in_speaking_turn = False
+                    heard_real_speech = False
 
                 spent = time.time() - t_start
                 if spent < 0.05:
