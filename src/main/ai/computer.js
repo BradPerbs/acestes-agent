@@ -584,13 +584,42 @@ async function reflexAction(kind, params = {}) {
             return await call('keys', { keys, holdMs: 4, afterMs: 10 }, 6000);
         }
         if (kind === 'scroll') {
-            const dir = String(params.direction || 'down').toLowerCase();
+            const dir = ['up', 'down', 'left', 'right'].includes(String(params.direction || '').toLowerCase())
+                ? String(params.direction).toLowerCase()
+                : 'down';
             const clicks = Math.max(1, Math.min(20, Math.round(Number(params.amount) || 4)));
-            const delta = (dir === 'up' ? 1 : -1) * clicks * 120;
-            const payload = { delta };
-            if (Number.isFinite(Number(params.x)) && Number.isFinite(Number(params.y))) {
-                payload.x = Math.round(Number(params.x));
-                payload.y = Math.round(Number(params.y));
+            let sx = Number(params.x);
+            let sy = Number(params.y);
+            if (!Number.isFinite(sx) || !Number.isFinite(sy)) {
+                try {
+                    const { screen } = require('electron');
+                    const dip = screen?.getCursorScreenPoint?.();
+                    const phys = dip && screen?.dipToScreenPoint ? screen.dipToScreenPoint(dip) : dip;
+                    if (phys && Number.isFinite(phys.x) && Number.isFinite(phys.y)) {
+                        sx = phys.x;
+                        sy = phys.y;
+                    }
+                } catch {
+                    // Plain Node test run: fall back to latestScreenFrame cursor if present.
+                }
+            }
+            if (!Number.isFinite(sx) || !Number.isFinite(sy)) {
+                const c = latestFrame?.cursor;
+                if (Array.isArray(c) && c.length >= 2) {
+                    sx = Number(c[0]);
+                    sy = Number(c[1]);
+                }
+            }
+            const payload = {
+                direction: dir,
+                amount: clicks,
+                glide: 0,
+                gap: 5,
+                afterMs: 15,
+            };
+            if (Number.isFinite(sx) && Number.isFinite(sy)) {
+                payload.x = Math.round(sx);
+                payload.y = Math.round(sy);
             }
             return await call('scroll', payload, 6000);
         }

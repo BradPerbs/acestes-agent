@@ -88,7 +88,36 @@ function readMarker() {
     }
 }
 
+function cppRoot() {
+    if (process.env.ACESTES_MINICPMO_CPP_DIR) return process.env.ACESTES_MINICPMO_CPP_DIR;
+    try {
+        const userData = electron.app.getPath('userData');
+        const own = path.join(userData, 'minicpmo-cpp');
+        if (fs.existsSync(path.join(own, 'bin'))) return own;
+        const shared = path.join(path.dirname(userData), 'acestes-agent', 'minicpmo-cpp');
+        if (shared !== own && fs.existsSync(path.join(shared, 'bin'))) return shared;
+        return own;
+    } catch {
+        return path.join(process.cwd(), '.minicpmo-cpp');
+    }
+}
+
+function cppInstalled() {
+    const root = cppRoot();
+    const exe = path.join(root, 'bin', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server');
+    const models = path.join(root, 'models');
+    if (!fs.existsSync(exe) || !fs.existsSync(models)) return false;
+    if (!fs.existsSync(path.join(models, 'audio', 'MiniCPM-o-4_5-audio-F16.gguf'))) return false;
+    if (!fs.existsSync(path.join(models, 'vision', 'MiniCPM-o-4_5-vision-F16.gguf'))) return false;
+    try {
+        return fs.readdirSync(models).some((f) => f.endsWith('.gguf') && !/audio|vision|tts/i.test(f));
+    } catch {
+        return false;
+    }
+}
+
 function localInstalled() {
+    if (cppInstalled() && fs.existsSync(venvPython())) return true;
     if (!fs.existsSync(venvPython())) return false;
     const info = readMarker();
     if (info.minicpmo) return true;
@@ -415,15 +444,16 @@ async function startLocalImpl({ port = DEFAULT_PORT, model = DEFAULT_MODEL, fps 
         return localStatus();
     }
 
-    const torchInfo = await probeVenvCuda();
-    if (!localInstalled() || (gpu.hasNvidia && !torchInfo.cuda)) {
+    const useCpp = cppInstalled();
+    const torchInfo = useCpp ? { ok: true, cuda: true } : await probeVenvCuda();
+    if (!localInstalled() || (!useCpp && gpu.hasNvidia && !torchInfo.cuda)) {
         await installLocal();
     }
 
-    const serverScript = path.join(__dirname, 'minicpmo-server.py');
-    const cachedMb = measureHfModelMb(model);
+    const serverScript = path.join(__dirname, useCpp ? 'minicpmo-cpp-server.py' : 'minicpmo-server.py');
+    const cachedMb = useCpp ? Math.round(APPROX_GB * 1024) : measureHfModelMb(model);
     const totalMb = Math.round(APPROX_GB * 1024);
-    const alreadyCached = cachedMb >= totalMb * 0.9;
+    const alreadyCached = useCpp || cachedMb >= totalMb * 0.9;
 
     notify({
         state: alreadyCached ? 'loading' : 'downloading',
@@ -437,20 +467,32 @@ async function startLocalImpl({ port = DEFAULT_PORT, model = DEFAULT_MODEL, fps 
         gpu,
         cuda: gpu.hasNvidia,
         logs: [],
-        message: alreadyCached
-            ? `Loading ${model} (4-bit NF4) onto ${gpuName}...`
-            : `Downloading ${model} (~${APPROX_GB} GB, runs in ~9.5 GB VRAM 4-bit)...`,
+        message: useCpp
+            ? `Loading MiniCPM-o 4.5 (llama.cpp-omni CUDA) onto ${gpuName}...`
+            : (alreadyCached
+                ? `Loading ${model} (4-bit NF4) onto ${gpuName}...`
+                : `Downloading ${model} (~${APPROX_GB} GB, runs in ~9.5 GB VRAM 4-bit)...`),
     });
 
-    const args = [
-        serverScript,
-        '--host', '127.0.0.1',
-        '--port', String(port),
-        '--model', model,
-        '--quant', gpu.hasNvidia ? quant : 'bf16',
-        '--device', gpu.hasNvidia ? 'cuda' : 'cpu',
-        '--fps', String(Math.max(1, Math.min(5, Number(fps) || 4))),
-    ];
+    const cRoot = cppRoot();
+    const args = useCpp
+        ? [
+            serverScript,
+            '--host', '127.0.0.1',
+            '--port', String(port),
+            '--bin-dir', path.join(cRoot, 'bin'),
+            '--model-dir', path.join(cRoot, 'models'),
+            '--ref-audio', path.join(cRoot, 'ref_en_dlc_1.wav'),
+        ]
+        : [
+            serverScript,
+            '--host', '127.0.0.1',
+            '--port', String(port),
+            '--model', model,
+            '--quant', gpu.hasNvidia ? quant : 'bf16',
+            '--device', gpu.hasNvidia ? 'cuda' : 'cpu',
+            '--fps', String(Math.max(1, Math.min(5, Number(fps) || 4))),
+        ];
     const child = spawn(venvPython(), args, {
         cwd: dataRoot(),
         env: {
@@ -571,23 +613,24 @@ function killByPid(pid) {
 }
 
 function killExternalServer() {
-    const pidFile = path.join(dataRoot(), 'server.pid');
-    try {
-        if (fs.existsSync(pidFile)) {
-            const raw = fs.readFileSync(pidFile, 'utf8').trim();
-            fs.unlinkSync(pidFile);
-            if (raw) killByPid(raw);
-        }
-    } catch { /* ignore */ }
-    // Also terminate any stray/attached minicpmo-server.py process holding GPU VRAM on Windows.
+    for (const pidFile of [path.join(dataRoot(), 'server.pid'), path.join(cppRoot(), 'server.pid')]) {
+        try {
+            if (fs.existsSync(pidFile)) {
+                const raw = fs.readFileSync(pidFile, 'utf8').trim();
+                fs.unlinkSync(pidFile);
+                if (raw) killByPid(raw);
+            }
+        } catch { /* ignore */ }
+    }
+    // Also terminate any stray/attached minicpmo server or llama-server process holding GPU VRAM on Windows.
     if (process.platform === 'win32') {
         try {
             spawnSync(
                 'powershell',
                 [
                     '-NoProfile', '-Command',
-                    'Get-CimInstance Win32_Process -Filter "Name=\'python.exe\'" '
-                    + '| Where-Object { $_.CommandLine -like \'*minicpmo-server.py*\' } '
+                    'Get-CimInstance Win32_Process -Filter "Name=\'python.exe\' OR Name=\'llama-server.exe\'" '
+                    + '| Where-Object { $_.Name -eq \'llama-server.exe\' -or $_.CommandLine -like \'*minicpmo*server.py*\' } '
                     + '| ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null }',
                 ],
                 { windowsHide: true, stdio: 'ignore', timeout: 6000 },
