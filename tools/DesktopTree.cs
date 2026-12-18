@@ -411,6 +411,105 @@ static partial class DesktopHelper
     }
 
     /// <summary>
+    /// Ultra-fast Skydive Tier-1 reflex: find a visible control in the active window
+    /// matching `label` via cached UIA (one COM call) and click its center at 0 ms glide.
+    /// </summary>
+    static Dictionary<string, object> Tap(Dictionary<string, object> request)
+    {
+        RequireDriving();
+        string wanted = Text(request, "label").Trim();
+        if (wanted.Length == 0) throw new Stop("bad-request", "Name the UI control to tap.");
+
+        IntPtr window = Handle(request, "hwnd");
+        if (window == IntPtr.Zero || !Native.IsWindow(window))
+        {
+            window = Native.GetForegroundWindow();
+            uint fgPid = window != IntPtr.Zero ? PidOf(window) : 0;
+            if (window == IntPtr.Zero || Protected.Contains(fgPid))
+            {
+                foreach (var w in ListWindows())
+                {
+                    uint p = PidOf(w);
+                    if (!Protected.Contains(p)) { window = w; break; }
+                }
+            }
+        }
+        if (window == IntPtr.Zero || !Native.IsWindow(window)) throw new Stop("not-found", "No target window found.");
+        Allowed(window);
+
+        var root = Grow(Uia().ElementFromHandle(window), window, new WalkState { Offscreen = false, Register = false });
+        int bestScore = 0;
+        Rectangle bestBox = Rectangle.Empty;
+        string bestName = "";
+        string bestRole = "";
+        int visited = 0;
+
+        Action<IUIAutomationElement, int> scan = null;
+        scan = delegate(IUIAutomationElement el, int depth)
+        {
+            if (el == null || ++visited > 1600 || depth > 24) return;
+            string role = RoleOf(CachedInt(el, Id.ControlType, 0));
+            if (Skipped.Contains(role)) return;
+            if (!CachedFlag(el, Id.IsOffscreen))
+            {
+                string nm = CachedText(el, Id.Name);
+                if (nm.Length > 0)
+                {
+                    int score = 0;
+                    if (nm.Equals(wanted, StringComparison.OrdinalIgnoreCase)) score = 100;
+                    else if (nm.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)) score = 75;
+                    else if (nm.IndexOf(wanted, StringComparison.OrdinalIgnoreCase) >= 0) score = 50;
+                    if (score > 0)
+                    {
+                        if (role == "tab item" || role == "button" || role == "link" || role == "menu item" || role == "edit") score += 30;
+                        else if (Interactive.Contains(role) || CachedFlag(el, Id.CanInvoke) || CachedFlag(el, Id.CanSelect)) score += 15;
+                        Rectangle box;
+                        if (CachedBox(el, out box) && box.Width >= 4 && box.Height >= 4)
+                        {
+                            if (score > bestScore)
+                            {
+                                bestScore = score;
+                                bestBox = box;
+                                bestName = nm;
+                                bestRole = role;
+                            }
+                        }
+                    }
+                }
+            }
+            IUIAutomationElementArray kids;
+            try { kids = ChildrenOf(el, root.Whole); }
+            catch (COMException) { return; }
+            int count = kids == null ? 0 : Math.Min(kids.Length, MaxChildren);
+            for (int i = 0; i < count; i++) scan(kids.GetElement(i), depth + 1);
+        };
+        scan(root.Element, 0);
+
+        if (bestScore <= 0 || bestBox.IsEmpty)
+        {
+            throw new Stop("not-found", "Could not find \"" + wanted + "\" on the active window.");
+        }
+
+        int cx = bestBox.Left + bestBox.Width / 2;
+        int cy = bestBox.Top + bestBox.Height / 2;
+        var clickReq = new Dictionary<string, object>();
+        clickReq["x"] = cx;
+        clickReq["y"] = cy;
+        clickReq["button"] = "left";
+        clickReq["count"] = 1;
+        clickReq["glide"] = 0;
+        clickReq["pressMs"] = 6;
+        clickReq["settle"] = 10;
+        clickReq["skipUnder"] = true;
+        var res = Click(clickReq);
+        res["tapped"] = Clip(bestName, 120);
+        res["role"] = bestRole;
+        res["x"] = cx;
+        res["y"] = cy;
+        return res;
+    }
+
+    /// <summary>
     /// A window and whatever the same program has open over it (a menu, a
     /// dialog, a dropdown: windows of their own, which a read of the main
     /// window alone would not show), or the part of one under an element

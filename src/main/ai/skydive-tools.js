@@ -173,6 +173,52 @@ function createExecutor({
                     const res = await computer.reflexAction('launch', { name: String(args.name || '') });
                     result = { ok: Boolean(res?.ok), name: String(args.name || ''), ...(res?.error ? { error: res.error } : {}) };
                 }
+            } else if (name === 'open_url') {
+                if (!canUseComputer() || !allowReflexes()) {
+                    result = { ok: false, error: 'Fast desktop reflexes are disabled in Settings.' };
+                } else {
+                    const url = String(args.url || '').trim();
+                    onReflexLabel(`Opening ${url.replace(/^https?:\/\//i, '').slice(0, 32)}`);
+                    const res = await computer.reflexAction('url', { url });
+                    result = { ok: Boolean(res?.ok), url, ...(res?.error ? { error: res.error } : {}) };
+                }
+            } else if (name === 'focus_window') {
+                if (!canUseComputer() || !allowReflexes()) {
+                    result = { ok: false, error: 'Fast desktop reflexes are disabled in Settings.' };
+                } else {
+                    const target = String(args.name || '').trim();
+                    onReflexLabel(`Switching to ${target || 'window'}`);
+                    const res = await computer.reflexAction('focus', { name: target });
+                    if (res?.ok) {
+                        result = { ok: true, name: target };
+                    } else {
+                        // Also try clicking a matching tab/control in the active window (e.g. "YouTube" tab in Chrome).
+                        const tapped = await computer.reflexAction('tap', { label: target });
+                        if (tapped?.ok) {
+                            result = { ok: true, tapped: tapped.tapped || target };
+                        } else {
+                            // Window not open yet: launch it instead so "switch to Chrome" still works seamlessly.
+                            const launched = await computer.reflexAction('launch', { name: target });
+                            result = { ok: Boolean(launched?.ok), name: target, ...(launched?.error ? { error: launched.error } : {}) };
+                        }
+                    }
+                }
+            } else if (name === 'tap_ui') {
+                if (!canUseComputer() || !allowReflexes()) {
+                    result = { ok: false, error: 'Fast desktop reflexes are disabled in Settings.' };
+                } else {
+                    const label = String(args.label || '').trim();
+                    onReflexLabel(`Clicking ${label}`);
+                    const res = await computer.reflexAction('tap', { label });
+                    if (res?.ok) {
+                        result = { ok: true, tapped: res.tapped || label, role: res.role || '' };
+                    } else if (label) {
+                        // Seamless fallback to full Acestes agent if the control is in another window or canvas.
+                        result = await onDelegate(`Click or switch to "${label}" on screen.`, frame);
+                    } else {
+                        result = { ok: false, error: res?.error || 'Control not found.' };
+                    }
+                }
             } else if (name === 'draw_on_screen') {
                 const kind = ['circle', 'highlight', 'arrow', 'underline'].includes(args.kind) ? args.kind : 'circle';
                 const p1 = framePointToDip(frame, args.x, args.y);

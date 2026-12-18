@@ -541,17 +541,33 @@ async function reflexAction(kind, params = {}) {
             const y = Math.round(Number(params.y));
             if (!Number.isFinite(x) || !Number.isFinite(y)) return { ok: false, error: 'Invalid click coordinates.' };
             const button = ['left', 'right', 'middle'].includes(params.button) ? params.button : 'left';
-            const clicks = params.double ? 2 : 1;
+            const count = params.double ? 2 : 1;
             return await call('click', {
                 x,
                 y,
                 button,
-                clicks,
+                count,
                 glide: 0,
                 settle: 10,
                 pressMs: 6,
                 skipUnder: true,
             }, 6000);
+        }
+        if (kind === 'tap') {
+            const label = String(params.label || '').trim();
+            if (!label) return { ok: false, error: 'No UI label provided.' };
+            return await call('tap', { label }, 6000);
+        }
+        if (kind === 'focus') {
+            const name = normalizeReflexApp(params.name || params.target);
+            if (!name) return { ok: false, error: 'No window name provided.' };
+            return await call('focus_match', { name }, 5000);
+        }
+        if (kind === 'url') {
+            const rawUrl = String(params.url || '').trim();
+            if (!rawUrl) return { ok: false, error: 'No URL provided.' };
+            const target = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+            return await call('launch', { target, args: '' }, 8000);
         }
         if (kind === 'type') {
             const text = String(params.text || '');
@@ -581,7 +597,7 @@ async function reflexAction(kind, params = {}) {
         if (kind === 'launch') {
             const target = normalizeReflexApp(params.name || params.target);
             if (!target) return { ok: false, error: 'No app name provided.' };
-            return await call('launch', { target, args: String(params.args || '') }, 20000);
+            return await call('launch', { target, args: String(params.args || ''), focusIfOpen: true }, 20000);
         }
         return { ok: false, error: `Unknown reflex action: ${kind}` };
     } finally {

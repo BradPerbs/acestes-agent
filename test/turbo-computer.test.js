@@ -182,10 +182,12 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
         driving = Boolean(req.on);
         return console.log(JSON.stringify({ id: req.id, ok: true }));
     }
-    if (['launch', 'click', 'keys', 'type', 'scroll'].includes(req.cmd) && !driving) {
+    if (['launch', 'click', 'keys', 'type', 'scroll', 'tap', 'focus_match'].includes(req.cmd) && !driving) {
         return console.log(JSON.stringify({ id: req.id, ok: false, code: 'not-driving', error: 'Not driving: take the desktop first.' }));
     }
     if (req.cmd === 'launch') return console.log(JSON.stringify({ id: req.id, ok: true, window: win }));
+    if (req.cmd === 'tap') return console.log(JSON.stringify({ id: req.id, ok: true, tapped: req.label, role: 'tab item', x: 300, y: 20 }));
+    if (req.cmd === 'focus_match') return console.log(JSON.stringify({ id: req.id, ok: true, window: win }));
     return console.log(JSON.stringify({ id: req.id, ok: true, window: win }));
 });
 `, 'utf8');
@@ -195,12 +197,24 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
         assert.strictEqual(launchRes.ok, true, `reflex launch should succeed: ${launchRes.error || ''}`);
         const keysRes = await computer.reflexAction('keys', { keys: 'ctrl+t' });
         assert.strictEqual(keysRes.ok, true, `reflex keys should succeed: ${keysRes.error || ''}`);
+        const urlRes = await computer.reflexAction('url', { url: 'youtube.com' });
+        assert.strictEqual(urlRes.ok, true, `reflex url should succeed: ${urlRes.error || ''}`);
+        const focusRes = await computer.reflexAction('focus', { name: 'Google Chrome' });
+        assert.strictEqual(focusRes.ok, true, `reflex focus should succeed: ${focusRes.error || ''}`);
+        const tapRes = await computer.reflexAction('tap', { label: 'YouTube' });
+        assert.strictEqual(tapRes.ok, true, `reflex tap should succeed: ${tapRes.error || ''}`);
 
         const sent = fs.readFileSync(strictLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
         assert.strictEqual(sent[0].cmd, 'drive', 'first command must enable driving mode');
         assert.strictEqual(sent[0].on, true);
-        const launchCall = sent.find(r => r.cmd === 'launch');
+        const launchCall = sent.find(r => r.cmd === 'launch' && r.focusIfOpen);
         assert.strictEqual(launchCall.target, 'chrome', 'Google Chrome alias normalizes to chrome');
+        const urlCall = sent.find(r => r.cmd === 'launch' && r.target === 'https://youtube.com');
+        assert.ok(urlCall, 'reflex url normalizes scheme and launches directly');
+        const focusCall = sent.find(r => r.cmd === 'focus_match');
+        assert.strictEqual(focusCall.name, 'chrome', 'focus_match normalizes app aliases');
+        const tapCall = sent.find(r => r.cmd === 'tap');
+        assert.strictEqual(tapCall.label, 'YouTube', 'tap forwards UI control label');
 
         computer.shutdown();
     });

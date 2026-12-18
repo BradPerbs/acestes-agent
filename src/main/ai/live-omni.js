@@ -138,6 +138,42 @@ const SKYDIVE_TOOLS = [
         },
     },
     {
+        name: 'open_url',
+        description: 'Open a website URL or search URL directly in the browser immediately (<100 ms).',
+        nonBlocking: false,
+        parameters: {
+            type: 'object',
+            properties: {
+                url: { type: 'string', description: 'Full URL such as https://youtube.com or https://www.google.com/search?q=...' },
+            },
+            required: ['url'],
+        },
+    },
+    {
+        name: 'focus_window',
+        description: 'Bring an already-open application or window to the foreground immediately (<15 ms).',
+        nonBlocking: false,
+        parameters: {
+            type: 'object',
+            properties: {
+                name: { type: 'string', description: 'Window title or app name (e.g. "chrome", "Visual Studio Code", "Discord").' },
+            },
+            required: ['name'],
+        },
+    },
+    {
+        name: 'tap_ui',
+        description: 'Click a visible button, browser tab, link, menu item, or input in the active window by its visible text label (<40 ms).',
+        nonBlocking: false,
+        parameters: {
+            type: 'object',
+            properties: {
+                label: { type: 'string', description: 'Visible text label of the button, tab, or link on screen.' },
+            },
+            required: ['label'],
+        },
+    },
+    {
         name: 'draw_on_screen',
         description: 'Draw a temporary hand-drawn annotation on the user screen to point out or highlight something while explaining.',
         nonBlocking: true,

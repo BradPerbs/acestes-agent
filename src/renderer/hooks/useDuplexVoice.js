@@ -127,8 +127,8 @@ export default function useDuplexVoice({
 
         let opusBuf = new Float32Array(OPUS_FRAME_SAMPLES);
         let opusFill = 0;
-        // 16 kHz mono Int16 PCM chunk buffer for Skydive live omni (~128 ms / 2048 samples).
-        const PCM_CHUNK_SAMPLES = 2048;
+        // 16 kHz mono Int16 PCM chunk buffer for Skydive live omni (~32 ms / 512 samples for minimal framing lag).
+        const PCM_CHUNK_SAMPLES = 512;
         let pcmBuf = new Int16Array(PCM_CHUNK_SAMPLES);
         let pcmFill = 0;
 

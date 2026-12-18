@@ -35,6 +35,9 @@ from transformers import AutoModel, AutoTokenizer, BitsAndBytesConfig
 
 ACTION_PATTERNS = [
     (re.compile(r'\[CLICK:\s*(\d+)\s*,\s*(\d+)(?:\s*:\s*([^\]]+))?\]', re.IGNORECASE), 'click_screen'),
+    (re.compile(r'\[TAP:\s*([^\]]+)\]', re.IGNORECASE), 'tap_ui'),
+    (re.compile(r'\[URL:\s*([^\]]+)\]', re.IGNORECASE), 'open_url'),
+    (re.compile(r'\[FOCUS:\s*([^\]]+)\]', re.IGNORECASE), 'focus_window'),
     (re.compile(r'\[TYPE:\s*([^\]]+)\]', re.IGNORECASE), 'type_text'),
     (re.compile(r'\[KEYS:\s*([^\]]+)\]', re.IGNORECASE), 'press_keys'),
     (re.compile(r'\[SCROLL:\s*(up|down)(?:\s*,\s*(\d+))?\]', re.IGNORECASE), 'scroll_screen'),
@@ -46,7 +49,7 @@ ACTION_PATTERNS = [
 ]
 
 _TAG_BRACKET_RE = re.compile(r'\[[^\]]*\]')
-_PARTIAL_OPEN_TAG_RE = re.compile(r'\[(?:CLICK|TYPE|KEYS|SCROLL|OPEN|DRAW|AGENT|STEER|STOP)\b[^\]]*$', re.IGNORECASE)
+_PARTIAL_OPEN_TAG_RE = re.compile(r'\[(?:CLICK|TAP|URL|FOCUS|TYPE|KEYS|SCROLL|OPEN|DRAW|AGENT|STEER|STOP)\b[^\]]*$', re.IGNORECASE)
 _PARTIAL_CLOSE_TAG_RE = re.compile(r'^[^\[]*\]')
 
 _NEGATION_RE = re.compile(r"\b(can'?t|cannot|couldn'?t|won'?t|unable|don'?t|not able|no longer)\b", re.IGNORECASE)
@@ -60,11 +63,43 @@ _COMMITMENT_RE = re.compile(
 _TAG_NAME_SPACE_RE = re.compile(r'\[\s*([A-Za-z](?:[A-Za-z ]{0,12}))\s*(:|\])')
 
 
+_COMPACT_APP_NAMES = {
+    'chrome': 'chrome',
+    'googlechrome': 'google chrome',
+    'firefox': 'firefox',
+    'notepad': 'notepad',
+    'terminal': 'terminal',
+    'windowsterminal': 'windows terminal',
+    'explorer': 'explorer',
+    'fileexplorer': 'file explorer',
+    'spotify': 'spotify',
+    'discord': 'discord',
+    'slack': 'slack',
+    'vscode': 'code',
+    'code': 'code',
+    'edge': 'msedge',
+    'msedge': 'msedge',
+    'microsoftedge': 'msedge',
+    'calc': 'calc',
+    'calculator': 'calculator',
+    'paint': 'mspaint',
+    'settings': 'settings',
+    'taskmgr': 'taskmgr',
+    'taskmanager': 'task manager',
+    'powershell': 'powershell',
+    'cmd': 'cmd',
+}
+
+
+def _clean_app_name(raw):
+    s = re.sub(r'\s+', ' ', str(raw or '')).strip()
+    compact = re.sub(r'\s+', '', s).lower()
+    return _COMPACT_APP_NAMES.get(compact, s)
 def _normalize_split_tag_names(text):
     """Repair spaces introduced when BPE splits a tag keyword across 1-second chunks (e.g. '[OP EN: chrome]')."""
     def _fix(m):
         word = m.group(1).replace(' ', '')
-        if word.upper() in ('CLICK', 'TYPE', 'KEYS', 'SCROLL', 'OPEN', 'DRAW', 'AGENT', 'STEER', 'STOP'):
+        if word.upper() in ('CLICK', 'TAP', 'URL', 'FOCUS', 'TYPE', 'KEYS', 'SCROLL', 'OPEN', 'DRAW', 'AGENT', 'STEER', 'STOP'):
             return f'[{word}{m.group(2)}'
         return m.group(0)
     return _TAG_NAME_SPACE_RE.sub(_fix, text or '')
@@ -105,6 +140,15 @@ def parse_action_tags(text):
                 args = {'x': int(match.group(1)), 'y': int(match.group(2))}
                 if match.group(3):
                     args['label'] = match.group(3).strip()
+            elif name == 'tap_ui':
+                args = {'label': match.group(1).strip()}
+            elif name == 'open_url':
+                raw_url = re.sub(r'\s+', '', match.group(1).strip())
+                if raw_url and not re.match(r'^https?://', raw_url, re.IGNORECASE):
+                    raw_url = 'https://' + raw_url
+                args = {'url': raw_url}
+            elif name == 'focus_window':
+                args = {'name': match.group(1).strip()}
             elif name == 'type_text':
                 raw_type = match.group(1).strip()
                 submit = False
@@ -117,7 +161,7 @@ def parse_action_tags(text):
             elif name == 'scroll_screen':
                 args = {'direction': match.group(1).lower(), 'amount': int(match.group(2) or 4)}
             elif name == 'open_app':
-                args = {'name': match.group(1).strip()}
+                args = {'name': _clean_app_name(match.group(1))}
             elif name == 'draw_on_screen':
                 args = {'kind': match.group(1).lower(), 'x': int(match.group(2)), 'y': int(match.group(3))}
                 if match.group(4):
@@ -267,12 +311,12 @@ def _install_llm_cudagraph(duplex, max_cache_len=3072):
         st_mask = torch.full((1, 1, 1, max_cache_len), neg_inf, device=dev, dtype=dtype)
         st_mask[0, 0, 0, 0] = 0.0
 
-        # Warmup on a side stream before CUDA Graph capture.
+        # Warmup on a side stream before CUDA Graph capture (including 152k lm_head).
         s = torch.cuda.Stream(device=dev)
         s.wait_stream(torch.cuda.current_stream(device=dev))
         with torch.cuda.stream(s), torch.no_grad():
             for _ in range(3):
-                _ = llm_model(
+                w_out = llm_model(
                     inputs_embeds=st_emb,
                     position_ids=st_pos,
                     cache_position=st_cpos,
@@ -280,6 +324,7 @@ def _install_llm_cudagraph(duplex, max_cache_len=3072):
                     attention_mask=st_mask,
                     use_cache=True,
                 )
+                _ = llm.lm_head(w_out.last_hidden_state)[:, -1]
         torch.cuda.current_stream(device=dev).wait_stream(s)
 
         graph = torch.cuda.CUDAGraph()
@@ -293,6 +338,7 @@ def _install_llm_cudagraph(duplex, max_cache_len=3072):
                 use_cache=True,
             )
             st_hidden = g_out.last_hidden_state
+            st_logits = llm.lm_head(st_hidden)[:, -1]
         torch.cuda.synchronize(dev)
     except Exception as exc:
         print(f'[Warn] LLM CUDA Graph capture skipped (falling back to eager): {exc}', flush=True)
@@ -302,6 +348,8 @@ def _install_llm_cudagraph(duplex, max_cache_len=3072):
     orig_reset = dec.reset
     utils_mod = sys.modules.get(dec.__class__.__module__)
     drop_fn = getattr(utils_mod, 'drop_tokens_from_cache', None)
+    zero_val = torch.zeros(1, device=dev, dtype=dtype)
+    neg_val = torch.tensor(neg_inf, device=dev, dtype=dtype)
 
     def _reset(self_dec):
         orig_reset()
@@ -331,8 +379,7 @@ def _install_llm_cudagraph(duplex, max_cache_len=3072):
             cur_len_ref[0] = pos + 1
             self_dec.cache = sc
             if return_logits:
-                logits = llm.lm_head(st_hidden)[:, -1]
-                return logits, st_hidden.clone()
+                return st_logits.clone(), st_hidden.clone()
             return
 
         # Batched prefill (L > 1) writing directly into the same StaticCache slots.
@@ -342,7 +389,7 @@ def _install_llm_cudagraph(duplex, max_cache_len=3072):
         if pos > 0:
             pmask[:, :, :, :pos] = 0.0
         tri = torch.tril(torch.ones((L, L), device=dev, dtype=torch.bool))
-        pmask[:, :, :, pos:pos + L] = torch.where(tri, torch.zeros(1, device=dev, dtype=dtype), torch.tensor(neg_inf, device=dev, dtype=dtype))
+        pmask[:, :, :, pos:pos + L] = torch.where(tri, zero_val, neg_val)
         out = llm_model(
             inputs_embeds=embeds.to(dtype=dtype).unsqueeze(0),
             position_ids=pos_ids,
@@ -639,11 +686,15 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         kwargs['torch_dtype'] = torch.float32
 
     t0 = time.time()
-    model = AutoModel.from_pretrained(model_id, **kwargs)
+    try:
+        model = AutoModel.from_pretrained(model_id, local_files_only=True, **kwargs)
+        tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True, local_files_only=True)
+    except Exception:
+        model = AutoModel.from_pretrained(model_id, **kwargs)
+        tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
     if device == 'cuda' and torch.cuda.is_available() and 'device_map' not in kwargs:
         model = model.to('cuda')
     model = model.eval()
-    tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
     print(f'[Stage] model_loaded in {time.time() - t0:.1f}s', flush=True)
 
     print('[Stage] init_tts initializing CosyVoice2 streaming duplex...', flush=True)
@@ -651,19 +702,55 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         device='cuda' if (device == 'cuda' and torch.cuda.is_available()) else 'cpu',
         generate_audio=True,
         enable_float16=False,
-        n_timesteps=4,
-        force_listen_count=2,
+        n_timesteps=3,
+        force_listen_count=1,
         sliding_window_mode='basic',
         basic_window_high_tokens=2400,
         basic_window_low_tokens=1600,
-        max_new_speak_tokens_per_chunk=14,
+        max_new_speak_tokens_per_chunk=28,
     )
 
-    # Speed optimization 1: CUDA-Graphed StaticCache for StreamDecoder.feed()
-    # Cuts Qwen3-8B single-token decode from ~90ms/tok (Python overhead) to ~14ms/tok
-    # AND skips wasted 152k-vocab lm_head matmul + 37-layer hidden_states on prefill.
+    # Speed optimization 1: CUDA-Graphed StaticCache (including lm_head) for StreamDecoder.feed()
     if device == 'cuda' and torch.cuda.is_available() and hasattr(duplex, 'decoder') and hasattr(duplex.decoder.m, 'model'):
         _install_llm_cudagraph(duplex, max_cache_len=2560)
+
+    # Speed optimization 1b: Merge <unit> + vision + audio feeds inside streaming_prefill into ONE Qwen3-8B pass
+    # (cuts prefill weight-read latency from ~215ms down to ~105ms on frame ticks with 0 extra VRAM).
+    if hasattr(duplex, 'streaming_prefill') and hasattr(duplex, 'decoder'):
+        import types
+        dec = duplex.decoder
+        real_feed = dec.feed
+        orig_prefill = duplex.streaming_prefill
+        merge_state = {'active': False, 'buf': []}
+
+        def _merging_feed(self_dec, embeds, return_logits=False):
+            if not merge_state['active']:
+                return real_feed(embeds, return_logits=return_logits)
+            e = embeds.unsqueeze(0) if embeds.dim() == 1 else embeds
+            merge_state['buf'].append(e)
+            if not return_logits:
+                return None
+            merged = torch.cat(merge_state['buf'], dim=0)
+            merge_state['buf'].clear()
+            return real_feed(merged, return_logits=True)
+
+        def _merged_streaming_prefill(self_dup, *sp_args, **sp_kwargs):
+            merge_state['active'] = True
+            merge_state['buf'].clear()
+            try:
+                return orig_prefill(*sp_args, **sp_kwargs)
+            finally:
+                if merge_state['buf']:
+                    leftover = torch.cat(merge_state['buf'], dim=0)
+                    merge_state['buf'].clear()
+                    merge_state['active'] = False
+                    real_feed(leftover, return_logits=False)
+                else:
+                    merge_state['active'] = False
+
+        dec.feed = types.MethodType(_merging_feed, dec)
+        duplex.streaming_prefill = types.MethodType(_merged_streaming_prefill, duplex)
+        print('[Info] enabled single-pass merged vision+audio prefill', flush=True)
 
     # Speed optimization 2: CUDA-Graphed StaticCache for CosyVoice2 0.5B TTS token generator
     # Cuts 25-token TTS chunk generation from ~950ms to ~120ms.
@@ -745,6 +832,13 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
             return orig_prepare(*p_args, **p_kwargs)
 
         def _filtered_convert(self_dup, results):
+            # Fire newly completed action tags IMMEDIATELY before TTS + token2wav start (~450ms head start!).
+            cb = getattr(self_dup, '_on_llm_chunk_done', None)
+            if cb is not None:
+                try:
+                    cb(len(results))
+                except Exception:
+                    pass
             filtered = []
             has_spoken_text = False
             turn_ended = False
@@ -801,6 +895,85 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         model.tts.generate_chunk = types.MethodType(_guarded_tts_gen, model.tts)
         print('[Info] enabled silent action-tag TTS filter', flush=True)
 
+    # Burst-decode action tags in ONE tick: suppress <chunk_eos> while inside `[...]` and for
+    # the first spoken token right after `]`, eliminating multi-second pauses mid-tag!
+    if hasattr(duplex, 'decoder') and hasattr(duplex.decoder, 'decode'):
+        import types
+        dec = duplex.decoder
+        orig_decode = dec.decode
+        orig_prepare_burst = duplex.prepare
+        burst_state = {'in_tag': False, 'tag_tokens': 0, 'post_tag_left': 0, 'nudge_speak': False}
+        chunk_eos_id = getattr(dec, 'chunk_eos_id', None)
+        listen_id = getattr(duplex, 'listen_token_id', None)
+        turn_ends = set(getattr(duplex, 'turn_terminator_token_ids', []) or [])
+        chunk_terms = set(getattr(duplex, 'chunk_terminator_token_ids', []) or [])
+        in_tag_suppress_ids = [
+            int(t) for t in (
+                ([chunk_eos_id] if chunk_eos_id is not None else [])
+                + ([listen_id] if listen_id is not None else [])
+                + list(turn_ends)
+                + list(chunk_terms)
+            )
+            if t is not None
+        ]
+        post_tag_suppress_ids = [
+            int(t) for t in (
+                ([chunk_eos_id] if chunk_eos_id is not None else [])
+                + ([listen_id] if listen_id is not None else [])
+                + [t for t in chunk_terms if t not in turn_ends]
+            )
+            if t is not None
+        ]
+
+        def _burst_prepare(self_dup, *p_args, **p_kwargs):
+            burst_state['in_tag'] = False
+            burst_state['tag_tokens'] = 0
+            burst_state['post_tag_left'] = 0
+            burst_state['nudge_speak'] = False
+            return orig_prepare_burst(*p_args, **p_kwargs)
+
+        def _burst_decode(self_dec, logits, *d_args, **d_kwargs):
+            if burst_state['nudge_speak'] and listen_id is not None:
+                burst_state['nudge_speak'] = False
+                logits = logits.clone()
+                logits[:, listen_id] = logits[:, listen_id] - 1.5
+            if burst_state['in_tag'] and in_tag_suppress_ids:
+                logits = logits.clone()
+                logits[:, in_tag_suppress_ids] = float('-inf')
+            elif burst_state['post_tag_left'] > 0 and post_tag_suppress_ids:
+                logits = logits.clone()
+                logits[:, post_tag_suppress_ids] = float('-inf')
+            tok_tensor = orig_decode(logits, *d_args, **d_kwargs)
+            tid = int(tok_tensor.item())
+            if tid == listen_id or tid in turn_ends:
+                burst_state['in_tag'] = False
+                burst_state['tag_tokens'] = 0
+                burst_state['post_tag_left'] = 0
+                return tok_tensor
+            tok_str = tokenizer.decode([tid], skip_special_tokens=True)
+            if not burst_state['in_tag']:
+                if burst_state['post_tag_left'] > 0:
+                    burst_state['post_tag_left'] -= 1
+                if '[' in tok_str:
+                    after = tok_str.split('[', 1)[1]
+                    if ']' in after:
+                        burst_state['post_tag_left'] = 8
+                    else:
+                        burst_state['in_tag'] = True
+                        burst_state['tag_tokens'] = 1
+            else:
+                burst_state['tag_tokens'] += 1
+                if ']' in tok_str or burst_state['tag_tokens'] >= 20:
+                    burst_state['in_tag'] = False
+                    burst_state['tag_tokens'] = 0
+                    burst_state['post_tag_left'] = 8
+            return tok_tensor
+
+        duplex._burst_state = burst_state
+        duplex.prepare = types.MethodType(_burst_prepare, duplex)
+        dec.decode = types.MethodType(_burst_decode, dec)
+        print('[Info] enabled single-tick burst tag decoding', flush=True)
+
     ref_wav_path, ref_audio = ensure_english_ref_audio(model_id)
     if ref_wav_path:
         print(f'[Info] loaded reference voice: {ref_wav_path}', flush=True)
@@ -814,24 +987,28 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
 
 
 DEFAULT_SYSTEM_PROMPT = (
-    'You are Acestes, a fast live desktop voice and vision assistant controlling the user Windows computer in real time. '
-    'Speak briefly in natural English (one short sentence). Stay completely silent and listen until the user speaks to you. '
-    'You control the computer by appending silent action tags at the END of your reply after your spoken words. '
-    'NEVER say you are doing an action without appending a tag at the end! '
-    'Available tags:\n'
-    '- Open a single app (ONLY when no other steps are asked): [OPEN: chrome] or [OPEN: notepad] or [OPEN: terminal]\n'
-    '- Press a single shortcut/key: [KEYS: ctrl+t] or [KEYS: ctrl+w] or [KEYS: alt+tab] or [KEYS: enter]\n'
-    '- Type text into an already-focused input: [TYPE: hello world] or [TYPE: hello world | enter]\n'
+    'You are Acestes, an ultra-fast live desktop voice and vision assistant controlling the user Windows PC in real time. '
+    'Stay completely silent until the user speaks. When acting, ALWAYS emit the silent action tag FIRST before speaking, then say 2 to 5 crisp English words. '
+    'NEVER claim you did an action without emitting a tag FIRST! '
+    'Tags (emit FIRST in your reply):\n'
+    '- Open a website/URL or search directly in Chrome: [URL: https://youtube.com] or [URL: https://www.youtube.com/results?search_query=lofi]\n'
+    '- Open an app: [OPEN: chrome] or [OPEN: notepad] or [OPEN: terminal]\n'
+    '- Bring an open app/window to front: [FOCUS: chrome] or [FOCUS: Visual Studio Code] or [FOCUS: Discord]\n'
+    '- Click a visible button, tab, link, or field by its label on screen: [TAP: YouTube] or [TAP: New Tab] or [TAP: Settings]\n'
+    '- Press shortcut/key: [KEYS: ctrl+t] or [KEYS: ctrl+w] or [KEYS: alt+tab] or [KEYS: enter]\n'
+    '- Type into focused input: [TYPE: hello world] or [TYPE: hello world | enter]\n'
     '- Scroll screen: [SCROLL: down] or [SCROLL: up]\n'
-    '- ANY multi-step task, opening websites/URLs, switching tabs, clicking UI elements, or doing things inside Chrome/apps: [AGENT: clear complete task]\n'
-    '- Steer running agent: [STEER: instruction]\n'
-    '- Stop running agent: [STOP]\n'
+    '- Complex multi-step coding, file edits, terminal/SSH, or multi-page workflows: [AGENT: clear complete task]\n'
+    '- Steer or stop running agent: [STEER: instruction] or [STOP]\n'
     'Examples:\n'
-    'User: "Open Chrome" -> Sure, opening Chrome now. [OPEN: chrome]\n'
-    'User: "Open a new tab" -> Opening a new tab. [KEYS: ctrl+t]\n'
-    'User: "Open Chrome and go to YouTube" -> On it, opening Chrome and pulling up YouTube. [AGENT: open Chrome and go to youtube.com]\n'
-    'User: "Switch to the YouTube tab" -> Switching to YouTube now. [AGENT: switch to the YouTube tab in Chrome]\n'
-    'User: "What is on my screen?" -> You have a browser window open.'
+    'User: "Open Chrome" -> [OPEN: chrome] Opening Chrome.\n'
+    'User: "Open Chrome and go to YouTube" -> [URL: https://youtube.com] Opening YouTube.\n'
+    'User: "Search YouTube for lo-fi beats" -> [URL: https://www.youtube.com/results?search_query=lo-fi+beats] Pulling up lo-fi beats.\n'
+    'User: "Switch to the YouTube tab" -> [TAP: YouTube] Switching to YouTube.\n'
+    'User: "Open a new tab" -> [KEYS: ctrl+t] New tab.\n'
+    'User: "Switch to VS Code" -> [FOCUS: Visual Studio Code] Switching to VS Code.\n'
+    'User: "Fix the failing tests in my repo" -> [AGENT: fix the failing tests in the repository] Checking the tests now.\n'
+    'User: "What is on my screen?" -> You have Chrome open.'
 )
 
 
@@ -890,6 +1067,9 @@ class DuplexServer:
         closed = asyncio.Event()
         self.active_closed = closed
         prepared = asyncio.Event()
+        audio_ready_evt = asyncio.Event()
+        vad_state = {'saw_speech': False, 'silent_samples': 0, 'await_confirm': False}
+        loop = asyncio.get_running_loop()
         call_seq = 0
         turn_text_buf = ''
         turn_spoken_buf = ''
@@ -897,6 +1077,43 @@ class DuplexServer:
         turn_emitted_spans = 0
         turn_res_start = None
         visible_tag_state = {'in_tag': False}
+        in_speaking_turn = False
+
+        async def _send_tool_call(name, args, tag_label='Action'):
+            nonlocal call_seq, turn_calls_emitted
+            if closed.is_set():
+                return
+            call_seq += 1
+            turn_calls_emitted += 1
+            print(f'[{tag_label}] tool={name} args={json.dumps(args)}', flush=True)
+            try:
+                await ws.send(json.dumps({
+                    'type': 'response.function_call_arguments.done',
+                    'call_id': f'mcpm_{call_seq}',
+                    'name': name,
+                    'arguments': json.dumps(args),
+                }))
+            except Exception:
+                pass
+
+        def _on_llm_chunk_done(n_chunk_tokens):
+            """Called from the GPU worker thread right after LLM decode, BEFORE TTS + token2wav run."""
+            nonlocal turn_res_start, turn_emitted_spans
+            res_ids = getattr(self.duplex, 'res_ids', None)
+            tok = getattr(self.duplex, 'tokenizer', None)
+            if res_ids is None or tok is None or n_chunk_tokens <= 0:
+                return
+            if turn_res_start is None:
+                turn_res_start = max(0, len(res_ids) - n_chunk_tokens)
+            full_turn_text = tok.decode(res_ids[turn_res_start:], skip_special_tokens=True)
+            _, all_calls = parse_action_tags(full_turn_text)
+            if len(all_calls) > turn_emitted_spans:
+                new_calls = all_calls[turn_emitted_spans:]
+                turn_emitted_spans = len(all_calls)
+                for name, args in new_calls:
+                    loop.call_soon_threadsafe(asyncio.create_task, _send_tool_call(name, args, 'ActionEarly'))
+
+        self.duplex._on_llm_chunk_done = _on_llm_chunk_done
 
         # Reuse pre-warmed state for instant 0 ms handshake; reset cleanly if not warm yet.
         try:
@@ -938,10 +1155,24 @@ class DuplexServer:
                                 audio_queue.append(f16)
                                 audio_samples_ref[0] += f16.size
                                 rx_chunks_ref[0] += 1
+                                # Track speech-end VAD for early chunk flush (cuts 350-650ms dead air after speech).
+                                chunk_rms = float(np.sqrt(np.mean(f16 * f16)))
+                                if chunk_rms >= 0.015:
+                                    vad_state['saw_speech'] = True
+                                    vad_state['silent_samples'] = 0
+                                    vad_state['await_confirm'] = False
+                                elif vad_state['saw_speech'] or vad_state['await_confirm']:
+                                    vad_state['silent_samples'] += f16.size
                                 # Cap buffered audio at 1.5s so we never fall behind live speech!
                                 while audio_samples_ref[0] > 24000 and len(audio_queue) > 1:
                                     dropped = audio_queue.popleft()
                                     audio_samples_ref[0] -= dropped.size
+                                if (
+                                    audio_samples_ref[0] >= 16000
+                                    or (vad_state['saw_speech'] and vad_state['silent_samples'] >= 2880 and audio_samples_ref[0] >= 5600)
+                                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 3200)
+                                ):
+                                    audio_ready_evt.set()
                     elif mtype == 'conversation.item.create':
                         item = msg.get('item') or {}
                         if item.get('type') == 'function_call_output':
@@ -964,9 +1195,9 @@ class DuplexServer:
                                     b64 = img_url.split('base64,', 1)[1]
                                     try:
                                         img = Image.open(io.BytesIO(base64.b64decode(b64))).convert('RGB')
-                                        # Resize to <=640px long edge for fast SigLip2 prefill (<120ms) and low VRAM.
-                                        if max(img.size) > 640:
-                                            img.thumbnail((640, 640), Image.Resampling.BILINEAR)
+                                        # Resize to <=448px (native SigLip2 single-tile size: ~2x faster vision prefill).
+                                        if max(img.size) > 448:
+                                            img.thumbnail((448, 448), Image.Resampling.BILINEAR)
                                         frame_queue.append(img)
                                     except Exception:
                                         pass
@@ -1003,26 +1234,42 @@ class DuplexServer:
             return out.astype(np.float32)
 
         async def duplex_loop():
-            nonlocal call_seq, turn_text_buf, turn_spoken_buf, turn_calls_emitted, turn_emitted_spans, turn_res_start
+            nonlocal call_seq, turn_text_buf, turn_spoken_buf, turn_calls_emitted, turn_emitted_spans, turn_res_start, in_speaking_turn
             await prepared.wait()
 
             tick_idx = 0
             while not closed.is_set():
                 t_start = time.time()
-                # Wait until ~1.0s of audio accumulated or 1.0s elapsed so MiniCPM-o stays locked to its 1 Hz timeline.
-                waited = 0.0
-                while not closed.is_set() and audio_samples_ref[0] < 16000 and waited < 0.95:
-                    await asyncio.sleep(0.05)
-                    waited += 0.05
+                # Event-driven wait: wakes immediately at 1.0s of audio OR early speech-end VAD flush!
+                if audio_samples_ref[0] < 16000:
+                    audio_ready_evt.clear()
+                    try:
+                        await asyncio.wait_for(audio_ready_evt.wait(), timeout=0.95)
+                    except asyncio.TimeoutError:
+                        pass
                 if closed.is_set():
                     break
+
+                vad_flushed = (
+                    (vad_state['saw_speech'] and vad_state['silent_samples'] >= 2880 and audio_samples_ref[0] < 16000)
+                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 3200 and audio_samples_ref[0] < 16000)
+                )
+                was_speech_flush = vad_state['saw_speech'] and vad_state['silent_samples'] >= 2880
+                vad_state['saw_speech'] = False
+                vad_state['silent_samples'] = 0
+                vad_state['await_confirm'] = False
 
                 chunk_16k = pop_audio_1s()
                 rx_now = rx_chunks_ref[0]
                 rx_chunks_ref[0] = 0
                 audio_rms = float(np.sqrt(np.mean(chunk_16k * chunk_16k))) if chunk_16k.size else 0.0
-                frames = list(frame_queue)
-                frame_queue.clear()
+                # Skip vision prefill mid-reply so speaking stays ultra-fast (~250ms faster per spoken tick);
+                # freshest frame remains queued for the very next listen tick.
+                if in_speaking_turn:
+                    frames = []
+                else:
+                    frames = list(frame_queue)
+                    frame_queue.clear()
                 texts = list(context_queue)
                 context_queue.clear()
 
@@ -1037,11 +1284,15 @@ class DuplexServer:
                     )
                     pre_ms = (time.time() - t_pre) * 1000.0
                     t_gen = time.time()
+                    bs = getattr(self.duplex, '_burst_state', None)
+                    if bs is not None:
+                        bs['nudge_speak'] = bool(vad_flushed and not in_speaking_turn)
                     res = self.duplex.streaming_generate(
                         prompt_wav_path=self.ref_wav_path,
-                        max_new_speak_tokens_per_chunk=14,
-                        temperature=0.6,
-                        top_p=0.85,
+                        max_new_speak_tokens_per_chunk=28,
+                        decode_mode='greedy',
+                        temperature=0.0,
+                        top_p=1.0,
                     )
                     gen_ms = (time.time() - t_gen) * 1000.0
                     return pre_res, res, pre_ms, gen_ms
@@ -1058,6 +1309,11 @@ class DuplexServer:
 
                 tick_idx += 1
                 is_listen = bool(res.get('is_listen', True))
+                # If the user just finished speaking and MiniCPM-o wants one more quiet beat to trigger,
+                # arm a fast 200ms confirmation flush instead of waiting a full 1.0s of silence.
+                if is_listen and was_speech_flush:
+                    vad_state['await_confirm'] = True
+                in_speaking_turn = (not is_listen) and (not bool(res.get('end_of_turn')))
                 raw_text = str(res.get('text') or '')
                 wav = res.get('audio_waveform')
                 pre_ok = pre_res.get('success', True) if isinstance(pre_res, dict) else True
@@ -1067,7 +1323,8 @@ class DuplexServer:
                 n_tok = int(res.get('n_tokens') or 0)
                 n_tts = int(res.get('n_tts_tokens') or 0)
                 print(
-                    f'[Tick {tick_idx}] rx={rx_now} rms={audio_rms:.4f} frames={len(frames)} '
+                    f'[Tick {tick_idx}] rx={rx_now} rms={audio_rms:.4f} frames={len(frames)}'
+                    f'{" vad_flush=1" if vad_flushed else ""} '
                     f'pre_ok={pre_ok} listen={is_listen} prefill={pre_ms:.0f}ms '
                     f'gen={gen_ms:.0f}ms (llm={c_llm:.0f}ms/{n_tok}t tts={c_tts:.0f}ms/{n_tts}t wav={c_wav:.0f}ms) '
                     f'text={raw_text!r}',
@@ -1089,15 +1346,7 @@ class DuplexServer:
                         new_calls = all_calls[turn_emitted_spans:]
                         turn_emitted_spans = len(all_calls)
                         for name, args in new_calls:
-                            call_seq += 1
-                            turn_calls_emitted += 1
-                            print(f'[Action] tool={name} args={json.dumps(args)}', flush=True)
-                            await ws.send(json.dumps({
-                                'type': 'response.function_call_arguments.done',
-                                'call_id': f'mcpm_{call_seq}',
-                                'name': name,
-                                'arguments': json.dumps(args),
-                            }))
+                            await _send_tool_call(name, args, 'Action')
                     if raw_text:
                         clean_piece = strip_visible_tags(raw_text, visible_tag_state)
                         if clean_piece:
@@ -1117,26 +1366,24 @@ class DuplexServer:
                         fallback = infer_fallback_action(turn_spoken_buf)
                         if fallback:
                             fb_name, fb_args = fallback
-                            call_seq += 1
-                            print(f'[ActionFallback] tool={fb_name} args={json.dumps(fb_args)} from={turn_spoken_buf!r}', flush=True)
-                            await ws.send(json.dumps({
-                                'type': 'response.function_call_arguments.done',
-                                'call_id': f'mcpm_{call_seq}',
-                                'name': fb_name,
-                                'arguments': json.dumps(fb_args),
-                            }))
+                            await _send_tool_call(fb_name, fb_args, 'ActionFallback')
                     turn_text_buf = ''
                     turn_spoken_buf = ''
                     turn_calls_emitted = 0
                     turn_emitted_spans = 0
                     turn_res_start = None
                     visible_tag_state['in_tag'] = False
+                    in_speaking_turn = False
 
                 spent = time.time() - t_start
-                if spent < 0.25:
-                    await asyncio.sleep(0.25 - spent)
+                if spent < 0.05:
+                    await asyncio.sleep(0.05 - spent)
 
-        await asyncio.gather(recv_loop(), duplex_loop(), return_exceptions=True)
+        try:
+            await asyncio.gather(recv_loop(), duplex_loop(), return_exceptions=True)
+        finally:
+            if getattr(self.duplex, '_on_llm_chunk_done', None) is _on_llm_chunk_done:
+                self.duplex._on_llm_chunk_done = None
         print('[Info] Skydive client disconnected', flush=True)
         # Re-warm in the background while muted so the next unmute connects in 0 ms!
         if self.active_closed is closed:

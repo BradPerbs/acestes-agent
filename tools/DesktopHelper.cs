@@ -286,7 +286,9 @@ static partial class DesktopHelper
             case "windows": return Windows();
             case "foreground": return Foreground();
             case "focus": return Focus(Handle(request, "hwnd"));
-            case "launch": return Launch(Text(request, "target"), Text(request, "args"));
+            case "focus_match": return FocusMatch(Text(request, "name"));
+            case "tap": return Tap(request);
+            case "launch": return Launch(Text(request, "target"), Text(request, "args"), Flag(request, "focusIfOpen"));
             case "tree": return Tree(request);
             case "text": return ReadText(request);
             case "capture": return Capture(request);
@@ -1300,10 +1302,63 @@ static partial class DesktopHelper
         Thread.Sleep(15);
     }
 
-    static Dictionary<string, object> Launch(string target, string arguments)
+    static IntPtr FindMatchingWindow(string query)
+    {
+        string q = (query ?? "").Trim();
+        if (q.Length == 0) return IntPtr.Zero;
+        IntPtr titleHit = IntPtr.Zero;
+        foreach (var window in ListWindows())
+        {
+            uint pid;
+            Native.GetWindowThreadProcessId(window, out pid);
+            string proc = ProcessOf(window, pid);
+            string stem = proc.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? proc.Substring(0, proc.Length - 4) : proc;
+            string title = TitleOf(window);
+            if (stem.Equals(q, StringComparison.OrdinalIgnoreCase) || proc.Equals(q, StringComparison.OrdinalIgnoreCase))
+            {
+                return window;
+            }
+            if (titleHit == IntPtr.Zero && (title.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || stem.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                titleHit = window;
+            }
+        }
+        return titleHit;
+    }
+
+    static Dictionary<string, object> FocusMatch(string name)
+    {
+        RequireDriving();
+        IntPtr match = FindMatchingWindow(name);
+        if (match == IntPtr.Zero) throw new Stop("not-found", "No open window matching \"" + name + "\".");
+        Allowed(match);
+        BringForward(match);
+        var answer = new Dictionary<string, object>();
+        answer["window"] = Describe(match);
+        return answer;
+    }
+
+    static Dictionary<string, object> Launch(string target, string arguments, bool focusIfOpen = false)
     {
         RequireDriving();
         if (target.Length == 0) throw new Stop("bad-request", "Name the app to open.");
+        bool isUrl = target.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || target.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
+        if (focusIfOpen && !isUrl && arguments.Length == 0)
+        {
+            IntPtr existing = FindMatchingWindow(target);
+            if (existing != IntPtr.Zero)
+            {
+                Allowed(existing);
+                BringForward(existing);
+                var existingAns = new Dictionary<string, object>();
+                existingAns["window"] = Describe(existing);
+                existingAns["focused"] = true;
+                return existingAns;
+            }
+        }
+
         var before = new HashSet<long>();
         foreach (var window in ListWindows()) before.Add(window.ToInt64());
 
@@ -1319,16 +1374,27 @@ static partial class DesktopHelper
             throw new Stop("not-found", "Could not open \"" + target + "\": " + error.Message);
         }
 
+        if (isUrl)
+        {
+            // Browser URLs usually open a tab in an existing browser window instead of a brand-new hwnd.
+            Thread.Sleep(120);
+            IntPtr fg = Native.GetForegroundWindow();
+            var urlAns = new Dictionary<string, object>();
+            if (fg != IntPtr.Zero && Listed(fg)) urlAns["window"] = Describe(fg);
+            urlAns["url"] = target;
+            return urlAns;
+        }
+
         var clock = Stopwatch.StartNew();
         while (clock.ElapsedMilliseconds < 15000)
         {
-            Thread.Sleep(250);
+            Thread.Sleep(40);
             Guard();
             foreach (var window in ListWindows())
             {
                 if (before.Contains(window.ToInt64())) continue;
                 // A window is often titled a beat after it appears.
-                Thread.Sleep(200);
+                Thread.Sleep(50);
                 BringForward(window);
                 var answer = new Dictionary<string, object>();
                 answer["window"] = Describe(window);
