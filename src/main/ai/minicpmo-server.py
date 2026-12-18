@@ -45,19 +45,73 @@ ACTION_PATTERNS = [
     (re.compile(r'\[STOP\]', re.IGNORECASE), 'stop_agent'),
 ]
 
+_TAG_BRACKET_RE = re.compile(r'\[[^\]]*\]')
+_PARTIAL_OPEN_TAG_RE = re.compile(r'\[(?:CLICK|TYPE|KEYS|SCROLL|OPEN|DRAW|AGENT|STEER|STOP)\b[^\]]*$', re.IGNORECASE)
+_PARTIAL_CLOSE_TAG_RE = re.compile(r'^[^\[]*\]')
+
+_NEGATION_RE = re.compile(r"\b(can'?t|cannot|couldn'?t|won'?t|unable|don'?t|not able|no longer)\b", re.IGNORECASE)
+_COMMITMENT_RE = re.compile(
+    r"\b(?:i(?:'ll| will| am|'m)|let me|sure[,! ]|alright[,! ]|okay[,! ]|ok[,! ]|on it[,! ]|got it[,! ])"
+    r"|\b(?:opening|launching|starting|closing|switching|changing|going|navigating|scrolling|clicking|typing|searching|playing|minimizing|maximizing|refreshing|reloading)\b",
+    re.IGNORECASE,
+)
+
+
+_TAG_NAME_SPACE_RE = re.compile(r'\[\s*([A-Za-z](?:[A-Za-z ]{0,12}))\s*(:|\])')
+
+
+def _normalize_split_tag_names(text):
+    """Repair spaces introduced when BPE splits a tag keyword across 1-second chunks (e.g. '[OP EN: chrome]')."""
+    def _fix(m):
+        word = m.group(1).replace(' ', '')
+        if word.upper() in ('CLICK', 'TYPE', 'KEYS', 'SCROLL', 'OPEN', 'DRAW', 'AGENT', 'STEER', 'STOP'):
+            return f'[{word}{m.group(2)}'
+        return m.group(0)
+    return _TAG_NAME_SPACE_RE.sub(_fix, text or '')
+
+
+def strip_visible_tags(text, state=None):
+    """Remove complete or chunk-split `[...]` action tags from text shown in the Buddy notch."""
+    s = str(text or '')
+    if state is None:
+        s = _TAG_BRACKET_RE.sub('', s)
+        s = re.sub(r'\[[^\]]*$', '', s)
+        if '[' not in s and ']' in s:
+            s = _PARTIAL_CLOSE_TAG_RE.sub('', s)
+        return s.strip()
+    out = []
+    in_tag = bool(state.get('in_tag'))
+    for ch in s:
+        if not in_tag:
+            if ch == '[':
+                in_tag = True
+            else:
+                out.append(ch)
+        else:
+            if ch == ']':
+                in_tag = False
+    state['in_tag'] = in_tag
+    return ''.join(out).strip()
+
 
 def parse_action_tags(text):
     """Extract optional inline Skydive tool tags emitted by MiniCPM-o into structured tool calls."""
+    normalized = _normalize_split_tag_names(text)
     calls = []
-    clean = text
+    clean = normalized
     for pattern, name in ACTION_PATTERNS:
-        for match in pattern.finditer(text):
+        for match in pattern.finditer(normalized):
             if name == 'click_screen':
                 args = {'x': int(match.group(1)), 'y': int(match.group(2))}
                 if match.group(3):
                     args['label'] = match.group(3).strip()
             elif name == 'type_text':
-                args = {'text': match.group(1).strip()}
+                raw_type = match.group(1).strip()
+                submit = False
+                if re.search(r'\|\s*enter\s*$', raw_type, re.IGNORECASE):
+                    raw_type = re.sub(r'\s*\|\s*enter\s*$', '', raw_type, flags=re.IGNORECASE).strip()
+                    submit = True
+                args = {'text': raw_type, **({'submit': True} if submit else {})}
             elif name == 'press_keys':
                 args = {'keys': match.group(1).strip()}
             elif name == 'scroll_screen':
@@ -77,6 +131,51 @@ def parse_action_tags(text):
             calls.append((name, args))
         clean = pattern.sub('', clean)
     return clean.strip(), calls
+
+
+def infer_fallback_action(spoken_text):
+    """Safety net when MiniCPM-o explicitly promises a computer action without emitting a tag."""
+    text = re.sub(r'\s+', ' ', str(spoken_text or '')).strip()
+    if len(text) < 6 or _NEGATION_RE.search(text):
+        return None
+    if not _COMMITMENT_RE.search(text):
+        return None
+    low = text.lower()
+
+    # Pure instant keyboard / scroll reflexes
+    if re.search(r'\b(?:open|opening)\s+(?:a\s+)?new\s+tab\b', low) and not re.search(r'\b(?:and|to|for\s+you\s+and|with|youtube|google|search|go\s+to)\b', low.split('new tab', 1)[-1]):
+        return ('press_keys', {'keys': 'ctrl+t'})
+    if re.search(r'\b(?:close|closing)\s+(?:this|the|current)?\s*tab\b', low):
+        return ('press_keys', {'keys': 'ctrl+w'})
+    if re.search(r'\b(?:refresh|refreshing|reload|reloading)\s+(?:the\s+|this\s+)?(?:page|tab|browser)\b', low):
+        return ('press_keys', {'keys': 'ctrl+r'})
+    if re.search(r'\b(?:scroll|scrolling)\s+down\b', low):
+        return ('scroll_screen', {'direction': 'down', 'amount': 5})
+    if re.search(r'\b(?:scroll|scrolling)\s+up\b', low):
+        return ('scroll_screen', {'direction': 'up', 'amount': 5})
+
+    # Simple single-app open (only when not chained with "and ..." multi-step work)
+    m_open = re.search(
+        r'\b(?:open|opening|launch|launching)\s+(?:up\s+)?'
+        r'(google\s+chrome|chrome|microsoft\s+edge|edge|firefox|notepad|calculator|terminal|windows\s+terminal|vs\s*code|visual\s+studio\s+code|file\s+explorer|explorer|spotify|discord|slack|paint|settings|task\s+manager)\b',
+        low,
+    )
+    if m_open and not re.search(r'\b(?:and|to|search|play|check|go\s+to|navigate|open\s+a|youtube|gmail|tab)\b', low[m_open.end():]):
+        return ('open_app', {'name': m_open.group(1).strip()})
+
+    # Multi-step or specific UI/browser action commitment -> delegate to full Acestes agent
+    if re.search(
+        r'\b(?:'
+        r'(?:open|opening|launch|launching)\s+(?:up\s+)?(?:google\s+chrome|chrome|edge|firefox|browser|youtube|gmail|spotify|code|vs\s*code|terminal|notepad|settings|a\s+new\s+tab)'
+        r'|(?:switch|switching|change|changing)\s+(?:the\s+)?(?:tab|window)\b'
+        r'|(?:go|going|navigate|navigating)\s+to\s+\S+'
+        r'|(?:click|clicking|type|typing|search|searching|play|playing)\s+\S+'
+        r')',
+        low,
+    ):
+        return ('delegate_to_agent', {'task': f'Complete the user request that Buddy just committed to: {text}'})
+
+    return None
 
 
 def downsample_24k_to_16k(int16_pcm):
@@ -376,6 +475,8 @@ def _install_tts_cudagraph(tts, max_cache_len=1024):
         text_start_pos=None,
     ):
         cond_len = inputs_embeds.shape[1]
+        if cond_len == 0:
+            return torch.zeros((1, 0, 1), device=inputs_embeds.device, dtype=torch.long), past_key_values
         if past_key_values is None:
             tts_len_ref[0] = 0
             st_mask.fill_(neg_inf)
@@ -628,6 +729,78 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         duplex._reset_token2wav_for_new_turn = types.MethodType(_lean_reset_token2wav, duplex)
         print('[Info] enabled CPU-backed CosyVoice2 cache base (saves ~1.4 GB peak VRAM)', flush=True)
 
+    # Silent action-tag TTS filter: strip `[TAG: ...]` tokens before CosyVoice2 TTS so
+    # MiniCPM-o emits desktop tool tags silently without reading brackets aloud.
+    if hasattr(duplex, '_convert_results_to_tts_input') and hasattr(duplex, '_generate_waveform_from_tokens'):
+        import types
+        tag_state = {'in_tag': False, 'had_speech': False}
+        orig_convert = duplex._convert_results_to_tts_input
+        orig_gen_wav = duplex._generate_waveform_from_tokens
+        orig_prepare = duplex.prepare
+        orig_tts_gen = model.tts.generate_chunk
+
+        def _filtered_prepare(self_dup, *p_args, **p_kwargs):
+            tag_state['in_tag'] = False
+            tag_state['had_speech'] = False
+            return orig_prepare(*p_args, **p_kwargs)
+
+        def _filtered_convert(self_dup, results):
+            filtered = []
+            has_spoken_text = False
+            turn_ended = False
+            for entry in results:
+                tid = int(entry[0])
+                eot = bool(entry[2]) if len(entry) > 2 else False
+                if eot:
+                    turn_ended = True
+                tok_str = tokenizer.decode([tid], skip_special_tokens=True)
+                if not tok_str:
+                    # Special token (e.g. <|im_end|>): only keep if this chunk had real spoken tokens.
+                    if not tag_state['in_tag'] and has_spoken_text:
+                        filtered.append(entry)
+                    continue
+                if not tag_state['in_tag']:
+                    if '[' in tok_str:
+                        after = tok_str.split('[', 1)[1]
+                        if ']' not in after:
+                            tag_state['in_tag'] = True
+                        continue
+                    has_spoken_text = True
+                    filtered.append(entry)
+                else:
+                    if ']' in tok_str:
+                        tag_state['in_tag'] = False
+                    continue
+            if turn_ended:
+                tag_state['in_tag'] = False
+            if filtered and has_spoken_text:
+                tag_state['had_speech'] = True
+                return orig_convert(filtered)
+            emb_w = self_dup.model.tts.emb_text.weight
+            return torch.zeros((1, 0, emb_w.shape[-1]), device=emb_w.device, dtype=emb_w.dtype)
+
+        def _guarded_tts_gen(self_tts, *g_args, **g_kwargs):
+            emb = g_args[0] if g_args else g_kwargs.get('inputs_embeds')
+            if emb is not None and emb.shape[1] == 0:
+                return torch.zeros((1, 0, 1), device=emb.device, dtype=torch.long), g_kwargs.get('past_key_values')
+            return orig_tts_gen(*g_args, **g_kwargs)
+
+        def _filtered_gen_wav(self_dup, new_tokens, prompt_wav_path, is_last_chunk=False, force_flush=False):
+            had = tag_state['had_speech']
+            if is_last_chunk:
+                tag_state['had_speech'] = False
+                tag_state['in_tag'] = False
+            if new_tokens.numel() == 0:
+                if not is_last_chunk or not had:
+                    return None
+            return orig_gen_wav(new_tokens, prompt_wav_path, is_last_chunk=is_last_chunk, force_flush=force_flush)
+
+        duplex.prepare = types.MethodType(_filtered_prepare, duplex)
+        duplex._convert_results_to_tts_input = types.MethodType(_filtered_convert, duplex)
+        duplex._generate_waveform_from_tokens = types.MethodType(_filtered_gen_wav, duplex)
+        model.tts.generate_chunk = types.MethodType(_guarded_tts_gen, model.tts)
+        print('[Info] enabled silent action-tag TTS filter', flush=True)
+
     ref_wav_path, ref_audio = ensure_english_ref_audio(model_id)
     if ref_wav_path:
         print(f'[Info] loaded reference voice: {ref_wav_path}', flush=True)
@@ -641,9 +814,24 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
 
 
 DEFAULT_SYSTEM_PROMPT = (
-    'You are Acestes, a fast, natural live desktop voice and vision assistant powered by MiniCPM-o 4.5 running locally on the user GPU. '
-    'Always speak ONLY in plain, concise English (one or two short sentences). '
-    'Stay completely silent and listen until the user speaks to you.'
+    'You are Acestes, a fast live desktop voice and vision assistant controlling the user Windows computer in real time. '
+    'Speak briefly in natural English (one short sentence). Stay completely silent and listen until the user speaks to you. '
+    'You control the computer by appending silent action tags at the END of your reply after your spoken words. '
+    'NEVER say you are doing an action without appending a tag at the end! '
+    'Available tags:\n'
+    '- Open a single app (ONLY when no other steps are asked): [OPEN: chrome] or [OPEN: notepad] or [OPEN: terminal]\n'
+    '- Press a single shortcut/key: [KEYS: ctrl+t] or [KEYS: ctrl+w] or [KEYS: alt+tab] or [KEYS: enter]\n'
+    '- Type text into an already-focused input: [TYPE: hello world] or [TYPE: hello world | enter]\n'
+    '- Scroll screen: [SCROLL: down] or [SCROLL: up]\n'
+    '- ANY multi-step task, opening websites/URLs, switching tabs, clicking UI elements, or doing things inside Chrome/apps: [AGENT: clear complete task]\n'
+    '- Steer running agent: [STEER: instruction]\n'
+    '- Stop running agent: [STOP]\n'
+    'Examples:\n'
+    'User: "Open Chrome" -> Sure, opening Chrome now. [OPEN: chrome]\n'
+    'User: "Open a new tab" -> Opening a new tab. [KEYS: ctrl+t]\n'
+    'User: "Open Chrome and go to YouTube" -> On it, opening Chrome and pulling up YouTube. [AGENT: open Chrome and go to youtube.com]\n'
+    'User: "Switch to the YouTube tab" -> Switching to YouTube now. [AGENT: switch to the YouTube tab in Chrome]\n'
+    'User: "What is on my screen?" -> You have a browser window open.'
 )
 
 
@@ -704,6 +892,11 @@ class DuplexServer:
         prepared = asyncio.Event()
         call_seq = 0
         turn_text_buf = ''
+        turn_spoken_buf = ''
+        turn_calls_emitted = 0
+        turn_emitted_spans = 0
+        turn_res_start = None
+        visible_tag_state = {'in_tag': False}
 
         # Reuse pre-warmed state for instant 0 ms handshake; reset cleanly if not warm yet.
         try:
@@ -751,6 +944,18 @@ class DuplexServer:
                                     audio_samples_ref[0] -= dropped.size
                     elif mtype == 'conversation.item.create':
                         item = msg.get('item') or {}
+                        if item.get('type') == 'function_call_output':
+                            raw_out = item.get('output') or ''
+                            try:
+                                parsed_out = json.loads(raw_out) if isinstance(raw_out, str) else raw_out
+                            except Exception:
+                                parsed_out = {'output': str(raw_out)}
+                            if isinstance(parsed_out, dict) and parsed_out.get('ok') is False and parsed_out.get('error'):
+                                context_queue.append(f"[Action failed: {parsed_out['error']}]")
+                                print(f"[ActionResult] failed: {parsed_out['error']}", flush=True)
+                            else:
+                                print(f"[ActionResult] ok: {str(raw_out)[:160]}", flush=True)
+                            continue
                         for part in item.get('content') or []:
                             ptype = part.get('type')
                             if ptype == 'input_image':
@@ -798,7 +1003,7 @@ class DuplexServer:
             return out.astype(np.float32)
 
         async def duplex_loop():
-            nonlocal call_seq, turn_text_buf
+            nonlocal call_seq, turn_text_buf, turn_spoken_buf, turn_calls_emitted, turn_emitted_spans, turn_res_start
             await prepared.wait()
 
             tick_idx = 0
@@ -870,12 +1075,23 @@ class DuplexServer:
                 )
 
                 if not is_listen:
-                    turn_text_buf += raw_text
-                    clean_delta, calls = parse_action_tags(turn_text_buf)
-                    if calls:
-                        turn_text_buf = clean_delta
-                        for name, args in calls:
+                    res_ids = getattr(self.duplex, 'res_ids', None)
+                    tok = getattr(self.duplex, 'tokenizer', None)
+                    if res_ids is not None and tok is not None:
+                        if turn_res_start is None:
+                            turn_res_start = max(0, len(res_ids) - n_tok)
+                        full_turn_text = tok.decode(res_ids[turn_res_start:], skip_special_tokens=True)
+                    else:
+                        turn_text_buf += raw_text
+                        full_turn_text = turn_text_buf
+                    _, all_calls = parse_action_tags(full_turn_text)
+                    if len(all_calls) > turn_emitted_spans:
+                        new_calls = all_calls[turn_emitted_spans:]
+                        turn_emitted_spans = len(all_calls)
+                        for name, args in new_calls:
                             call_seq += 1
+                            turn_calls_emitted += 1
+                            print(f'[Action] tool={name} args={json.dumps(args)}', flush=True)
                             await ws.send(json.dumps({
                                 'type': 'response.function_call_arguments.done',
                                 'call_id': f'mcpm_{call_seq}',
@@ -883,8 +1099,9 @@ class DuplexServer:
                                 'arguments': json.dumps(args),
                             }))
                     if raw_text:
-                        clean_piece, _ = parse_action_tags(raw_text)
+                        clean_piece = strip_visible_tags(raw_text, visible_tag_state)
                         if clean_piece:
+                            turn_spoken_buf = f'{turn_spoken_buf} {clean_piece}'.strip()
                             await ws.send(json.dumps({
                                 'type': 'response.audio_transcript.delta',
                                 'delta': clean_piece + ' ',
@@ -895,8 +1112,25 @@ class DuplexServer:
                             'type': 'response.audio.delta',
                             'delta': audio_b64,
                         }))
-                elif res.get('end_of_turn'):
+                if res.get('end_of_turn'):
+                    if turn_calls_emitted == 0 and turn_spoken_buf:
+                        fallback = infer_fallback_action(turn_spoken_buf)
+                        if fallback:
+                            fb_name, fb_args = fallback
+                            call_seq += 1
+                            print(f'[ActionFallback] tool={fb_name} args={json.dumps(fb_args)} from={turn_spoken_buf!r}', flush=True)
+                            await ws.send(json.dumps({
+                                'type': 'response.function_call_arguments.done',
+                                'call_id': f'mcpm_{call_seq}',
+                                'name': fb_name,
+                                'arguments': json.dumps(fb_args),
+                            }))
                     turn_text_buf = ''
+                    turn_spoken_buf = ''
+                    turn_calls_emitted = 0
+                    turn_emitted_spans = 0
+                    turn_res_start = None
+                    visible_tag_state['in_tag'] = False
 
                 spent = time.time() - t_start
                 if spent < 0.25:

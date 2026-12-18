@@ -451,6 +451,75 @@ function latestScreenFrame() {
     return latestStreamFrame;
 }
 
+const REFLEX_APP_ALIASES = {
+    'google chrome': 'chrome',
+    'chrome browser': 'chrome',
+    'microsoft edge': 'msedge',
+    'edge': 'msedge',
+    'firefox': 'firefox',
+    'mozilla firefox': 'firefox',
+    'vs code': 'code',
+    'vscode': 'code',
+    'visual studio code': 'code',
+    'file explorer': 'explorer',
+    'windows explorer': 'explorer',
+    'windows terminal': 'wt',
+    'terminal': 'wt',
+    'command prompt': 'cmd',
+    'calculator': 'calc',
+    'task manager': 'taskmgr',
+    'paint': 'mspaint',
+    'settings': 'ms-settings:',
+    'windows settings': 'ms-settings:',
+};
+
+let reflexDriveTimer = null;
+
+function clearReflexDriveTimer() {
+    if (reflexDriveTimer) {
+        clearTimeout(reflexDriveTimer);
+        reflexDriveTimer = null;
+    }
+}
+
+function scheduleReflexRelease() {
+    clearReflexDriveTimer();
+    reflexDriveTimer = setTimeout(() => {
+        reflexDriveTimer = null;
+        if (drivers.size === 0 && driving) {
+            driving = false;
+            helperPaused = false;
+            if (helper) call('drive', { on: false }, 5000).catch(() => {});
+        }
+    }, 2000);
+    reflexDriveTimer.unref?.();
+}
+
+async function ensureReflexDrive() {
+    clearReflexDriveTimer();
+    if (driving && !helperPaused) return { ok: true };
+    const res = await call('drive', {
+        on: true,
+        badge: false,
+        voiceKey: VOICE_KEY.key,
+        voiceMods: VOICE_KEY.mods,
+        label: 'Buddy is acting · Esc to stop',
+        paused: 'Paused · you have control',
+        stopped: 'Stopped',
+    }, 10000);
+    if (res?.ok) {
+        driving = true;
+        helperPaused = false;
+    }
+    return res;
+}
+
+function normalizeReflexApp(raw) {
+    const cleaned = String(raw || '').trim().replace(/^["']|["']$/g, '');
+    if (!cleaned) return '';
+    return REFLEX_APP_ALIASES[cleaned.toLowerCase()] || cleaned;
+}
+
 /**
  * Fast Tier-1 Skydive reflex action directly through desktop-helper.exe (Turbo timing, 0 ms glide).
  * Used by the live multimodal voice+vision model for instant click/type/keys/scroll/open_app.
@@ -462,54 +531,62 @@ async function reflexAction(kind, params = {}) {
     } catch (error) {
         return { ok: false, error: error.message };
     }
-    if (kind === 'click') {
-        const x = Math.round(Number(params.x));
-        const y = Math.round(Number(params.y));
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return { ok: false, error: 'Invalid click coordinates.' };
-        const button = ['left', 'right', 'middle'].includes(params.button) ? params.button : 'left';
-        const clicks = params.double ? 2 : 1;
-        return call('click', {
-            x,
-            y,
-            button,
-            clicks,
-            glide: 0,
-            settle: 10,
-            pressMs: 6,
-            skipUnder: true,
-        }, 6000);
+    const drove = await ensureReflexDrive();
+    if (!drove?.ok) {
+        return { ok: false, error: drove?.error || 'Could not take desktop control.' };
     }
-    if (kind === 'type') {
-        const text = String(params.text || '');
-        if (!text) return { ok: false, error: 'No text provided.' };
-        const res = await call('type', { text, cps: 400, batch: true }, 10000);
-        if (res?.ok && params.submit) {
-            await call('keys', { keys: 'enter', holdMs: 4, afterMs: 10 }, 5000);
+    try {
+        if (kind === 'click') {
+            const x = Math.round(Number(params.x));
+            const y = Math.round(Number(params.y));
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return { ok: false, error: 'Invalid click coordinates.' };
+            const button = ['left', 'right', 'middle'].includes(params.button) ? params.button : 'left';
+            const clicks = params.double ? 2 : 1;
+            return await call('click', {
+                x,
+                y,
+                button,
+                clicks,
+                glide: 0,
+                settle: 10,
+                pressMs: 6,
+                skipUnder: true,
+            }, 6000);
         }
-        return res;
-    }
-    if (kind === 'keys') {
-        const keys = String(params.keys || '').trim();
-        if (!keys) return { ok: false, error: 'No keys provided.' };
-        return call('keys', { keys, holdMs: 4, afterMs: 10 }, 6000);
-    }
-    if (kind === 'scroll') {
-        const dir = String(params.direction || 'down').toLowerCase();
-        const clicks = Math.max(1, Math.min(20, Math.round(Number(params.amount) || 4)));
-        const delta = (dir === 'up' ? 1 : -1) * clicks * 120;
-        const payload = { delta };
-        if (Number.isFinite(Number(params.x)) && Number.isFinite(Number(params.y))) {
-            payload.x = Math.round(Number(params.x));
-            payload.y = Math.round(Number(params.y));
+        if (kind === 'type') {
+            const text = String(params.text || '');
+            if (!text) return { ok: false, error: 'No text provided.' };
+            const res = await call('type', { text, cps: 400, batch: true }, 10000);
+            if (res?.ok && params.submit) {
+                await call('keys', { keys: 'enter', holdMs: 4, afterMs: 10 }, 5000);
+            }
+            return res;
         }
-        return call('scroll', payload, 6000);
+        if (kind === 'keys') {
+            const keys = String(params.keys || '').trim();
+            if (!keys) return { ok: false, error: 'No keys provided.' };
+            return await call('keys', { keys, holdMs: 4, afterMs: 10 }, 6000);
+        }
+        if (kind === 'scroll') {
+            const dir = String(params.direction || 'down').toLowerCase();
+            const clicks = Math.max(1, Math.min(20, Math.round(Number(params.amount) || 4)));
+            const delta = (dir === 'up' ? 1 : -1) * clicks * 120;
+            const payload = { delta };
+            if (Number.isFinite(Number(params.x)) && Number.isFinite(Number(params.y))) {
+                payload.x = Math.round(Number(params.x));
+                payload.y = Math.round(Number(params.y));
+            }
+            return await call('scroll', payload, 6000);
+        }
+        if (kind === 'launch') {
+            const target = normalizeReflexApp(params.name || params.target);
+            if (!target) return { ok: false, error: 'No app name provided.' };
+            return await call('launch', { target, args: String(params.args || '') }, 20000);
+        }
+        return { ok: false, error: `Unknown reflex action: ${kind}` };
+    } finally {
+        if (drivers.size === 0) scheduleReflexRelease();
     }
-    if (kind === 'launch') {
-        const target = String(params.name || params.target || '').trim();
-        if (!target) return { ok: false, error: 'No app name provided.' };
-        return call('launch', { target, args: String(params.args || '') }, 10000);
-    }
-    return { ok: false, error: `Unknown reflex action: ${kind}` };
 }
 
 /**
@@ -521,6 +598,7 @@ async function reflexAction(kind, params = {}) {
  */
 function detach(state) {
     if (helper !== state) return;
+    clearReflexDriveTimer();
     helper = null;
     driving = false;
     helperPaused = false;
@@ -2629,6 +2707,7 @@ function screenToFrame(conversationId, x, y) {
 
 function shutdown() {
     // Not started again for push to talk on the way out.
+    clearReflexDriveTimer();
     pushToTalkMods = '';
     idleOverlayConfig = null;
     screenStreamConfig = null;

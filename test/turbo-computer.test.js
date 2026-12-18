@@ -164,6 +164,47 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
         computer.shutdown();
     });
 
+    await test('reflexAction takes driving mode before launch/keys/click and normalizes app aliases', async () => {
+        computer._test.reset();
+        computer._test.setPlatform('win32');
+        const strictHelper = path.join(userData, 'strict-reflex-helper.js');
+        const strictLog = path.join(userData, 'strict-reflex-log.jsonl');
+        fs.writeFileSync(strictHelper, `
+const fs = require('fs');
+const readline = require('readline');
+let driving = false;
+const win = { hwnd: 202, title: 'Google Chrome', process: 'chrome.exe', x: 0, y: 0, width: 1200, height: 800, foreground: true };
+console.log(JSON.stringify({ event: 'ready' }));
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+    const req = JSON.parse(line);
+    fs.appendFileSync(${JSON.stringify(strictLog)}, line + '\\n');
+    if (req.cmd === 'drive') {
+        driving = Boolean(req.on);
+        return console.log(JSON.stringify({ id: req.id, ok: true }));
+    }
+    if (['launch', 'click', 'keys', 'type', 'scroll'].includes(req.cmd) && !driving) {
+        return console.log(JSON.stringify({ id: req.id, ok: false, code: 'not-driving', error: 'Not driving: take the desktop first.' }));
+    }
+    if (req.cmd === 'launch') return console.log(JSON.stringify({ id: req.id, ok: true, window: win }));
+    return console.log(JSON.stringify({ id: req.id, ok: true, window: win }));
+});
+`, 'utf8');
+
+        computer._test.useHelper({ file: process.execPath, args: [strictHelper] });
+        const launchRes = await computer.reflexAction('launch', { name: 'Google Chrome' });
+        assert.strictEqual(launchRes.ok, true, `reflex launch should succeed: ${launchRes.error || ''}`);
+        const keysRes = await computer.reflexAction('keys', { keys: 'ctrl+t' });
+        assert.strictEqual(keysRes.ok, true, `reflex keys should succeed: ${keysRes.error || ''}`);
+
+        const sent = fs.readFileSync(strictLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+        assert.strictEqual(sent[0].cmd, 'drive', 'first command must enable driving mode');
+        assert.strictEqual(sent[0].on, true);
+        const launchCall = sent.find(r => r.cmd === 'launch');
+        assert.strictEqual(launchCall.target, 'chrome', 'Google Chrome alias normalizes to chrome');
+
+        computer.shutdown();
+    });
+
     console.log(`\n${failures ? `${failures} failed` : 'all passed'}`);
     process.exit(failures ? 1 : 0);
 }
