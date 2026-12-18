@@ -104,21 +104,63 @@ ASSISTANT_PROMPT = (
     '<|im_end|>\n'
 )
 
-_NEGATION_RE = re.compile(r"\b(can'?t|cannot|couldn'?t|won'?t|unable|don'?t|not able|no longer)\b", re.IGNORECASE)
+_NEGATION_RE = re.compile(r"\b(can'?t|cannot|couldn'?t|won'?t|unable|don'?t|not able|no longer|because)\b", re.IGNORECASE)
 _COMMITMENT_RE = re.compile(
     r"\b(?:i(?:'ll| will| am|'m)|let me|sure[,! ]|alright[,! ]|okay[,! ]|ok[,! ]|on it[,! ]|got it[,! ]|go to|down we go|up we go)"
-    r"|\b(?:opening|launching|starting|closing|switching|going|navigating|scrolling|refreshing|reloading|pressing)\b",
+    r"|\b(?:opening|launching|starting|closing|switching|going|navigating|scrolling|refreshing|reloading|pressing|searching|looking up|playing)\b",
     re.IGNORECASE,
 )
+_DOMAIN_TLD = r'(?:com|io|org|net|ai|dev|co|app|gg|tv|me|uk|de|fr|it|xyz|cloud|site)'
 _DOMAIN_RE = re.compile(
-    r'\b((?:https?://)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|io|org|net|ai|dev|co|app|gg|tv|me|uk|de|fr|it|xyz|cloud|site)(?:/[^\s.,!?;:]*)?)\b',
+    rf'\b((?:https?://)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.{_DOMAIN_TLD}(?:/[^\s.,!?;:]*)?)\b',
     re.IGNORECASE,
 )
+_SPLIT_DOMAIN_RE = re.compile(
+    rf'\b([a-z0-9]+)\s+([a-z0-9]+\.{_DOMAIN_TLD}(?:/[^\s.,!?;:]*)?)\b',
+    re.IGNORECASE,
+)
+_NON_DOMAIN_PREFIX = {
+    'to', 'open', 'opening', 'go', 'going', 'visit', 'visiting', 'navigate', 'navigating',
+    'at', 'on', 'the', 'for', 'a', 'an', 'my', 'this', 'that', 'into', 'from', 'with',
+    'and', 'or', 'is', 'in', 'up', 'of', 'it', 'now', 'here', 'there', 'sure', 'okay', 'ok',
+}
+_KNOWN_SITES = {
+    'youtube': 'https://youtube.com',
+    'gmail': 'https://mail.google.com',
+    'github': 'https://github.com',
+    'google': 'https://google.com',
+    'reddit': 'https://reddit.com',
+    'chatgpt': 'https://chatgpt.com',
+    'claude': 'https://claude.ai',
+    'twitter': 'https://x.com',
+    'amazon': 'https://amazon.com',
+    'netflix': 'https://netflix.com',
+    'twitch': 'https://twitch.tv',
+    'linkedin': 'https://linkedin.com',
+    'notion': 'https://notion.so',
+    'figma': 'https://figma.com',
+    'wikipedia': 'https://wikipedia.org',
+    'cloudblast': 'https://cloudblast.io',
+    '2048': 'https://play2048.co',
+    '2048 game': 'https://play2048.co',
+}
 
 
-def infer_spoken_action(spoken_text):
+def _repair_chunk_splits(text):
+    """Repair subword spaces inserted by llama-server across 1s chunks (e.g. 'cloud blast.io', '204 8')."""
+    s = re.sub(r'\s+', ' ', str(text or '')).strip()
+    def _join_dom(m):
+        if m.group(1).lower() in _NON_DOMAIN_PREFIX:
+            return m.group(0)
+        return f'{m.group(1)}{m.group(2)}'
+    s = _SPLIT_DOMAIN_RE.sub(_join_dom, s)
+    s = re.sub(r'\b(\d{2,4})\s+(\d{1,2})\b', r'\1\2', s)
+    return s
+
+
+def infer_spoken_action(spoken_text, turn_done=False):
     """Map clear, unambiguous desktop action commitments in Buddy's spoken reply to safe Tier-1 reflexes."""
-    text = re.sub(r'\s+', ' ', str(spoken_text or '')).strip()
+    text = _repair_chunk_splits(spoken_text)
     if len(text) < 4 or _NEGATION_RE.search(text):
         return None
     if not _COMMITMENT_RE.search(text):
@@ -137,7 +179,7 @@ def infer_spoken_action(spoken_text):
     # 2. Browser tab & keyboard reflexes
     if re.search(r'\b(?:open|opening)\s+(?:a\s+)?new\s+tab\b', low):
         return ('press_keys', {'keys': 'ctrl+t'})
-    if re.search(r'\b(?:close|closing)\s+(?:this|the|current)?\s*tab\b', low):
+    if re.search(r'\b(?:close|closing)\s+(?:this|the|current|that)?\s*(?:[\w-]+\s+)?tab\b', low):
         return ('press_keys', {'keys': 'ctrl+w'})
     if re.search(r'\b(?:refresh|refreshing|reload|reloading)\s+(?:the\s+|this\s+)?(?:page|tab|browser)\b', low):
         return ('press_keys', {'keys': 'ctrl+r'})
@@ -158,6 +200,24 @@ def infer_spoken_action(spoken_text):
     )
     if m_open:
         return ('open_app', {'name': _clean_app_name(m_open.group(1))})
+
+    # 5. Known sites or web searches ("Going to 2048 game.", "Searching for ...", "Opening Gmail.")
+    # Wait for sentence punctuation or turn end so chunk-split phrases ("204" + " 8 game.") never fire half-formed.
+    if turn_done or re.search(r'[.!?]\s*$', text):
+        m_dest = re.search(
+            r'\b(?:go|going|navigate|navigating|head|heading)\s+to\s+(?:the\s+)?([^.,!?;:]{2,48})',
+            low,
+        ) or re.search(
+            r'\b(?:search|searching|look|looking)\s+(?:for|up)\s+(?:the\s+)?([^.,!?;:]{2,64})',
+            low,
+        )
+        if m_dest:
+            dest = re.sub(r'\s+(?:for\s+you|now|right\s+now|please)$', '', m_dest.group(1).strip()).strip()
+            if dest and dest not in ('it', 'that', 'this', 'there', 'here'):
+                if dest in _KNOWN_SITES:
+                    return ('open_url', {'url': _KNOWN_SITES[dest]})
+                from urllib.parse import quote_plus
+                return ('open_url', {'url': f'https://www.google.com/search?q={quote_plus(dest)}'})
 
     return None
 
@@ -840,7 +900,7 @@ class CppDuplexGateway:
                 # only close the turn when llama-server switches back to listening (`is_listen=True`).
                 if turn_started and is_listen:
                     if turn_emitted_calls == 0 and turn_raw_buf:
-                        inferred = infer_spoken_action(strip_visible_tags(turn_raw_buf))
+                        inferred = infer_spoken_action(strip_visible_tags(turn_raw_buf), turn_done=True)
                         if inferred:
                             await _send_tool_call(inferred[0], inferred[1])
                     turn_raw_buf = ''
