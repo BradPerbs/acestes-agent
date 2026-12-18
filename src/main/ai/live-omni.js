@@ -329,6 +329,7 @@ function createSession({
     onAudio = () => {},
     onUserText = () => {},
     onModelText = () => {},
+    onTurnStart = () => {},
     onInterrupt = () => {},
     onToolCall = () => {},
     onError = () => {},
@@ -497,6 +498,10 @@ function createSession({
             if ((type === 'session.created' || type === 'session.updated') && !ready) {
                 ready = true;
                 onReady();
+                return;
+            }
+            if (type === 'response.created') {
+                onTurnStart();
                 return;
             }
             if (type === 'input_audio_buffer.speech_started') {

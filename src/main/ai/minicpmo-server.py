@@ -35,11 +35,11 @@ from transformers import AutoModel, AutoTokenizer, BitsAndBytesConfig
 
 ACTION_PATTERNS = [
     (re.compile(r'\[CLICK:\s*(\d+)\s*,\s*(\d+)(?:\s*:\s*([^\]]+))?\]', re.IGNORECASE), 'click_screen'),
-    (re.compile(r'\[TAP:\s*([^\]]+)\]', re.IGNORECASE), 'tap_ui'),
-    (re.compile(r'\[URL:\s*([^\]]+)\]', re.IGNORECASE), 'open_url'),
+    (re.compile(r'\[(?:TAP|CLICK_TEXT|CLICK):\s*([^0-9\]]+[^\]]*)\]', re.IGNORECASE), 'tap_ui'),
+    (re.compile(r'\[(?:URL|GOTO|NAVIGATE):\s*([^\]]+)\]', re.IGNORECASE), 'open_url'),
     (re.compile(r'\[FOCUS:\s*([^\]]+)\]', re.IGNORECASE), 'focus_window'),
     (re.compile(r'\[TYPE:\s*([^\]]+)\]', re.IGNORECASE), 'type_text'),
-    (re.compile(r'\[KEYS:\s*([^\]]+)\]', re.IGNORECASE), 'press_keys'),
+    (re.compile(r'\[(?:KEYS|KEY|PRESS|HOTKEY):\s*([^\]]+)\]', re.IGNORECASE), 'press_keys'),
     (re.compile(r'\[SCROLL:\s*(up|down)(?:\s*,\s*(\d+))?\]', re.IGNORECASE), 'scroll_screen'),
     (re.compile(r'\[OPEN:\s*([^\]]+)\]', re.IGNORECASE), 'open_app'),
     (re.compile(r'\[DRAW:\s*(circle|highlight|arrow|underline)\s*:\s*(\d+)\s*,\s*(\d+)(?:\s*:\s*([^\]]+))?\]', re.IGNORECASE), 'draw_on_screen'),
@@ -49,7 +49,7 @@ ACTION_PATTERNS = [
 ]
 
 _TAG_BRACKET_RE = re.compile(r'\[[^\]]*\]')
-_PARTIAL_OPEN_TAG_RE = re.compile(r'\[(?:CLICK|TAP|URL|FOCUS|TYPE|KEYS|SCROLL|OPEN|DRAW|AGENT|STEER|STOP)\b[^\]]*$', re.IGNORECASE)
+_PARTIAL_OPEN_TAG_RE = re.compile(r'\[(?:CLICK|CLICK_TEXT|TAP|URL|GOTO|NAVIGATE|FOCUS|TYPE|KEYS|KEY|PRESS|HOTKEY|SCROLL|OPEN|DRAW|AGENT|STEER|STOP)\b[^\]]*$', re.IGNORECASE)
 _PARTIAL_CLOSE_TAG_RE = re.compile(r'^[^\[]*\]')
 
 _NEGATION_RE = re.compile(r"\b(can'?t|cannot|couldn'?t|won'?t|unable|don'?t|not able|no longer)\b", re.IGNORECASE)
@@ -99,7 +99,7 @@ def _normalize_split_tag_names(text):
     """Repair spaces introduced when BPE splits a tag keyword across 1-second chunks (e.g. '[OP EN: chrome]')."""
     def _fix(m):
         word = m.group(1).replace(' ', '')
-        if word.upper() in ('CLICK', 'TAP', 'URL', 'FOCUS', 'TYPE', 'KEYS', 'SCROLL', 'OPEN', 'DRAW', 'AGENT', 'STEER', 'STOP'):
+        if word.upper() in ('CLICK', 'CLICK_TEXT', 'TAP', 'URL', 'GOTO', 'NAVIGATE', 'FOCUS', 'TYPE', 'KEYS', 'KEY', 'PRESS', 'HOTKEY', 'SCROLL', 'OPEN', 'DRAW', 'AGENT', 'STEER', 'STOP'):
             return f'[{word}{m.group(2)}'
         return m.group(0)
     return _TAG_NAME_SPACE_RE.sub(_fix, text or '')
@@ -234,7 +234,7 @@ def downsample_24k_to_16k(int16_pcm):
 
 
 def float32_to_pcm16_b64(waveform, trim_pad=True):
-    """Convert 24 kHz float32 audio waveform to base64 signed 16-bit LE PCM, trimming artificial left-pad zeros."""
+    """Convert 24 kHz float32 audio waveform to base64 signed 16-bit LE PCM, trimming only artificial left-pad zeros."""
     if waveform is None:
         return ''
     if isinstance(waveform, torch.Tensor):
@@ -243,18 +243,15 @@ def float32_to_pcm16_b64(waveform, trim_pad=True):
     if arr.size == 0:
         return ''
     if trim_pad:
-        # MiniCPM-o left-pads non-final audio chunks with up to 0.7s of exact zeros to reach 24000 samples,
-        # which caused awkward stops between chunks. Trim dead zeros while preserving a 12ms natural margin.
+        # MiniCPM-o left-pads non-final audio chunks with exact zeros to reach 24000 samples.
+        # Only trim large leading zero blocks (>50ms); never clip the right edge of a mid-sentence chunk!
         nz = np.flatnonzero(np.abs(arr) > 2e-4)
         if nz.size == 0:
             return ''
-        start = max(0, int(nz[0]) - 288)
-        end = min(arr.size, int(nz[-1]) + 288)
-        arr = arr[start:end].copy()
-        fade = min(72, arr.size // 4)
-        if fade > 1:
-            arr[:fade] *= np.linspace(0.0, 1.0, fade, dtype=np.float32)
-            arr[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+        first_nz = int(nz[0])
+        if first_nz > 1200:
+            start = max(0, first_nz - 240)
+            arr = arr[start:]
     clipped = np.clip(arr, -1.0, 1.0)
     pcm16 = (clipped * 32767.0).astype('<i2')
     return base64.b64encode(pcm16.tobytes()).decode('ascii')
@@ -454,13 +451,40 @@ def _install_llm_cudagraph(duplex, max_cache_len=3072):
         self_dec.cache = sc
         return True
 
+    def _fast_enforce_window(self_dec):
+        """Batch all unit drops into ONE single KV-cache shift (cuts ~1.5s freeze down to ~100ms)."""
+        if not getattr(self_dec, '_window_enabled', False):
+            return False
+        cfg = self_dec._window_config
+        cur = cur_len_ref[0]
+        if cur <= cfg.basic_window_high_tokens:
+            return False
+        history = getattr(self_dec, '_unit_history', None)
+        if not history or len(history) <= 1:
+            return False
+        drop_total = 0
+        dropped_units = 0
+        while len(history) > 1 and (cur - drop_total) > cfg.basic_window_low_tokens:
+            u = history.pop(0)
+            drop_total += int(u.get('length', 0))
+            dropped_units += 1
+        if drop_total <= 0:
+            return False
+        ok = self_dec._drop_tokens_from_cache(drop_total)
+        if ok:
+            self_dec._sliding_event_count = getattr(self_dec, '_sliding_event_count', 0) + 1
+            self_dec._total_dropped_tokens = getattr(self_dec, '_total_dropped_tokens', 0) + drop_total
+            self_dec._total_dropped_units = getattr(self_dec, '_total_dropped_units', 0) + dropped_units
+        return ok
+
     dec.reset = types.MethodType(_reset, dec)
     dec.get_cache_length = types.MethodType(_get_cache_length, dec)
     dec.feed = types.MethodType(_fast_feed, dec)
     dec._drop_tokens_from_cache = types.MethodType(_drop_tokens, dec)
+    dec.enforce_window = types.MethodType(_fast_enforce_window, dec)
     st_mask.fill_(neg_inf)
     dec.cache = sc
-    print(f'[Info] enabled LLM CUDA Graph StaticCache (max_cache_len={max_cache_len})', flush=True)
+    print(f'[Info] enabled LLM CUDA Graph StaticCache + single-pass window trim (max_cache_len={max_cache_len})', flush=True)
 
 
 def _install_tts_cudagraph(tts, max_cache_len=1024):
@@ -917,7 +941,7 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         dec = duplex.decoder
         orig_decode = dec.decode
         orig_prepare_burst = duplex.prepare
-        burst_state = {'in_tag': False, 'tag_tokens': 0, 'post_tag_left': 0, 'nudge_speak': False, 'force_listen': False}
+        burst_state = {'in_tag': False, 'tag_tokens': 0, 'post_tag_left': 0, 'post_tag_must': 0, 'nudge_speak': False, 'force_listen': False}
         chunk_eos_id = getattr(dec, 'chunk_eos_id', None)
         listen_id = getattr(duplex, 'listen_token_id', None)
         turn_ends = set(getattr(duplex, 'turn_terminator_token_ids', []) or [])
@@ -944,6 +968,7 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
             burst_state['in_tag'] = False
             burst_state['tag_tokens'] = 0
             burst_state['post_tag_left'] = 0
+            burst_state['post_tag_must'] = 0
             burst_state['nudge_speak'] = False
             burst_state['force_listen'] = False
             return orig_prepare_burst(*p_args, **p_kwargs)
@@ -956,8 +981,8 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
             if burst_state['nudge_speak'] and listen_id is not None:
                 burst_state['nudge_speak'] = False
                 logits = logits.clone()
-                logits[:, listen_id] = logits[:, listen_id] - 1.5
-            if burst_state['in_tag'] and in_tag_suppress_ids:
+                logits[:, listen_id] = logits[:, listen_id] - 2.0
+            if (burst_state['in_tag'] or burst_state['post_tag_must'] > 0) and in_tag_suppress_ids:
                 logits = logits.clone()
                 logits[:, in_tag_suppress_ids] = float('-inf')
             elif burst_state['post_tag_left'] > 0 and post_tag_suppress_ids:
@@ -969,14 +994,18 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
                 burst_state['in_tag'] = False
                 burst_state['tag_tokens'] = 0
                 burst_state['post_tag_left'] = 0
+                burst_state['post_tag_must'] = 0
                 return tok_tensor
             tok_str = tokenizer.decode([tid], skip_special_tokens=True)
             if not burst_state['in_tag']:
+                if burst_state['post_tag_must'] > 0 and tok_str.strip():
+                    burst_state['post_tag_must'] -= 1
                 if burst_state['post_tag_left'] > 0:
                     burst_state['post_tag_left'] -= 1
                 if '[' in tok_str:
                     after = tok_str.split('[', 1)[1]
                     if ']' in after:
+                        burst_state['post_tag_must'] = 2
                         burst_state['post_tag_left'] = 8
                     else:
                         burst_state['in_tag'] = True
@@ -986,6 +1015,7 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
                 if ']' in tok_str or burst_state['tag_tokens'] >= 20:
                     burst_state['in_tag'] = False
                     burst_state['tag_tokens'] = 0
+                    burst_state['post_tag_must'] = 2
                     burst_state['post_tag_left'] = 8
             return tok_tensor
 
@@ -1093,6 +1123,8 @@ class DuplexServer:
         call_seq = 0
         turn_text_buf = ''
         turn_spoken_buf = ''
+        turn_spoken_sent_len = 0
+        turn_started = False
         turn_calls_emitted = 0
         turn_emitted_spans = 0
         turn_res_start = None
@@ -1190,8 +1222,8 @@ class DuplexServer:
                                     audio_samples_ref[0] -= dropped.size
                                 if (
                                     audio_samples_ref[0] >= 16000
-                                    or (vad_state['saw_speech'] and vad_state['silent_samples'] >= 5600 and audio_samples_ref[0] >= 8000)
-                                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 4800)
+                                    or (vad_state['saw_speech'] and vad_state['silent_samples'] >= 6400 and audio_samples_ref[0] >= 9600)
+                                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 5600)
                                 ):
                                     audio_ready_evt.set()
                     elif mtype == 'conversation.item.create':
@@ -1255,7 +1287,7 @@ class DuplexServer:
             return out.astype(np.float32)
 
         async def duplex_loop():
-            nonlocal call_seq, turn_text_buf, turn_spoken_buf, turn_calls_emitted, turn_emitted_spans, turn_res_start, in_speaking_turn, heard_real_speech
+            nonlocal call_seq, turn_text_buf, turn_spoken_buf, turn_spoken_sent_len, turn_started, turn_calls_emitted, turn_emitted_spans, turn_res_start, in_speaking_turn, heard_real_speech
             await prepared.wait()
 
             tick_idx = 0
@@ -1272,10 +1304,10 @@ class DuplexServer:
                     break
 
                 vad_flushed = (
-                    (vad_state['saw_speech'] and vad_state['silent_samples'] >= 5600 and audio_samples_ref[0] < 16000)
-                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 4800 and audio_samples_ref[0] < 16000)
+                    (vad_state['saw_speech'] and vad_state['silent_samples'] >= 6400 and audio_samples_ref[0] < 16000)
+                    or (vad_state['await_confirm'] and vad_state['silent_samples'] >= 5600 and audio_samples_ref[0] < 16000)
                 )
-                was_speech_flush = vad_state['saw_speech'] and vad_state['silent_samples'] >= 5600
+                was_speech_flush = vad_state['saw_speech'] and vad_state['silent_samples'] >= 6400
                 vad_state['saw_speech'] = False
                 vad_state['silent_samples'] = 0
                 vad_state['await_confirm'] = False
@@ -1290,8 +1322,8 @@ class DuplexServer:
                 tail_rms = float(np.sqrt(np.mean(tail_slice * tail_slice))) if tail_slice.size else 0.0
                 if audio_rms >= 0.018 or tail_rms >= 0.018:
                     heard_real_speech = True
-                # Real full-duplex barge-in: if user speaks strongly while Buddy is talking, flush Buddy playback.
-                if in_speaking_turn and tail_rms >= 0.032:
+                # Real full-duplex barge-in: only interrupt Buddy on strong close-mic speech (avoids laptop speaker echo!).
+                if in_speaking_turn and audio_rms >= 0.075 and tail_rms >= 0.065:
                     try:
                         await ws.send(json.dumps({'type': 'input_audio_buffer.speech_started'}))
                     except Exception:
@@ -1309,9 +1341,14 @@ class DuplexServer:
                 # Gate speech generation:
                 # 1. Never hallucinate speech before any real user voice/context arrived (stops Tick-2 phantom turns).
                 # 2. Never talk over the user while they are still actively speaking (tail_rms >= 0.016).
+                # 3. Once the user HAS spoken and stopped (tail_rms < 0.012), ALWAYS nudge <speak> so greedy
+                #    argmax never locks into silent listen=True forever!
                 should_force_listen = (not in_speaking_turn) and (
                     (not heard_real_speech and not texts)
                     or (tail_rms >= 0.016 and not vad_flushed)
+                )
+                should_nudge_speak = (not should_force_listen) and (not in_speaking_turn) and (
+                    vad_flushed or (heard_real_speech and tail_rms < 0.012)
                 )
 
                 def _step():
@@ -1328,7 +1365,7 @@ class DuplexServer:
                     bs = getattr(self.duplex, '_burst_state', None)
                     if bs is not None:
                         bs['force_listen'] = bool(should_force_listen)
-                        bs['nudge_speak'] = bool((not should_force_listen) and vad_flushed and not in_speaking_turn)
+                        bs['nudge_speak'] = bool(should_nudge_speak)
                     res = self.duplex.streaming_generate(
                         prompt_wav_path=self.ref_wav_path,
                         max_new_speak_tokens_per_chunk=28,
@@ -1374,6 +1411,9 @@ class DuplexServer:
                 )
 
                 if not is_listen:
+                    if not turn_started:
+                        turn_started = True
+                        await ws.send(json.dumps({'type': 'response.created'}))
                     res_ids = getattr(self.duplex, 'res_ids', None)
                     tok = getattr(self.duplex, 'tokenizer', None)
                     if res_ids is not None and tok is not None:
@@ -1389,14 +1429,16 @@ class DuplexServer:
                         turn_emitted_spans = len(all_calls)
                         for name, args in new_calls:
                             await _send_tool_call(name, args, 'Action')
-                    if raw_text:
-                        clean_piece = strip_visible_tags(raw_text, visible_tag_state)
-                        if clean_piece:
-                            turn_spoken_buf = f'{turn_spoken_buf} {clean_piece}'.strip()
-                            await ws.send(json.dumps({
-                                'type': 'response.audio_transcript.delta',
-                                'delta': clean_piece + ' ',
-                            }))
+                    # Compute clean contiguous spoken delta (no mid-word BPE spaces like "Switch ing").
+                    clean_full = strip_visible_tags(full_turn_text).strip()
+                    if len(clean_full) > turn_spoken_sent_len:
+                        delta = clean_full[turn_spoken_sent_len:]
+                        turn_spoken_sent_len = len(clean_full)
+                        turn_spoken_buf = clean_full
+                        await ws.send(json.dumps({
+                            'type': 'response.audio_transcript.delta',
+                            'delta': delta,
+                        }))
                     audio_b64 = float32_to_pcm16_b64(wav)
                     if audio_b64:
                         await ws.send(json.dumps({
@@ -1411,6 +1453,8 @@ class DuplexServer:
                             await _send_tool_call(fb_name, fb_args, 'ActionFallback')
                     turn_text_buf = ''
                     turn_spoken_buf = ''
+                    turn_spoken_sent_len = 0
+                    turn_started = False
                     turn_calls_emitted = 0
                     turn_emitted_spans = 0
                     turn_res_start = None

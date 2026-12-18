@@ -239,6 +239,7 @@ let muted = true;
 let chordDown = null;
 let duplexSession = null;
 let duplexSpeakTimer = null;
+let duplexTextTimer = null;
 let duplexText = '';
 // Local GPU voice server auto-lifecycle (auto-start on unmute / always-warm / idle VRAM sleep).
 let ppIdleTimer = null;
@@ -1621,6 +1622,8 @@ function syncPersonaPlexLifecycle() {
 function closeDuplexSession() {
     clearTimeout(duplexSpeakTimer);
     duplexSpeakTimer = null;
+    clearTimeout(duplexTextTimer);
+    duplexTextTimer = null;
     duplexText = '';
     if (duplexSession) {
         const active = duplexSession;
@@ -1632,6 +1635,8 @@ function closeDuplexSession() {
 function closeSkydiveSession() {
     clearTimeout(duplexSpeakTimer);
     duplexSpeakTimer = null;
+    clearTimeout(duplexTextTimer);
+    duplexTextTimer = null;
     duplexText = '';
     lastSkydiveUserText = '';
     if (unsubScreenFrame) {
@@ -1809,8 +1814,11 @@ function openSkydiveSession() {
             sendTo(to, 'buddy-duplex-audio', { clear: true });
             clearTimeout(duplexSpeakTimer);
             duplexSpeakTimer = null;
-            if (state.duplex?.speaking) {
-                push({ duplex: { ...state.duplex, speaking: false } });
+            clearTimeout(duplexTextTimer);
+            duplexTextTimer = null;
+            duplexText = '';
+            if (state.duplex?.speaking || state.duplex?.text) {
+                push({ duplex: { ...state.duplex, speaking: false, text: '' } });
             }
         },
         onUserText: (text) => {
@@ -1828,10 +1836,24 @@ function openSkydiveSession() {
                 if (!state.duplex?.userSpeaking && state.phase === 'idle') push({ heard: '' });
             }, 2400);
         },
+        onTurnStart: () => {
+            if (skydiveSession !== session || muted) return;
+            clearTimeout(duplexTextTimer);
+            duplexTextTimer = null;
+            duplexText = '';
+            push({ duplex: { ...state.duplex, text: '' } });
+        },
         onModelText: (delta) => {
             if (skydiveSession !== session || muted) return;
+            clearTimeout(duplexTextTimer);
             duplexText = `${duplexText}${delta}`.replace(/\s+/g, ' ').slice(-220);
             push({ duplex: { ...state.duplex, text: duplexText.trim() } });
+            duplexTextTimer = setTimeout(() => {
+                duplexTextTimer = null;
+                if (skydiveSession !== session || muted || state.duplex?.speaking) return;
+                duplexText = '';
+                if (state.duplex?.text) push({ duplex: { ...state.duplex, text: '' } });
+            }, 3000);
         },
         onToolCall: ({ id, name, args }) => {
             if (skydiveSession !== session || muted) return;
