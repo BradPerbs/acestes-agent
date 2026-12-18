@@ -509,6 +509,105 @@ static partial class DesktopHelper
         return res;
     }
 
+    /// <summary>What the buttons along the top of a window are called: its own three, and the cross on a browser tab.</summary>
+    static readonly HashSet<string> CaptionNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Close", "Minimize", "Maximize", "Restore", "Restore Down", "Close tab",
+    };
+
+    /// <summary>
+    /// What is in front, in a few words: the active window, the names of the
+    /// controls a person could press in it, and the other windows open. It
+    /// numbers nothing and needs no driving, so live voice can ask at any
+    /// moment what a spoken "click send" or "switch to the other one" means.
+    /// </summary>
+    static Dictionary<string, object> Glance(Dictionary<string, object> request)
+    {
+        int limit = Math.Max(5, Math.Min(120, Number(request, "max", 40)));
+        var answer = new Dictionary<string, object>();
+        var controls = new List<object>();
+        var others = new List<object>();
+        answer["controls"] = controls;
+        answer["windows"] = others;
+
+        IntPtr front = Native.GetForegroundWindow();
+        if (front != IntPtr.Zero && (!Native.IsWindow(front) || Protected.Contains(PidOf(front)))) front = IntPtr.Zero;
+        foreach (var each in ListWindows())
+        {
+            if (Protected.Contains(PidOf(each))) continue;
+            if (front == IntPtr.Zero) front = each;
+            if (each == front || others.Count >= 12) continue;
+            var other = new Dictionary<string, object>();
+            other["title"] = Clip(TitleOf(each), 80);
+            other["process"] = ProcessOf(each, PidOf(each));
+            others.Add(other);
+        }
+        if (front == IntPtr.Zero) return answer;
+        answer["window"] = Describe(front);
+
+        // The strip along the top of the window: its title bar, and a browser's tabs.
+        object[] frame = Bounds(front);
+        int stripBottom = (int)frame[1] + 52;
+
+        try
+        {
+            var root = Grow(Uia().ElementFromHandle(front), front, new WalkState { Offscreen = false, Register = false });
+            var seen = new HashSet<string>();
+            int leading = 0;
+            // What is in the page or document the window shows, and what is around it:
+            // the tabs, the toolbar, the menus.
+            var page = new List<object>();
+            var around = new List<object>();
+            int visited = 0;
+            Action<IUIAutomationElement, int, bool> scan = null;
+            scan = delegate(IUIAutomationElement el, int depth, bool inPage)
+            {
+                if (el == null || (page.Count >= limit && around.Count >= limit) || ++visited > 2400 || depth > 28) return;
+                string role = RoleOf(CachedInt(el, Id.ControlType, 0));
+                if (Skipped.Contains(role)) return;
+                if (role == "document") inPage = true;
+                var into = inPage ? page : around;
+                if (into.Count < limit && !CachedFlag(el, Id.IsOffscreen) && role != "document"
+                    && (Interactive.Contains(role) || CachedFlag(el, Id.CanInvoke) || CachedFlag(el, Id.CanSelect)))
+                {
+                    string name = CachedText(el, Id.Name).Trim();
+                    Rectangle box;
+                    // The window's own Close, Minimize and Maximize, and the cross on each
+                    // browser tab, are left out. A glance is read to a model that is told
+                    // "close this tab" and would click the first thing called Close: the
+                    // keyboard does those jobs without the chance of closing the wrong thing.
+                    bool caption = role == "button" && CachedBox(el, out box) && box.Top < stripBottom && CaptionNames.Contains(name);
+                    if (!caption && name.Length > 0 && CachedBox(el, out box) && box.Width >= 4 && box.Height >= 4
+                        && seen.Add(role + "\n" + name.ToLowerInvariant()))
+                    {
+                        var control = new Dictionary<string, object>();
+                        control["name"] = Clip(name, 60);
+                        control["role"] = role;
+                        // Tabs and the fields one types in say more about a window than its toolbar does.
+                        if (!inPage && (role == "tab item" || role == "edit" || role == "combo box")) around.Insert(leading++, control);
+                        else into.Add(control);
+                    }
+                }
+                IUIAutomationElementArray kids;
+                try { kids = ChildrenOf(el, root.Whole); }
+                catch (COMException) { return; }
+                int count = kids == null ? 0 : Math.Min(kids.Length, MaxChildren);
+                for (int i = 0; i < count; i++) scan(kids.GetElement(i), depth + 1, inPage);
+            };
+            scan(root.Element, 0, false);
+            // A browser's toolbar is read before its page, and with a row of extensions
+            // in it would fill the list on its own: the page gets most of the room.
+            int outside = page.Count == 0 ? limit : Math.Max(limit / 3, limit - page.Count);
+            for (int i = 0; i < around.Count && i < outside; i++) controls.Add(around[i]);
+            for (int i = 0; i < page.Count && controls.Count < limit; i++) controls.Add(page[i]);
+        }
+        catch (COMException)
+        {
+            // A window that will not be read is still named: that alone says where the user is.
+        }
+        return answer;
+    }
+
     /// <summary>
     /// A window and whatever the same program has open over it (a menu, a
     /// dialog, a dropdown: windows of their own, which a read of the main

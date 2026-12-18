@@ -147,8 +147,17 @@ async function main() {
             assert.strictEqual(mock.getLastRequest().headers.authorization, 'Bearer local-tok');
             const setup = mock.received.find(m => m.type === 'session.update');
             assert.ok(setup, 'sent session.update on open');
-            assert.ok(setup.session.tools.some(t => t.name === 'click_screen'));
-            assert.ok(setup.session.tools.some(t => t.name === 'delegate_to_agent'));
+            // The local model is handed what it can do by name: nothing that needs pixel coordinates.
+            const names = setup.session.tools.map(t => t.name);
+            assert.ok(!names.includes('click_screen') && !names.includes('draw_on_screen'), 'no tools that need sight');
+            for (const name of ['tap_ui', 'type_text', 'press_keys', 'open_url', 'search_web', 'focus_window', 'delegate_to_agent']) {
+                assert.ok(names.includes(name), `local tools include ${name}`);
+            }
+            const scroll = setup.session.tools.find(t => t.name === 'scroll_screen');
+            assert.deepStrictEqual(Object.keys(scroll.parameters.properties), ['direction', 'amount'], 'no pixel arguments either');
+            assert.strictEqual(setup.session.tools.find(t => t.name === 'delegate_to_agent').final, true, 'a hand-off ends the plan');
+            assert.ok(setup.session.planner_instructions.length > 200, 'the planner gets its own instructions');
+            assert.ok(!/\u2014/.test(setup.session.instructions + setup.session.planner_instructions), 'no em dashes');
 
             mock.sendJson({ type: 'session.created' });
             await wait(30);
@@ -174,7 +183,7 @@ async function main() {
             mock.sendJson({ type: 'input_audio_buffer.speech_started' });
             mock.sendJson({ type: 'response.audio.delta', delta: Buffer.from([1, 2, 3, 4]).toString('base64') });
             mock.sendJson({ type: 'conversation.item.input_audio_transcription.completed', transcript: 'Click Save' });
-            mock.sendJson({ type: 'response.function_call_arguments.done', call_id: 'c1', name: 'click_screen', arguments: '{"x":320,"y":180,"label":"Save"}' });
+            mock.sendJson({ type: 'response.function_call_arguments.done', call_id: 'c1', name: 'tap_ui', arguments: '{"label":"Save"}' });
             await wait(40);
 
             assert.strictEqual(interrupted, 1);
@@ -182,18 +191,145 @@ async function main() {
             assert.strictEqual(gotAudio[0].rate, 24000);
             assert.deepStrictEqual(gotUser, ['Click Save']);
             assert.strictEqual(gotTools.length, 1);
-            assert.strictEqual(gotTools[0].name, 'click_screen');
-            assert.strictEqual(gotTools[0].args.x, 320);
+            assert.strictEqual(gotTools[0].name, 'tap_ui');
+            assert.strictEqual(gotTools[0].args.label, 'Save');
 
-            session.sendToolResult({ id: 'c1', name: 'click_screen', result: { ok: true } });
+            // The result goes back with what the screen shows now, and the bridge asks its planner
+            // again by itself: no response is requested, the voice never stopped.
+            session.sendToolResult({ id: 'c1', name: 'tap_ui', result: { ok: true }, screen: 'Active window: "Saved - Notepad" (notepad)' });
             await wait(40);
-            assert.ok(mock.received.some(m => m.type === 'conversation.item.create' && m.item?.type === 'function_call_output'));
-            assert.ok(mock.received.some(m => m.type === 'response.create'));
+            const output = mock.received.find(m => m.type === 'conversation.item.create' && m.item?.type === 'function_call_output');
+            assert.ok(output, 'sent the tool result');
+            assert.strictEqual(output.item.call_id, 'c1');
+            assert.ok(output.screen.includes('Saved - Notepad'), 'with the screen after the action');
+            assert.ok(!mock.received.some(m => m.type === 'response.create'), 'no response.create for the local model');
+
+            // The screen, while they are still talking, for the planner to read ahead.
+            assert.strictEqual(session.sendScreen('Active window: "Docs" (chrome)'), true);
+            assert.strictEqual(session.sendScreen(''), false, 'nothing seen, nothing sent');
+            // What local speech recognition heard, with the screen, for the planner.
+            assert.strictEqual(session.sendUserText('  Open a new tab.  ', { screen: 'Active window: "Docs" (chrome)' }), true);
+            // The user talking over the reply.
+            assert.strictEqual(session.interrupt(), true);
+            await wait(40);
+            const said = mock.received.find(m => m.type === 'acestes.utterance');
+            assert.deepStrictEqual({ text: said.text, screen: said.screen }, { text: 'Open a new tab.', screen: 'Active window: "Docs" (chrome)' });
+            const ahead = mock.received.filter(m => m.type === 'acestes.screen');
+            assert.deepStrictEqual(ahead.map(m => m.screen), ['Active window: "Docs" (chrome)']);
+            assert.ok(mock.received.some(m => m.type === 'response.cancel'), 'barge-in cancels the reply');
 
             session.close();
         } finally {
             await mock.close();
         }
+    });
+
+    await test('live-omni OpenAI Realtime keeps its pixel tools and asks for a response after a tool result', async () => {
+        // A stand-in socket: this provider only ever dials OpenAI itself.
+        const sent = [];
+        let handlers = null;
+        const session = liveOmni.createSession({
+            provider: 'openai-realtime',
+            apiKey: 'sk-test',
+            connectFn: (opts) => {
+                handlers = opts;
+                setImmediate(() => opts.onOpen());
+                return { isOpen: () => true, sendText: (txt) => { sent.push(JSON.parse(txt)); return true; }, close: () => {} };
+            },
+            onToolCall: () => {},
+        });
+        await wait(20);
+        const setup = sent.find(m => m.type === 'session.update');
+        assert.ok(setup.session.tools.some(t => t.name === 'click_screen'));
+        assert.ok(setup.session.tools.some(t => t.name === 'search_web'));
+        assert.strictEqual(setup.session.planner_instructions, undefined);
+        handlers.onMessage(JSON.stringify({ type: 'session.created' }));
+        session.sendToolResult({ id: 'c9', name: 'click_screen', result: { ok: true }, screen: 'ignored' });
+        const output = sent.find(m => m.type === 'conversation.item.create' && m.item?.type === 'function_call_output');
+        assert.ok(output && output.screen === undefined, 'the screen text is only for the local planner');
+        assert.ok(sent.some(m => m.type === 'response.create'));
+        assert.strictEqual(session.sendUserText('hello'), false, 'only the local model takes transcripts');
+        assert.strictEqual(session.sendScreen('Active window: "Docs" (chrome)'), false);
+        assert.strictEqual(session.interrupt(), false);
+        session.close();
+    });
+
+    await test('local planner prompts and screen text are plain and complete', async () => {
+        const voice = liveOmni.buildSkydivePrompt({ agentName: 'Acestes', provider: 'local-omni' });
+        const planner = liveOmni.buildLocalPlannerPrompt({ allowReflexes: true });
+        const handsOff = liveOmni.buildLocalPlannerPrompt({ allowReflexes: false });
+        assert.ok(voice.length > 80 && planner.length > 200);
+        assert.ok(!/\u2014/.test(voice + planner + handsOff), 'no em dashes');
+        assert.ok(/agent/i.test(handsOff) && handsOff !== planner);
+        assert.deepStrictEqual(
+            liveOmni.localOmniTools(false).map(t => t.name).sort(),
+            ['delegate_to_agent', 'steer_agent', 'stop_agent'],
+            'with desktop actions off only the hand-offs are left',
+        );
+
+        const text = skydiveTools.describeScreen({
+            window: { title: 'Inbox - Mail', process: 'olk.exe' },
+            controls: [{ name: 'New mail', role: 'button' }, { name: 'Search', role: 'edit' }],
+            windows: [{ title: 'Budget.xlsx - Excel', process: 'EXCEL.EXE' }],
+        });
+        assert.strictEqual(text, [
+            'Active window: "Inbox - Mail" (olk.exe)',
+            'Controls in it: "New mail" button, "Search" edit',
+            'Other open windows: "Budget.xlsx - Excel" (EXCEL.EXE)',
+        ].join('\n'));
+        assert.strictEqual(skydiveTools.describeScreen(null), '');
+        assert.strictEqual(skydiveTools.describeScreen({ ok: false, error: 'no helper' }), '');
+    });
+
+    await test('search_web opens a results page for the query', async () => {
+        const opened = [];
+        const exec = skydiveTools.createExecutor({
+            computer: { reflexAction: async (kind, params) => { opened.push({ kind, params }); return { ok: true }; } },
+            getLatestFrame: () => null,
+            recordTraces: () => false,
+        });
+        const res = await exec({ name: 'search_web', args: { query: 'weather in Tokyo & Osaka' } });
+        assert.strictEqual(res.ok, true);
+        assert.strictEqual(opened[0].kind, 'url');
+        assert.ok(JSON.stringify(opened[0].params).includes('https://www.google.com/search?q=weather%20in%20Tokyo%20%26%20Osaka'));
+        const empty = await exec({ name: 'search_web', args: { query: '   ' } });
+        assert.strictEqual(empty.ok, false);
+
+        // "Open a new tab" from a small model: a page that is not one becomes the page it meant.
+        assert.strictEqual(skydiveTools.openableUrl('https://www.google.com/newtab'), 'https://www.google.com');
+        assert.strictEqual(skydiveTools.openableUrl('chrome://newtab'), 'https://www.google.com');
+        assert.strictEqual(skydiveTools.openableUrl(' https://github.com/new '), 'https://github.com/new');
+        await exec({ name: 'open_url', args: { url: 'https://google.com/new-tab' } });
+        assert.ok(JSON.stringify(opened[1].params).includes('"https://www.google.com"'));
+    });
+
+    await test('a click the local planner cannot place switches window or says so, without waking the agent', async () => {
+        const calls = [];
+        const delegated = [];
+        const make = (delegateMissedTaps, windows) => skydiveTools.createExecutor({
+            computer: {
+                reflexAction: async (kind, params) => {
+                    calls.push(kind);
+                    if (kind === 'tap') return { ok: false, error: 'not found' };
+                    if (kind === 'focus') return { ok: windows.includes(params.name) };
+                    return { ok: true };
+                },
+            },
+            getLatestFrame: () => null,
+            recordTraces: () => false,
+            delegateMissedTaps: () => delegateMissedTaps,
+            onDelegate: async (task) => { delegated.push(task); return { ok: true, status: 'started' }; },
+        });
+        const local = make(false, ['Calculator']);
+        assert.deepStrictEqual(await local({ name: 'tap_ui', args: { label: 'Calculator' } }), { ok: true, focused: 'Calculator' });
+        const missed = await local({ name: 'tap_ui', args: { label: 'Nothing here' } });
+        assert.strictEqual(missed.ok, false);
+        assert.ok(missed.error.includes('Nothing here'));
+        assert.strictEqual(delegated.length, 0);
+        // A model that sees the screen still hands it over.
+        const hosted = make(true, []);
+        assert.strictEqual((await hosted({ name: 'tap_ui', args: { label: 'Canvas thing' } })).status, 'started');
+        assert.strictEqual(delegated.length, 1);
     });
 
     await test('live-omni Gemini Live session speaks BidiGenerateContent audio + video + NON_BLOCKING toolCall', async () => {

@@ -288,6 +288,7 @@ static partial class DesktopHelper
             case "focus": return Focus(Handle(request, "hwnd"));
             case "focus_match": return FocusMatch(Text(request, "name"));
             case "tap": return Tap(request);
+            case "glance": return Glance(request);
             case "launch": return Launch(Text(request, "target"), Text(request, "args"), Flag(request, "focusIfOpen"));
             case "tree": return Tree(request);
             case "text": return ReadText(request);

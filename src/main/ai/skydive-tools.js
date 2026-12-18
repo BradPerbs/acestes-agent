@@ -57,6 +57,31 @@ function framePointToDip(frame, x, y) {
     return screenPt;
 }
 
+/**
+ * A glance at the desktop (computer.glance) as the few lines a planner reads:
+ * the window in front, what can be pressed in it, and what else is open.
+ */
+function describeScreen(glance, { maxControls = 30, maxWindows = 6 } = {}) {
+    if (!glance || typeof glance !== 'object') return '';
+    const quote = value => `"${String(value || '').replace(/\s+/g, ' ').replace(/"/g, "'").trim().slice(0, 70)}"`;
+    const lines = [];
+    const front = glance.window;
+    if (front?.title || front?.process) {
+        lines.push(`Active window: ${quote(front.title || front.process)}${front.process ? ` (${front.process})` : ''}`);
+    }
+    const controls = (Array.isArray(glance.controls) ? glance.controls : [])
+        .filter(control => control?.name)
+        .slice(0, maxControls)
+        .map(control => `${quote(control.name)} ${control.role || 'control'}`);
+    if (controls.length) lines.push(`Controls in it: ${controls.join(', ')}`);
+    const others = (Array.isArray(glance.windows) ? glance.windows : [])
+        .filter(other => other?.title)
+        .slice(0, maxWindows)
+        .map(other => `${quote(other.title)}${other.process ? ` (${other.process})` : ''}`);
+    if (others.length) lines.push(`Other open windows: ${others.join(', ')}`);
+    return lines.join('\n');
+}
+
 /** Append one trajectory step (JPEG frame + action + result) for future LoRA fine-tuning. */
 function recordTraceStep({ enabled = false, sessionId = 'default', frame = null, tool = '', args = {}, result = {}, userText = '' } = {}) {
     if (!enabled) return;
@@ -97,6 +122,18 @@ function recordTraceStep({ enabled = false, sessionId = 'default', frame = null,
 /**
  * Create a tool executor bound to Buddy's desktop helper, agent dispatcher, and overlay.
  */
+/**
+ * The address to open for what a model asked for. A small model told "open a
+ * new tab" asks for a page that is not one (google.com/newtab): it gets the
+ * page it meant.
+ */
+function openableUrl(url) {
+    const text = String(url || '').trim();
+    if (/^(chrome|edge|about):\/?\/?(newtab|new-tab-page|blank)\/?$/i.test(text)) return 'https://www.google.com';
+    if (/^(https?:\/\/)?(www\.)?google\.[a-z.]+\/(newtab|new-tab|new_tab)\/?$/i.test(text)) return 'https://www.google.com';
+    return text;
+}
+
 function createExecutor({
     computer,
     getLatestFrame = () => computer?.latestScreenFrame?.() || null,
@@ -109,6 +146,9 @@ function createExecutor({
     onDelegate = async () => ({ ok: false, error: 'Agent dispatcher unavailable.' }),
     onSteer = async () => ({ ok: false, error: 'No active agent to steer.' }),
     onStop = async () => ({ ok: true }),
+    // A model that sees the screen may hand a click it cannot place to the agent. One that
+    // only reads the names of the controls is told the name was wrong, and picks again.
+    delegateMissedTaps = () => true,
 } = {}) {
     return async function executeToolCall({ name = '', args = {}, userText = '' } = {}) {
         const frame = getLatestFrame();
@@ -177,10 +217,25 @@ function createExecutor({
                 if (!canUseComputer() || !allowReflexes()) {
                     result = { ok: false, error: 'Fast desktop reflexes are disabled in Settings.' };
                 } else {
-                    const url = String(args.url || '').trim();
+                    const url = openableUrl(args.url);
                     onReflexLabel(`Opening ${url.replace(/^https?:\/\//i, '').slice(0, 32)}`);
                     const res = await computer.reflexAction('url', { url });
                     result = { ok: Boolean(res?.ok), url, ...(res?.error ? { error: res.error } : {}) };
+                }
+            } else if (name === 'search_web') {
+                if (!canUseComputer() || !allowReflexes()) {
+                    result = { ok: false, error: 'Fast desktop reflexes are disabled in Settings.' };
+                } else {
+                    const query = String(args.query || '').trim();
+                    if (!query) {
+                        result = { ok: false, error: 'Missing search query.' };
+                    } else {
+                        onReflexLabel(`Searching ${query.slice(0, 32)}`);
+                        const res = await computer.reflexAction('url', {
+                            url: `https://www.google.com/search?q=${encodeURIComponent(query)}`,
+                        });
+                        result = { ok: Boolean(res?.ok), query, ...(res?.error ? { error: res.error } : {}) };
+                    }
                 }
             } else if (name === 'focus_window') {
                 if (!canUseComputer() || !allowReflexes()) {
@@ -212,6 +267,12 @@ function createExecutor({
                     const res = await computer.reflexAction('tap', { label });
                     if (res?.ok) {
                         result = { ok: true, tapped: res.tapped || label, role: res.role || '' };
+                    } else if (label && !delegateMissedTaps()) {
+                        // Said the name of a window, not of a control in this one: that is a switch.
+                        const focused = await computer.reflexAction('focus', { name: label });
+                        result = focused?.ok
+                            ? { ok: true, focused: label }
+                            : { ok: false, error: `Nothing called "${label}" in the active window.` };
                     } else if (label) {
                         // Seamless fallback to full Acestes agent if the control is in another window or canvas.
                         result = await onDelegate(`Click or switch to "${label}" on screen.`, frame);
@@ -278,6 +339,8 @@ function createExecutor({
 module.exports = {
     framePointToScreen,
     framePointToDip,
+    describeScreen,
+    openableUrl,
     recordTraceStep,
     createExecutor,
 };

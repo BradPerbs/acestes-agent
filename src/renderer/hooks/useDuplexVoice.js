@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { createOpusDuplexCodec, createPcmResampler } from '../lib/ogg-opus';
+import { createEchoGuard, createLevelTrack, createPlayout, createPreRoll } from '../lib/duplex-audio';
 
 /**
  * Continuous full-duplex voice engine for Acestes Desktop Buddy.
@@ -15,6 +16,12 @@ import { createOpusDuplexCodec, createPcmResampler } from '../lib/ogg-opus';
  *     (decoded whole by Parakeet once Silero VAD cuts a pause) dispatch cleanly to
  *     the agent or live `<user-steer>` without ever stopping the microphone or
  *     slicing half-spoken drafts.
+ *  4. For a live omni model (Skydive), plays its speech through a short playout
+ *     buffer so a piece that arrives late does not leave a hole in a word, and
+ *     keeps the agent's own voice out of the microphone while it plays: what
+ *     the speakers put back into the mic is measured against what was played,
+ *     so the user talking over it is heard at once (and stops it), while the
+ *     agent never hears, transcribes or interrupts itself.
  */
 
 const CAPTURE_RATE = 48000;
@@ -27,8 +34,36 @@ const SPEECH_MULTIPLIER = 2.4;
 const SPEECH_HOLD_MS = 260;
 const RECYCLE_IDLE_MS = 15000;
 const RECYCLE_PIECES = 12;
+// How long sound hangs in the room, and in the audio device, after it was played.
+const ECHO_TAIL_MS = 320;
+// After the user talks over the agent, speech that was already on its way to the speakers is dropped for this long.
+const STRAGGLER_MS = 300;
+// How much of the speakers this microphone hears, learned and kept between sessions.
+const ECHO_KEY = 'acestes.duplexEchoCoupling';
 
-/** Low-latency Float32 PCM streaming player for PersonaPlex decoded audio. */
+function savedEchoGuard() {
+    try {
+        const value = Number(window.localStorage?.getItem(ECHO_KEY));
+        // Started above what was last seen: the volume may have gone up since.
+        if (Number.isFinite(value) && value > 0) return { coupling: Math.min(1, Math.max(0.02, value * 2)), calibrated: true };
+    } catch { /* storage is off: learn afresh */ }
+    return {};
+}
+
+function saveEchoGuard(guard) {
+    if (!guard?.settled()) return;
+    try {
+        window.localStorage?.setItem(ECHO_KEY, guard.coupling().toFixed(4));
+    } catch { /* nothing to keep it in */ }
+}
+
+/**
+ * Float32 PCM streaming player for live voice.
+ *
+ * PersonaPlex sends 20 ms frames in a steady stream, played as they come.
+ * A live omni model sends about a second of speech a second, in pieces: those
+ * are `buffered`, started a moment late so the next piece is there in time.
+ */
 function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
     const context = new AudioContext({ sampleRate });
     context.resume?.().catch(() => {});
@@ -37,11 +72,15 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
     gain.connect(context.destination);
 
     const active = new Set();
+    const playout = createPlayout();
+    // What the speakers played and when, for telling the user's voice from the agent's own.
+    const played = createLevelTrack();
     let nextAt = 0;
     let playingUntil = 0;
+    let runStartedMs = 0;
     let closed = false;
 
-    function push(samples, rate = sampleRate, maxLeadSec = 0.3) {
+    function push(samples, rate = sampleRate, { buffered = false } = {}) {
         if (closed || !samples?.length) return;
         let sum = 0;
         for (let i = 0; i < samples.length; i += 1) sum += samples[i] * samples[i];
@@ -54,12 +93,23 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
         src.connect(gain);
 
         const now = context.currentTime;
-        if (nextAt < now + 0.012) nextAt = now + 0.022;
-        if (nextAt > now + maxLeadSec) nextAt = now + 0.025;
-        src.start(nextAt);
-        nextAt += buffer.duration;
-        // Track playback window + 320ms room-echo tail so WebAudio playback never loops back into the mic.
-        const finishMs = performance.now() + Math.max(0, nextAt - now) * 1000 + 320;
+        const nowMs = performance.now();
+        let at;
+        if (buffered) {
+            const slot = playout.schedule(now, buffer.duration);
+            at = slot.at;
+            if (slot.fresh) runStartedMs = nowMs + (at - now) * 1000;
+        } else {
+            if (nextAt < now + 0.012) nextAt = now + 0.022;
+            if (nextAt > now + 0.3) nextAt = now + 0.025;
+            at = nextAt;
+            nextAt += buffer.duration;
+        }
+        src.start(at);
+        // When it reaches the speakers, on the clock the microphone frames are read on.
+        const heardMs = nowMs + Math.max(0, at - now) * 1000 + (context.outputLatency || 0) * 1000;
+        played.add(heardMs, samples, rate);
+        const finishMs = heardMs + buffer.duration * 1000 + ECHO_TAIL_MS;
         if (finishMs > playingUntil) playingUntil = finishMs;
         active.add(src);
         src.onended = () => {
@@ -73,13 +123,27 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
             try { src.stop(); } catch { /* already ended */ }
         }
         active.clear();
+        playout.reset();
+        played.cut(performance.now());
         nextAt = 0;
         playingUntil = 0;
+        runStartedMs = 0;
         onLevel(0);
     }
 
+    /** Speech is playing, or was a moment ago and is still in the room. */
     function isEchoWindow() {
         return !closed && (active.size > 0 || performance.now() < playingUntil);
+    }
+
+    /** How loud the speakers were just now: what an echo in the microphone is measured against. */
+    function playedLevel(nowMs) {
+        return played.peak(nowMs, ECHO_TAIL_MS + 20);
+    }
+
+    /** The first moment of a reply, before the echo canceller has caught up with it. */
+    function settling(nowMs) {
+        return runStartedMs > 0 && nowMs - runStartedMs < 400;
     }
 
     function stop() {
@@ -89,7 +153,7 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
         context.close().catch(() => {});
     }
 
-    return { push, clear, isEchoWindow, stop };
+    return { push, clear, isEchoWindow, playedLevel, settling, stop };
 }
 
 /** Convert incoming mono 16-bit signed LE PCM bytes into normalized Float32 samples. */
@@ -146,7 +210,11 @@ export default function useDuplexVoice({
         let lastVoiceAt = 0;
         let outLevel = 0;
         let meterEased = 0;
-        let bargeFrames = 0;
+        // Tells the user talking over the agent from the agent's own voice in the microphone.
+        const guard = createEchoGuard(savedEchoGuard());
+        // The microphone while it is held back from the model: half a second, in case it was the user.
+        const preRoll = createPreRoll(STT_RATE / 2);
+        let dropSpeechUntil = 0;
 
         let sttId = '';
         let sttOpening = false;
@@ -267,10 +335,10 @@ export default function useDuplexVoice({
                     return;
                 }
                 if (message?.pcm) {
+                    if (performance.now() < dropSpeechUntil) return;
                     const floats = int16BytesToFloat32(message.pcm);
-                    // Live omni PCM arrives in ~0.5-1.5s chunks: allow up to 4.0s queue lead
-                    // so consecutive chunks play back-to-back instead of overlapping on top of each other.
-                    if (floats.length > 0) outPlayer?.push(floats, Number(message.rate) || 24000, 4.0);
+                    // Live omni speech comes a piece at a time, each about as long as it took to make.
+                    if (floats.length > 0) outPlayer?.push(floats, Number(message.rate) || 24000, { buffered: true });
                     return;
                 }
                 if (message?.chunk) {
@@ -282,6 +350,29 @@ export default function useDuplexVoice({
             });
 
             openContinuousStt();
+
+            /** 16 kHz samples to the live omni model, in 32 ms Int16 chunks; `silent` sends their length in zeros. */
+            const sendPcm = (samples, silent = false) => {
+                for (let i = 0; i < samples.length; i += 1) {
+                    if (silent) {
+                        pcmBuf[pcmFill] = 0;
+                    } else {
+                        const s = Math.max(-1, Math.min(1, samples[i]));
+                        pcmBuf[pcmFill] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+                    }
+                    pcmFill += 1;
+                    if (pcmFill === PCM_CHUNK_SAMPLES) {
+                        window.api.buddy.duplexPcm?.(new Uint8Array(pcmBuf.buffer.slice(0)), STT_RATE);
+                        pcmFill = 0;
+                    }
+                }
+            };
+
+            /** The same samples to local speech recognition. */
+            const sendStt = (samples) => {
+                if (sttId) window.api.ai.dictationAudio?.(sttId, samples);
+                else if (sttOpening && sttEarly.length < 60) sttEarly.push(samples);
+            };
 
             const source = context.createMediaStreamSource(stream);
             processor = context.createScriptProcessor(PROC_SIZE, 1, 1);
@@ -310,46 +401,52 @@ export default function useDuplexVoice({
                 let sum = 0;
                 for (let i = 0; i < input.length; i += 1) sum += input[i] * input[i];
                 const rms = Math.sqrt(sum / input.length);
-                // Chromium/Electron WebRTC AEC does not cancel AudioContext.destination playback on Windows speakers.
-                // Gate laptop speaker echo (typically 0.03-0.08 RMS) while still allowing strong close-mic barge-in.
+                // While the agent's speech is playing, some of it comes back in at the microphone.
+                // The browser's echo canceller takes most of it out; what is left is held back
+                // from the model and from speech recognition, unless it is too loud to be an
+                // echo of what was just played: then it is the user, and they have the floor.
+                const nowMs = performance.now();
                 let echoGated = false;
-                if (pcmRef.current && outPlayer?.isEchoWindow?.()) {
-                    if (rms >= 0.115) {
-                        bargeFrames += 1;
-                        if (bargeFrames >= 3) {
+                let bargedIn = false;
+                if (pcmRef.current && outPlayer) {
+                    if (outPlayer.isEchoWindow()) {
+                        const heard = guard.frame(rms, outPlayer.playedLevel(nowMs), noiseFloor, outPlayer.settling(nowMs));
+                        if (heard.barge) {
+                            bargedIn = true;
+                            // What was already on its way here when the user spoke is not played after all.
+                            dropSpeechUntil = nowMs + STRAGGLER_MS;
                             outPlayer.clear();
-                            bargeFrames = 0;
+                            // Sent before the words themselves, so the model is listening when they arrive.
+                            window.api.buddy.duplexEvent?.({ type: 'barge-in' });
+                        } else {
+                            echoGated = true;
                         }
                     } else {
-                        bargeFrames = 0;
-                        echoGated = true;
+                        guard.idle();
+                        // If that "user" fell silent the moment the speakers did, it was the agent's own
+                        // voice: the guard has now learned how loud that gets, which is worth keeping.
+                        if (guard.after(rms, noiseFloor)) saveEchoGuard(guard);
                     }
-                } else {
-                    bargeFrames = 0;
                 }
                 setMeter(echoGated ? 0 : Math.min(1, rms * 6.5));
 
                 // 3. Stream clean, glitch-free, anti-aliased 16 kHz PCM into Skydive live omni AND/OR Parakeet.
                 const pcm16 = resampler.push(input);
+                // The start of what the user said over the agent was held back with the echo: it goes first.
+                const earlier = bargedIn ? preRoll.take() : null;
+                if (pcm16.length > 0) {
+                    if (echoGated) preRoll.push(pcm16);
+                    else if (!bargedIn) preRoll.clear();
+                }
                 if (pcmRef.current && pcm16.length > 0) {
-                    for (let i = 0; i < pcm16.length; i += 1) {
-                        if (echoGated) {
-                            pcmBuf[pcmFill] = 0;
-                        } else {
-                            const s = Math.max(-1, Math.min(1, pcm16[i]));
-                            pcmBuf[pcmFill] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
-                        }
-                        pcmFill += 1;
-                        if (pcmFill === PCM_CHUNK_SAMPLES) {
-                            window.api.buddy.duplexPcm?.(new Uint8Array(pcmBuf.buffer.slice(0)), STT_RATE);
-                            pcmFill = 0;
-                        }
-                    }
+                    if (earlier) for (const chunk of earlier) sendPcm(chunk);
+                    sendPcm(pcm16, echoGated);
                 }
                 if (liveSttRef.current && pcm16.length > 0) {
                     if (!sttId && !sttOpening) openContinuousStt();
-                    if (sttId) window.api.ai.dictationAudio?.(sttId, pcm16);
-                    else if (sttOpening && sttEarly.length < 60) sttEarly.push(pcm16);
+                    if (earlier) for (const chunk of earlier) sendStt(chunk);
+                    // Silence of the same length keeps the recogniser's clock, and its pauses, true.
+                    sendStt(echoGated ? new Float32Array(pcm16.length) : pcm16);
                 } else if (!liveSttRef.current && sttId) {
                     const old = sttId;
                     sttId = '';
@@ -394,6 +491,7 @@ export default function useDuplexVoice({
             offDictation?.();
             if (sttId) window.api.ai.dictationCancel?.(sttId);
             sttId = '';
+            saveEchoGuard(guard);
             if (processor) processor.onaudioprocess = null;
             stream?.getTracks().forEach(track => track.stop());
             context?.close().catch(() => {});

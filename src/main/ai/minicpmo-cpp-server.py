@@ -1,12 +1,31 @@
 """
-Acestes Local Full-Duplex Omni Server backed by OpenBMB's C++ CUDA `llama.cpp-omni` (`llama-server.exe`).
+Acestes local live voice bridge for MiniCPM-o 4.5 on OpenBMB's llama.cpp-omni.
 
-Speaks the OpenAI-Realtime-compatible WebSocket protocol on `/v1/realtime`:
-  - Spawns and manages OpenBMB's native C++ CUDA `llama-server.exe` on `127.0.0.1:19080`
-    (F16 SigLip2 Vision + F16 Whisper Audio + Q6_K/Q4_K_M Qwen3-8B LLM + F16 CosyVoice2 TTS + C++ Token2Wav)
-  - Streams 16 kHz mic PCM16 + diff-gated desktop frames into `/v1/stream/prefill` + `/v1/stream/decode` (SSE)
-  - Concurrently polls async C++ Token2Wav chunks (`tts_wav/wav_*.wav`) every 35 ms and streams 24 kHz PCM16 audio
-  - Parses optional inline desktop action tags into `response.function_call_arguments.done` tool calls
+One llama-server process does two jobs on the same weights:
+
+  The voice (sequence 0). Microphone audio and screen frames go in a chunk at a
+  time through /v1/stream/prefill and /v1/stream/decode, and speech comes back as
+  24 kHz WAV pieces. Quiet goes in a second at a time. A sentence goes in whole,
+  the moment the user stops, so the model answers what was said and not its
+  first second, and without waiting out the rest of a second.
+
+  The hands (slot 1). The base model only talks: asked to open a browser it says
+  "done" and does nothing. So what the user said (as text, from the app's own
+  speech recognition) and what is on screen go to a second slot, which answers
+  with one tool call at a time, held to the tools' JSON schema by a grammar. The
+  result of each call comes back and it is asked again until it answers "done".
+
+It speaks an OpenAI-Realtime-style WebSocket protocol on /v1/realtime:
+
+  in   session.update              instructions, tools, planner_instructions
+       input_audio_buffer.append   16 kHz PCM16 microphone audio
+       conversation.item.create    a screen frame, or a tool's result
+       acestes.screen              what is on screen, while the user is still talking
+       acestes.utterance           what the user just said, and what is on screen
+       response.cancel             the user talked over the reply: stop it
+  out  session.updated, response.created, response.audio.delta,
+       response.audio_transcript.delta, response.done,
+       response.function_call_arguments.done, error
 """
 
 import argparse
@@ -16,8 +35,8 @@ import base64
 import io
 import json
 import os
-import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -34,43 +53,65 @@ from PIL import Image
 
 NO_PROXY = {'http': None, 'https': None}
 
-_TOOL_CALL_RE = re.compile(r'<tool_call>\s*(\{.*?\})\s*</tool_call>', re.DOTALL)
-
-# OpenBMB's exact native English duplex prompt (`english_call.yaml` + `cpp_backend.py`):
-# zero hardcoded action examples, zero parroting, pure full-duplex voice + live screen vision.
+# OpenBMB's own duplex prompt frame: the reference voice goes between the two.
 VOICE_CLONE_PROMPT = (
     '<|im_start|>system\n'
     'Streaming Duplex Conversation! Replicate the tone and style from the input audio.\n'
     '<|audio_start|>'
 )
-ASSISTANT_PROMPT = (
-    '<|audio_end|>'
+DEFAULT_VOICE_INSTRUCTIONS = (
     'Your task is to be a helpful assistant using this voice pattern. '
     'Please answer the user\'s questions seriously and in a high quality. '
     'Please chat with the user in a high naturalness style. '
     'You are in duplex mode, where you can listen and speak at the same time, and you can also see the user\'s screen.'
-    '<|im_end|>\n'
+)
+NO_ACTION = 'conversation'
+ALL_DONE = 'done'
+DEFAULT_PLANNER_INSTRUCTIONS = (
+    'You choose what to do on the user\'s computer from what they just said out loud. '
+    'A voice assistant is already talking with them, so you never answer in words: '
+    'you reply with the next action, or with none.'
 )
 
+RATE = 16000
+CHUNK = 16000            # a second: what the model was trained to hear at a time
+SHORT_CHUNK = 8000       # half a second: while a reply is awaited, or its lead is being built
+MIN_FLUSH = 6400         # the shortest chunk worth sending when the user stops
+HANGOVER = 5600          # 350 ms of quiet ends what the user was saying
+PAUSE = 1600             # 100 ms of quiet is a pause that might be the end
+MIN_SPOKEN = 3200        # a chunk cut at the user's last word is at least this long
+MAX_UNIT = 80000         # five seconds: the longest sentence heard in one piece
+MAX_BACKLOG = 112000     # audio older than this is dropped rather than answered late
+REPLY_CHUNK = 4800       # 300 ms: how often the model is asked for its reply once the user has stopped
+AWAIT_REPLY_S = 3.5
+LEAD_TARGET_S = 0.7      # how far ahead of the speakers a reply is kept
+MAX_PLAN_STEPS = 4
+# How sure the planner has to be that there is something to do before it acts.
+# Its first choice alone ("conversation" unless acting is the likelier) missed
+# one clear command in four, such as "type hello there". Counting anything it
+# gave a tenth of its choice to as a request, and asking it then for the action,
+# missed one in twelve (11 of 134), with none of 138 remarks acted on.
+ACT_BAR = 0.1
+# The same question once an action has been taken: is there more to do? Left to
+# its first choice it stopped after the first half of "open Notepad and type
+# hello" two times in three. What it gives a request with nothing left is a
+# few parts in a hundred, and a second half still to do a tenth or more.
+NEXT_BAR = 0.1
+# The planner holds the GPU for most of a second, and the voice cannot start
+# its answer meanwhile. So the voice is given this long to start first.
+VOICE_FIRST_S = 0.7
+# A reply the model began while the user was still mid-sentence waits for them
+# to stop, this long at most. After that it is stale, and is not said at all.
+HOLD_MAX_S = 6.0
+TOOL_TIMEOUT_S = 25.0
 
-def strip_visible_tags(text):
-    s = _TOOL_CALL_RE.sub('', str(text or ''))
-    return re.sub(r'\s+', ' ', s).strip()
-
-
-def parse_tool_calls(text):
-    """Parse structured `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` blocks (for fine-tuned models)."""
-    calls = []
-    for match in _TOOL_CALL_RE.finditer(str(text or '')):
-        try:
-            obj = json.loads(match.group(1))
-            name = str(obj.get('name') or '').strip()
-            args = obj.get('arguments') if isinstance(obj.get('arguments'), dict) else {}
-            if name:
-                calls.append((name, args))
-        except Exception:
-            continue
-    return calls
+LISTEN_PROB_SCALE = 0.9
+MAX_SPEAK_TOKENS = 20
+TTS_TEMPERATURE = 0.8
+# Above 1 the model is held back from ending its turn, and a one-line answer grows a tail of small talk.
+LENGTH_PENALTY = 1.0
+# Qwen's thinking marker, which the model now and then says out loud at the start of a reply.
+NOT_SPEECH = ('<think>', '</think>')
 
 
 def downsample_24k_to_16k(int16_pcm):
@@ -87,9 +128,57 @@ def float32_to_pcm16_b64(arr):
     if arr is None or arr.size == 0:
         return ''
     arr = np.asarray(arr, dtype=np.float32).reshape(-1)
-    clipped = np.clip(arr, -1.0, 1.0)
-    pcm16 = (clipped * 32767.0).astype('<i2')
+    pcm16 = (np.clip(arr, -1.0, 1.0) * 32767.0).astype('<i2')
     return base64.b64encode(pcm16.tobytes()).decode('ascii')
+
+
+def read_complete_wav(path):
+    """
+    A finished WAV as (float32 mono samples, rate), or None while it is still being written.
+
+    The server writes the header and then the samples, so a file read too soon is
+    a valid WAV that stops early: half a word, played and then never completed.
+    It is only taken once every byte its header promises is there.
+    """
+    try:
+        with open(path, 'rb') as handle:
+            raw = handle.read()
+    except OSError:
+        return None
+    if len(raw) < 44 or raw[:4] != b'RIFF' or raw[8:12] != b'WAVE':
+        return None
+    pos = 12
+    fmt = None
+    while pos + 8 <= len(raw):
+        chunk_id = raw[pos:pos + 4]
+        size = struct.unpack('<I', raw[pos + 4:pos + 8])[0]
+        body = pos + 8
+        if chunk_id == b'fmt ' and body + 16 <= len(raw):
+            fmt = struct.unpack('<HHIIHH', raw[body:body + 16])
+        elif chunk_id == b'data':
+            if fmt is None or size == 0 or body + size > len(raw):
+                return None
+            kind, channels, rate, _, _, bits = fmt
+            data = raw[body:body + size]
+            if kind == 1 and bits == 16:
+                samples = np.frombuffer(data[:len(data) // 2 * 2], dtype='<i2').astype(np.float32) / 32768.0
+            elif kind == 3 and bits == 32:
+                samples = np.frombuffer(data[:len(data) // 4 * 4], dtype='<f4').astype(np.float32)
+            else:
+                return None
+            if channels > 1:
+                samples = samples[:samples.size // channels * channels].reshape(-1, channels).mean(axis=1)
+            return samples, int(rate)
+        pos = body + size + (size & 1)
+    return None
+
+
+def wav_index(name):
+    """wav_12.wav -> 12, or -1 for anything else in the folder."""
+    if not (name.startswith('wav_') and name.endswith('.wav')):
+        return -1
+    digits = name[4:-4]
+    return int(digits) if digits.isdigit() else -1
 
 
 def pick_llm_gguf(model_dir, preferred=''):
@@ -114,10 +203,212 @@ def pick_llm_gguf(model_dir, preferred=''):
     raise FileNotFoundError(f'No MiniCPM-o-4_5 LLM GGUF found in {model_dir}')
 
 
-class LlamaOmniBackend:
-    """Manages OpenBMB's native C++ CUDA llama-server.exe process and HTTP omni duplex endpoints."""
+# ---------------------------------------------------------------------------
+# The planner's side of a tool list
+# ---------------------------------------------------------------------------
 
-    def __init__(self, bin_dir, model_dir, ref_audio_path='', cpp_port=19080, ctx_size=8192, n_gpu_layers=99, llm_model=''):
+def clean_tools(raw):
+    """The tools a session offers, as {name, description, parameters, final}."""
+    tools = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            continue
+        fn = item.get('function') if isinstance(item.get('function'), dict) else item
+        name = str(fn.get('name') or '').strip()
+        if not name or name == 'none':
+            continue
+        params = fn.get('parameters') if isinstance(fn.get('parameters'), dict) else {}
+        props = params.get('properties') if isinstance(params.get('properties'), dict) else {}
+        required = [key for key in (params.get('required') or []) if key in props]
+        tools.append({
+            'name': name,
+            'description': str(fn.get('description') or '').strip(),
+            'properties': props,
+            'required': required,
+            'final': bool(item.get('final')),
+        })
+    return tools
+
+
+def _schema_of(prop):
+    """One argument's schema with the prose taken out: the grammar only needs its shape."""
+    if not isinstance(prop, dict):
+        return {'type': 'string'}
+    out = {}
+    for key in ('type', 'enum', 'const', 'minimum', 'maximum'):
+        if key in prop:
+            out[key] = prop[key]
+    if isinstance(prop.get('items'), dict):
+        out['items'] = _schema_of(prop['items'])
+    if not out:
+        out['type'] = 'string'
+    return out
+
+
+def planner_schema(tools, must_act=False):
+    """
+    What the planner may answer: that this is conversation, that the request is
+    done, or exactly one call to one tool with that tool's own arguments.
+
+    The kind comes first on purpose. A small model asked "which tool?" finds a
+    tool for anything; asked first whether there is anything to do at all, it
+    answers that question. Other shapes were tried and were worse: a kind of
+    its own for questions took real jobs for questions, and a shorter answer
+    keyed by the tool's name (half the tokens, so half the wait) called one
+    command in five conversation or done.
+
+    Every token of the answer is a wait, so two shorter spellings of this same
+    answer were measured as well, each held by a grammar of its own. JSON
+    with no spaces in it (a fifth fewer tokens) decided as well but sent jobs
+    meant for the agent to open_app five times in twelve. A plain line
+    ("action press_keys {...}", a third of the tokens) filled the arguments
+    with stray punctuation. The model writes JSON the way it learnt to.
+    """
+    variants = [
+        {
+            'type': 'object',
+            'properties': {'kind': {'const': kind}},
+            'required': ['kind'],
+            'additionalProperties': False,
+        }
+        for kind in (NO_ACTION, ALL_DONE)
+    ]
+    if must_act:
+        variants = []
+    for tool in tools:
+        variants.append({
+            'type': 'object',
+            'properties': {
+                'kind': {'const': 'action'},
+                'tool': {'const': tool['name']},
+                'args': {
+                    'type': 'object',
+                    'properties': {key: _schema_of(value) for key, value in tool['properties'].items()},
+                    'required': list(tool['required']),
+                    'additionalProperties': False,
+                },
+            },
+            'required': ['kind', 'tool', 'args'],
+            'additionalProperties': False,
+        })
+    return {'oneOf': variants}
+
+
+def planner_system(instructions, tools):
+    lines = [str(instructions or DEFAULT_PLANNER_INSTRUCTIONS).strip(), '', 'Actions:']
+    for tool in tools:
+        lines.append(f'- {tool["name"]}: {tool["description"]}')
+        for key, prop in tool['properties'].items():
+            prop = prop if isinstance(prop, dict) else {}
+            kind = '|'.join(str(v) for v in prop['enum']) if isinstance(prop.get('enum'), list) else str(prop.get('type') or 'string')
+            need = 'required' if key in tool['required'] else 'optional'
+            note = str(prop.get('description') or '').strip()
+            lines.append(f'    {key} ({kind}, {need}){": " + note if note else ""}')
+    lines.append('')
+    lines.append('Reply with one JSON object:')
+    lines.append('{"kind": "%s"} when they are only talking and there is nothing to do,' % NO_ACTION)
+    lines.append('{"kind": "%s"} when what they asked for has been done,' % ALL_DONE)
+    lines.append('{"kind": "action", "tool": name, "args": {...}} for the next action.')
+    return '\n'.join(lines)
+
+
+def planner_request(screen, said, earlier=()):
+    """
+    What the planner is asked about one thing the user said: what is on screen
+    now, the last few things they said and whether each was a request, and the
+    words themselves. Without the words (said is None) it is the part that can
+    be read ahead, while they are still talking.
+
+    The earlier ones are a line each, in the user's words, and neither the
+    exchanges themselves nor the calls that were made. Shown its own earlier
+    replies, the model carries on in their manner: after one search it would
+    search for the answer to every question it heard, and after one stray click
+    it answered the next four requests with clicks. Their words are enough for
+    "more" and "again". Worked examples put before the request did the same
+    (one remark in four acted on), and so did the model's own tool-call format,
+    which looks things up to answer.
+    """
+    lines = [str(screen or '').strip()]
+    if earlier:
+        lines.append('Earlier:')
+        for was_said, did in earlier:
+            lines.append(f'- they said "{was_said}": ' + ('that was done' if did else 'only talking, nothing was done'))
+    if said is not None:
+        lines.append(f'The user said: "{said}"')
+    return '\n'.join(line for line in lines if line)
+
+
+def planner_followup(name, output, after, said):
+    """What the planner is told once an action has been taken, and asked again."""
+    return (
+        f'Result of {name}: {str(output)[:400]}\n{str(after or "")[:2400]}\n'
+        f'The user said: "{said}". What is the next action, or is that done?'
+    ).strip()
+
+
+def act_share(choice):
+    """
+    How much of the model's choice between acting and not acting went to
+    acting, from the odds it gave the first token of the kind. None when the
+    server did not say.
+    """
+    try:
+        tokens = choice['logprobs']['content']
+    except Exception:
+        return None
+    text = ''
+    for item in tokens or []:
+        before = text
+        text += str(item.get('token') or '')
+        if not before.replace(' ', '').endswith('"kind":"'):
+            continue
+        act = other = 0.0
+        for top in item.get('top_logprobs') or []:
+            word = str(top.get('token') or '').strip().strip('"')
+            if not word:
+                continue
+            try:
+                p = float(np.exp(float(top.get('logprob'))))
+            except Exception:
+                continue
+            if 'action'.startswith(word) or word.startswith('action'):
+                act += p
+            elif any(kind.startswith(word) or word.startswith(kind) for kind in (NO_ACTION, ALL_DONE)):
+                other += p
+        return act / (act + other) if act + other > 0 else None
+    return None
+
+
+def merge_roles(messages):
+    """Chat templates want the roles to take turns: neighbours with the same role become one message."""
+    out = []
+    for message in messages:
+        if out and out[-1]['role'] == message['role']:
+            out[-1] = {'role': message['role'], 'content': f'{out[-1]["content"]}\n\n{message["content"]}'}
+        else:
+            out.append(dict(message))
+    return out
+
+
+def parse_plan(text, tools):
+    """The planner's reply as (name, args), or None when there is nothing to do, or nonsense."""
+    try:
+        obj = json.loads(str(text or '').strip())
+    except Exception:
+        return None
+    if not isinstance(obj, dict):
+        return None
+    name = str(obj.get('tool') or '').strip()
+    if obj.get('kind') != 'action' or not any(tool['name'] == name for tool in tools):
+        return None
+    args = obj.get('args') if isinstance(obj.get('args'), dict) else {}
+    return name, args
+
+
+class LlamaOmniBackend:
+    """The llama-server process and its HTTP endpoints."""
+
+    def __init__(self, bin_dir, model_dir, ref_audio_path='', cpp_port=19080, ctx_size=10240, n_gpu_layers=99, llm_model=''):
         self.bin_dir = bin_dir
         self.model_dir = model_dir
         self.ref_audio_path = ref_audio_path
@@ -131,10 +422,18 @@ class LlamaOmniBackend:
         self.proc = None
         self.http = requests.Session()
         self.http.trust_env = False
-        self.sent_wavs = set()
-        self.is_warm = False
+        # The planner talks to the server from its own thread: a requests session is not to be shared.
+        self.plan_http = requests.Session()
+        self.plan_http.trust_env = False
+        self.seen_wavs = set()
         self.chunk_cnt = 0
-        self.last_break_time = 0.0
+        self.planner_cached = False
+        self.wav_lock = threading.Lock()
+
+    # -- process ------------------------------------------------------------
+
+    def alive(self):
+        return self.proc is not None and self.proc.poll() is None
 
     def _server_exe(self):
         exe = os.path.join(self.bin_dir, 'llama-server.exe' if os.name == 'nt' else 'llama-server')
@@ -144,16 +443,15 @@ class LlamaOmniBackend:
 
     def _reset_output_dir(self):
         shutil.rmtree(self.output_dir, ignore_errors=True)
-        os.makedirs(os.path.join(self.output_dir, 'tts_wav'), exist_ok=True)
-        os.makedirs(os.path.join(self.output_dir, 'tts_txt'), exist_ok=True)
-        os.makedirs(os.path.join(self.output_dir, 'llm_debug'), exist_ok=True)
-        self.sent_wavs.clear()
+        for name in ('tts_wav', 'tts_txt', 'llm_debug'):
+            os.makedirs(os.path.join(self.output_dir, name), exist_ok=True)
+        with self.wav_lock:
+            self.seen_wavs.clear()
         self.chunk_cnt = 0
 
     def stop(self):
         proc = self.proc
         self.proc = None
-        self.is_warm = False
         if proc is not None:
             try:
                 if proc.poll() is None:
@@ -171,14 +469,16 @@ class LlamaOmniBackend:
         t0 = time.time()
         self.stop()
         self._reset_output_dir()
-        exe = self._server_exe()
         cmd = [
-            exe,
+            self._server_exe(),
             '--host', '127.0.0.1',
             '--port', str(self.cpp_port),
             '--model', self.llm_path,
             '--ctx-size', str(self.ctx_size),
             '--n-gpu-layers', str(self.n_gpu_layers),
+            # Two slots sharing one context: the voice keeps sequence 0, the planner takes slot 1.
+            '--parallel', '2',
+            '--kv-unified',
             '--repeat-penalty', '1.05',
             '--temp', '0.7',
         ]
@@ -194,25 +494,26 @@ class LlamaOmniBackend:
             errors='replace',
             creationflags=creationflags,
         )
+        proc = self.proc
 
         def _drain_logs():
             try:
-                for line in self.proc.stdout:
+                for line in proc.stdout:
                     s = line.rstrip()
                     if 'tts_output_chunk_' in s or 'no valid WAV files to merge' in s:
                         continue
-                    if any(k in s for k in ('ggml_cuda', 'omni_init', 'ERROR', 'error', 'failed', 'T2W', 'loaded', 'listening')):
+                    if any(k in s for k in ('ggml_cuda', 'omni_init', 'ERROR', 'error', 'failed', 'loaded', 'listening')):
                         print(f'[CPP] {s}', flush=True)
             except Exception:
                 pass
 
         threading.Thread(target=_drain_logs, daemon=True).start()
 
-        # Poll /health until ready (never poll /health once streaming starts!)
+        # /health is only for startup: asking it during a stream stalls the stream.
         ready = False
         for _ in range(180):
-            if self.proc.poll() is not None:
-                raise RuntimeError(f'llama-server exited early with code {self.proc.returncode}')
+            if proc.poll() is not None:
+                raise RuntimeError(f'llama-server exited early with code {proc.returncode}')
             try:
                 r = self.http.get(f'{self.base_url}/health', timeout=2.0, proxies=NO_PROXY)
                 if r.status_code == 200:
@@ -226,6 +527,19 @@ class LlamaOmniBackend:
             raise RuntimeError('llama-server health timeout (90s)')
         print(f'[Stage] model_loaded in {time.time() - t0:.1f}s', flush=True)
 
+        # The first time its slots go idle the server wipes every sequence in the
+        # context, the voice's included. Spend that on a throwaway completion now,
+        # before the voice has anything to lose.
+        try:
+            self.plan_http.post(
+                f'{self.base_url}/v1/chat/completions',
+                json={'messages': [{'role': 'user', 'content': 'hi'}], 'max_tokens': 4, 'id_slot': 1, 'cache_prompt': False},
+                timeout=60.0,
+                proxies=NO_PROXY,
+            )
+        except Exception as exc:
+            print(f'[Warn] planner warmup failed: {exc}', flush=True)
+
         print('[Stage] init_tts initializing llama.cpp-omni full-duplex (VPM + APM + TTS + Token2Wav)...', flush=True)
         req_body = {
             'media_type': 2,
@@ -237,7 +551,7 @@ class LlamaOmniBackend:
             'token2wav_device': 'gpu:0',
             'output_dir': self.output_dir,
             'voice_clone_prompt': VOICE_CLONE_PROMPT,
-            'assistant_prompt': ASSISTANT_PROMPT,
+            'assistant_prompt': f'<|audio_end|>{DEFAULT_VOICE_INSTRUCTIONS}<|im_end|>\n',
         }
         if self.ref_audio_path and os.path.exists(self.ref_audio_path):
             req_body['voice_audio'] = self.ref_audio_path
@@ -247,46 +561,73 @@ class LlamaOmniBackend:
         if r.status_code != 200:
             raise RuntimeError(f'omni_init failed ({r.status_code}): {r.text[:400]}')
         self.chunk_cnt = 0
-        # Run 1 silent warmup tick (1s silence + 448px frame) so CUDA vision/audio/LLM kernels
-        # are already compiled before [Stage] ready (avoids a 9s cold stall on the user's first word).
+        self.planner_cached = False  # omni_init cleared the planner's sequence too
+        # One silent chunk with a frame, so the first real one does not pay for CUDA's first run of each model.
         try:
             warm_img = Image.new('RGB', (448, 252), (24, 24, 28))
-            _, w_pre_ms, _ = self.prefill_chunk(np.zeros(16000, dtype=np.float32), warm_img)
-            w_dec = self.decode_chunk(length_penalty=1.1)
+            _, w_pre_ms, _ = self.prefill_chunk(np.zeros(CHUNK, dtype=np.float32), warm_img)
+            w_dec = self.decode_chunk()
             print(f'[Info] CUDA warmup tick done (prefill={w_pre_ms:.0f}ms decode={w_dec.get("ms", 0):.0f}ms)', flush=True)
         except Exception as exc:
             print(f'[Warn] warmup tick skipped: {exc}', flush=True)
-        self.is_warm = True
         print(f'[Info] llama.cpp-omni duplex ready in {time.time() - t_init:.2f}s (total {time.time() - t0:.1f}s)', flush=True)
 
-    def send_break(self):
-        self.last_break_time = time.time()
-        if self.proc is None or self.proc.poll() is not None:
+    # -- the voice ----------------------------------------------------------
+
+    def send_break(self, reason='user_interrupt'):
+        """Stop the reply being generated and spoken. What was already said stays in the model's memory."""
+        if not self.alive():
             return
         try:
-            self.http.post(
-                f'{self.base_url}/v1/stream/break',
-                json={'reason': 'session_end'},
-                timeout=8.0,
-                proxies=NO_PROXY,
-            )
+            self.http.post(f'{self.base_url}/v1/stream/break', json={'reason': reason}, timeout=8.0, proxies=NO_PROXY)
         except Exception:
             pass
 
-    def prefill_chunk(self, audio_16k, pil_image=None, extra_text=''):
-        cnt = self.chunk_cnt
+    def reset_session(self, instructions='', force_listen_count=1):
+        """
+        A fresh conversation on the loaded model, in a fraction of a second.
+
+        Also the only way to make the model stop talking and listen: a break ends
+        the audio, but its next chunk picks the sentence up where it left off.
+        """
+        t0 = time.perf_counter()
+        self.send_break('session_reset')
+        body = {
+            'media_type': 2,
+            'duplex_mode': True,
+            'voice_clone_prompt': VOICE_CLONE_PROMPT,
+            'assistant_prompt': f'<|audio_end|>{str(instructions or DEFAULT_VOICE_INSTRUCTIONS).strip()}<|im_end|>\n',
+            'listen_prob_scale': LISTEN_PROB_SCALE,
+            'force_listen_count': int(force_listen_count),
+            'max_new_speak_tokens_per_chunk': MAX_SPEAK_TOKENS,
+            'tts_temperature': TTS_TEMPERATURE,
+            # Without a window the context only grows, and the voice goes deaf after a few minutes.
+            'sliding_window_mode': 'basic',
+        }
+        if self.ref_audio_path and os.path.exists(self.ref_audio_path):
+            body['voice_audio'] = self.ref_audio_path
+        r = self.http.post(f'{self.base_url}/v1/stream/update_session_config', json=body, timeout=90.0, proxies=NO_PROXY)
+        if r.status_code != 200:
+            raise RuntimeError(f'session reset failed ({r.status_code}): {r.text[:300]}')
+        self.chunk_cnt = 0
+        self.skip_pending_wavs()
+        return (time.perf_counter() - t0) * 1000.0
+
+    def prefill_chunk(self, audio_16k, pil_image=None):
+        # Chunk 0 is the system prompt's own; what the user says starts at 1.
         self.chunk_cnt += 1
+        cnt = self.chunk_cnt
         audio_path = os.path.join(self.temp_dir, f'a_{cnt}.wav')
         arr = np.asarray(audio_16k, dtype=np.float32)
         if arr.size < 1600:
             arr = np.pad(arr, (0, 1600 - arr.size), mode='constant')
-        sf.write(audio_path, np.clip(arr, -1.0, 1.0), 16000, format='WAV', subtype='PCM_16')
+        sf.write(audio_path, np.clip(arr, -1.0, 1.0), RATE, format='WAV', subtype='PCM_16')
 
         img_path = ''
         if pil_image is not None:
             img_path = os.path.join(self.temp_dir, f'v_{cnt}.png')
             im = pil_image.convert('RGB') if pil_image.mode != 'RGB' else pil_image
-            im.save(img_path, format='PNG')
+            im.save(img_path, format='PNG', compress_level=1)
 
         body = {
             'audio_path_prefix': audio_path,
@@ -294,10 +635,8 @@ class LlamaOmniBackend:
             'cnt': cnt,
             'max_slice_nums': 1,
         }
-        if extra_text:
-            body['text'] = extra_text
-
         t0 = time.perf_counter()
+        ok = False
         try:
             r = self.http.post(f'{self.base_url}/v1/stream/prefill', json=body, timeout=30.0, proxies=NO_PROXY)
             ok = (r.status_code == 200)
@@ -312,15 +651,14 @@ class LlamaOmniBackend:
                         pass
         return ok, (time.perf_counter() - t0) * 1000.0, cnt
 
-    def decode_chunk(self, length_penalty=1.1, on_token=None):
+    def decode_chunk(self):
         t0 = time.perf_counter()
         is_listen = True
-        end_of_turn = False
         pieces = []
         kv_len = 0
         with self.http.post(
             f'{self.base_url}/v1/stream/decode',
-            json={'stream': True, 'length_penalty': float(length_penalty)},
+            json={'stream': True, 'length_penalty': LENGTH_PENALTY},
             stream=True,
             timeout=120.0,
             proxies=NO_PROXY,
@@ -347,319 +685,733 @@ class LlamaOmniBackend:
                         pass
                 if 'is_listen' in ev:
                     is_listen = bool(ev['is_listen'])
-                if 'end_of_turn' in ev:
-                    end_of_turn = bool(ev['end_of_turn'])
                 tok = ev.get('content') or ev.get('text') or ''
                 if tok:
                     pieces.append(tok)
-                    if on_token is not None:
-                        on_token(tok)
         return {
             'is_listen': is_listen,
-            'end_of_turn': end_of_turn,
             'text': ''.join(pieces),
             'kv_len': kv_len,
             'ms': (time.perf_counter() - t0) * 1000.0,
         }
 
-    def collect_new_wav_pcm16_b64(self):
-        """Non-blocking poll for new 24 kHz WAV chunks written by C++ async Token2Wav."""
+    def _wav_names(self):
         tts_dir = os.path.join(self.output_dir, 'tts_wav')
-        if not os.path.isdir(tts_dir):
-            return []
         try:
-            names = [f for f in os.listdir(tts_dir) if f.startswith('wav_') and f.endswith('.wav')]
+            names = [fn for fn in os.listdir(tts_dir) if wav_index(fn) >= 0]
         except OSError:
-            return []
-        if not names:
-            return []
-        names.sort(key=lambda fn: int(re.search(r'wav_(\d+)', fn).group(1)) if re.search(r'wav_(\d+)', fn) else 0)
+            return tts_dir, []
+        names.sort(key=wav_index)
+        return tts_dir, names
+
+    def skip_pending_wavs(self):
+        """Whatever speech is on disk now is never to be played: it belongs to a reply that was cut."""
+        _, names = self._wav_names()
+        with self.wav_lock:
+            self.seen_wavs.update(names)
+
+    def collect_new_wavs(self):
+        """The finished speech pieces not sent yet, in order, as (name, pcm16 base64, seconds)."""
+        tts_dir, names = self._wav_names()
         out = []
         for fn in names:
-            if fn in self.sent_wavs:
-                continue
-            wp = os.path.join(tts_dir, fn)
-            try:
-                if os.path.getsize(wp) < 64:
+            with self.wav_lock:
+                if fn in self.seen_wavs:
                     continue
-                data, sr = sf.read(wp, dtype='float32')
-                if data.ndim > 1:
-                    data = data.mean(axis=1)
-                if data.size == 0:
-                    continue
-                if sr != 24000 and sr > 0:
-                    n_out = int(round(data.size * 24000.0 / sr))
-                    data = np.interp(np.linspace(0, data.size - 1, n_out), np.arange(data.size), data).astype(np.float32)
-                b64 = float32_to_pcm16_b64(data)
-                self.sent_wavs.add(fn)
-                if b64:
-                    out.append((fn, b64, int(data.size / 24.0)))
-            except Exception:
-                # File may still be flushing on Windows; retry on next 35 ms tick.
+            got = read_complete_wav(os.path.join(tts_dir, fn))
+            if got is None:
+                # Still being written: it and everything after it wait for the next look.
                 break
+            data, rate = got
+            if rate != 24000 and rate > 0 and data.size:
+                n_out = int(round(data.size * 24000.0 / rate))
+                data = np.interp(np.linspace(0, data.size - 1, n_out), np.arange(data.size), data).astype(np.float32)
+            with self.wav_lock:
+                if fn in self.seen_wavs:
+                    continue
+                self.seen_wavs.add(fn)
+            if data.size:
+                out.append((fn, float32_to_pcm16_b64(data), data.size / 24000.0))
         return out
+
+    # -- the hands ----------------------------------------------------------
+
+    def _plan_call(self, messages, schema, **extra):
+        body = {
+            'messages': messages,
+            'max_tokens': 220,
+            'temperature': 0.1,
+            'id_slot': 1,
+            'cache_prompt': bool(self.planner_cached),
+            'response_format': {'type': 'json_schema', 'json_schema': {'name': 'action', 'schema': schema}},
+        }
+        body.update(extra)
+        t0 = time.perf_counter()
+        r = self.plan_http.post(f'{self.base_url}/v1/chat/completions', json=body, timeout=40.0, proxies=NO_PROXY)
+        ms = (time.perf_counter() - t0) * 1000.0
+        if r.status_code != 200:
+            raise RuntimeError(f'planner HTTP {r.status_code}: {r.text[:200]}')
+        self.planner_cached = True
+        try:
+            return r.json()['choices'][0], ms
+        except Exception:
+            return {}, ms
+
+    def plan(self, messages, schema):
+        """One schema-held completion on the planner's slot. Returns (text, ms)."""
+        choice, ms = self._plan_call(messages, schema)
+        return str((choice.get('message') or {}).get('content') or ''), ms
+
+    def decide(self, messages, schema):
+        """
+        The planner's answer, with how far it leaned towards acting: the share of
+        its choice of kind that went to "action". Returns (text, share, ms);
+        share is None when the server gave no odds.
+        """
+        choice, ms = self._plan_call(messages, schema, logprobs=True, top_logprobs=8)
+        return str((choice.get('message') or {}).get('content') or ''), act_share(choice), ms
+
+    def warm(self, messages, schema):
+        """Read a request into the planner's slot without answering it. Returns ms."""
+        _, ms = self._plan_call(messages, schema, max_tokens=1)
+        return ms
+
+
+class DuplexSession:
+    """One connected client: its audio in, the model's speech and tool calls out."""
+
+    def __init__(self, gateway, ws):
+        self.gw = gateway
+        self.backend = gateway.backend
+        self.ws = ws
+        self.closed = asyncio.Event()
+        self.configured = asyncio.Event()
+        self.started = asyncio.Event()
+
+        # Microphone audio waiting to be heard, and where the user's voice is in it.
+        self.audio = deque()
+        self.buffered = 0
+        self.rx_total = 0
+        self.fed_total = 0
+        self.voiced_end = 0
+        self.voiced_run = 0
+        # The user has said something that no chunk has yet closed off.
+        self.user_pending = False
+        # This sentence has already been cut once for running long.
+        self.unit_spent = False
+        self.noise = 0.003
+        self.audio_evt = asyncio.Event()
+
+        self.frame = None
+        self.frame_seq = 0
+        self.frame_sent = 0
+        self.ticks_since_image = 99
+
+        # Raised each time the reply is cut: a chunk decoded for an older one is thrown away.
+        self.epoch = 0
+        self.turn_open = False
+        self.speak_ticks = 0
+        self.reply_text = ''
+        self.reply_audio_at = 0.0
+        self.reply_audio_s = 0.0
+        self.await_reply_until = 0.0
+        self.wav_guard_until = 0.0
+        # A reply begun over the user's sentence: its audio, kept until they stop.
+        self.held = []
+        self.hold_until = 0.0
+        self.tick = 0
+        # The chunk that closed what the user was saying, and a bell rung after each chunk.
+        self.flush_tick = 0
+        self.ticked = asyncio.Event()
+
+        self.instructions = ''
+        self.tools = []
+        self.plan_system = ''
+        self.plan_schema = None
+        self.act_schema = None
+        # The last few things the user said, each with what was done about it.
+        self.earlier = deque(maxlen=3)
+        # What the planner's slot has read ahead, and whether it is in the middle of a request.
+        self.warmed = ''
+        self.planning = False
+        self.utterances = asyncio.Queue()
+        self.pending_calls = {}
+        self.call_seq = 0
+        self.dialog = deque(maxlen=6)
+
+    async def send(self, obj):
+        if self.closed.is_set():
+            return False
+        try:
+            await self.ws.send(json.dumps(obj))
+            return True
+        except Exception:
+            return False
+
+    # -- what arrives -------------------------------------------------------
+
+    def configure(self, session):
+        if self.configured.is_set():
+            return
+        self.instructions = str(session.get('instructions') or '').strip()
+        self.tools = clean_tools(session.get('tools'))
+        if self.tools:
+            self.plan_system = planner_system(session.get('planner_instructions'), self.tools)
+            self.plan_schema = planner_schema(self.tools)
+            self.act_schema = planner_schema(self.tools, must_act=True)
+        self.configured.set()
+
+    def on_audio(self, msg):
+        b64 = msg.get('audio') or ''
+        if not b64:
+            return
+        pcm_in = np.frombuffer(base64.b64decode(b64), dtype='<i2')
+        rate = int(msg.get('sample_rate') or 24000)
+        chunk = (pcm_in.astype(np.float32) / 32768.0) if rate == RATE else downsample_24k_to_16k(pcm_in)
+        if chunk.size == 0:
+            return
+        self.audio.append(chunk)
+        self.buffered += chunk.size
+        self.rx_total += chunk.size
+        level = float(np.sqrt(np.mean(chunk * chunk)))
+        if level >= max(0.01, self.noise * 3.5):
+            self.voiced_run += 1
+            # A click is one frame. A voice is several.
+            if self.voiced_run >= 2:
+                self.voiced_end = self.rx_total
+                self.user_pending = True
+        else:
+            self.voiced_run = 0
+            self.noise = self.noise * 0.97 + level * 0.03
+        while self.buffered > MAX_BACKLOG and len(self.audio) > 1:
+            dropped = self.audio.popleft()
+            self.buffered -= dropped.size
+            self.fed_total += dropped.size
+        self.audio_evt.set()
+
+    def clear_audio(self):
+        self.audio.clear()
+        self.fed_total = self.rx_total
+        self.buffered = 0
+        self.voiced_end = min(self.voiced_end, self.fed_total)
+        self.voiced_run = 0
+        self.user_pending = False
+        self.unit_spent = False
+
+    def on_item(self, msg):
+        item = msg.get('item') or {}
+        if item.get('type') == 'function_call_output':
+            future = self.pending_calls.pop(str(item.get('call_id') or ''), None)
+            if future is not None and not future.done():
+                future.set_result((str(item.get('output') or ''), str(msg.get('screen') or '')))
+            return
+        for part in item.get('content') or []:
+            if part.get('type') != 'input_image':
+                continue
+            img_url = part.get('image_url') or ''
+            if 'base64,' not in img_url:
+                continue
+            try:
+                img = Image.open(io.BytesIO(base64.b64decode(img_url.split('base64,', 1)[1]))).convert('RGB')
+                # One native SigLip2 tile: a third of the time a sliced frame takes to take in.
+                if max(img.size) > 448:
+                    img.thumbnail((448, 448), Image.Resampling.BILINEAR)
+                self.frame = img
+                self.frame_seq += 1
+            except Exception:
+                pass
+
+    def on_utterance(self, msg):
+        text = str(msg.get('text') or '').strip()
+        if not text:
+            return
+        self.dialog.append(('User', text[:200]))
+        if self.plan_schema is not None:
+            self.utterances.put_nowait((text[:600], str(msg.get('screen') or '')[:2400]))
+
+    def on_screen(self, msg):
+        """What is on screen, sent while the user is still talking: read now, it is not waited for later."""
+        if self.plan_schema is None or self.planning or not self.utterances.empty():
+            return
+        ahead = planner_request(str(msg.get('screen') or '')[:2400], None, self.earlier)
+        if not ahead or ahead == self.warmed:
+            return
+        self.warmed = ahead
+        asyncio.ensure_future(self.read_ahead(ahead))
+
+    async def read_ahead(self, ahead):
+        messages = [{'role': 'system', 'content': self.plan_system}, {'role': 'user', 'content': ahead}]
+        try:
+            async with self.gw.gpu_lock:
+                if self.warmed != ahead or self.planning or not self.utterances.empty() or self.closed.is_set():
+                    return
+                ms = await asyncio.to_thread(self.backend.warm, messages, self.plan_schema)
+            print(f'[Plan] screen read ahead in {ms:.0f}ms', flush=True)
+        except Exception as exc:
+            print(f'[Warn] reading ahead failed: {exc}', flush=True)
+
+    async def recv_loop(self):
+        try:
+            async for raw in self.ws:
+                try:
+                    msg = json.loads(raw)
+                except Exception:
+                    continue
+                mtype = msg.get('type', '')
+                if mtype == 'session.update':
+                    self.configure(msg.get('session') or {})
+                elif mtype == 'input_audio_buffer.append':
+                    if self.started.is_set():
+                        self.on_audio(msg)
+                elif mtype == 'conversation.item.create':
+                    self.on_item(msg)
+                elif mtype == 'acestes.utterance':
+                    self.on_utterance(msg)
+                elif mtype == 'acestes.screen':
+                    self.on_screen(msg)
+                elif mtype == 'response.cancel':
+                    asyncio.ensure_future(self.interrupt())
+        except websockets.exceptions.ConnectionClosed:
+            pass
+        except Exception as exc:
+            print(f'[Error] recv_loop failed: {exc}', flush=True)
+        finally:
+            self.closed.set()
+            self.audio_evt.set()
+            for future in self.pending_calls.values():
+                if not future.done():
+                    future.cancel()
+            self.pending_calls.clear()
+
+    # -- the voice ----------------------------------------------------------
+
+    def voice_prompt(self, recap=False):
+        base = self.instructions or DEFAULT_VOICE_INSTRUCTIONS
+        if not recap or not self.dialog:
+            return base
+        lines = [f'{who}: {text}' for who, text in list(self.dialog)[-4:]]
+        return f'{base}\nThe conversation so far:\n' + '\n'.join(lines)
+
+    def speaking(self):
+        return self.turn_open
+
+    def user_talking(self):
+        return self.user_pending and self.rx_total - self.voiced_end < HANGOVER
+
+    def lead_is_short(self):
+        """Whether the reply should be generated faster than it plays, to stay ahead of the speakers."""
+        if self.speak_ticks < 2:
+            return True
+        if not self.reply_audio_at:
+            return False
+        return self.reply_audio_s - (time.time() - self.reply_audio_at) < LEAD_TARGET_S
+
+    def next_chunk(self):
+        """(samples to take, whether this ends what the user was saying). Zero samples: keep waiting."""
+        have = self.buffered
+        if self.speaking():
+            need = SHORT_CHUNK if self.lead_is_short() else CHUNK
+            return (need if have >= need else 0), False
+        if self.user_pending:
+            quiet = self.rx_total - self.voiced_end
+            if quiet >= HANGOVER:
+                # The user stopped: send what they said now, not when the second fills up.
+                self.user_pending = False
+                self.unit_spent = False
+                return min(MAX_UNIT, max(MIN_FLUSH, have)), True
+            if not self.unit_spent:
+                # Asked after each second of a sentence, the model answers what it has heard so
+                # far: "what is the ca" got "how about a quick weather check?". So a sentence is
+                # heard whole, and nothing is asked of the model until the user pauses. One
+                # that runs longer than MAX_UNIT goes on a second at a time, as does steady noise.
+                if have < MAX_UNIT:
+                    return 0, False
+                self.unit_spent = True
+                return MAX_UNIT, False
+            if have < CHUNK:
+                return 0, False
+            if quiet < PAUSE:
+                return CHUNK, False
+            # A pause has begun, and it may be the end or only a breath. A chunk
+            # that stops inside it sounds finished to the model, which then starts
+            # answering over the rest of the sentence. So this chunk stops at the
+            # last word, and the pause waits until it can be told which it is.
+            spoken = self.voiced_end - self.fed_total
+            return (spoken if spoken >= MIN_SPOKEN else 0), False
+        if time.time() < self.await_reply_until:
+            return (REPLY_CHUNK if have >= REPLY_CHUNK else 0), False
+        return (CHUNK if have >= CHUNK else 0), False
+
+    def pop_audio(self, size):
+        parts = []
+        got = 0
+        while self.audio and got < size:
+            head = self.audio.popleft()
+            need = size - got
+            if head.size <= need:
+                parts.append(head)
+                got += head.size
+            else:
+                parts.append(head[:need])
+                self.audio.appendleft(head[need:])
+                got += need
+        self.buffered = max(0, self.buffered - got)
+        self.fed_total += got
+        out = np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
+        if out.size < size:
+            out = np.pad(out, (0, size - out.size), mode='constant')
+        return out.astype(np.float32)
+
+    def pick_image(self, flush):
+        """
+        The newest frame, when it is worth its cost: a frame takes a few hundred
+        milliseconds to take in and 80 tokens to keep, so none while the model is
+        talking (that is a hole in its speech), and not on every quiet second.
+        """
+        self.ticks_since_image += 1
+        if self.frame is None or self.frame_seq == self.frame_sent or self.speaking():
+            return None
+        wait = 1 if self.user_pending else 4
+        if flush:
+            wait = 5
+        if self.ticks_since_image < wait:
+            return None
+        self.frame_sent = self.frame_seq
+        self.ticks_since_image = 0
+        return self.frame
+
+    async def duplex_loop(self):
+        await self.started.wait()
+        while not self.closed.is_set():
+            size, flush = self.next_chunk()
+            if not size:
+                self.audio_evt.clear()
+                try:
+                    await asyncio.wait_for(self.audio_evt.wait(), timeout=1.2)
+                    continue
+                except asyncio.TimeoutError:
+                    # The microphone stalled. A reply under way still has to be finished, on silence.
+                    if not self.speaking():
+                        continue
+                    size = CHUNK
+            if self.closed.is_set():
+                break
+
+            epoch = self.epoch
+            chunk = self.pop_audio(size)
+            if flush:
+                # Said before it is heard: the planner waits for this chunk, and the one after it.
+                self.flush_tick = self.tick + 1
+            image = self.pick_image(flush)
+            level = float(np.sqrt(np.mean(chunk * chunk))) if chunk.size else 0.0
+
+            def _step():
+                pre_ok, pre_ms, cnt = self.backend.prefill_chunk(chunk, image)
+                return pre_ok, pre_ms, cnt, self.backend.decode_chunk()
+
+            try:
+                async with self.gw.gpu_lock:
+                    if epoch != self.epoch or self.closed.is_set():
+                        continue
+                    pre_ok, pre_ms, cnt, dec = await asyncio.to_thread(_step)
+            except Exception as exc:
+                print(f'[Error] duplex step failed: {exc}', flush=True)
+                await self.send({'type': 'error', 'error': {'message': str(exc)}})
+                await asyncio.sleep(0.5)
+                continue
+
+            self.tick += 1
+            is_listen = bool(dec.get('is_listen', True))
+            text = str(dec.get('text') or '')
+            for marker in NOT_SPEECH:
+                text = text.replace(marker, '')
+            print(
+                f'[Tick {self.tick} cnt={cnt}] n={size} rms={level:.4f} img={1 if image is not None else 0} '
+                f'flush={int(flush)} listen={is_listen} kv={int(dec.get("kv_len") or 0)} '
+                f'prefill={pre_ms:.0f}ms decode={float(dec.get("ms") or 0):.0f}ms '
+                f'{"(dropped) " if epoch != self.epoch else ""}text={text!r}',
+                flush=True,
+            )
+            if epoch != self.epoch:
+                continue
+            if flush:
+                self.await_reply_until = time.time() + AWAIT_REPLY_S
+
+            if not is_listen:
+                if text and not self.turn_open:
+                    self.turn_open = True
+                    self.speak_ticks = 0
+                    self.reply_text = ''
+                    self.reply_audio_at = 0.0
+                    self.reply_audio_s = 0.0
+                    self.await_reply_until = 0.0
+                    if not flush and self.user_talking():
+                        # It took a breath for the end. What it says waits until they have stopped.
+                        self.hold_until = time.time() + HOLD_MAX_S
+                        print('[Hold] reply began over the user, kept until they stop', flush=True)
+                    await self.send({'type': 'response.created'})
+                if self.turn_open:
+                    self.speak_ticks += 1
+                    if text:
+                        self.reply_text += text
+                        await self.send({'type': 'response.audio_transcript.delta', 'delta': text})
+            elif self.turn_open:
+                # The server marks an end of turn on every chunk: a reply is over when the model goes back to listening.
+                self.turn_open = False
+                said = ' '.join(self.reply_text.split())
+                if said:
+                    self.dialog.append(('You', said[:200]))
+                await self.send({'type': 'response.done'})
+            self.ticked.set()
+
+    async def say(self, name, b64, seconds):
+        if not self.reply_audio_at:
+            self.reply_audio_at = time.time()
+        self.reply_audio_s += seconds
+        await self.send({'type': 'response.audio.delta', 'delta': b64})
+        print(f'[WAV] {name} ({seconds * 1000:.0f}ms)', flush=True)
+
+    async def wav_loop(self):
+        await self.started.wait()
+        while not self.closed.is_set():
+            try:
+                for name, b64, seconds in await asyncio.to_thread(self.backend.collect_new_wavs):
+                    if self.closed.is_set():
+                        break
+                    if time.time() < self.wav_guard_until:
+                        # The tail of a reply that was cut, finished after the cut.
+                        print(f'[WAV] dropped {name} ({seconds * 1000:.0f}ms)', flush=True)
+                        continue
+                    if self.hold_until:
+                        self.held.append((name, b64, seconds))
+                        continue
+                    await self.say(name, b64, seconds)
+                if self.hold_until and not self.user_talking():
+                    held, self.held, self.hold_until = self.held, [], 0.0
+                    print(f'[Hold] the user stopped: saying {len(held)} kept piece(s)', flush=True)
+                    for piece in held:
+                        await self.say(*piece)
+                elif self.hold_until and time.time() >= self.hold_until:
+                    print(f'[Hold] the user kept talking: {len(self.held)} piece(s) never said', flush=True)
+                    self.held, self.hold_until = [], 0.0
+            except Exception as exc:
+                print(f'[Warn] wav_loop: {exc}', flush=True)
+            await asyncio.sleep(0.03)
+
+    async def interrupt(self):
+        """The user talked over the reply. Stop it now, and listen."""
+        if self.closed.is_set() or not self.started.is_set():
+            return
+        self.epoch += 1
+        was_speaking = self.turn_open
+        self.wav_guard_until = time.time() + 0.8
+        self.held, self.hold_until = [], 0.0
+        # What is queued is the silence the app sent while the speakers were on;
+        # the user's first words come right behind this message.
+        self.clear_audio()
+        await asyncio.to_thread(self.backend.send_break, 'user_interrupt')
+        self.backend.skip_pending_wavs()
+        if self.turn_open:
+            said = ' '.join(self.reply_text.split())
+            if said:
+                self.dialog.append(('You', f'{said[:160]} (cut short by the user)'))
+        self.turn_open = False
+        self.speak_ticks = 0
+        self.await_reply_until = 0.0
+        await self.send({'type': 'response.done', 'interrupted': True})
+        print(f'[Interrupt] reply cut (model was {"speaking" if was_speaking else "done"})', flush=True)
+        if not was_speaking:
+            return
+        try:
+            async with self.gw.gpu_lock:
+                ms = await asyncio.to_thread(self.backend.reset_session, self.voice_prompt(recap=True), 1)
+            self.wav_guard_until = time.time() + 0.6
+            print(f'[Interrupt] listening again after {ms:.0f}ms', flush=True)
+        except Exception as exc:
+            print(f'[Error] reset after interrupt failed: {exc}', flush=True)
+
+    # -- the hands ----------------------------------------------------------
+
+    async def call_tool(self, name, args):
+        self.call_seq += 1
+        call_id = f'cpp_{self.call_seq}'
+        future = asyncio.get_running_loop().create_future()
+        self.pending_calls[call_id] = future
+        print(f'[Action] {name} {json.dumps(args)}', flush=True)
+        sent = await self.send({
+            'type': 'response.function_call_arguments.done',
+            'call_id': call_id,
+            'name': name,
+            'arguments': json.dumps(args),
+        })
+        if not sent:
+            self.pending_calls.pop(call_id, None)
+            return None
+        try:
+            output, screen = await asyncio.wait_for(future, timeout=TOOL_TIMEOUT_S)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            self.pending_calls.pop(call_id, None)
+            return None
+        print(f'[ActionResult] {output[:200]}', flush=True)
+        return output, screen
+
+    async def run_plan(self, said, screen):
+        self.planning = True
+        try:
+            did = await self.plan_steps(said, screen)
+        finally:
+            self.planning = False
+        # Enough to know what "again", "more" and "the other one" mean.
+        self.earlier.append((said[:200], did))
+
+    async def voice_first(self):
+        """
+        Wait, briefly, for the voice to have had its chance to start answering:
+        the chunk that closes what the user said, and the one after it. Most
+        replies start on one of those two, and one that has not is not waited for.
+        """
+        deadline = time.time() + VOICE_FIRST_S
+        while not self.turn_open and not self.closed.is_set():
+            heard = not self.user_pending and self.tick > self.flush_tick
+            left = deadline - time.time()
+            if heard or left <= 0:
+                return
+            self.ticked.clear()
+            try:
+                await asyncio.wait_for(self.ticked.wait(), timeout=left)
+            except asyncio.TimeoutError:
+                return
+
+    async def plan_steps(self, said, screen):
+        await self.voice_first()
+        steps = [{'role': 'user', 'content': planner_request(screen, said, self.earlier)}]
+        did = []
+        used = set()
+        last_call = ''
+        for _ in range(MAX_PLAN_STEPS):
+            if self.closed.is_set():
+                break
+            messages = merge_roles([{'role': 'system', 'content': self.plan_system}] + steps)
+            # Whether there is anything (more) to do is settled by how far it leans, not by its
+            # first word: it calls a good many plain commands conversation, or done, by a whisker.
+            bar = ACT_BAR if len(steps) == 1 else NEXT_BAR
+            try:
+                async with self.gw.gpu_lock:
+                    reply, share, ms = await asyncio.to_thread(self.backend.decide, messages, self.plan_schema)
+                    pressed = share is not None and share >= bar and parse_plan(reply, self.tools) is None
+                    if pressed:
+                        reply, more = await asyncio.to_thread(self.backend.plan, messages, self.act_schema)
+                        ms += more
+            except Exception as exc:
+                print(f'[Warn] planner failed: {exc}', flush=True)
+                break
+            call = parse_plan(reply, self.tools)
+            odds = '' if share is None else f' act={share:.2f}'
+            print(f'[Plan] {ms:.0f}ms{odds} said={said!r} -> {reply}', flush=True)
+            # Kept word for word: the server has these very tokens cached, and a re-spelling would cost them.
+            steps.append({'role': 'assistant', 'content': reply or json.dumps({'kind': ALL_DONE})})
+            if call is None or reply == last_call:
+                break
+            last_call = reply
+            name, args = call
+            if pressed and name in used:
+                # It was in two minds about there being more to do, and what it came up with is
+                # what it has just done. Pressed like that it would click its way round the page.
+                print(f'[Plan] {name} again, on a hunch: left at that', flush=True)
+                break
+            used.add(name)
+            did.append(f'{name} {json.dumps(args)[:160]}')
+            outcome = await self.call_tool(name, args)
+            if outcome is None:
+                break
+            output, after = outcome
+            done = any(tool['name'] == name and tool['final'] for tool in self.tools)
+            if done or not self.utterances.empty():
+                # A hand-off needs no follow-up, and something new the user said outranks finishing this.
+                break
+            steps.append({'role': 'user', 'content': planner_followup(name, output, after, said)})
+        return did
+
+    async def planner_loop(self):
+        await self.started.wait()
+        while not self.closed.is_set():
+            getter = asyncio.ensure_future(self.utterances.get())
+            closer = asyncio.ensure_future(self.closed.wait())
+            done, pending = await asyncio.wait({getter, closer}, return_when=asyncio.FIRST_COMPLETED)
+            for task in pending:
+                task.cancel()
+            if getter not in done:
+                break
+            said, screen = getter.result()
+            try:
+                await self.run_plan(said, screen)
+            except Exception as exc:
+                print(f'[Warn] planner step failed: {exc}', flush=True)
+                traceback.print_exc()
+
+    # -- life ---------------------------------------------------------------
+
+    async def start(self):
+        """Wait for the client to say who it is, then hand it a fresh conversation."""
+        try:
+            await asyncio.wait_for(self.configured.wait(), timeout=3.0)
+        except asyncio.TimeoutError:
+            pass
+        if self.closed.is_set():
+            return
+        try:
+            async with self.gw.gpu_lock:
+                if not self.backend.alive():
+                    await asyncio.to_thread(self.backend.start_and_init)
+                ms = await asyncio.to_thread(self.backend.reset_session, self.voice_prompt(), 1)
+            print(f'[Info] session ready in {ms:.0f}ms ({len(self.tools)} tools)', flush=True)
+        except Exception as exc:
+            print(f'[Error] session start failed: {exc}', flush=True)
+            traceback.print_exc()
+            await self.send({'type': 'error', 'error': {'message': str(exc)}})
+            self.closed.set()
+            return
+        self.started.set()
+        await self.send({
+            'type': 'session.updated',
+            'session': {'model': f'llama.cpp-omni/{os.path.basename(self.backend.llm_path)}'},
+        })
+
+    async def run(self):
+        await asyncio.gather(
+            self.recv_loop(),
+            self.start(),
+            self.duplex_loop(),
+            self.wav_loop(),
+            self.planner_loop(),
+            return_exceptions=True,
+        )
 
 
 class CppDuplexGateway:
     def __init__(self, backend):
         self.backend = backend
         self.gpu_lock = asyncio.Lock()
-        self.active_closed = None
-        self.rewarm_task = None
-
-    async def _background_reinit(self):
-        try:
-            async with self.gpu_lock:
-                if not self.backend.is_warm:
-                    await asyncio.to_thread(self.backend.start_and_init)
-        except Exception as exc:
-            print(f'[Warn] background llama.cpp-omni reinit failed: {exc}', flush=True)
+        self.active = None
 
     async def handle_client(self, ws):
         print('[Info] Skydive client connected (llama.cpp-omni C++ CUDA)', flush=True)
-        if self.active_closed is not None:
-            self.active_closed.set()
-        closed = asyncio.Event()
-        self.active_closed = closed
-        prepared = asyncio.Event()
-        audio_ready_evt = asyncio.Event()
-
-        audio_queue = deque()
-        audio_samples_ref = [0]
-        rx_chunks_ref = [0]
-        frame_queue = deque(maxlen=1)
-        context_queue = deque(maxlen=6)
-
-        loop = asyncio.get_running_loop()
-        call_seq = 0
-        turn_raw_buf = ''
-        turn_spoken_sent = 0
-        turn_emitted_calls = 0
-        turn_started = False
-
-        async def _send_tool_call(name, args):
-            nonlocal call_seq
-            if closed.is_set():
-                return
-            call_seq += 1
-            print(f'[Action] tool={name} args={json.dumps(args)}', flush=True)
-            try:
-                await ws.send(json.dumps({
-                    'type': 'response.function_call_arguments.done',
-                    'call_id': f'cpp_{call_seq}',
-                    'name': name,
-                    'arguments': json.dumps(args),
-                }))
-            except Exception:
-                pass
-
+        # One conversation at a time: a new client takes over from the old.
+        if self.active is not None:
+            self.active.closed.set()
+            self.active.audio_evt.set()
+        session = DuplexSession(self, ws)
+        self.active = session
         try:
-            async with self.gpu_lock:
-                if not self.backend.is_warm or self.backend.proc is None or self.backend.proc.poll() is not None:
-                    await asyncio.to_thread(self.backend.start_and_init)
-                self.backend.is_warm = False
-            prepared.set()
-            await ws.send(json.dumps({
-                'type': 'session.created',
-                'session': {'model': f'llama.cpp-omni/{os.path.basename(self.backend.llm_path)}'},
-            }))
-        except Exception as exc:
-            print(f'[Error] llama.cpp-omni init failed: {exc}', flush=True)
-            traceback.print_exc()
-            try:
-                await ws.send(json.dumps({'type': 'error', 'error': {'message': str(exc)}}))
-            except Exception:
-                pass
-            return
-
-        async def recv_loop():
-            try:
-                async for raw in ws:
-                    try:
-                        msg = json.loads(raw)
-                    except Exception:
-                        continue
-                    mtype = msg.get('type', '')
-                    if mtype == 'session.update':
-                        await ws.send(json.dumps({'type': 'session.updated'}))
-                    elif mtype == 'input_audio_buffer.append':
-                        b64 = msg.get('audio') or ''
-                        if b64:
-                            pcm_in = np.frombuffer(base64.b64decode(b64), dtype='<i2')
-                            sr = int(msg.get('sample_rate') or 24000)
-                            f16 = (pcm_in.astype(np.float32) / 32768.0) if sr == 16000 else downsample_24k_to_16k(pcm_in)
-                            if f16.size > 0:
-                                audio_queue.append(f16)
-                                audio_samples_ref[0] += f16.size
-                                rx_chunks_ref[0] += 1
-                                while audio_samples_ref[0] > 40000 and len(audio_queue) > 1:
-                                    dropped = audio_queue.popleft()
-                                    audio_samples_ref[0] -= dropped.size
-                                if audio_samples_ref[0] >= 16000:
-                                    audio_ready_evt.set()
-                    elif mtype == 'conversation.item.create':
-                        item = msg.get('item') or {}
-                        if item.get('type') == 'function_call_output':
-                            raw_out = item.get('output') or ''
-                            print(f'[ActionResult] {str(raw_out)[:160]}', flush=True)
-                            continue
-                        for part in item.get('content') or []:
-                            ptype = part.get('type')
-                            if ptype == 'input_image':
-                                img_url = part.get('image_url') or ''
-                                if 'base64,' in img_url:
-                                    b64 = img_url.split('base64,', 1)[1]
-                                    try:
-                                        img = Image.open(io.BytesIO(base64.b64decode(b64))).convert('RGB')
-                                        # Single native SigLip2 tile (<=448px) cuts vision prefill from ~420ms to ~120ms!
-                                        if max(img.size) > 448:
-                                            img.thumbnail((448, 448), Image.Resampling.BILINEAR)
-                                        frame_queue.append(img)
-                                    except Exception:
-                                        pass
-                            elif ptype == 'input_text' and part.get('text'):
-                                context_queue.append(str(part['text']))
-            except websockets.exceptions.ConnectionClosed:
-                pass
-            except Exception as exc:
-                print(f'[Error] recv_loop failed: {exc}', flush=True)
-            finally:
-                closed.set()
-
-        def pop_audio_1s():
-            target = 16000
-            if audio_samples_ref[0] <= 0:
-                return np.zeros(target, dtype=np.float32)
-            chunks = []
-            got = 0
-            while audio_queue and got < target:
-                c = audio_queue.popleft()
-                need = target - got
-                if c.size <= need:
-                    chunks.append(c)
-                    got += c.size
-                else:
-                    chunks.append(c[:need])
-                    audio_queue.appendleft(c[need:])
-                    got += need
-            audio_samples_ref[0] = max(0, audio_samples_ref[0] - got)
-            out = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
-            if out.size < target:
-                out = np.pad(out, (0, target - out.size), mode='constant')
-            return out.astype(np.float32)
-
-        async def wav_poll_loop():
-            await prepared.wait()
-            while not closed.is_set():
-                try:
-                    chunks = await asyncio.to_thread(self.backend.collect_new_wav_pcm16_b64)
-                    for fn, b64, dur_ms in chunks:
-                        if closed.is_set():
-                            break
-                        await ws.send(json.dumps({
-                            'type': 'response.audio.delta',
-                            'delta': b64,
-                        }))
-                        print(f'[WAV] streamed {fn} ({dur_ms}ms)', flush=True)
-                except websockets.exceptions.ConnectionClosed:
-                    break
-                except Exception as exc:
-                    print(f'[Warn] wav_poll error: {exc}', flush=True)
-                await asyncio.sleep(0.035)
-
-        async def duplex_loop():
-            nonlocal turn_raw_buf, turn_spoken_sent, turn_emitted_calls, turn_started
-            await prepared.wait()
-            tick = 0
-            while not closed.is_set():
-                t_loop = time.time()
-                if audio_samples_ref[0] < 16000:
-                    audio_ready_evt.clear()
-                    try:
-                        await asyncio.wait_for(audio_ready_evt.wait(), timeout=0.98)
-                    except asyncio.TimeoutError:
-                        pass
-                if closed.is_set():
-                    break
-
-                chunk_16k = pop_audio_1s()
-                rx_now = rx_chunks_ref[0]
-                rx_chunks_ref[0] = 0
-                rms = float(np.sqrt(np.mean(chunk_16k * chunk_16k))) if chunk_16k.size else 0.0
-                img = frame_queue.pop() if frame_queue else None
-                extra_txt = ' '.join(context_queue) if context_queue else ''
-                context_queue.clear()
-
-                def _step():
-                    pre_ok, pre_ms, cnt = self.backend.prefill_chunk(chunk_16k, img, extra_txt)
-                    dec = self.backend.decode_chunk(length_penalty=1.1)
-                    return pre_ok, pre_ms, cnt, dec
-
-                try:
-                    async with self.gpu_lock:
-                        pre_ok, pre_ms, cnt, dec = await asyncio.to_thread(_step)
-                except Exception as exc:
-                    print(f'[Error] cpp duplex step failed: {exc}', flush=True)
-                    try:
-                        await ws.send(json.dumps({'type': 'error', 'error': {'message': str(exc)}}))
-                    except Exception:
-                        pass
-                    await asyncio.sleep(0.5)
-                    continue
-
-                tick += 1
-                is_listen = bool(dec.get('is_listen', True))
-                end_of_turn = bool(dec.get('end_of_turn', False))
-                raw_text = str(dec.get('text') or '')
-                kv_len = int(dec.get('kv_len') or 0)
-                gen_ms = float(dec.get('ms') or 0.0)
-                print(
-                    f'[Tick {tick} cnt={cnt}] rx={rx_now} rms={rms:.4f} img={1 if img else 0} '
-                    f'pre_ok={pre_ok} listen={is_listen} eot={end_of_turn} kv={kv_len} '
-                    f'prefill={pre_ms:.0f}ms decode={gen_ms:.0f}ms text={raw_text!r}',
-                    flush=True,
-                )
-
-                if not is_listen and raw_text:
-                    if not turn_started:
-                        turn_started = True
-                        await ws.send(json.dumps({'type': 'response.created'}))
-                    turn_raw_buf += raw_text
-                    all_calls = parse_tool_calls(turn_raw_buf)
-                    if len(all_calls) > turn_emitted_calls:
-                        new_calls = all_calls[turn_emitted_calls:]
-                        turn_emitted_calls = len(all_calls)
-                        for name, args in new_calls:
-                            await _send_tool_call(name, args)
-                    clean_full = strip_visible_tags(turn_raw_buf)
-                    if len(clean_full) > turn_spoken_sent:
-                        delta = clean_full[turn_spoken_sent:]
-                        turn_spoken_sent = len(clean_full)
-                        await ws.send(json.dumps({
-                            'type': 'response.audio_transcript.delta',
-                            'delta': delta,
-                        }))
-
-                # Note: llama-server.exe sets end_of_turn=True per chunk even mid-sentence;
-                # only close the turn when llama-server switches back to listening (`is_listen=True`).
-                if turn_started and is_listen:
-                    turn_raw_buf = ''
-                    turn_spoken_sent = 0
-                    turn_emitted_calls = 0
-                    turn_started = False
-
-                spent = time.time() - t_loop
-                if spent < 0.05:
-                    await asyncio.sleep(0.05 - spent)
-
-        try:
-            await asyncio.gather(recv_loop(), duplex_loop(), wav_poll_loop(), return_exceptions=True)
+            await session.run()
         finally:
+            session.closed.set()
             print('[Info] Skydive client disconnected', flush=True)
-            if self.active_closed is closed:
-                self.active_closed = None
-                await asyncio.to_thread(self.backend.send_break)
-                self.rewarm_task = asyncio.create_task(self._background_reinit())
+            if self.active is session:
+                self.active = None
+                # Stop anything still being said. The model stays loaded: the next client gets a reset, not a reload.
+                await asyncio.to_thread(self.backend.send_break, 'session_end')
+                self.backend.skip_pending_wavs()
 
 
 class _TeeStream:
@@ -724,7 +1476,7 @@ def main():
     parser.add_argument('--model-dir', default=os.path.join(default_base, 'models'))
     parser.add_argument('--llm-model', default='')
     parser.add_argument('--ref-audio', default=os.path.join(default_base, 'ref_en_dlc_1.wav'))
-    parser.add_argument('--ctx-size', type=int, default=8192)
+    parser.add_argument('--ctx-size', type=int, default=10240)
     parser.add_argument('--ngl', type=int, default=99)
     args = parser.parse_args()
 
@@ -734,6 +1486,7 @@ def main():
     try:
         with open(pid_path, 'w', encoding='utf-8') as f:
             f.write(str(os.getpid()))
+
         def _rm_pid():
             try:
                 if os.path.exists(pid_path) and open(pid_path, encoding='utf-8').read().strip() == str(os.getpid()):

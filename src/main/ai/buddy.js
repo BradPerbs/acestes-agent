@@ -250,6 +250,8 @@ let unsubScreenFrame = null;
 let unsubMiniCpmO = null;
 let skydiveSessionId = '';
 let lastSkydiveUserText = '';
+// The screen in words, fetched while the user is still talking: { at, promise }.
+let skydiveLook = null;
 // Pre-captured screen snapshot started on interim speech so dispatch has 0 ms screenshot lag.
 let preLook = null;
 // Smooth hold for displayed live speech so the notch never jitters closed mid-sentence.
@@ -430,15 +432,54 @@ function effectiveSkydiveProvider() {
     return config.skydiveProvider;
 }
 
+/** Live voice is on the local model (MiniCPM-o), which speaks from the audio but cannot call a tool. */
+function localSkydive() {
+    return config.mode === 'duplex' && effectiveLiveEngine() === 'skydive' && effectiveSkydiveProvider() === 'local-omni';
+}
+
 /**
- * In Skydive mode the live multimodal model (MiniCPM-o / Gemini Live / OpenAI Realtime)
- * listens to raw mic PCM directly and delegates to the chat agent via tool calls.
- * Never run duplicate local Parakeet STT in Skydive mode, or utterances will leak
- * straight to the background chat model instead of the live omni model.
+ * In Skydive mode the hosted live models (Gemini Live, OpenAI Realtime) hear the
+ * microphone themselves and call tools themselves: local speech recognition
+ * beside them would only send the same words a second time, to the chat model.
+ * The local model is different. It talks from the audio, and its planner acts
+ * from the words, so it needs them recognised here (see duplexEvent).
  */
 function wantsLiveStt() {
-    if (config.mode === 'duplex' && effectiveLiveEngine() === 'skydive') return false;
+    if (config.mode === 'duplex' && effectiveLiveEngine() === 'skydive') {
+        return localSkydive() && voiceSettings().live;
+    }
     return voiceSettings().live;
+}
+
+/**
+ * What is in front, in words, for the local model's planner: the active
+ * window, its controls by name, the other windows. Never waited on for long:
+ * an action a moment sooner beats one better informed.
+ */
+async function skydiveScreen(waitMs = 700) {
+    if (typeof deps.computer?.glance !== 'function') return '';
+    try {
+        const glance = await Promise.race([
+            deps.computer.glance(),
+            new Promise(resolve => setTimeout(() => resolve(null), waitMs)),
+        ]);
+        if (!glance || glance.ok === false) return '';
+        return deps.skydiveTools.describeScreen(glance);
+    } catch {
+        return '';
+    }
+}
+
+/** What the user said, with what is on screen, to the local model's planner. */
+async function sendSkydiveUtterance(text) {
+    const session = skydiveSession;
+    if (!session?.isReady?.()) return;
+    // Looked up while they were still talking, when it was (see the interim event).
+    const early = skydiveLook && Date.now() - skydiveLook.at <= 1500 ? skydiveLook.promise : null;
+    skydiveLook = null;
+    const screen = await (early || skydiveScreen());
+    if (skydiveSession !== session || muted) return;
+    session.sendUserText(text, { screen });
 }
 
 /** The settings as they are now: switch on, off, or follow a change. */
@@ -1639,6 +1680,7 @@ function closeSkydiveSession() {
     duplexTextTimer = null;
     duplexText = '';
     lastSkydiveUserText = '';
+    skydiveLook = null;
     if (unsubScreenFrame) {
         try { unsubScreenFrame(); } catch { /* ignore */ }
         unsubScreenFrame = null;
@@ -1717,6 +1759,7 @@ function openSkydiveSession() {
         getLatestFrame: () => deps.computer?.latestScreenFrame?.() || null,
         canUseComputer: () => canComputer,
         allowReflexes: () => Boolean(config.skydiveReflexes),
+        delegateMissedTaps: () => !localSkydive(),
         recordTraces: () => Boolean(config.skydiveRecordTraces),
         sessionId: () => skydiveSessionId,
         onReflexLabel: (label) => {
@@ -1757,6 +1800,7 @@ function openSkydiveSession() {
         tone: config.tone,
         allowReflexes: canComputer && Boolean(config.skydiveReflexes),
         customPrompt: config.personaplexPrompt,
+        provider,
     });
     let skydiveToolQueue = Promise.resolve();
 
@@ -1771,7 +1815,7 @@ function openSkydiveSession() {
         onReady: () => {
             if (skydiveSession !== session || muted) return;
             push({
-                liveStt: false,
+                liveStt: wantsLiveStt(),
                 duplex: {
                     ...state.duplex,
                     connected: true,
@@ -1862,8 +1906,15 @@ function openSkydiveSession() {
                 if (skydiveSession !== session || muted) return;
                 try {
                     const result = await executor({ name, args, userText: lastSkydiveUserText });
+                    // The local planner decides its next step from what the action left on screen:
+                    // give the window a moment to come up, then read it.
+                    let screen = '';
+                    if (provider === 'local-omni' && skydiveSession === session && !muted) {
+                        await new Promise(resolve => setTimeout(resolve, result?.ok ? 220 : 0));
+                        screen = await skydiveScreen();
+                    }
                     if (skydiveSession === session && !muted) {
-                        session.sendToolResult({ id, name, result });
+                        session.sendToolResult({ id, name, result, screen });
                     }
                 } catch (err) {
                     if (skydiveSession === session && !muted) {
@@ -1876,8 +1927,8 @@ function openSkydiveSession() {
             if (skydiveSession !== session) return;
             closeSkydiveSession();
             if (!muted) {
-                // Keep liveStt strictly OFF in Skydive mode so voice never silently leaks
-                // into Parakeet + the background chat model behind the user's back.
+                // The live session is gone: nothing here would hear a transcript, so none is made
+                // (and none can reach the background chat model behind the user's back).
                 push({
                     liveStt: false,
                     duplex: {
@@ -2052,7 +2103,7 @@ function setMuted(nextMuted, { silent = false } = {}) {
         }
         push({
             muted: false,
-            liveStt: useSkydive ? false : voice.live,
+            liveStt: useSkydive ? wantsLiveStt() : voice.live,
             heard: '',
             notice: '',
             duplex: {
@@ -2164,8 +2215,41 @@ function duplexEvent(sender, payload = {}) {
         }
         return;
     }
+    if (type === 'barge-in') {
+        // The user talked over the local model: its audio is already cut in the
+        // overlay, and this stops the model itself and makes it listen.
+        if (!localSkydive() || !skydiveSession) return;
+        skydiveSession.interrupt?.();
+        clearTimeout(duplexSpeakTimer);
+        duplexSpeakTimer = null;
+        clearTimeout(duplexTextTimer);
+        duplexTextTimer = null;
+        duplexText = '';
+        if (state.duplex?.speaking || state.duplex?.text) {
+            push({ duplex: { ...state.duplex, speaking: false, text: '' } });
+        }
+        return;
+    }
     if (type === 'interim') {
-        if (effectiveLiveEngine() === 'skydive') return;
+        if (effectiveLiveEngine() === 'skydive') {
+            if (!localSkydive() || !skydiveSession) return;
+            const draft = String(payload.text || '').trim().slice(-400);
+            clearTimeout(heardTimer);
+            heardTimer = null;
+            heardStale = false;
+            if (draft && draft !== state.heard) push({ heard: draft });
+            // Read the screen while they are still talking, so the words go out the moment they are
+            // final, and hand it to the planner now: it is most of what it has to read.
+            if (draft && (!skydiveLook || Date.now() - skydiveLook.at > 900)) {
+                const session = skydiveSession;
+                const promise = skydiveScreen();
+                skydiveLook = { at: Date.now(), promise };
+                promise.then((screen) => {
+                    if (screen && skydiveSession === session) session.sendScreen?.(screen);
+                }).catch(() => {});
+            }
+            return;
+        }
         const text = String(payload.text || '').trim().slice(-400);
         clearTimeout(heardTimer);
         heardTimer = null;
@@ -2182,7 +2266,22 @@ function duplexEvent(sender, payload = {}) {
     if (type === 'utterance') {
         // In Skydive mode the live omni model owns the voice conversation and delegates via tools.
         // Never dispatch stray local-STT utterances directly to the background chat model.
-        if (effectiveLiveEngine() === 'skydive') return;
+        if (effectiveLiveEngine() === 'skydive') {
+            // The local model is the exception: its planner acts from these words.
+            if (!localSkydive() || !skydiveSession) return;
+            const said = String(payload.text || '').trim();
+            if (!said) return;
+            lastSkydiveUserText = said.slice(-300);
+            clearTimeout(heardTimer);
+            heardStale = true;
+            push({ heard: said.slice(-400) });
+            heardTimer = setTimeout(() => {
+                heardTimer = null;
+                if (!state.duplex?.userSpeaking && heardStale) push({ heard: '' });
+            }, 2400);
+            sendSkydiveUtterance(said).catch(() => {});
+            return;
+        }
         const text = String(payload.text || '').trim();
         clearTimeout(heardTimer);
         heardTimer = null;
@@ -2854,8 +2953,10 @@ function finish({ error = '', stopped = false } = {}) {
     // thing drawn, as the hand that draws it, saying nothing of its own.
     const named = voiced && point ? place(point) : null;
     const spot = named || (drawn.length ? { ...anchorOf(drawn[0]), label: '', at: Date.now() } : null);
-    // Full-duplex mode uses PersonaPlex live audio, never slow turn-based TTS APIs.
-    const say = voiced && config.mode !== 'duplex' ? speak(short) : null;
+    // Full-duplex mode uses the live model's own voice, never slow turn-based TTS APIs.
+    // The local model is the exception: it speaks only from what it hears, so the
+    // result of a job it handed over can only be said by the ordinary voice.
+    const say = voiced && (config.mode !== 'duplex' || (localSkydive() && !muted)) ? speak(short) : null;
     push({
         phase: say ? 'speaking' : 'done',
         action: null,

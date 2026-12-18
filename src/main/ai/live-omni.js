@@ -73,6 +73,7 @@ const SKYDIVE_TOOLS = [
         name: 'click_screen',
         description: 'Click a visible UI element on the live screen frame using pixel coordinates (x, y) from the latest video frame.',
         nonBlocking: false,
+        sight: true,
         parameters: {
             type: 'object',
             properties: {
@@ -87,7 +88,7 @@ const SKYDIVE_TOOLS = [
     },
     {
         name: 'type_text',
-        description: 'Type text into the currently focused input or editor at Turbo speed.',
+        description: 'Type text where the keyboard focus is. It types straight away: no field has to be clicked first.',
         nonBlocking: false,
         parameters: {
             type: 'object',
@@ -100,7 +101,7 @@ const SKYDIVE_TOOLS = [
     },
     {
         name: 'press_keys',
-        description: 'Press a keyboard shortcut or key combo (e.g. "enter", "ctrl+l", "alt+tab", "ctrl+c", "escape").',
+        description: 'Press a key or keyboard shortcut. It is the way to close the current tab ("ctrl+w"), open a new tab ("ctrl+t"), go back ("alt+left"), undo ("ctrl+z"), select all ("ctrl+a"), copy ("ctrl+c"), paste ("ctrl+v"), send or submit what was typed ("enter"), cancel ("escape"), close the window ("alt+f4"), switch to the previous window ("alt+tab") and show the desktop ("win+d").',
         nonBlocking: false,
         parameters: {
             type: 'object',
@@ -112,22 +113,22 @@ const SKYDIVE_TOOLS = [
     },
     {
         name: 'scroll_screen',
-        description: 'Scroll up or down at the current cursor or specified frame coordinates.',
+        description: 'Scroll the page or list under the cursor up or down.',
         nonBlocking: false,
         parameters: {
             type: 'object',
             properties: {
                 direction: { type: 'string', enum: ['up', 'down'] },
                 amount: { type: 'number', description: 'Scroll ticks (1 to 12, default 4).' },
-                x: { type: 'number', description: 'Optional horizontal pixel coordinate in the frame.' },
-                y: { type: 'number', description: 'Optional vertical pixel coordinate in the frame.' },
+                x: { type: 'number', description: 'Optional horizontal pixel coordinate in the frame.', sight: true },
+                y: { type: 'number', description: 'Optional vertical pixel coordinate in the frame.', sight: true },
             },
             required: ['direction'],
         },
     },
     {
         name: 'open_app',
-        description: 'Open or focus a desktop application by name (e.g. "chrome", "notepad", "terminal", "code").',
+        description: 'Open a desktop application by name, or bring it to the front if it is already open (e.g. "chrome", "notepad", "terminal", "code").',
         nonBlocking: false,
         parameters: {
             type: 'object',
@@ -139,19 +140,31 @@ const SKYDIVE_TOOLS = [
     },
     {
         name: 'open_url',
-        description: 'Open a website URL or search URL directly in the browser immediately (<100 ms).',
+        description: 'Go to a website: opens its address in a new browser tab.',
         nonBlocking: false,
         parameters: {
             type: 'object',
             properties: {
-                url: { type: 'string', description: 'Full URL such as https://youtube.com or https://www.google.com/search?q=...' },
+                url: { type: 'string', description: 'Full URL such as https://youtube.com' },
             },
             required: ['url'],
         },
     },
     {
+        name: 'search_web',
+        description: 'Search the web and show the results in a new browser tab. Only when they tell you to search, look up or google something, never to answer a question they asked the assistant.',
+        nonBlocking: false,
+        parameters: {
+            type: 'object',
+            properties: {
+                query: { type: 'string', description: 'What to search for.' },
+            },
+            required: ['query'],
+        },
+    },
+    {
         name: 'focus_window',
-        description: 'Bring an already-open application or window to the foreground immediately (<15 ms).',
+        description: 'Bring a window that is already open to the front, by its title or app name.',
         nonBlocking: false,
         parameters: {
             type: 'object',
@@ -163,12 +176,12 @@ const SKYDIVE_TOOLS = [
     },
     {
         name: 'tap_ui',
-        description: 'Click a visible button, browser tab, link, menu item, or input in the active window by its visible text label (<40 ms).',
+        description: 'Click something in the active window by the text shown on it: a button, link, menu item, field or browser tab.',
         nonBlocking: false,
         parameters: {
             type: 'object',
             properties: {
-                label: { type: 'string', description: 'Visible text label of the button, tab, or link on screen.' },
+                label: { type: 'string', description: 'The text shown on the button, tab, link or field.' },
             },
             required: ['label'],
         },
@@ -177,6 +190,7 @@ const SKYDIVE_TOOLS = [
         name: 'draw_on_screen',
         description: 'Draw a temporary hand-drawn annotation on the user screen to point out or highlight something while explaining.',
         nonBlocking: true,
+        sight: true,
         parameters: {
             type: 'object',
             properties: {
@@ -192,20 +206,22 @@ const SKYDIVE_TOOLS = [
     },
     {
         name: 'delegate_to_agent',
-        description: 'Hand off a complex multi-step task (coding, terminal commands, SSH servers, file edits, research, or multi-step workflows) to the full Acestes agent in the background while you stay live on voice with the user.',
+        description: 'Hand a bigger job to the full Acestes agent, which works on it in the background: anything that takes many steps, or needs code, files, a terminal, a server or research.',
         nonBlocking: true,
+        final: true,
         parameters: {
             type: 'object',
             properties: {
-                task: { type: 'string', description: 'Clear, complete instruction for the Acestes agent, including visible context from the screen.' },
+                task: { type: 'string', description: 'Clear, complete instruction for the Acestes agent, including what is on screen that matters.' },
             },
             required: ['task'],
         },
     },
     {
         name: 'steer_agent',
-        description: 'Send a live mid-task correction or follow-up instruction to the currently running Acestes agent without restarting its turn.',
+        description: 'Send a correction or follow-up to the Acestes agent while it is working, without restarting it.',
         nonBlocking: true,
+        final: true,
         parameters: {
             type: 'object',
             properties: {
@@ -216,8 +232,9 @@ const SKYDIVE_TOOLS = [
     },
     {
         name: 'stop_agent',
-        description: 'Immediately stop/interrupt the currently running Acestes agent turn when the user says stop or cancel.',
+        description: 'Stop the Acestes agent that is working in the background.',
         nonBlocking: true,
+        final: true,
         parameters: {
             type: 'object',
             properties: {},
@@ -246,6 +263,21 @@ function toGeminiSchema(schema) {
     return out;
 }
 
+/** A tool's parameters as plain JSON schema: without the marks this file keeps for itself. */
+function plainParameters(parameters, { sight = true } = {}) {
+    const properties = {};
+    for (const [key, value] of Object.entries(parameters?.properties || {})) {
+        if (!sight && value?.sight) continue;
+        const { sight: _mark, ...rest } = value || {};
+        properties[key] = rest;
+    }
+    return {
+        type: 'object',
+        properties,
+        ...(Array.isArray(parameters?.required) ? { required: parameters.required.filter(key => key in properties) } : {}),
+    };
+}
+
 function geminiTools(allowReflexes = true) {
     const list = allowReflexes
         ? SKYDIVE_TOOLS
@@ -255,7 +287,7 @@ function geminiTools(allowReflexes = true) {
             name: tool.name,
             description: tool.description,
             ...(tool.nonBlocking ? { behavior: 'NON_BLOCKING' } : {}),
-            parameters: toGeminiSchema(tool.parameters),
+            parameters: toGeminiSchema(plainParameters(tool.parameters)),
         })),
     }];
 }
@@ -268,11 +300,71 @@ function openaiTools(allowReflexes = true) {
         type: 'function',
         name: tool.name,
         description: tool.description,
-        parameters: tool.parameters,
+        parameters: plainParameters(tool.parameters),
     }));
 }
 
-function buildSkydivePrompt({ agentName = 'Acestes', tone = null, allowReflexes = true, customPrompt = '' } = {}) {
+/**
+ * The tools the local model's planner chooses from. It reads what was said and
+ * the names of what is on screen, never the picture, so anything aimed by pixel
+ * is left out. `final` marks a hand-off: nothing follows it in the same request.
+ */
+function localOmniTools(allowReflexes = true) {
+    return SKYDIVE_TOOLS
+        .filter(tool => !tool.sight && (allowReflexes || tool.final))
+        .map(tool => ({
+            type: 'function',
+            name: tool.name,
+            description: tool.description,
+            parameters: plainParameters(tool.parameters, { sight: false }),
+            ...(tool.final ? { final: true } : {}),
+        }));
+}
+
+/**
+ * What the local model is told about speaking. It cannot call a tool: a planner
+ * beside it does the acting, from the same words. So this says only how to
+ * talk, in the phrasing its duplex training used, and that the doing is not
+ * its to describe or to claim.
+ */
+function buildLocalVoicePrompt({ agentName = 'Acestes', tone = null, allowActions = true, customPrompt = '' } = {}) {
+    const custom = String(customPrompt || '').trim().slice(0, 1200);
+    const style = tone ? tones.direction(tone) : '';
+    return [
+        `Your task is to be ${agentName || 'Acestes'}, a helpful assistant using this voice pattern.`,
+        "You are in duplex mode, where you can listen and speak at the same time, and you can also see the user's screen.",
+        'Please chat with the user in a high naturalness style, and keep each reply short: a sentence or two.',
+        allowActions
+            ? 'When the user asks for something to be done on their computer, it is carried out for them while you speak. Acknowledge it in a few words. Never list steps, and never say it is finished or report a result you cannot see on their screen.'
+            : '',
+        style ? `Voice style: ${style}.` : '',
+        custom,
+    ].filter(Boolean).join(' ');
+}
+
+/** What the local model's planner is told: how to turn what was said into the next action, or none. */
+function buildLocalPlannerPrompt({ allowReflexes = true } = {}) {
+    return [
+        "You decide what to do on the user's Windows computer from what they just said out loud.",
+        'A voice assistant is already talking with them, so you never answer in words.',
+        'First decide whether they are making conversation or telling you to do something on the computer.',
+        'It is a request only when they tell you to do something: open, go to, search for, click, type, press, scroll, switch, close, or a job to carry out.',
+        'Anything else is conversation, and then there is nothing to do: a greeting, a remark, thanks, half a sentence, and anything they want said or explained to them, such as a question, "tell me" or "what do you think", even when the answer could be looked up, because the assistant answers by speaking.',
+        'A short follow-up to something just done ("more", "again", "no, the other one") is a request too: the earlier lines say what it refers to.',
+        allowReflexes
+            ? 'For a request, take one action at a time. After each one you are told what happened and what is on screen, and asked again; say it is done as soon as what they asked for has happened.'
+            : 'Desktop actions are switched off: hand any request to act over to the agent.',
+        'Do exactly what was asked in the fewest actions: do not click or open something first when one action does it.',
+        'A job that is bigger than a few actions, or is about code, files, a terminal or a server, is still a request: hand it to the agent with delegate_to_agent, in their words.',
+        'Use the exact names of the windows and controls listed when they fit.',
+        'The words come from speech recognition, so a name may be misspelled: go by what is on screen when it sounds alike.',
+    ].join(' ');
+}
+
+function buildSkydivePrompt({ agentName = 'Acestes', tone = null, allowReflexes = true, customPrompt = '', provider = '' } = {}) {
+    if (provider === 'local-omni') {
+        return buildLocalVoicePrompt({ agentName, tone, allowActions: true, customPrompt });
+    }
     const custom = String(customPrompt || '').trim();
     if (custom) return custom.slice(0, 1600);
     const style = tone ? tones.direction(tone) : '';
@@ -314,7 +406,7 @@ function parsePcmRate(mime, fallback = 24000) {
 
 /**
  * Open a live full-duplex Vision + Voice + Tools WebSocket session.
- * Returns `{ sendAudio, sendFrame, sendToolResult, sendContext, close, isReady, provider }`.
+ * Returns `{ sendAudio, sendFrame, sendToolResult, sendContext, sendUserText, interrupt, close, isReady, provider }`.
  */
 function createSession({
     provider = DEFAULT_PROVIDER,
@@ -323,6 +415,7 @@ function createSession({
     voice = '',
     apiKey = '',
     systemPrompt = '',
+    plannerPrompt = '',
     allowReflexes = true,
     connectFn = wsClient.connect,
     onReady = () => {},
@@ -339,7 +432,7 @@ function createSession({
     let ready = false;
     let closed = false;
     let lastFrameSentAt = 0;
-    const prompt = systemPrompt || buildSkydivePrompt({ allowReflexes });
+    const prompt = systemPrompt || buildSkydivePrompt({ allowReflexes, provider: kind });
 
     let wsUrl = '';
     const headers = {};
@@ -354,6 +447,8 @@ function createSession({
                 sendFrame: () => false,
                 sendToolResult: () => false,
                 sendContext: () => false,
+                sendUserText: () => false,
+                interrupt: () => false,
                 close: () => {},
                 isReady: () => false,
             };
@@ -368,6 +463,8 @@ function createSession({
                 sendFrame: () => false,
                 sendToolResult: () => false,
                 sendContext: () => false,
+                sendUserText: () => false,
+                interrupt: () => false,
                 close: () => {},
                 isReady: () => false,
             };
@@ -440,7 +537,12 @@ function createSession({
                             silence_duration_ms: 350,
                             interrupt_response: true,
                         },
-                        tools: openaiTools(allowReflexes),
+                        ...(kind === 'local-omni'
+                            ? {
+                                tools: localOmniTools(allowReflexes),
+                                planner_instructions: plannerPrompt || buildLocalPlannerPrompt({ allowReflexes }),
+                            }
+                            : { tools: openaiTools(allowReflexes) }),
                         tool_choice: 'auto',
                     },
                 });
@@ -597,7 +699,8 @@ function createSession({
         sendFrame(jpegBase64, { minIntervalMs = 0 } = {}) {
             if (closed || !ready || !jpegBase64) return false;
             const now = Date.now();
-            const floor = minIntervalMs || (kind === 'local-omni' ? 220 : kind === 'gemini-live' ? 500 : 1000);
+            // The local model takes in a frame a second at most: sending more only costs decoding.
+            const floor = minIntervalMs || (kind === 'local-omni' ? 400 : kind === 'gemini-live' ? 500 : 1000);
             if (now - lastFrameSentAt < floor) return false;
             lastFrameSentAt = now;
 
@@ -624,8 +727,11 @@ function createSession({
             });
         },
 
-        /** Return a tool execution result back into the live session. */
-        sendToolResult({ id, name, result }) {
+        /**
+         * Return a tool execution result back into the live session. `screen` is
+         * what is in front after it, in words, for the local model's planner.
+         */
+        sendToolResult({ id, name, result, screen = '' }) {
             if (closed || !ready) return false;
             if (kind === 'gemini-live') {
                 return sendJson({
@@ -638,15 +744,53 @@ function createSession({
                     },
                 });
             }
-            sendJson({
+            const sent = sendJson({
                 type: 'conversation.item.create',
                 item: {
                     type: 'function_call_output',
                     call_id: String(id || ''),
                     output: JSON.stringify(result ?? {}),
                 },
+                ...(kind === 'local-omni' && screen ? { screen: String(screen).slice(0, 2400) } : {}),
             });
+            // The local planner asks itself what comes next; the hosted models are told to carry on.
+            if (kind === 'local-omni') return sent;
             return sendJson({ type: 'response.create' });
+        },
+
+        /**
+         * What the user just said, as text, with what is on screen in words. Only
+         * the local model needs it: it speaks from the audio but cannot call tools,
+         * so its planner acts from this.
+         */
+        sendUserText(text, { screen = '' } = {}) {
+            const said = String(text || '').trim();
+            if (closed || !ready || kind !== 'local-omni' || !said) return false;
+            return sendJson({
+                type: 'acestes.utterance',
+                text: said.slice(0, 600),
+                screen: String(screen || '').slice(0, 2400),
+            });
+        },
+
+        /**
+         * What is on screen, in words, while the user is still talking. The local
+         * planner reads it ahead, so that only their words are left to read once
+         * they stop.
+         */
+        sendScreen(screen) {
+            const seen = String(screen || '').slice(0, 2400);
+            if (closed || !ready || kind !== 'local-omni' || !seen) return false;
+            return sendJson({ type: 'acestes.screen', screen: seen });
+        },
+
+        /**
+         * The user talked over the reply: stop it and listen. The hosted models
+         * hear that for themselves; the local one has to be told.
+         */
+        interrupt() {
+            if (closed || !ready || kind !== 'local-omni') return false;
+            return sendJson({ type: 'response.cancel' });
         },
 
         /** Inject an async background agent update (e.g. finished turn or question) into the live conversation. */
@@ -695,7 +839,11 @@ module.exports = {
     cleanProvider,
     cleanLocalUrl,
     isLocalAddress,
+    openaiTools,
+    localOmniTools,
     buildSkydivePrompt,
+    buildLocalVoicePrompt,
+    buildLocalPlannerPrompt,
     resampleInt16,
     createSession,
 };

@@ -635,6 +635,17 @@ async function reflexAction(kind, params = {}) {
 }
 
 /**
+ * What is in front, in a few words: the active window, the names of the controls
+ * in it, and the other windows open. A read, so it needs no driving. Live voice
+ * asks for it with what the user said, so "click send" and "the other window"
+ * can be matched to what is really there.
+ */
+async function glance({ max = 40 } = {}) {
+    if (platform !== 'win32') return { ok: false, error: 'Reading the screen by name needs Windows.' };
+    return call('glance', { max }, 2500);
+}
+
+/**
  * A helper let go, or gone: the next call starts a fresh one, and whoever was
  * driving has to drive that one afresh. Done at once when a helper is given up
  * on, not when it exits a moment later, or a call in between (the look after
@@ -2784,6 +2795,7 @@ module.exports = {
     onScreenFrame,
     latestScreenFrame,
     reflexAction,
+    glance,
     look,
     seed,
     frameToScreen,
