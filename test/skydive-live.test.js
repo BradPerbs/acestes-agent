@@ -263,7 +263,7 @@ async function main() {
         assert.ok(/agent/i.test(handsOff) && handsOff !== planner);
         assert.deepStrictEqual(
             liveOmni.localOmniTools(false).map(t => t.name).sort(),
-            ['delegate_to_agent', 'steer_agent', 'stop_agent'],
+            ['delegate_to_agent', 'draw_picture', 'steer_agent', 'stop_agent'],
             'with desktop actions off only the hand-offs are left',
         );
 

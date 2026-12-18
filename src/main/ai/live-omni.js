@@ -205,6 +205,19 @@ const SKYDIVE_TOOLS = [
         },
     },
     {
+        name: 'draw_picture',
+        description: 'Draw or sketch a picture with the mouse in a drawing app such as Paint, when they ask for something to be drawn. The full Acestes agent draws it, by eye, a stroke at a time.',
+        nonBlocking: true,
+        final: true,
+        parameters: {
+            type: 'object',
+            properties: {
+                what: { type: 'string', description: 'What to draw, in their words.' },
+            },
+            required: ['what'],
+        },
+    },
+    {
         name: 'delegate_to_agent',
         description: 'Hand a bigger job to the full Acestes agent, which works on it in the background: anything that takes many steps, or needs code, files, a terminal, a server or research.',
         nonBlocking: true,
@@ -348,7 +361,7 @@ function buildLocalPlannerPrompt({ allowReflexes = true } = {}) {
         "You decide what to do on the user's Windows computer from what they just said out loud.",
         'A voice assistant is already talking with them, so you never answer in words.',
         'First decide whether they are making conversation or telling you to do something on the computer.',
-        'It is a request only when they tell you to do something: open, go to, search for, click, type, press, scroll, switch, close, or a job to carry out.',
+        'It is a request when they want something done: open, go to, search for, click, type, write, press, scroll, switch, close, create, draw, or a job to carry out. Asking is telling: "can you", "could you", "I want" and "let\'s" before one of those is a request.',
         'Anything else is conversation, and then there is nothing to do: a greeting, a remark, thanks, half a sentence, and anything they want said or explained to them, such as a question, "tell me" or "what do you think", even when the answer could be looked up, because the assistant answers by speaking.',
         'A short follow-up to something just done ("more", "again", "no, the other one") is a request too: the earlier lines say what it refers to.',
         allowReflexes
@@ -357,7 +370,8 @@ function buildLocalPlannerPrompt({ allowReflexes = true } = {}) {
         'Do exactly what was asked in the fewest actions: do not click or open something first when one action does it.',
         'A job that is bigger than a few actions, or is about code, files, a terminal or a server, is still a request: hand it to the agent with delegate_to_agent, in their words.',
         'Use the exact names of the windows and controls listed when they fit.',
-        'The words come from speech recognition, so a name may be misspelled: go by what is on screen when it sounds alike.',
+        'The words come from speech recognition, which cuts a sentence at a pause and mishears words that sound alike ("right" for "write"): read them for what was most likely meant, and go by what is on screen when a name sounds alike.',
+        'You may also be shown what the voice assistant answered. It heard the user directly, so its answer tells you what they meant. It cannot act, only you can: when it told them it is doing something on the computer, that is a request, and it is yours to carry out.',
     ].join(' ');
 }
 

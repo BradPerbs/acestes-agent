@@ -312,6 +312,17 @@ function createExecutor({
                 const task = String(args.task || '').trim();
                 if (!task) result = { ok: false, error: 'Missing task description.' };
                 else result = await onDelegate(task, frame);
+            } else if (name === 'draw_picture') {
+                // A picture is drawn by eye, a stroke at a time: the agent's work, which sees the canvas.
+                const what = String(args.what || '').trim();
+                if (!what) result = { ok: false, error: 'Nothing to draw was named.' };
+                else {
+                    result = await onDelegate(
+                        `Draw this with the mouse, in the drawing app that is open (open Paint if there is none): ${what}. `
+                        + 'Pick the pencil or a brush, then drag on the canvas in several strokes until the picture can be recognised.',
+                        frame,
+                    );
+                }
             } else if (name === 'steer_agent') {
                 const note = String(args.note || '').trim();
                 if (!note) result = { ok: false, error: 'Missing steering note.' };

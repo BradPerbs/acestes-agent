@@ -100,6 +100,15 @@ NEXT_BAR = 0.1
 # The planner holds the GPU for most of a second, and the voice cannot start
 # its answer meanwhile. So the voice is given this long to start first.
 VOICE_FIRST_S = 0.7
+# A request cut in two by a pause is read whole: what was said in the last seconds and led to nothing goes with it.
+MERGE_S = 12.0
+# The voice hears the user itself. When the words alone gave the planner nothing to do, it is asked
+# again with what the voice answered: waited for this long after the words came, a reply that began
+# up to ANSWER_BEFORE_S ahead of them counts as the answer, and one still going is read after ANSWER_ENOUGH_S.
+ANSWER_WAIT_S = 4.5
+ANSWER_BEFORE_S = 2.0
+ANSWER_ENOUGH_S = 2.0
+REPLY_BAR = 0.1
 # A reply the model began while the user was still mid-sentence waits for them
 # to stop, this long at most. After that it is stale, and is not said at all.
 HOLD_MAX_S = 6.0
@@ -312,7 +321,7 @@ def planner_system(instructions, tools):
     return '\n'.join(lines)
 
 
-def planner_request(screen, said, earlier=()):
+def planner_request(screen, said, earlier=(), answered=''):
     """
     What the planner is asked about one thing the user said: what is on screen
     now, the last few things they said and whether each was a request, and the
@@ -327,6 +336,11 @@ def planner_request(screen, said, earlier=()):
     "more" and "again". Worked examples put before the request did the same
     (one remark in four acted on), and so did the model's own tool-call format,
     which looks things up to answer.
+
+    `answered` is what the voice said back. The voice hears the user itself,
+    where the words here went through speech recognition, so its answer is the
+    better witness to what was meant: asked "can you open the notes", it says
+    "I'll open the notes app" while the words alone read as small talk.
     """
     lines = [str(screen or '').strip()]
     if earlier:
@@ -335,6 +349,8 @@ def planner_request(screen, said, earlier=()):
             lines.append(f'- they said "{was_said}": ' + ('that was done' if did else 'only talking, nothing was done'))
     if said is not None:
         lines.append(f'The user said: "{said}"')
+    if answered:
+        lines.append(f'The voice assistant answered: "{answered}"')
     return '\n'.join(line for line in lines if line)
 
 
@@ -831,6 +847,11 @@ class DuplexSession:
         self.act_schema = None
         # The last few things the user said, each with what was done about it.
         self.earlier = deque(maxlen=3)
+        # What they said lately that led to nothing, with when: (time, words).
+        self.unacted = deque(maxlen=3)
+        # The voice's latest reply: when it began, and its words once it was over.
+        self.reply_open_at = 0.0
+        self.last_reply = ''
         # What the planner's slot has read ahead, and whether it is in the middle of a request.
         self.warmed = ''
         self.planning = False
@@ -927,7 +948,7 @@ class DuplexSession:
             return
         self.dialog.append(('User', text[:200]))
         if self.plan_schema is not None:
-            self.utterances.put_nowait((text[:600], str(msg.get('screen') or '')[:2400]))
+            self.utterances.put_nowait((text[:600], str(msg.get('screen') or '')[:2400], time.time()))
 
     def on_screen(self, msg):
         """What is on screen, sent while the user is still talking: read now, it is not waited for later."""
@@ -1140,6 +1161,7 @@ class DuplexSession:
             if not is_listen:
                 if text and not self.turn_open:
                     self.turn_open = True
+                    self.reply_open_at = time.time()
                     self.speak_ticks = 0
                     self.reply_text = ''
                     self.reply_audio_at = 0.0
@@ -1159,6 +1181,7 @@ class DuplexSession:
                 # The server marks an end of turn on every chunk: a reply is over when the model goes back to listening.
                 self.turn_open = False
                 said = ' '.join(self.reply_text.split())
+                self.last_reply = said
                 if said:
                     self.dialog.append(('You', said[:200]))
                 await self.send({'type': 'response.done'})
@@ -1213,6 +1236,7 @@ class DuplexSession:
         self.backend.skip_pending_wavs()
         if self.turn_open:
             said = ' '.join(self.reply_text.split())
+            self.last_reply = said
             if said:
                 self.dialog.append(('You', f'{said[:160]} (cut short by the user)'))
         self.turn_open = False
@@ -1255,14 +1279,47 @@ class DuplexSession:
         print(f'[ActionResult] {output[:200]}', flush=True)
         return output, screen
 
-    async def run_plan(self, said, screen):
+    async def run_plan(self, said, screen, heard_at):
         self.planning = True
+        # Speech recognition cuts a sentence at every pause ("can you draw a dog", "in Paint"):
+        # what was said a moment ago and led to nothing is read together with this.
+        now = time.time()
+        lately = [words for at, words in self.unacted if now - at <= MERGE_S]
+        whole = ' '.join(lately + [said])[-600:]
+        earlier = list(self.earlier)[:max(0, len(self.earlier) - len(lately))]
         try:
-            did = await self.plan_steps(said, screen)
+            did = await self.plan_steps(whole, screen, earlier, heard_at)
         finally:
             self.planning = False
         # Enough to know what "again", "more" and "the other one" mean.
         self.earlier.append((said[:200], did))
+        if did:
+            self.unacted.clear()
+        else:
+            self.unacted.append((now, said[:200]))
+
+    async def voice_answer(self, heard_at):
+        """
+        What the voice said back to what was heard at `heard_at`, once it has
+        said it, or enough of it. Empty when it said nothing in time.
+        """
+        deadline = heard_at + ANSWER_WAIT_S
+        while not self.closed.is_set():
+            mine = self.reply_open_at >= heard_at - ANSWER_BEFORE_S
+            if mine and not self.turn_open:
+                return self.last_reply
+            so_far = ' '.join(self.reply_text.split())
+            if mine and so_far and time.time() - self.reply_open_at >= ANSWER_ENOUGH_S:
+                return so_far
+            left = deadline - time.time()
+            if left <= 0:
+                return so_far if mine else ''
+            self.ticked.clear()
+            try:
+                await asyncio.wait_for(self.ticked.wait(), timeout=min(left, 0.5))
+            except asyncio.TimeoutError:
+                pass
+        return ''
 
     async def voice_first(self):
         """
@@ -1282,9 +1339,25 @@ class DuplexSession:
             except asyncio.TimeoutError:
                 return
 
-    async def plan_steps(self, said, screen):
+    async def plan_steps(self, said, screen, earlier, heard_at):
+        """
+        What to do about what was said: asked from the words first, which is
+        quickest, and when those gave nothing to do, asked once more with what
+        the voice answered. The voice hears the user itself, and tells them
+        what it took the request to be.
+        """
         await self.voice_first()
-        steps = [{'role': 'user', 'content': planner_request(screen, said, self.earlier)}]
+        did = await self.plan_chain(said, planner_request(screen, said, earlier), ACT_BAR)
+        if did or self.closed.is_set() or not self.utterances.empty():
+            return did
+        answered = await self.voice_answer(heard_at)
+        if not answered or self.closed.is_set() or not self.utterances.empty():
+            return did
+        print(f'[Plan] the voice answered {answered[:120]!r}: asked again', flush=True)
+        return await self.plan_chain(said, planner_request(screen, said, earlier, answered[:300]), REPLY_BAR)
+
+    async def plan_chain(self, said, request, first_bar):
+        steps = [{'role': 'user', 'content': request}]
         did = []
         used = set()
         last_call = ''
@@ -1294,7 +1367,7 @@ class DuplexSession:
             messages = merge_roles([{'role': 'system', 'content': self.plan_system}] + steps)
             # Whether there is anything (more) to do is settled by how far it leans, not by its
             # first word: it calls a good many plain commands conversation, or done, by a whisker.
-            bar = ACT_BAR if len(steps) == 1 else NEXT_BAR
+            bar = first_bar if len(steps) == 1 else NEXT_BAR
             try:
                 async with self.gw.gpu_lock:
                     reply, share, ms = await asyncio.to_thread(self.backend.decide, messages, self.plan_schema)
@@ -1342,9 +1415,9 @@ class DuplexSession:
                 task.cancel()
             if getter not in done:
                 break
-            said, screen = getter.result()
+            said, screen, heard_at = getter.result()
             try:
-                await self.run_plan(said, screen)
+                await self.run_plan(said, screen, heard_at)
             except Exception as exc:
                 print(f'[Warn] planner step failed: {exc}', flush=True)
                 traceback.print_exc()
