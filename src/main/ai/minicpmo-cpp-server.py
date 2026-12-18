@@ -34,60 +34,10 @@ from PIL import Image
 
 NO_PROXY = {'http': None, 'https': None}
 
-ACTION_PATTERNS = [
-    (re.compile(r'\[CLICK:\s*(\d+)\s*,\s*(\d+)(?:\s*:\s*([^\]]+))?\]', re.IGNORECASE), 'click_screen'),
-    (re.compile(r'\[(?:TAP|CLICK_TEXT|CLICK):\s*([^0-9\]]+[^\]]*)\]', re.IGNORECASE), 'tap_ui'),
-    (re.compile(r'\[(?:URL|GOTO|NAVIGATE):\s*([^\]]+)\]', re.IGNORECASE), 'open_url'),
-    (re.compile(r'\[FOCUS:\s*([^\]]+)\]', re.IGNORECASE), 'focus_window'),
-    (re.compile(r'\[TYPE:\s*([^\]]+)\]', re.IGNORECASE), 'type_text'),
-    (re.compile(r'\[(?:KEYS|KEY|PRESS|HOTKEY):\s*([^\]]+)\]', re.IGNORECASE), 'press_keys'),
-    (re.compile(r'\[SCROLL:\s*(up|down)(?:\s*,\s*(\d+))?\]', re.IGNORECASE), 'scroll_screen'),
-    (re.compile(r'\[OPEN:\s*([^\]]+)\]', re.IGNORECASE), 'open_app'),
-    (re.compile(r'\[DRAW:\s*(circle|highlight|arrow|underline)\s*:\s*(\d+)\s*,\s*(\d+)(?:\s*:\s*([^\]]+))?\]', re.IGNORECASE), 'draw_on_screen'),
-    (re.compile(r'\[AGENT:\s*([^\]]+)\]', re.IGNORECASE), 'delegate_to_agent'),
-    (re.compile(r'\[STEER:\s*([^\]]+)\]', re.IGNORECASE), 'steer_agent'),
-    (re.compile(r'\[STOP\]', re.IGNORECASE), 'stop_agent'),
-]
+_TOOL_CALL_RE = re.compile(r'<tool_call>\s*(\{.*?\})\s*</tool_call>', re.DOTALL)
 
-_TAG_BRACKET_RE = re.compile(r'\[[^\]]*\]')
-_PARTIAL_CLOSE_TAG_RE = re.compile(r'^[^\[]*\]')
-_TAG_NAME_SPACE_RE = re.compile(r'\[\s*([A-Za-z](?:[A-Za-z ]{0,12}))\s*(:|\])')
-_TYPED_DOMAIN_SPACE_RE = re.compile(
-    r'^(?:https?://)?([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)\.\s+(com|io|org|net|ai|dev|co|app|gg|tv|me|uk|de|fr|it|xyz|cloud|site)(/\S*)?$',
-    re.IGNORECASE,
-)
-
-_PLACEHOLDER_TASKS = {'clear task', 'task', 'detailed request', 'user request', 'request', 'app', 'label', 'text', 'note'}
-
-_COMPACT_APP_NAMES = {
-    'chrome': 'chrome',
-    'googlechrome': 'google chrome',
-    'firefox': 'firefox',
-    'notepad': 'notepad',
-    'terminal': 'terminal',
-    'windowsterminal': 'windows terminal',
-    'explorer': 'explorer',
-    'fileexplorer': 'file explorer',
-    'spotify': 'spotify',
-    'discord': 'discord',
-    'slack': 'slack',
-    'vscode': 'code',
-    'code': 'code',
-    'edge': 'msedge',
-    'msedge': 'msedge',
-    'microsoftedge': 'msedge',
-    'calc': 'calc',
-    'calculator': 'calculator',
-    'paint': 'mspaint',
-    'settings': 'settings',
-    'taskmgr': 'taskmgr',
-    'taskmanager': 'task manager',
-    'powershell': 'powershell',
-    'cmd': 'cmd',
-}
-
-# Stays 100% inside OpenBMB's native English duplex training distribution (`english_call.yaml` + `cpp_backend.py`):
-# natural, proactive voice & vision copilot with zero bracket tags spoken aloud by C++ CosyVoice2.
+# OpenBMB's exact native English duplex prompt (`english_call.yaml` + `cpp_backend.py`):
+# zero hardcoded action examples, zero parroting, pure full-duplex voice + live screen vision.
 VOICE_CLONE_PROMPT = (
     '<|im_start|>system\n'
     'Streaming Duplex Conversation! Replicate the tone and style from the input audio.\n'
@@ -95,234 +45,32 @@ VOICE_CLONE_PROMPT = (
 )
 ASSISTANT_PROMPT = (
     '<|audio_end|>'
-    'Your task is to be a helpful, proactive desktop voice and vision assistant named Acestes on Windows. '
-    'You can see the user\'s screen and hear them in real time. '
-    'Speak naturally, clearly, and concisely in English. '
-    'When the user asks you to open an app, visit a website, scroll, or manage browser tabs, '
-    'confirm briefly and clearly (for example: "Opening Chrome.", "Going to github.com.", "Opening a new tab.", "Scrolling down."). '
-    'Be observant and proactive about what is visible on screen without rambling.'
+    'Your task is to be a helpful assistant using this voice pattern. '
+    'Please answer the user\'s questions seriously and in a high quality. '
+    'Please chat with the user in a high naturalness style. '
+    'You are in duplex mode, where you can listen and speak at the same time, and you can also see the user\'s screen.'
     '<|im_end|>\n'
 )
 
-_NEGATION_RE = re.compile(r"\b(can'?t|cannot|couldn'?t|won'?t|unable|don'?t|not able|no longer|because)\b", re.IGNORECASE)
-_COMMITMENT_RE = re.compile(
-    r"\b(?:i(?:'ll| will| am|'m)|let me|sure[,! ]|alright[,! ]|okay[,! ]|ok[,! ]|on it[,! ]|got it[,! ]|go to|down we go|up we go)"
-    r"|\b(?:opening|launching|starting|closing|switching|going|navigating|scrolling|refreshing|reloading|pressing|searching|looking up|playing)\b",
-    re.IGNORECASE,
-)
-_DOMAIN_TLD = r'(?:com|io|org|net|ai|dev|co|app|gg|tv|me|uk|de|fr|it|xyz|cloud|site)'
-_DOMAIN_RE = re.compile(
-    rf'\b((?:https?://)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.{_DOMAIN_TLD}(?:/[^\s.,!?;:]*)?)\b',
-    re.IGNORECASE,
-)
-_SPLIT_DOMAIN_RE = re.compile(
-    rf'\b([a-z0-9]+)\s+([a-z0-9]+\.{_DOMAIN_TLD}(?:/[^\s.,!?;:]*)?)\b',
-    re.IGNORECASE,
-)
-_NON_DOMAIN_PREFIX = {
-    'to', 'open', 'opening', 'go', 'going', 'visit', 'visiting', 'navigate', 'navigating',
-    'at', 'on', 'the', 'for', 'a', 'an', 'my', 'this', 'that', 'into', 'from', 'with',
-    'and', 'or', 'is', 'in', 'up', 'of', 'it', 'now', 'here', 'there', 'sure', 'okay', 'ok',
-}
-_KNOWN_SITES = {
-    'youtube': 'https://youtube.com',
-    'gmail': 'https://mail.google.com',
-    'github': 'https://github.com',
-    'google': 'https://google.com',
-    'reddit': 'https://reddit.com',
-    'chatgpt': 'https://chatgpt.com',
-    'claude': 'https://claude.ai',
-    'twitter': 'https://x.com',
-    'amazon': 'https://amazon.com',
-    'netflix': 'https://netflix.com',
-    'twitch': 'https://twitch.tv',
-    'linkedin': 'https://linkedin.com',
-    'notion': 'https://notion.so',
-    'figma': 'https://figma.com',
-    'wikipedia': 'https://wikipedia.org',
-    'cloudblast': 'https://cloudblast.io',
-    '2048': 'https://play2048.co',
-    '2048 game': 'https://play2048.co',
-}
-
-
-def _repair_chunk_splits(text):
-    """Repair subword spaces inserted by llama-server across 1s chunks (e.g. 'cloud blast.io', '204 8')."""
-    s = re.sub(r'\s+', ' ', str(text or '')).strip()
-    def _join_dom(m):
-        if m.group(1).lower() in _NON_DOMAIN_PREFIX:
-            return m.group(0)
-        return f'{m.group(1)}{m.group(2)}'
-    s = _SPLIT_DOMAIN_RE.sub(_join_dom, s)
-    s = re.sub(r'\b(\d{2,4})\s+(\d{1,2})\b', r'\1\2', s)
-    return s
-
-
-def infer_spoken_action(spoken_text, turn_done=False):
-    """Map clear, unambiguous desktop action commitments in Buddy's spoken reply to safe Tier-1 reflexes."""
-    text = _repair_chunk_splits(spoken_text)
-    if len(text) < 4 or _NEGATION_RE.search(text):
-        return None
-    if not _COMMITMENT_RE.search(text):
-        return None
-    low = text.lower()
-
-    # 1. Explicit website / URL navigation
-    m_url = _DOMAIN_RE.search(text)
-    if m_url and re.search(r'\b(?:open|opening|go|going|navigate|navigating|visit|visiting|head|heading|pull|pulling|load|loading)\b', low):
-        raw_url = m_url.group(1).rstrip('.,!?;:')
-        if raw_url.lower() not in ('example.com', 'site.com'):
-            if not re.match(r'^https?://', raw_url, re.IGNORECASE):
-                raw_url = 'https://' + raw_url
-            return ('open_url', {'url': raw_url})
-
-    # 2. Browser tab & keyboard reflexes
-    if re.search(r'\b(?:open|opening)\s+(?:a\s+)?new\s+tab\b', low):
-        return ('press_keys', {'keys': 'ctrl+t'})
-    if re.search(r'\b(?:close|closing)\s+(?:this|the|current|that)?\s*(?:[\w-]+\s+)?tab\b', low):
-        return ('press_keys', {'keys': 'ctrl+w'})
-    if re.search(r'\b(?:refresh|refreshing|reload|reloading)\s+(?:the\s+|this\s+)?(?:page|tab|browser)\b', low):
-        return ('press_keys', {'keys': 'ctrl+r'})
-    if re.search(r'\b(?:press|pressing|hit|hitting)\s+enter\b', low):
-        return ('press_keys', {'keys': 'enter'})
-
-    # 3. Scroll reflexes
-    if re.search(r'\b(?:scroll|scrolling)\s+down\b|\bdown\s+we\s+go\b', low):
-        return ('scroll_screen', {'direction': 'down', 'amount': 5})
-    if re.search(r'\b(?:scroll|scrolling)\s+up\b|\bup\s+we\s+go\b', low):
-        return ('scroll_screen', {'direction': 'up', 'amount': 5})
-
-    # 4. Single-app launch / focus
-    m_open = re.search(
-        r'\b(?:open|opening|launch|launching|start|starting|switch|switching\s+to)\s+(?:up\s+)?'
-        r'(google\s+chrome|chrome|microsoft\s+edge|edge|firefox|notepad|calculator|terminal|windows\s+terminal|vs\s*code|visual\s+studio\s+code|file\s+explorer|explorer|spotify|discord|slack|paint|settings|task\s+manager)\b',
-        low,
-    )
-    if m_open:
-        return ('open_app', {'name': _clean_app_name(m_open.group(1))})
-
-    # 5. Known sites or web searches ("Going to 2048 game.", "Searching for ...", "Opening Gmail.")
-    # Wait for sentence punctuation or turn end so chunk-split phrases ("204" + " 8 game.") never fire half-formed.
-    if turn_done or re.search(r'[.!?]\s*$', text):
-        m_dest = re.search(
-            r'\b(?:go|going|navigate|navigating|head|heading)\s+to\s+(?:the\s+)?([^.,!?;:]{2,48})',
-            low,
-        ) or re.search(
-            r'\b(?:search|searching|look|looking)\s+(?:for|up)\s+(?:the\s+)?([^.,!?;:]{2,64})',
-            low,
-        )
-        if m_dest:
-            dest = re.sub(r'\s+(?:for\s+you|now|right\s+now|please)$', '', m_dest.group(1).strip()).strip()
-            if dest and dest not in ('it', 'that', 'this', 'there', 'here'):
-                if dest in _KNOWN_SITES:
-                    return ('open_url', {'url': _KNOWN_SITES[dest]})
-                from urllib.parse import quote_plus
-                return ('open_url', {'url': f'https://www.google.com/search?q={quote_plus(dest)}'})
-
-    return None
-
-
-def _clean_app_name(raw):
-    s = re.sub(r'\s+', ' ', str(raw or '')).strip()
-    compact = re.sub(r'\s+', '', s).lower()
-    return _COMPACT_APP_NAMES.get(compact, s)
-
-
-def _normalize_split_tag_names(text):
-    def _fix(m):
-        word = m.group(1).replace(' ', '')
-        if word.upper() in ('CLICK', 'CLICK_TEXT', 'TAP', 'URL', 'GOTO', 'NAVIGATE', 'FOCUS', 'TYPE', 'KEYS', 'KEY', 'PRESS', 'HOTKEY', 'SCROLL', 'OPEN', 'DRAW', 'AGENT', 'STEER', 'STOP'):
-            return f'[{word}{m.group(2)}'
-        return m.group(0)
-    return _TAG_NAME_SPACE_RE.sub(_fix, text or '')
-
 
 def strip_visible_tags(text):
-    s = str(text or '')
-    s = _TAG_BRACKET_RE.sub('', s)
-    s = re.sub(r'\[[^\]]*$', '', s)
-    if '[' not in s and ']' in s:
-        s = _PARTIAL_CLOSE_TAG_RE.sub('', s)
+    s = _TOOL_CALL_RE.sub('', str(text or ''))
     return re.sub(r'\s+', ' ', s).strip()
 
 
-def parse_action_tags(text):
-    normalized = _normalize_split_tag_names(text)
-    raw_matches = []
-    clean = normalized
-    for pattern, name in ACTION_PATTERNS:
-        for match in pattern.finditer(normalized):
-            if name == 'click_screen':
-                args = {'x': int(match.group(1)), 'y': int(match.group(2))}
-                if match.group(3):
-                    args['label'] = match.group(3).strip()
-            elif name == 'tap_ui':
-                lbl = match.group(1).strip()
-                if not lbl or lbl.lower() in _PLACEHOLDER_TASKS:
-                    continue
-                args = {'label': lbl}
-            elif name == 'open_url':
-                raw_url = re.sub(r'\s+', '', match.group(1).strip())
-                if not raw_url or raw_url.lower() in ('https://example.com', 'http://example.com', 'example.com'):
-                    continue
-                if not re.match(r'^https?://', raw_url, re.IGNORECASE):
-                    raw_url = 'https://' + raw_url
-                args = {'url': raw_url}
-            elif name == 'focus_window':
-                val = match.group(1).strip()
-                if not val or val.lower() in _PLACEHOLDER_TASKS:
-                    continue
-                args = {'name': val}
-            elif name == 'type_text':
-                raw_type = match.group(1).strip()
-                if not raw_type or raw_type.lower() in _PLACEHOLDER_TASKS:
-                    continue
-                submit = False
-                if re.search(r'\|\s*enter\s*$', raw_type, re.IGNORECASE):
-                    raw_type = re.sub(r'\s*\|\s*enter\s*$', '', raw_type, flags=re.IGNORECASE).strip()
-                    submit = True
-                if _TYPED_DOMAIN_SPACE_RE.match(raw_type):
-                    raw_type = re.sub(r'\.\s+', '.', raw_type)
-                args = {'text': raw_type, **({'submit': True} if submit else {})}
-            elif name == 'press_keys':
-                k = match.group(1).strip()
-                if not k:
-                    continue
-                args = {'keys': k}
-            elif name == 'scroll_screen':
-                args = {'direction': match.group(1).lower(), 'amount': int(match.group(2) or 4)}
-            elif name == 'open_app':
-                app = _clean_app_name(match.group(1))
-                if not app or app.lower() in _PLACEHOLDER_TASKS:
-                    continue
-                args = {'name': app}
-            elif name == 'draw_on_screen':
-                args = {'kind': match.group(1).lower(), 'x': int(match.group(2)), 'y': int(match.group(3))}
-                if match.group(4):
-                    args['label'] = match.group(4).strip()
-            elif name == 'delegate_to_agent':
-                task = match.group(1).strip()
-                if len(task) < 4 or task.lower() in _PLACEHOLDER_TASKS or task.lower() == 'describe what to do':
-                    continue
-                args = {'task': task}
-            elif name == 'steer_agent':
-                note = match.group(1).strip()
-                if not note or note.lower() in _PLACEHOLDER_TASKS:
-                    continue
-                args = {'note': note}
-            else:
-                args = {}
-            raw_matches.append((match.start(), match.end(), name, args))
-        clean = pattern.sub('', clean)
-    raw_matches.sort(key=lambda item: item[0])
+def parse_tool_calls(text):
+    """Parse structured `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` blocks (for fine-tuned models)."""
     calls = []
-    last_end = -1
-    for start, end, name, args in raw_matches:
-        if start < last_end:
+    for match in _TOOL_CALL_RE.finditer(str(text or '')):
+        try:
+            obj = json.loads(match.group(1))
+            name = str(obj.get('name') or '').strip()
+            args = obj.get('arguments') if isinstance(obj.get('arguments'), dict) else {}
+            if name:
+                calls.append((name, args))
+        except Exception:
             continue
-        last_end = end
-        calls.append((name, args))
-    return clean.strip(), calls
+    return calls
 
 
 def downsample_24k_to_16k(int16_pcm):
@@ -451,7 +199,9 @@ class LlamaOmniBackend:
             try:
                 for line in self.proc.stdout:
                     s = line.rstrip()
-                    if any(k in s for k in ('ggml_cuda', 'omni_init', 'ERROR', 'error', 'failed', 'TTS', 'T2W', 'wav_', 'loaded', 'listening')):
+                    if 'tts_output_chunk_' in s or 'no valid WAV files to merge' in s:
+                        continue
+                    if any(k in s for k in ('ggml_cuda', 'omni_init', 'ERROR', 'error', 'failed', 'T2W', 'loaded', 'listening')):
                         print(f'[CPP] {s}', flush=True)
             except Exception:
                 pass
@@ -875,7 +625,7 @@ class CppDuplexGateway:
                         turn_started = True
                         await ws.send(json.dumps({'type': 'response.created'}))
                     turn_raw_buf += raw_text
-                    _, all_calls = parse_action_tags(turn_raw_buf)
+                    all_calls = parse_tool_calls(turn_raw_buf)
                     if len(all_calls) > turn_emitted_calls:
                         new_calls = all_calls[turn_emitted_calls:]
                         turn_emitted_calls = len(all_calls)
@@ -889,20 +639,10 @@ class CppDuplexGateway:
                             'type': 'response.audio_transcript.delta',
                             'delta': delta,
                         }))
-                    # Fire clear spoken desktop reflexes early (while Buddy is still finishing the sentence!).
-                    if turn_emitted_calls == 0:
-                        inferred = infer_spoken_action(clean_full)
-                        if inferred:
-                            turn_emitted_calls = 1
-                            await _send_tool_call(inferred[0], inferred[1])
 
                 # Note: llama-server.exe sets end_of_turn=True per chunk even mid-sentence;
                 # only close the turn when llama-server switches back to listening (`is_listen=True`).
                 if turn_started and is_listen:
-                    if turn_emitted_calls == 0 and turn_raw_buf:
-                        inferred = infer_spoken_action(strip_visible_tags(turn_raw_buf), turn_done=True)
-                        if inferred:
-                            await _send_tool_call(inferred[0], inferred[1])
                     turn_raw_buf = ''
                     turn_spoken_sent = 0
                     turn_emitted_calls = 0
