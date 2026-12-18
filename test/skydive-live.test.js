@@ -621,6 +621,79 @@ async function main() {
         buddy.toggleMute(windows[0].webContents);
         assert.strictEqual(liveSession.closed, true);
         assert.strictEqual(streamCalls[streamCalls.length - 1].on, false);
+
+        // The local model talks from the audio but acts from the words: the speech model that
+        // writes them down is got ready as the voice starts, whatever engine the composer's
+        // microphone is set to, and the notch says so for as long as nothing said can be acted on.
+        const words = { prepared: [], watchers: new Set(), settle: null };
+        const tellWords = update => words.watchers.forEach(fn => fn(update));
+        const fakeParakeet = { name: 'parakeet', status: () => ({ installed: false }) };
+        buddy.configure({
+            minicpmo: { localStatus: () => ({ state: 'running' }), localInstalled: () => true, onLocalChange: () => () => {} },
+            speech: {
+                parakeet: fakeParakeet,
+                liveEngine: name => (name === 'parakeet' ? fakeParakeet : null),
+                watch: (fn) => { words.watchers.add(fn); return () => words.watchers.delete(fn); },
+                dictation: {
+                    prepare: (name) => {
+                        words.prepared.push(name);
+                        return new Promise((resolve, reject) => { words.settle = { resolve, reject }; });
+                    },
+                },
+            },
+            settings: {
+                get: () => ({
+                    buddy: true,
+                    buddyMode: 'duplex',
+                    buddyLiveEngine: 'skydive',
+                    buddySkydiveProvider: 'local-omni',
+                    voiceInput: true,
+                    voiceEngine: 'faster-whisper',
+                    computerUse: true,
+                }),
+            },
+        });
+        await buddy.sync();
+        buddy.toggleMute(windows[0].webContents);
+        assert.strictEqual(buddy._test.state().muted, false);
+        assert.strictEqual(buddy._test.state().liveStt, true, 'the local voice needs the words, even with a whole-recording engine chosen');
+        await wait(5);
+        assert.deepStrictEqual(words.prepared, ['faster-whisper'], 'the engine the recording will start on');
+        assert.match(buddy._test.state().duplex.setup, /speech recognition ready\. I can talk, but I cannot act/);
+        tellWords({ state: 'downloading', percent: 43, engine: 'parakeet' });
+        assert.match(buddy._test.state().duplex.setup, /\(43%\)/);
+        tellWords({ state: 'downloading', percent: 80, engine: 'nemotron' });
+        assert.match(buddy._test.state().duplex.setup, /\(43%\)/, 'another engine\'s download is not this one\'s');
+        tellWords({ state: 'loading', engine: 'parakeet' });
+        assert.match(buddy._test.state().duplex.setup, /^Loading speech recognition/);
+        words.settle.resolve();
+        await wait(10);
+        assert.strictEqual(buddy._test.state().duplex.setup, '', 'ready: nothing more to say');
+
+        // A local server dialled a moment before it listens is rung again, not given up on
+        // until the next mute and unmute.
+        const refused = liveSession;
+        refused.opts.onError('connect ECONNREFUSED 127.0.0.1:8999');
+        assert.strictEqual(refused.closed, true);
+        assert.strictEqual(buddy._test.state().duplex.connected, false);
+        await wait(1700);
+        assert.notStrictEqual(liveSession, refused, 'dialled again');
+        assert.strictEqual(liveSession.closed, false);
+        liveSession.opts.onReady();
+        assert.strictEqual(buddy._test.state().duplex.connected, true);
+        assert.strictEqual(buddy._test.state().liveStt, true);
+
+        // A model that could not be fetched is said too, not left as a voice that answers and does nothing.
+        const preparedBefore = words.prepared.length;
+        buddy.toggleMute(windows[0].webContents);
+        buddy.toggleMute(windows[0].webContents);
+        await wait(5);
+        assert.strictEqual(words.prepared.length, preparedBefore + 1);
+        words.settle.reject(new Error('The speech model could not be downloaded (503).'));
+        await wait(10);
+        assert.match(buddy._test.state().duplex.setup, /did not load \(The speech model could not be downloaded \(503\)\)\. I can talk/);
+        buddy.toggleMute(windows[0].webContents);
+        assert.ok(!buddy._test.state().duplex.setup, 'muted: the line goes with the voice');
     });
 
     console.log(`\n${failures ? `${failures} failed` : 'all passed'}`);

@@ -34,6 +34,10 @@ const SPEECH_MULTIPLIER = 2.4;
 const SPEECH_HOLD_MS = 260;
 const RECYCLE_IDLE_MS = 15000;
 const RECYCLE_PIECES = 12;
+// How much of what was said while the speech model was still loading is kept, in seconds: a request, not the minutes before it.
+const STT_HOLD_S = 8;
+// A recording that could not be opened, or was lost, is tried again after this long.
+const STT_RETRY_MS = 5000;
 // How long sound hangs in the room, and in the audio device, after it was played.
 const ECHO_TAIL_MS = 320;
 // After the user talks over the agent, speech that was already on its way to the speakers is dropped for this long.
@@ -219,6 +223,7 @@ export default function useDuplexVoice({
         let sttId = '';
         let sttOpening = false;
         let sttEarly = [];
+        let sttRetryAt = 0;
         let pieceCount = 0;
         let activeDraft = '';
 
@@ -229,23 +234,29 @@ export default function useDuplexVoice({
         };
 
         const openContinuousStt = () => {
-            if (!liveSttRef.current || sttId || sttOpening || cancelled) return;
+            if (!liveSttRef.current || sttId || sttOpening || cancelled || Date.now() < sttRetryAt) return;
             sttOpening = true;
             sttEarly = [];
             pieceCount = 0;
             activeDraft = '';
-            Promise.resolve(window.api.ai.dictationStart?.()).then((opened) => {
+            // These words are acted on: what was said while the model was still
+            // loading is let go, all but the last moments of it.
+            Promise.resolve(window.api.ai.dictationStart?.({ hold: STT_HOLD_S })).then((opened) => {
                 sttOpening = false;
                 if (cancelled) {
                     if (opened?.id) window.api.ai.dictationCancel?.(opened.id);
                     return;
                 }
-                if (!opened?.id) return;
+                if (!opened?.id) {
+                    sttRetryAt = Date.now() + STT_RETRY_MS;
+                    return;
+                }
                 sttId = opened.id;
                 for (const chunk of sttEarly) window.api.ai.dictationAudio?.(sttId, chunk);
                 sttEarly = [];
             }).catch(() => {
                 sttOpening = false;
+                sttRetryAt = Date.now() + STT_RETRY_MS;
             });
         };
 
@@ -260,7 +271,16 @@ export default function useDuplexVoice({
         };
 
         offDictation = window.api.ai.onDictation?.((update) => {
-            if (!sttId || !update?.id || update.id !== sttId || update.error) return;
+            if (!sttId || !update?.id || update.id !== sttId) return;
+            // The recording is gone (the model did not load, or its process stopped):
+            // another is opened with the audio that comes next, after a moment.
+            if (update.error) {
+                sttId = '';
+                pieceCount = 0;
+                activeDraft = '';
+                sttRetryAt = Date.now() + STT_RETRY_MS;
+                return;
+            }
             // Finalized Parakeet / Nemotron utterance: clean, full-context, punctuated.
             if (update.piece) {
                 const cleanPiece = String(update.piece).trim();

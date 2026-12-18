@@ -1517,7 +1517,6 @@ async def serve(args):
     server_impl = DuplexServer(duplex, ref_wav_path, ref_audio, max_fps=args.fps)
     # Pre-warm the duplex session before accepting WebSockets so unmuting is 0 ms instant.
     await asyncio.to_thread(server_impl.prepare_sync, DEFAULT_SYSTEM_PROMPT)
-    print(f'[Stage] ready ws://{args.host}:{args.port}/v1/realtime', flush=True)
     async with websockets.serve(
         server_impl.handle_client,
         args.host,
@@ -1526,6 +1525,8 @@ async def serve(args):
         ping_interval=20,
         ping_timeout=20,
     ):
+        # Said once the port is open: the app dials the moment it reads this line.
+        print(f'[Stage] ready ws://{args.host}:{args.port}/v1/realtime', flush=True)
         await asyncio.Future()
 
 

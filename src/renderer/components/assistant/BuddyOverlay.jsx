@@ -661,9 +661,12 @@ function LiveSpeechStrip({ state }) {
     const speakingNow = Boolean(state.duplex?.userSpeaking);
     const heard = state.heard || '';
     const reply = state.duplex?.text || '';
-    if (!speakingNow && !heard && !reply) return null;
+    // What the live voice cannot do yet, and why (its speech model still on the way).
+    const setup = state.duplex?.setup || '';
+    if (!speakingNow && !heard && !reply && !setup) return null;
     return (
         <div className="buddy-live-strip">
+            {setup && <div className="buddy-trouble" style={{ marginTop: 0 }}>{setup}</div>}
             {(speakingNow || heard) && (
                 <div className="buddy-live-row">
                     <span className={`buddy-live-dot ${speakingNow ? 'buddy-live-dot-on' : ''}`} aria-hidden="true" />
@@ -809,6 +812,7 @@ function NotchBody({ state, peek, download, heardHere }) {
                     Boolean(state.duplex?.userSpeaking)
                     || Boolean(state.duplex?.speaking)
                     || Boolean(state.duplex?.text)
+                    || Boolean(state.duplex?.setup)
                     || Boolean(state.heard)
                 );
                 if (!peek && !liveActive) {
@@ -1094,6 +1098,7 @@ function Notch({ state, cursor, download, heardHere }) {
         Boolean(state.duplex?.userSpeaking)
         || Boolean(state.duplex?.speaking)
         || Boolean(state.duplex?.text)
+        || Boolean(state.duplex?.setup)
         || Boolean(state.heard)
     );
     // The agents show with the cursor resting on it at rest, and for a moment

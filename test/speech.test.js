@@ -136,6 +136,43 @@ async function check(name, fn) {
         parakeet.shutdown();
     });
 
+    await check('a listener that acts on the words keeps only the last moments said while the model loads', async () => {
+        const worker = fakeWorker();
+        parakeet._test.useSpawn(() => worker.handle);
+        const { id } = parakeet.start({ hold: 1 });
+        for (const value of [0.1, 0.2, 0.3]) parakeet.audio(id, new Float32Array(8000).fill(value));
+        const result = await parakeet.stop(id);
+        assert.deepStrictEqual(result, { text: '2 chunks' });
+        const kept = worker.sent.filter(entry => entry.type === 'audio' && entry.id === id).map(entry => Number(entry.samples[0].toFixed(1)));
+        assert.deepStrictEqual(kept, [0.2, 0.3], 'the oldest half second went, the last second stayed');
+        parakeet.shutdown();
+    });
+
+    await check('the model is got ready before anyone talks, and whoever watches is told how it goes', async () => {
+        const worker = fakeWorker();
+        parakeet._test.useSpawn(() => worker.handle);
+        const told = [];
+        const toWindows = [];
+        const unwatch = speech.watch(state => told.push(`${state.engine}:${state.state}`));
+        speech.setNotifier(state => toWindows.push(state.state));
+        // Not a live engine: Parakeet stands in for it, as it does for the recording.
+        await speech.dictation.prepare('faster-whisper');
+        assert.deepStrictEqual(told, ['parakeet:loading', 'parakeet:ready']);
+        assert.deepStrictEqual(toWindows, ['loading', 'ready'], 'the windows hear the same');
+        const { id } = parakeet.start({});
+        parakeet.audio(id, new Float32Array([0.4]));
+        assert.deepStrictEqual(await parakeet.stop(id), { text: '1 chunks' });
+        assert.strictEqual(worker.sent.filter(entry => entry.type === 'load').length, 1, 'loaded once, ahead of the recording');
+        parakeet.shutdown();
+
+        unwatch();
+        speech.setNotifier(null);
+        parakeet._test.useSpawn(() => fakeWorker().handle);
+        await speech.dictation.prepare('parakeet');
+        assert.strictEqual(told.length, 2, 'no longer watching');
+        parakeet.shutdown();
+    });
+
     await check('a thrown-away recording goes no further, and a dead worker fails what was under way', async () => {
         const worker = fakeWorker();
         parakeet._test.useSpawn(() => worker.handle);

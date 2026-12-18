@@ -773,7 +773,7 @@ contextBridge.exposeInMainWorld('api', {
         speechDownload: (engine) => ipcRenderer.invoke('ai-speech-download', engine),
         // Live dictation (Parakeet): audio streamed in as it is recorded,
         // `onDictation` hearing the words so far, stop handing back the rest.
-        dictationStart: () => ipcRenderer.invoke('ai-dictation-start'),
+        dictationStart: options => ipcRenderer.invoke('ai-dictation-start', options || {}),
         dictationAudio: (id, samples) => ipcRenderer.send('ai-dictation-audio', id, samples),
         dictationStop: (id) => ipcRenderer.invoke('ai-dictation-stop', id),
         dictationCancel: (id) => ipcRenderer.invoke('ai-dictation-cancel', id),

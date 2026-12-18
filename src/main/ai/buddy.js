@@ -151,6 +151,8 @@ let deps = {
     // The keychain (secrets.js), for the ElevenLabs and OpenRouter keys; and
     // the voices themselves: ElevenLabs', and OpenRouter's speech models.
     secrets: null,
+    // Speech to text (speech.js): the local voice acts from the words it writes down.
+    speech: null,
     tts: elevenlabs,
     openrouterTts,
     personaplex,
@@ -252,6 +254,14 @@ let skydiveSessionId = '';
 let lastSkydiveUserText = '';
 // The screen in words, fetched while the user is still talking: { at, promise }.
 let skydiveLook = null;
+// The local voice server rung again when it did not take the call: it may only just have come up.
+let skydiveRetryTimer = null;
+let skydiveRetries = 0;
+let skydiveReadyAt = 0;
+const SKYDIVE_RETRY_MS = 1500;
+const SKYDIVE_RETRIES = 6;
+// A session that held this long was a working one: what ends it starts a fresh count.
+const SKYDIVE_SETTLED_MS = 10000;
 // Pre-captured screen snapshot started on interim speech so dispatch has 0 ms screenshot lag.
 let preLook = null;
 // Smooth hold for displayed live speech so the notch never jitters closed mid-sentence.
@@ -442,13 +452,85 @@ function localSkydive() {
  * microphone themselves and call tools themselves: local speech recognition
  * beside them would only send the same words a second time, to the chat model.
  * The local model is different. It talks from the audio, and its planner acts
- * from the words, so it needs them recognised here (see duplexEvent).
+ * from the words, so it needs them recognised here (see duplexEvent), whatever
+ * engine the composer's microphone is set to: one that takes a whole recording
+ * cannot follow a conversation, and Parakeet stands in for it.
  */
 function wantsLiveStt() {
     if (config.mode === 'duplex' && effectiveLiveEngine() === 'skydive') {
-        return localSkydive() && voiceSettings().live;
+        return localSkydive() && voiceSettings().enabled;
     }
     return voiceSettings().live;
+}
+
+// What stands between the local voice and acting on what is said, in words
+// for the notch: empty when nothing does.
+let wordsTrouble = '';
+let wordsEngine = '';
+let wordsRun = 0;
+let unsubWords = null;
+
+const CANNOT_ACT_YET = 'I can talk, but I cannot act on what you say yet.';
+
+/** The notch's line about it, there only while the local voice is live. */
+function showWords() {
+    if (!present) return;
+    const text = localSkydive() && !muted ? wordsTrouble : '';
+    if ((state.duplex?.setup || '') === text) return;
+    push({ duplex: { ...state.duplex, setup: text } });
+}
+
+function onWordsProgress(update) {
+    if (!wordsEngine || update?.engine !== wordsEngine) return;
+    if (update.state === 'downloading') {
+        wordsTrouble = `Getting speech recognition ready (${Math.round(Number(update.percent) || 0)}%). ${CANNOT_ACT_YET}`;
+    } else if (update.state === 'downloaded' || update.state === 'loading') {
+        wordsTrouble = `Loading speech recognition. ${CANNOT_ACT_YET}`;
+    } else if (update.state === 'ready') {
+        wordsTrouble = '';
+    } else {
+        return;
+    }
+    showWords();
+}
+
+/**
+ * The speech model the local voice acts from, got ready as the voice starts.
+ *
+ * It is fetched on its first use, most of a gigabyte, and loaded after every
+ * long rest. Until then the voice answers, since it hears the audio itself,
+ * and nothing is done, since no words reach its planner: so it is started
+ * here, before the first request, and the notch says where it stands.
+ */
+function prepareWords() {
+    const speech = deps.speech;
+    if (typeof speech?.dictation?.prepare !== 'function') return;
+    const voice = voiceSettings();
+    wordsRun += 1;
+    const run = wordsRun;
+    if (!voice.enabled) {
+        wordsTrouble = 'Voice input is off in Settings, so I can talk but I cannot act on what you say.';
+        showWords();
+        return;
+    }
+    const engine = speech.liveEngine?.(voice.engine) || speech.parakeet;
+    wordsEngine = engine?.name || '';
+    if (!unsubWords && typeof speech.watch === 'function') unsubWords = speech.watch(onWordsProgress);
+    wordsTrouble = engine?.status?.().installed === false ? `Getting speech recognition ready. ${CANNOT_ACT_YET}` : '';
+    showWords();
+    Promise.resolve()
+        .then(() => speech.dictation.prepare(voice.engine))
+        .then(() => {
+            if (run !== wordsRun) return;
+            wordsTrouble = '';
+            showWords();
+        })
+        .catch((error) => {
+            if (run !== wordsRun) return;
+            const why = String(error?.message || error || '').replace(/\.+$/, '').slice(0, 140);
+            wordsTrouble = `Speech recognition did not load${why ? ` (${why})` : ''}. I can talk, but I cannot act on what you say.`;
+            showWords();
+        });
 }
 
 /**
@@ -1673,7 +1755,44 @@ function closeDuplexSession() {
     }
 }
 
+/**
+ * The local voice server did not take the call, or dropped it. Started by this
+ * app, it may only just have come up, or be on its way back: it is rung again
+ * a few times before the voice is given up on. While it is still loading
+ * nothing is rung, since ensureMiniCpmOListener opens the session once it is
+ * there. Returns whether another try is on its way.
+ */
+function retrySkydive(provider) {
+    clearTimeout(skydiveRetryTimer);
+    skydiveRetryTimer = null;
+    if (muted || final || provider !== 'local-omni' || !localSkydive()) return false;
+    if (!deps.liveOmni?.isLocalAddress?.(config.skydiveUrl)) return false;
+    if (deps.minicpmo?.localStatus?.()?.state !== 'running') return false;
+    if (skydiveReadyAt && Date.now() - skydiveReadyAt > SKYDIVE_SETTLED_MS) skydiveRetries = 0;
+    skydiveReadyAt = 0;
+    if (skydiveRetries >= SKYDIVE_RETRIES) return false;
+    skydiveRetries += 1;
+    skydiveRetryTimer = setTimeout(() => {
+        skydiveRetryTimer = null;
+        if (muted || final || skydiveSession || !localSkydive()) return;
+        openSkydiveSession();
+    }, SKYDIVE_RETRY_MS);
+    skydiveRetryTimer.unref?.();
+    return true;
+}
+
+/** A live session ended on its own: rung again where that can help, said when it cannot. */
+function lostSkydive(provider) {
+    if (retrySkydive(provider)) return;
+    if (provider === 'local-omni' && skydiveRetries >= SKYDIVE_RETRIES) {
+        skydiveRetries = 0;
+        notice('The local voice is not answering. Mute and unmute to try again.');
+    }
+}
+
 function closeSkydiveSession() {
+    clearTimeout(skydiveRetryTimer);
+    skydiveRetryTimer = null;
     clearTimeout(duplexSpeakTimer);
     duplexSpeakTimer = null;
     clearTimeout(duplexTextTimer);
@@ -1727,6 +1846,9 @@ function openSkydiveSession() {
     if (muted || effectiveLiveEngine() !== 'skydive') return;
     ensureMiniCpmOListener();
     const provider = effectiveSkydiveProvider();
+    // The local model acts from the words: the model that writes them down is got ready alongside it.
+    if (provider === 'local-omni') prepareWords();
+    else showWords();
 
     // If using the managed local MiniCPM-o 4.5 server while it is still downloading/loading,
     // wait for ensureMiniCpmOListener() to auto-connect the instant it becomes ready.
@@ -1814,6 +1936,7 @@ function openSkydiveSession() {
         allowReflexes: canComputer && Boolean(config.skydiveReflexes),
         onReady: () => {
             if (skydiveSession !== session || muted) return;
+            skydiveReadyAt = Date.now();
             push({
                 liveStt: wantsLiveStt(),
                 duplex: {
@@ -1939,6 +2062,7 @@ function openSkydiveSession() {
                         trouble: String(message || 'Live voice server disconnected.').slice(0, 140),
                     },
                 });
+                lostSkydive(provider);
             }
         },
         onClose: () => {
@@ -1955,6 +2079,7 @@ function openSkydiveSession() {
                         trouble: state.duplex?.trouble || 'Live voice server disconnected.',
                     },
                 });
+                lostSkydive(provider);
             }
         },
     });
@@ -1963,6 +2088,7 @@ function openSkydiveSession() {
 
 function openDuplexSession() {
     closeDuplexSession();
+    showWords();
     if (muted || !config.personaplexEnabled || !config.personaplexUrl) return;
     ensurePpLocalListener();
     let connectUrl = config.personaplexUrl;
@@ -2115,6 +2241,7 @@ function setMuted(nextMuted, { silent = false } = {}) {
                 trouble: '',
             },
         });
+        skydiveRetries = 0;
         if (useSkydive) openSkydiveSession();
         else if (config.personaplexEnabled) openDuplexSession();
         return { muted: false };
@@ -2403,6 +2530,7 @@ function voiceSettings() {
     }
     return {
         enabled: current.voiceInput !== false,
+        engine: String(current.voiceEngine || ''),
         live: current.voiceEngine === 'parakeet' || current.voiceEngine === 'nemotron',
     };
 }

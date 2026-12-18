@@ -439,6 +439,8 @@ function register(getWindow) {
         settings: assistant.settings,
         // The ElevenLabs key, read from the keychain at the moment of use.
         secrets: aiSecrets,
+        // What writes its local voice's words down, so that it can act on them.
+        speech,
         // Who it can talk to; and the one picked in its notch, saved as
         // Settings saves it, so Settings and the panel show it too.
         agents,
@@ -2542,12 +2544,16 @@ function register(getWindow) {
     // Live dictation (Parakeet or Nemotron, as Settings says): audio streamed
     // in while the user talks, the words so far sent back to the window that
     // is listening, the rest handed over on stop. See ai/live-speech.js.
-    handle('ai-dictation-start', (event) => {
+    handle('ai-dictation-start', (event, options) => {
         const current = assistant.settings.get();
         if (!current.voiceInput) return { error: 'Voice input is switched off in Settings.' };
         const sender = event.sender;
+        // A listener that acts on the words keeps only the last moments said
+        // while the model was loading: a minute-old request is not one to act on.
+        const hold = Math.min(30, Math.max(0, Number(options?.hold) || 0));
         return speech.dictation.start(current.voiceEngine, {
             language: current.voiceLanguage || '',
+            hold,
             onUpdate: (update) => {
                 if (!sender.isDestroyed()) sender.send('ai-dictation', update);
             },

@@ -27,6 +27,8 @@ const IDLE = 10 * 60 * 1000;
 const LOAD_TIMEOUT = 60 * 1000;
 /** From stop to the last words: the last piece, and at worst a long one. */
 const END_TIMEOUT = 60 * 1000;
+/** Samples in a second of the audio a recording is sent. */
+const HELD_RATE = 16000;
 
 function createLiveEngine(spec) {
     const FILES = spec.files;
@@ -233,11 +235,17 @@ function createLiveEngine(spec) {
      * said while it loads is lost. `onUpdate` hears the words so far as they
      * come. `language` pins a model that can be pinned (Nemotron); empty, or
      * one it does not know, and it tells for itself.
+     *
+     * `hold` is for a listener that acts on the words as they are said (the
+     * buddy's local voice): only that many seconds are kept while the model
+     * loads. Minutes of talk written down at once, when a first download
+     * ends, would be minutes of requests carried out at once.
      */
-    function start({ onUpdate, language = '' } = {}) {
+    function start({ onUpdate, language = '', hold = 0 } = {}) {
         seq += 1;
         const id = `${spec.name.slice(0, 1)}${Date.now().toString(36)}${seq}`;
-        const session = { id, onUpdate, held: [], worker: null, finish: null, ended: false };
+        const keep = Math.max(0, Number(hold) || 0) * HELD_RATE;
+        const session = { id, onUpdate, held: [], keep, worker: null, finish: null, ended: false };
         sessions.set(id, session);
         clearTimeout(idleTimer);
         ready().then(() => {
@@ -255,8 +263,27 @@ function createLiveEngine(spec) {
         const session = sessions.get(id);
         if (!session || session.ended) return;
         const chunk = samples instanceof Float32Array ? samples : Float32Array.from(samples || []);
-        if (session.worker) session.worker.process.send({ type: 'audio', id, samples: chunk });
-        else session.held.push(chunk);
+        if (session.worker) {
+            session.worker.process.send({ type: 'audio', id, samples: chunk });
+            return;
+        }
+        session.held.push(chunk);
+        if (!session.keep) return;
+        let total = session.held.reduce((sum, part) => sum + part.length, 0);
+        while (session.held.length > 1 && total - session.held[0].length >= session.keep) {
+            total -= session.held.shift().length;
+        }
+    }
+
+    /**
+     * The model fetched and loaded before anyone talks, for a listener that
+     * cannot do without the words. Resolves when it is ready to hear.
+     */
+    function prepare() {
+        clearTimeout(idleTimer);
+        return ready().then(() => {
+            if (!sessions.size) touch();
+        });
     }
 
     /** The recording ends: the words, once the last of them is written down. */
@@ -307,6 +334,7 @@ function createLiveEngine(spec) {
         TOTAL,
         status,
         download,
+        prepare,
         start,
         audio,
         stop,

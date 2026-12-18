@@ -1454,7 +1454,6 @@ async def serve(args):
     atexit.register(backend.stop)
     await asyncio.to_thread(backend.start_and_init)
     gw = CppDuplexGateway(backend)
-    print(f'[Stage] ready ws://{args.host}:{args.port}/v1/realtime', flush=True)
     async with websockets.serve(
         gw.handle_client,
         args.host,
@@ -1463,6 +1462,8 @@ async def serve(args):
         ping_interval=20,
         ping_timeout=20,
     ):
+        # Said once the port is open: the app dials the moment it reads this line.
+        print(f'[Stage] ready ws://{args.host}:{args.port}/v1/realtime', flush=True)
         await asyncio.Future()
 
 
