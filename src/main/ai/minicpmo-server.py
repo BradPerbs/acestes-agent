@@ -129,10 +129,16 @@ def strip_visible_tags(text, state=None):
     return ''.join(out).strip()
 
 
+_TYPED_DOMAIN_SPACE_RE = re.compile(
+    r'^(?:https?://)?([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)\.\s+(com|io|org|net|ai|dev|co|app|gg|tv|me|uk|de|fr|it|xyz|cloud|site)(/\S*)?$',
+    re.IGNORECASE,
+)
+
+
 def parse_action_tags(text):
-    """Extract optional inline Skydive tool tags emitted by MiniCPM-o into structured tool calls."""
+    """Extract optional inline Skydive tool tags emitted by MiniCPM-o in exact textual order."""
     normalized = _normalize_split_tag_names(text)
-    calls = []
+    raw_matches = []
     clean = normalized
     for pattern, name in ACTION_PATTERNS:
         for match in pattern.finditer(normalized):
@@ -155,6 +161,8 @@ def parse_action_tags(text):
                 if re.search(r'\|\s*enter\s*$', raw_type, re.IGNORECASE):
                     raw_type = re.sub(r'\s*\|\s*enter\s*$', '', raw_type, flags=re.IGNORECASE).strip()
                     submit = True
+                if _TYPED_DOMAIN_SPACE_RE.match(raw_type):
+                    raw_type = re.sub(r'\.\s+', '.', raw_type)
                 args = {'text': raw_type, **({'submit': True} if submit else {})}
             elif name == 'press_keys':
                 args = {'keys': match.group(1).strip()}
@@ -172,8 +180,16 @@ def parse_action_tags(text):
                 args = {'note': match.group(1).strip()}
             else:
                 args = {}
-            calls.append((name, args))
+            raw_matches.append((match.start(), match.end(), name, args))
         clean = pattern.sub('', clean)
+    raw_matches.sort(key=lambda item: item[0])
+    calls = []
+    last_end = -1
+    for start, end, name, args in raw_matches:
+        if start < last_end:
+            continue
+        last_end = end
+        calls.append((name, args))
     return clean.strip(), calls
 
 
@@ -452,7 +468,7 @@ def _install_llm_cudagraph(duplex, max_cache_len=3072):
         return True
 
     def _fast_enforce_window(self_dec):
-        """Batch all unit drops into ONE single KV-cache shift (cuts ~1.5s freeze down to ~100ms)."""
+        """Batch complete non-system unit drops into ONE single KV-cache shift (cuts ~1.5s freeze down to ~100ms)."""
         if not getattr(self_dec, '_window_enabled', False):
             return False
         cfg = self_dec._window_config
@@ -460,21 +476,37 @@ def _install_llm_cudagraph(duplex, max_cache_len=3072):
         if cur <= cfg.basic_window_high_tokens:
             return False
         history = getattr(self_dec, '_unit_history', None)
-        if not history or len(history) <= 1:
+        if not history:
             return False
+        # Group non-system entries by unit_id in order, preserving system entries and the latest unit.
+        ordered_units = []
+        seen_uids = set()
+        for entry in history:
+            uid = entry.get('unit_id')
+            if uid is None or entry.get('type') == 'system':
+                continue
+            if uid not in seen_uids:
+                seen_uids.add(uid)
+                ordered_units.append(uid)
+        if len(ordered_units) <= 1:
+            return False
+        drop_uids = []
         drop_total = 0
-        dropped_units = 0
-        while len(history) > 1 and (cur - drop_total) > cfg.basic_window_low_tokens:
-            u = history.pop(0)
-            drop_total += int(u.get('length', 0))
-            dropped_units += 1
-        if drop_total <= 0:
+        for uid in ordered_units[:-1]:
+            if (cur - drop_total) <= cfg.basic_window_low_tokens:
+                break
+            unit_len = sum(int(e.get('length', 0)) for e in history if e.get('unit_id') == uid)
+            drop_uids.append(uid)
+            drop_total += unit_len
+        if not drop_uids or drop_total <= 0:
             return False
         ok = self_dec._drop_tokens_from_cache(drop_total)
         if ok:
+            drop_set = set(drop_uids)
+            self_dec._unit_history = [e for e in history if e.get('unit_id') not in drop_set]
             self_dec._sliding_event_count = getattr(self_dec, '_sliding_event_count', 0) + 1
             self_dec._total_dropped_tokens = getattr(self_dec, '_total_dropped_tokens', 0) + drop_total
-            self_dec._total_dropped_units = getattr(self_dec, '_total_dropped_units', 0) + dropped_units
+            self_dec._total_dropped_units = getattr(self_dec, '_total_dropped_units', 0) + len(drop_uids)
         return ok
 
     dec.reset = types.MethodType(_reset, dec)
@@ -941,7 +973,7 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
         dec = duplex.decoder
         orig_decode = dec.decode
         orig_prepare_burst = duplex.prepare
-        burst_state = {'in_tag': False, 'tag_tokens': 0, 'post_tag_left': 0, 'post_tag_must': 0, 'nudge_speak': False, 'force_listen': False}
+        burst_state = {'in_tag': False, 'tag_tokens': 0, 'post_tag_must': 0, 'nudge_speak': False, 'force_listen': False}
         chunk_eos_id = getattr(dec, 'chunk_eos_id', None)
         listen_id = getattr(duplex, 'listen_token_id', None)
         turn_ends = set(getattr(duplex, 'turn_terminator_token_ids', []) or [])
@@ -955,19 +987,10 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
             )
             if t is not None
         ]
-        post_tag_suppress_ids = [
-            int(t) for t in (
-                ([chunk_eos_id] if chunk_eos_id is not None else [])
-                + ([listen_id] if listen_id is not None else [])
-                + [t for t in chunk_terms if t not in turn_ends]
-            )
-            if t is not None
-        ]
 
         def _burst_prepare(self_dup, *p_args, **p_kwargs):
             burst_state['in_tag'] = False
             burst_state['tag_tokens'] = 0
-            burst_state['post_tag_left'] = 0
             burst_state['post_tag_must'] = 0
             burst_state['nudge_speak'] = False
             burst_state['force_listen'] = False
@@ -982,31 +1005,26 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
                 burst_state['nudge_speak'] = False
                 logits = logits.clone()
                 logits[:, listen_id] = logits[:, listen_id] - 2.0
+            # Only suppress terminators INSIDE `[...]` and for the first 2 spoken tokens right after `]`.
+            # Never mask chunk_eos independently of turn_ends, or MiniCPM-o emits <|im_end|> mid-word!
             if (burst_state['in_tag'] or burst_state['post_tag_must'] > 0) and in_tag_suppress_ids:
                 logits = logits.clone()
                 logits[:, in_tag_suppress_ids] = float('-inf')
-            elif burst_state['post_tag_left'] > 0 and post_tag_suppress_ids:
-                logits = logits.clone()
-                logits[:, post_tag_suppress_ids] = float('-inf')
             tok_tensor = orig_decode(logits, *d_args, **d_kwargs)
             tid = int(tok_tensor.item())
             if tid == listen_id or tid in turn_ends:
                 burst_state['in_tag'] = False
                 burst_state['tag_tokens'] = 0
-                burst_state['post_tag_left'] = 0
                 burst_state['post_tag_must'] = 0
                 return tok_tensor
             tok_str = tokenizer.decode([tid], skip_special_tokens=True)
             if not burst_state['in_tag']:
                 if burst_state['post_tag_must'] > 0 and tok_str.strip():
                     burst_state['post_tag_must'] -= 1
-                if burst_state['post_tag_left'] > 0:
-                    burst_state['post_tag_left'] -= 1
                 if '[' in tok_str:
                     after = tok_str.split('[', 1)[1]
                     if ']' in after:
                         burst_state['post_tag_must'] = 2
-                        burst_state['post_tag_left'] = 8
                     else:
                         burst_state['in_tag'] = True
                         burst_state['tag_tokens'] = 1
@@ -1016,7 +1034,6 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
                     burst_state['in_tag'] = False
                     burst_state['tag_tokens'] = 0
                     burst_state['post_tag_must'] = 2
-                    burst_state['post_tag_left'] = 8
             return tok_tensor
 
         duplex._burst_state = burst_state
@@ -1039,7 +1056,8 @@ def load_minicpmo(model_id, quant_mode='4bit', device='cuda'):
 DEFAULT_SYSTEM_PROMPT = (
     'You are Acestes, a terse, ultra-fast desktop voice and vision copilot on Windows. '
     'Stay completely silent until the user speaks. Never volunteer greetings or describe the screen unless asked. '
-    'When the user asks for ANY action, emit the silent tag FIRST, then say only 1 to 3 words (e.g. "Opening Chrome.", "Done.", "New tab."). '
+    'When the user asks for ANY action, emit ONE silent tag FIRST, then say only 1 to 3 words (e.g. "Opening Chrome.", "Done.", "New tab."). '
+    'For ANY website, URL, or domain, ALWAYS use [URL: https://domain.com] ONLY (never use ctrl+t or TYPE for websites). '
     'Keep answers to questions under 10 words. NEVER promise an action without a tag FIRST! '
     'Tags (ALWAYS FIRST):\n'
     '- Open website/URL/search: [URL: https://example.com]\n'
@@ -1054,7 +1072,7 @@ DEFAULT_SYSTEM_PROMPT = (
     'Examples:\n'
     'User: "Open Chrome" -> [OPEN: chrome] Opening Chrome.\n'
     'User: "Open Chrome and go to YouTube" -> [URL: https://youtube.com] Opening YouTube.\n'
-    'User: "Go to cloudblast.io" -> [URL: https://cloudblast.io] Opening CloudBlast.\n'
+    'User: "Go to github.com" -> [URL: https://github.com] Opening GitHub.\n'
     'User: "Switch to the YouTube tab" -> [TAP: YouTube] Done.\n'
     'User: "Open a new tab" -> [KEYS: ctrl+t] New tab.\n'
     'User: "What is on my screen?" -> Chrome is open.'
@@ -1119,6 +1137,7 @@ class DuplexServer:
         audio_ready_evt = asyncio.Event()
         vad_state = {'saw_speech': False, 'silent_samples': 0, 'await_confirm': False}
         heard_real_speech = False
+        quiet_nudges = 0
         loop = asyncio.get_running_loop()
         call_seq = 0
         turn_text_buf = ''
@@ -1287,7 +1306,7 @@ class DuplexServer:
             return out.astype(np.float32)
 
         async def duplex_loop():
-            nonlocal call_seq, turn_text_buf, turn_spoken_buf, turn_spoken_sent_len, turn_started, turn_calls_emitted, turn_emitted_spans, turn_res_start, in_speaking_turn, heard_real_speech
+            nonlocal call_seq, turn_text_buf, turn_spoken_buf, turn_spoken_sent_len, turn_started, turn_calls_emitted, turn_emitted_spans, turn_res_start, in_speaking_turn, heard_real_speech, quiet_nudges
             await prepared.wait()
 
             tick_idx = 0
@@ -1322,6 +1341,7 @@ class DuplexServer:
                 tail_rms = float(np.sqrt(np.mean(tail_slice * tail_slice))) if tail_slice.size else 0.0
                 if audio_rms >= 0.018 or tail_rms >= 0.018:
                     heard_real_speech = True
+                    quiet_nudges = 0
                 # Real full-duplex barge-in: only interrupt Buddy on strong close-mic speech (avoids laptop speaker echo!).
                 if in_speaking_turn and audio_rms >= 0.075 and tail_rms >= 0.065:
                     try:
@@ -1369,9 +1389,12 @@ class DuplexServer:
                     res = self.duplex.streaming_generate(
                         prompt_wav_path=self.ref_wav_path,
                         max_new_speak_tokens_per_chunk=28,
-                        decode_mode='greedy',
-                        temperature=0.0,
-                        top_p=1.0,
+                        decode_mode='sampling',
+                        temperature=0.35,
+                        top_k=20,
+                        top_p=0.85,
+                        text_repetition_penalty=1.08,
+                        text_repetition_window_size=64,
                     )
                     gen_ms = (time.time() - t_gen) * 1000.0
                     return pre_res, res, pre_ms, gen_ms
@@ -1388,6 +1411,13 @@ class DuplexServer:
 
                 tick_idx += 1
                 is_listen = bool(res.get('is_listen', True))
+                if is_listen and should_nudge_speak:
+                    quiet_nudges += 1
+                    if quiet_nudges >= 2:
+                        heard_real_speech = False
+                        quiet_nudges = 0
+                elif not is_listen:
+                    quiet_nudges = 0
                 # If the user just finished speaking and MiniCPM-o wants one more quiet beat to trigger,
                 # arm a fast 200ms confirmation flush instead of waiting a full 1.0s of silence.
                 if is_listen and was_speech_flush:

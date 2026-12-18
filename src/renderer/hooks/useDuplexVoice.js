@@ -38,6 +38,7 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
 
     const active = new Set();
     let nextAt = 0;
+    let playingUntil = 0;
     let closed = false;
 
     function push(samples, rate = sampleRate, maxLeadSec = 0.3) {
@@ -57,6 +58,9 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
         if (nextAt > now + maxLeadSec) nextAt = now + 0.025;
         src.start(nextAt);
         nextAt += buffer.duration;
+        // Track playback window + 320ms room-echo tail so WebAudio playback never loops back into the mic.
+        const finishMs = performance.now() + Math.max(0, nextAt - now) * 1000 + 320;
+        if (finishMs > playingUntil) playingUntil = finishMs;
         active.add(src);
         src.onended = () => {
             active.delete(src);
@@ -70,7 +74,12 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
         }
         active.clear();
         nextAt = 0;
+        playingUntil = 0;
         onLevel(0);
+    }
+
+    function isEchoWindow() {
+        return !closed && (active.size > 0 || performance.now() < playingUntil);
     }
 
     function stop() {
@@ -80,7 +89,7 @@ function createFloatPlayer(sampleRate = 48000, onLevel = () => {}) {
         context.close().catch(() => {});
     }
 
-    return { push, clear, stop };
+    return { push, clear, isEchoWindow, stop };
 }
 
 /** Convert incoming mono 16-bit signed LE PCM bytes into normalized Float32 samples. */
@@ -137,6 +146,7 @@ export default function useDuplexVoice({
         let lastVoiceAt = 0;
         let outLevel = 0;
         let meterEased = 0;
+        let bargeFrames = 0;
 
         let sttId = '';
         let sttOpening = false;
@@ -296,18 +306,39 @@ export default function useDuplexVoice({
                     }
                 }
 
-                // 2. Measure live mic level for notch glow and speech indicator.
+                // 2. Measure live mic level for notch glow, echo gate, and speech indicator.
                 let sum = 0;
                 for (let i = 0; i < input.length; i += 1) sum += input[i] * input[i];
                 const rms = Math.sqrt(sum / input.length);
-                setMeter(Math.min(1, rms * 6.5));
+                // Chromium/Electron WebRTC AEC does not cancel AudioContext.destination playback on Windows speakers.
+                // Gate laptop speaker echo (typically 0.03-0.08 RMS) while still allowing strong close-mic barge-in.
+                let echoGated = false;
+                if (pcmRef.current && outPlayer?.isEchoWindow?.()) {
+                    if (rms >= 0.115) {
+                        bargeFrames += 1;
+                        if (bargeFrames >= 3) {
+                            outPlayer.clear();
+                            bargeFrames = 0;
+                        }
+                    } else {
+                        bargeFrames = 0;
+                        echoGated = true;
+                    }
+                } else {
+                    bargeFrames = 0;
+                }
+                setMeter(echoGated ? 0 : Math.min(1, rms * 6.5));
 
                 // 3. Stream clean, glitch-free, anti-aliased 16 kHz PCM into Skydive live omni AND/OR Parakeet.
                 const pcm16 = resampler.push(input);
                 if (pcmRef.current && pcm16.length > 0) {
                     for (let i = 0; i < pcm16.length; i += 1) {
-                        const s = Math.max(-1, Math.min(1, pcm16[i]));
-                        pcmBuf[pcmFill] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+                        if (echoGated) {
+                            pcmBuf[pcmFill] = 0;
+                        } else {
+                            const s = Math.max(-1, Math.min(1, pcm16[i]));
+                            pcmBuf[pcmFill] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+                        }
                         pcmFill += 1;
                         if (pcmFill === PCM_CHUNK_SAMPLES) {
                             window.api.buddy.duplexPcm?.(new Uint8Array(pcmBuf.buffer.slice(0)), STT_RATE);
@@ -327,14 +358,14 @@ export default function useDuplexVoice({
 
                 const now = Date.now();
                 const threshold = Math.max(BASE_SPEECH_RMS, noiseFloor * SPEECH_MULTIPLIER);
-                if (rms >= threshold) {
+                if (!echoGated && rms >= threshold) {
                     lastVoiceAt = now;
                     if (!userSpeaking) {
                         userSpeaking = true;
                         window.api.buddy.duplexEvent?.({ type: 'speech-start' });
                     }
                 } else {
-                    if (!userSpeaking) noiseFloor = noiseFloor * 0.96 + rms * 0.04;
+                    if (!userSpeaking && !echoGated) noiseFloor = noiseFloor * 0.96 + rms * 0.04;
                     if (userSpeaking && now - lastVoiceAt >= SPEECH_HOLD_MS) {
                         userSpeaking = false;
                         window.api.buddy.duplexEvent?.({ type: 'speech-end' });

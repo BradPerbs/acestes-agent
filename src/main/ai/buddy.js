@@ -1758,6 +1758,7 @@ function openSkydiveSession() {
         allowReflexes: canComputer && Boolean(config.skydiveReflexes),
         customPrompt: config.personaplexPrompt,
     });
+    let skydiveToolQueue = Promise.resolve();
 
     const session = deps.liveOmni.createSession({
         provider,
@@ -1857,13 +1858,17 @@ function openSkydiveSession() {
         },
         onToolCall: ({ id, name, args }) => {
             if (skydiveSession !== session || muted) return;
-            executor({ name, args, userText: lastSkydiveUserText }).then((result) => {
-                if (skydiveSession === session && !muted) {
-                    session.sendToolResult({ id, name, result });
-                }
-            }).catch((err) => {
-                if (skydiveSession === session && !muted) {
-                    session.sendToolResult({ id, name, result: { ok: false, error: err?.message || String(err) } });
+            skydiveToolQueue = skydiveToolQueue.then(async () => {
+                if (skydiveSession !== session || muted) return;
+                try {
+                    const result = await executor({ name, args, userText: lastSkydiveUserText });
+                    if (skydiveSession === session && !muted) {
+                        session.sendToolResult({ id, name, result });
+                    }
+                } catch (err) {
+                    if (skydiveSession === session && !muted) {
+                        session.sendToolResult({ id, name, result: { ok: false, error: err?.message || String(err) } });
+                    }
                 }
             });
         },
