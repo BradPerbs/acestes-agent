@@ -68,9 +68,6 @@ const path = require('path');
 const elevenlabs = require('./elevenlabs');
 const openrouterTts = require('./openrouter-tts');
 const personaplex = require('./personaplex');
-const minicpmo = require('./minicpmo');
-const liveOmni = require('./live-omni');
-const skydiveTools = require('./skydive-tools');
 const tones = require('./buddy-tone');
 
 let electron = {};
@@ -151,14 +148,9 @@ let deps = {
     // The keychain (secrets.js), for the ElevenLabs and OpenRouter keys; and
     // the voices themselves: ElevenLabs', and OpenRouter's speech models.
     secrets: null,
-    // Speech to text (speech.js): the local voice acts from the words it writes down.
-    speech: null,
     tts: elevenlabs,
     openrouterTts,
     personaplex,
-    minicpmo,
-    liveOmni,
-    skydiveTools,
     // The agents (agents.js), to offer in the notch; and a settings change
     // made as Settings makes it, so the rest of the app hears of it.
     agents: null,
@@ -215,25 +207,15 @@ let config = {
     orModel: '',
     orVoice: '',
     personaplexEnabled: true,
-    personaplexModel: personaplex.DEFAULT_MODEL,
     personaplexUrl: personaplex.DEFAULT_URL,
     personaplexVoice: personaplex.DEFAULT_VOICE,
     personaplexPrompt: '',
     personaplexCpuOffload: false,
-    personaplexLifecycle: 'auto',
-    personaplexIdleMinutes: 10,
-    liveEngine: 'personaplex',
-    skydiveProvider: liveOmni.DEFAULT_PROVIDER,
-    skydiveModel: '',
-    skydiveVoice: 'Aoede',
-    skydiveUrl: liveOmni.DEFAULT_LOCAL_OMNI_URL,
-    skydiveVision: true,
-    skydiveFps: 4,
-    skydiveReflexes: true,
-    skydiveRecordTraces: false,
     tone: tones.toneOf({}),
     look: lookOf({}),
 };
+/** Minimum gap between live mid-turn spoken narrations while acting (ms). */
+const LIVE_NARRATE_GAP_MS = 2200;
 /** Voice stop commands recognized immediately while an agent is working in duplex mode. */
 const VOICE_STOP_RE = /^(stop|stop it|cancel|abort|never mind|nevermind|quit|halt)[.!?]*$/i;
 // Full-duplex live session state.
@@ -241,32 +223,8 @@ let muted = true;
 let chordDown = null;
 let duplexSession = null;
 let duplexSpeakTimer = null;
-let duplexTextTimer = null;
 let duplexText = '';
-// Local GPU voice server auto-lifecycle (auto-start on unmute / always-warm / idle VRAM sleep).
-let ppIdleTimer = null;
-let unsubPpLocal = null;
-// Skydive live multimodal (vision + voice + non-blocking tools) session state.
-let skydiveSession = null;
-let unsubScreenFrame = null;
-let unsubMiniCpmO = null;
-let skydiveSessionId = '';
-let lastSkydiveUserText = '';
-// The screen in words, fetched while the user is still talking: { at, promise }.
-let skydiveLook = null;
-// The local voice server rung again when it did not take the call: it may only just have come up.
-let skydiveRetryTimer = null;
-let skydiveRetries = 0;
-let skydiveReadyAt = 0;
-const SKYDIVE_RETRY_MS = 1500;
-const SKYDIVE_RETRIES = 6;
-// A session that held this long was a working one: what ends it starts a fresh count.
-const SKYDIVE_SETTLED_MS = 10000;
-// Pre-captured screen snapshot started on interim speech so dispatch has 0 ms screenshot lag.
-let preLook = null;
-// Smooth hold for displayed live speech so the notch never jitters closed mid-sentence.
-let heardTimer = null;
-let heardStale = false;
+let lastLiveNarrateAt = 0;
 /** Whose voice says it: this computer's, ElevenLabs', or one of OpenRouter's speech models. */
 const VOICE_ENGINES = ['system', 'elevenlabs', 'openrouter'];
 const engineOf = value => (VOICE_ENGINES.includes(value) ? value : 'system');
@@ -426,144 +384,6 @@ function lookOf(current) {
     };
 }
 
-function isMiniCpmOActive() {
-    const st = deps.minicpmo?.localStatus?.()?.state;
-    return st === 'running' || st === 'loading' || st === 'downloading' || st === 'installing';
-}
-
-function effectiveLiveEngine() {
-    if (config.liveEngine === 'skydive') return 'skydive';
-    if (isMiniCpmOActive()) return 'skydive';
-    return 'personaplex';
-}
-
-function effectiveSkydiveProvider() {
-    if (config.liveEngine !== 'skydive' && isMiniCpmOActive()) return 'local-omni';
-    return config.skydiveProvider;
-}
-
-/** Live voice is on the local model (MiniCPM-o), which speaks from the audio but cannot call a tool. */
-function localSkydive() {
-    return config.mode === 'duplex' && effectiveLiveEngine() === 'skydive' && effectiveSkydiveProvider() === 'local-omni';
-}
-
-/**
- * In Skydive mode the hosted live models (Gemini Live, OpenAI Realtime) hear the
- * microphone themselves and call tools themselves: local speech recognition
- * beside them would only send the same words a second time, to the chat model.
- * The local model is different. It talks from the audio, and its planner acts
- * from the words, so it needs them recognised here (see duplexEvent), whatever
- * engine the composer's microphone is set to: one that takes a whole recording
- * cannot follow a conversation, and Parakeet stands in for it.
- */
-function wantsLiveStt() {
-    if (config.mode === 'duplex' && effectiveLiveEngine() === 'skydive') {
-        return localSkydive() && voiceSettings().enabled;
-    }
-    return voiceSettings().live;
-}
-
-// What stands between the local voice and acting on what is said, in words
-// for the notch: empty when nothing does.
-let wordsTrouble = '';
-let wordsEngine = '';
-let wordsRun = 0;
-let unsubWords = null;
-
-const CANNOT_ACT_YET = 'I can talk, but I cannot act on what you say yet.';
-
-/** The notch's line about it, there only while the local voice is live. */
-function showWords() {
-    if (!present) return;
-    const text = localSkydive() && !muted ? wordsTrouble : '';
-    if ((state.duplex?.setup || '') === text) return;
-    push({ duplex: { ...state.duplex, setup: text } });
-}
-
-function onWordsProgress(update) {
-    if (!wordsEngine || update?.engine !== wordsEngine) return;
-    if (update.state === 'downloading') {
-        wordsTrouble = `Getting speech recognition ready (${Math.round(Number(update.percent) || 0)}%). ${CANNOT_ACT_YET}`;
-    } else if (update.state === 'downloaded' || update.state === 'loading') {
-        wordsTrouble = `Loading speech recognition. ${CANNOT_ACT_YET}`;
-    } else if (update.state === 'ready') {
-        wordsTrouble = '';
-    } else {
-        return;
-    }
-    showWords();
-}
-
-/**
- * The speech model the local voice acts from, got ready as the voice starts.
- *
- * It is fetched on its first use, most of a gigabyte, and loaded after every
- * long rest. Until then the voice answers, since it hears the audio itself,
- * and nothing is done, since no words reach its planner: so it is started
- * here, before the first request, and the notch says where it stands.
- */
-function prepareWords() {
-    const speech = deps.speech;
-    if (typeof speech?.dictation?.prepare !== 'function') return;
-    const voice = voiceSettings();
-    wordsRun += 1;
-    const run = wordsRun;
-    if (!voice.enabled) {
-        wordsTrouble = 'Voice input is off in Settings, so I can talk but I cannot act on what you say.';
-        showWords();
-        return;
-    }
-    const engine = speech.liveEngine?.(voice.engine) || speech.parakeet;
-    wordsEngine = engine?.name || '';
-    if (!unsubWords && typeof speech.watch === 'function') unsubWords = speech.watch(onWordsProgress);
-    wordsTrouble = engine?.status?.().installed === false ? `Getting speech recognition ready. ${CANNOT_ACT_YET}` : '';
-    showWords();
-    Promise.resolve()
-        .then(() => speech.dictation.prepare(voice.engine))
-        .then(() => {
-            if (run !== wordsRun) return;
-            wordsTrouble = '';
-            showWords();
-        })
-        .catch((error) => {
-            if (run !== wordsRun) return;
-            const why = String(error?.message || error || '').replace(/\.+$/, '').slice(0, 140);
-            wordsTrouble = `Speech recognition did not load${why ? ` (${why})` : ''}. I can talk, but I cannot act on what you say.`;
-            showWords();
-        });
-}
-
-/**
- * What is in front, in words, for the local model's planner: the active
- * window, its controls by name, the other windows. Never waited on for long:
- * an action a moment sooner beats one better informed.
- */
-async function skydiveScreen(waitMs = 700) {
-    if (typeof deps.computer?.glance !== 'function') return '';
-    try {
-        const glance = await Promise.race([
-            deps.computer.glance(),
-            new Promise(resolve => setTimeout(() => resolve(null), waitMs)),
-        ]);
-        if (!glance || glance.ok === false) return '';
-        return deps.skydiveTools.describeScreen(glance);
-    } catch {
-        return '';
-    }
-}
-
-/** What the user said, with what is on screen, to the local model's planner. */
-async function sendSkydiveUtterance(text) {
-    const session = skydiveSession;
-    if (!session?.isReady?.()) return;
-    // Looked up while they were still talking, when it was (see the interim event).
-    const early = skydiveLook && Date.now() - skydiveLook.at <= 1500 ? skydiveLook.promise : null;
-    skydiveLook = null;
-    const screen = await (early || skydiveScreen());
-    if (skydiveSession !== session || muted) return;
-    session.sendUserText(text, { screen });
-}
-
 /** The settings as they are now: switch on, off, or follow a change. */
 async function sync() {
     let current = {};
@@ -574,8 +394,7 @@ async function sync() {
     }
     const before = enabled ? roster().agentId : '';
     const prevMode = config.mode;
-    const prevPpKey = `${config.liveEngine}:${config.personaplexEnabled}:${config.personaplexUrl}:${config.personaplexVoice}:${config.personaplexPrompt}:${config.skydiveProvider}:${config.skydiveModel}:${config.skydiveVoice}:${config.skydiveUrl}:${config.skydiveVision}:${config.skydiveReflexes}`;
-    const miniActive = isMiniCpmOActive();
+    const prevPpKey = `${config.personaplexEnabled}:${config.personaplexUrl}:${config.personaplexVoice}:${config.personaplexPrompt}`;
     config = {
         mode: current.buddyMode === 'duplex' ? 'duplex' : 'ptt',
         notch: current.buddyNotch !== false,
@@ -588,30 +407,14 @@ async function sync() {
         orModel: String(current.buddyOpenRouterModel || ''),
         orVoice: String(current.buddyOpenRouterVoice || ''),
         personaplexEnabled: current.buddyPersonaPlexEnabled !== false,
-        personaplexModel: personaplex.cleanModel(current.buddyPersonaPlexModel),
         personaplexUrl: personaplex.cleanUrl(current.buddyPersonaPlexUrl, personaplex.DEFAULT_URL),
         personaplexVoice: personaplex.cleanVoice(current.buddyPersonaPlexVoice),
         personaplexPrompt: String(current.buddyPersonaPlexPrompt || ''),
         personaplexCpuOffload: Boolean(current.buddyPersonaPlexCpuOffload),
-        personaplexLifecycle: ['auto', 'always', 'manual'].includes(current.buddyPersonaPlexLifecycle)
-            ? current.buddyPersonaPlexLifecycle
-            : 'auto',
-        personaplexIdleMinutes: Math.min(120, Math.max(1, Number(current.buddyPersonaPlexIdleMinutes) || 10)),
-        liveEngine: current.buddyLiveEngine === 'skydive' || miniActive ? 'skydive' : 'personaplex',
-        skydiveProvider: current.buddyLiveEngine !== 'skydive' && miniActive
-            ? 'local-omni'
-            : liveOmni.cleanProvider(current.buddySkydiveProvider),
-        skydiveModel: String(current.buddySkydiveModel || ''),
-        skydiveVoice: String(current.buddySkydiveVoice || 'Aoede'),
-        skydiveUrl: liveOmni.cleanLocalUrl(current.buddySkydiveUrl, liveOmni.DEFAULT_LOCAL_OMNI_URL),
-        skydiveVision: current.buddySkydiveVision !== false,
-        skydiveFps: Math.max(1, Math.min(5, Number(current.buddySkydiveFps) || 4)),
-        skydiveReflexes: current.buddySkydiveReflexes !== false,
-        skydiveRecordTraces: Boolean(current.buddySkydiveRecordTraces),
         tone: tones.toneOf(current),
         look: lookOf(current),
     };
-    const nextPpKey = `${config.liveEngine}:${config.personaplexEnabled}:${config.personaplexUrl}:${config.personaplexVoice}:${config.personaplexPrompt}:${config.skydiveProvider}:${config.skydiveModel}:${config.skydiveVoice}:${config.skydiveUrl}:${config.skydiveVision}:${config.skydiveReflexes}`;
+    const nextPpKey = `${config.personaplexEnabled}:${config.personaplexUrl}:${config.personaplexVoice}:${config.personaplexPrompt}`;
     const talk = enabled ? (config.mode === 'duplex' ? 'duplex' : 'hold') : 'press';
     const wanted = Boolean(current.buddy) && supported();
     if (wanted && !enabled) await start();
@@ -623,24 +426,20 @@ async function sync() {
         if (prevMode === 'duplex' && config.mode !== 'duplex' && !muted) setMuted(true);
         if (config.mode === 'duplex' && !muted && prevPpKey !== nextPpKey) {
             closeDuplexSession();
-            closeSkydiveSession();
-            if (effectiveLiveEngine() === 'skydive') openSkydiveSession();
-            else if (config.personaplexEnabled) openDuplexSession();
+            if (config.personaplexEnabled) openDuplexSession();
         }
-        const liveStt = wantsLiveStt();
         if (nativeIdle && !present) {
-            state = { ...state, talk, liveStt, notch: config.notch, place: placeOf(), look: config.look, ...now };
+            state = { ...state, talk, liveStt: voiceSettings().live, notch: config.notch, place: placeOf(), look: config.look, ...now };
             if (canUseNativeIdle()) {
                 deps.computer?.idleOverlay?.({ on: true, ...nativePayload() }).catch(() => {});
             } else {
                 wakeForActive();
             }
         } else {
-            push({ talk, liveStt, notch: config.notch, place: placeOf(), look: config.look, ...now });
+            push({ talk, liveStt: voiceSettings().live, notch: config.notch, place: placeOf(), look: config.look, ...now });
             if (enabled && state.phase === 'idle') scheduleIdleHandoff();
         }
     }
-    syncPersonaPlexLifecycle();
     return { enabled };
 }
 
@@ -876,11 +675,11 @@ async function start() {
     if (typeof BrowserWindow !== 'function' || final) return;
     enabled = true;
     const talk = config.mode === 'duplex' ? 'duplex' : 'hold';
-    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: wantsLiveStt(), ...roster() };
+    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: voiceSettings().live, ...roster() };
     const armed = await deps.computer?.pushToTalk(CHORD, { next: SWITCH_KEY });
     if (armed && !armed.ok) {
         appear();
-        push({ talk, muted, liveStt: wantsLiveStt(), notch: config.notch, look: config.look, ...roster() });
+        push({ talk, muted, liveStt: voiceSettings().live, notch: config.notch, look: config.look, ...roster() });
         notice(`Ctrl+Alt is not being watched: ${armed.error || 'the desktop helper did not start'}.`);
         deps.changed(true);
         return;
@@ -896,7 +695,7 @@ async function start() {
     }
     if (!enabled || final) return;
     appear();
-    push({ talk, muted, liveStt: wantsLiveStt(), notch: config.notch, look: config.look, ...roster() });
+    push({ talk, muted, liveStt: voiceSettings().live, notch: config.notch, look: config.look, ...roster() });
     deps.changed(true);
 }
 
@@ -904,7 +703,6 @@ async function start() {
 function stop() {
     enabled = false;
     stopNativeIdle();
-    clearPpIdleTimer();
     chordDown = null;
     if (!muted) setMuted(true, { silent: true });
     if (press && !press.toggle) {
@@ -935,7 +733,7 @@ function appear() {
     if (typeof BrowserWindow !== 'function' || !canShow()) return;
     present = true;
     const talk = enabled ? (config.mode === 'duplex' ? 'duplex' : 'hold') : 'press';
-    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: wantsLiveStt(), ...roster() };
+    state = { ...fresh(), notch: config.notch, place: placeOf(), look: config.look, talk, muted, liveStt: voiceSettings().live, ...roster() };
     const url = deps.urlOf?.();
     if (url) baseUrl = url;
     layout();
@@ -964,7 +762,6 @@ function leave({ keepObserve = false } = {}) {
     present = false;
     hush();
     closeDuplexSession();
-    closeSkydiveSession();
     muted = true;
     chordDown = null;
     if (press) dropPress();
@@ -1685,68 +1482,9 @@ function onPtt(message = {}) {
  * Full-duplex live voice (PersonaPlex + live Skydive computer use)
  * ------------------------------------------------------------------ */
 
-function clearPpIdleTimer() {
-    if (ppIdleTimer) {
-        clearTimeout(ppIdleTimer);
-        ppIdleTimer = null;
-    }
-}
-
-function isManagedLocalServer() {
-    return Boolean(
-        config.liveEngine === 'personaplex'
-        && config.personaplexEnabled
-        && config.personaplexUrl
-        && deps.personaplex?.isLocalAddress?.(config.personaplexUrl),
-    );
-}
-
-function ensurePpLocalListener() {
-    if (unsubPpLocal || typeof deps.personaplex?.onLocalChange !== 'function') return;
-    unsubPpLocal = deps.personaplex.onLocalChange((snap) => {
-        if (!snap || final) return;
-        if (snap.state === 'running' && !muted && config.mode === 'duplex' && config.personaplexEnabled) {
-            if (!duplexSession || !duplexSession.isReady?.()) {
-                openDuplexSession();
-            }
-        }
-    });
-}
-
-function schedulePpIdleStop() {
-    clearPpIdleTimer();
-    if (!muted || final || config.personaplexLifecycle !== 'auto' || !isManagedLocalServer()) return;
-    const snap = deps.personaplex?.localStatus?.(config.personaplexModel);
-    if (!snap || !['running', 'loading', 'downloading', 'starting'].includes(snap.state)) return;
-    const delayMs = timing.ppIdle || (config.personaplexIdleMinutes * 60 * 1000);
-    ppIdleTimer = setTimeout(() => {
-        ppIdleTimer = null;
-        if (muted && !final && config.personaplexLifecycle === 'auto') {
-            deps.personaplex?.stopLocal?.();
-        }
-    }, delayMs);
-    ppIdleTimer.unref?.();
-}
-
-function syncPersonaPlexLifecycle() {
-    ensurePpLocalListener();
-    if (config.personaplexLifecycle !== 'auto') clearPpIdleTimer();
-    if (!enabled || final || config.mode !== 'duplex' || !isManagedLocalServer()) return;
-    if (config.personaplexLifecycle === 'always') {
-        const snap = deps.personaplex?.localStatus?.(config.personaplexModel);
-        if (snap?.state === 'stopped' && deps.personaplex?.localInstalled?.(config.personaplexModel)) {
-            startPersonaPlex().catch(() => {});
-        }
-    } else if (config.personaplexLifecycle === 'auto' && muted) {
-        schedulePpIdleStop();
-    }
-}
-
 function closeDuplexSession() {
     clearTimeout(duplexSpeakTimer);
     duplexSpeakTimer = null;
-    clearTimeout(duplexTextTimer);
-    duplexTextTimer = null;
     duplexText = '';
     if (duplexSession) {
         const active = duplexSession;
@@ -1755,355 +1493,9 @@ function closeDuplexSession() {
     }
 }
 
-/**
- * The local voice server did not take the call, or dropped it. Started by this
- * app, it may only just have come up, or be on its way back: it is rung again
- * a few times before the voice is given up on. While it is still loading
- * nothing is rung, since ensureMiniCpmOListener opens the session once it is
- * there. Returns whether another try is on its way.
- */
-function retrySkydive(provider) {
-    clearTimeout(skydiveRetryTimer);
-    skydiveRetryTimer = null;
-    if (muted || final || provider !== 'local-omni' || !localSkydive()) return false;
-    if (!deps.liveOmni?.isLocalAddress?.(config.skydiveUrl)) return false;
-    if (deps.minicpmo?.localStatus?.()?.state !== 'running') return false;
-    if (skydiveReadyAt && Date.now() - skydiveReadyAt > SKYDIVE_SETTLED_MS) skydiveRetries = 0;
-    skydiveReadyAt = 0;
-    if (skydiveRetries >= SKYDIVE_RETRIES) return false;
-    skydiveRetries += 1;
-    skydiveRetryTimer = setTimeout(() => {
-        skydiveRetryTimer = null;
-        if (muted || final || skydiveSession || !localSkydive()) return;
-        openSkydiveSession();
-    }, SKYDIVE_RETRY_MS);
-    skydiveRetryTimer.unref?.();
-    return true;
-}
-
-/** A live session ended on its own: rung again where that can help, said when it cannot. */
-function lostSkydive(provider) {
-    if (retrySkydive(provider)) return;
-    if (provider === 'local-omni' && skydiveRetries >= SKYDIVE_RETRIES) {
-        skydiveRetries = 0;
-        notice('The local voice is not answering. Mute and unmute to try again.');
-    }
-}
-
-function closeSkydiveSession() {
-    clearTimeout(skydiveRetryTimer);
-    skydiveRetryTimer = null;
-    clearTimeout(duplexSpeakTimer);
-    duplexSpeakTimer = null;
-    clearTimeout(duplexTextTimer);
-    duplexTextTimer = null;
-    duplexText = '';
-    lastSkydiveUserText = '';
-    skydiveLook = null;
-    if (unsubScreenFrame) {
-        try { unsubScreenFrame(); } catch { /* ignore */ }
-        unsubScreenFrame = null;
-        deps.computer?.screenStream?.({ on: false })?.catch?.(() => {});
-    }
-    if (skydiveSession) {
-        const active = skydiveSession;
-        skydiveSession = null;
-        try { active.close(); } catch { /* ignore */ }
-    }
-}
-
-function skydiveApiKey() {
-    const provider = config.skydiveProvider;
-    const secretName = liveOmni.SECRETS[provider];
-    const direct = secretName ? voiceKey(secretName) : '';
-    if (direct) return direct;
-    // Allow OpenAI Realtime to reuse the user's existing OpenAI API key if stored.
-    if (provider === 'openai-realtime') {
-        try {
-            const current = deps.settings?.get(config.agentId || undefined) || {};
-            const stored = deps.settings?.keyFor?.('openai', current.agentId || '') || '';
-            if (stored) return stored;
-        } catch { /* ignore */ }
-    }
-    return '';
-}
-
-function ensureMiniCpmOListener() {
-    if (unsubMiniCpmO || typeof deps.minicpmo?.onLocalChange !== 'function') return;
-    unsubMiniCpmO = deps.minicpmo.onLocalChange((snap) => {
-        if (!snap || final) return;
-        if (snap.state === 'running' && !muted && config.mode === 'duplex' && effectiveLiveEngine() === 'skydive' && effectiveSkydiveProvider() === 'local-omni') {
-            if (!skydiveSession || !skydiveSession.isReady?.()) {
-                openSkydiveSession();
-            }
-        }
-    });
-}
-
-function openSkydiveSession() {
-    closeSkydiveSession();
-    closeDuplexSession();
-    if (muted || effectiveLiveEngine() !== 'skydive') return;
-    ensureMiniCpmOListener();
-    const provider = effectiveSkydiveProvider();
-    // The local model acts from the words: the model that writes them down is got ready alongside it.
-    if (provider === 'local-omni') prepareWords();
-    else showWords();
-
-    // If using the managed local MiniCPM-o 4.5 server while it is still downloading/loading,
-    // wait for ensureMiniCpmOListener() to auto-connect the instant it becomes ready.
-    if (provider === 'local-omni' && deps.liveOmni?.isLocalAddress?.(config.skydiveUrl)) {
-        const mcSnap = deps.minicpmo?.localStatus?.();
-        if (['installing', 'downloading', 'loading'].includes(mcSnap?.state)) {
-            push({
-                liveStt: false,
-                duplex: {
-                    ...state.duplex,
-                    connected: false,
-                    engine: 'skydive',
-                    speaking: false,
-                    trouble: mcSnap.stage || 'MiniCPM-o is loading...',
-                },
-            });
-            return;
-        }
-    }
-
-    const listed = roster();
-    const currentAgent = listed.agents.find(a => a.id === listed.agentId);
-    const canComputer = Boolean(
-        currentAgent ? currentAgent.computerUse : deps.settings?.get(config.agentId || undefined)?.computerUse,
-    );
-    skydiveSessionId = `skydive-${Date.now()}`;
-
-    const executor = deps.skydiveTools.createExecutor({
-        computer: deps.computer,
-        getLatestFrame: () => deps.computer?.latestScreenFrame?.() || null,
-        canUseComputer: () => canComputer,
-        allowReflexes: () => Boolean(config.skydiveReflexes),
-        delegateMissedTaps: () => !localSkydive(),
-        recordTraces: () => Boolean(config.skydiveRecordTraces),
-        sessionId: () => skydiveSessionId,
-        onReflexLabel: (label) => {
-            if (!present || muted) return;
-            push({ said: String(label || '').slice(0, 80) });
-        },
-        onDraw: (shape) => {
-            if (!present) return;
-            const drawing = { at: Date.now(), shapes: [shape] };
-            push({ drawing });
-            eraseLater(drawing, DRAW_MS);
-        },
-        onDelegate: async (task, frame) => {
-            try {
-                await dispatchDuplexUtterance(task, { frame });
-                return { ok: true, status: 'started', conversationId, message: 'Acestes agent started working in the background.' };
-            } catch (err) {
-                return { ok: false, error: err?.message || String(err) };
-            }
-        },
-        onSteer: async (note) => {
-            const busyTarget = steerable();
-            if (!busyTarget) return { ok: false, error: 'No active Acestes agent is currently running.' };
-            const res = await deps.ai.steer(busyTarget, note);
-            return { ok: Boolean(res?.success), ...(res?.message ? { message: res.message } : {}) };
-        },
-        onStop: async () => {
-            if (!isBusy(shown)) return { ok: true, stopped: false };
-            hush();
-            push({ phase: state.action ? 'acting' : 'thinking', held: 'escape', ask: null, say: null });
-            await Promise.resolve(deps.ai.interrupt?.(shown)).catch(() => {});
-            return { ok: true, stopped: true };
-        },
-    });
-
-    const systemPrompt = deps.liveOmni.buildSkydivePrompt({
-        agentName: currentAgent?.name || 'Acestes',
-        tone: config.tone,
-        allowReflexes: canComputer && Boolean(config.skydiveReflexes),
-        customPrompt: config.personaplexPrompt,
-        provider,
-    });
-    let skydiveToolQueue = Promise.resolve();
-
-    const session = deps.liveOmni.createSession({
-        provider,
-        model: config.skydiveModel,
-        url: config.skydiveUrl,
-        voice: config.skydiveVoice,
-        apiKey: skydiveApiKey(),
-        systemPrompt,
-        allowReflexes: canComputer && Boolean(config.skydiveReflexes),
-        onReady: () => {
-            if (skydiveSession !== session || muted) return;
-            skydiveReadyAt = Date.now();
-            push({
-                liveStt: wantsLiveStt(),
-                duplex: {
-                    ...state.duplex,
-                    connected: true,
-                    engine: 'skydive',
-                    trouble: '',
-                },
-            });
-            if (config.skydiveVision && typeof deps.computer?.screenStream === 'function') {
-                unsubScreenFrame = deps.computer.onScreenFrame((frame) => {
-                    if (skydiveSession !== session || muted || !frame?.data) return;
-                    session.sendFrame(frame.data);
-                });
-                deps.computer.screenStream({
-                    on: true,
-                    fps: config.skydiveFps,
-                    maxLong: 1024,
-                    quality: 65,
-                    threshold: 0.014,
-                    cursor: true,
-                }).catch(() => {});
-            }
-        },
-        onAudio: (pcmBuf, rate = 24000) => {
-            if (skydiveSession !== session || muted) return;
-            const to = primaryId();
-            sendTo(to, 'buddy-duplex-audio', { pcm: new Uint8Array(pcmBuf), rate });
-            clearTimeout(duplexSpeakTimer);
-            if (!state.duplex?.speaking) {
-                push({ duplex: { ...state.duplex, speaking: true } });
-            }
-            duplexSpeakTimer = setTimeout(() => {
-                duplexSpeakTimer = null;
-                if (state.duplex?.speaking) {
-                    push({ duplex: { ...state.duplex, speaking: false } });
-                }
-            }, 450);
-        },
-        onInterrupt: () => {
-            if (skydiveSession !== session || muted) return;
-            const to = primaryId();
-            sendTo(to, 'buddy-duplex-audio', { clear: true });
-            clearTimeout(duplexSpeakTimer);
-            duplexSpeakTimer = null;
-            clearTimeout(duplexTextTimer);
-            duplexTextTimer = null;
-            duplexText = '';
-            if (state.duplex?.speaking || state.duplex?.text) {
-                push({ duplex: { ...state.duplex, speaking: false, text: '' } });
-            }
-        },
-        onUserText: (text) => {
-            if (skydiveSession !== session || muted) return;
-            const clean = String(text || '').trim();
-            if (!clean) return;
-            lastSkydiveUserText = `${lastSkydiveUserText} ${clean}`.trim().slice(-300);
-            clearTimeout(heardTimer);
-            heardTimer = null;
-            heardStale = false;
-            push({ heard: lastSkydiveUserText });
-            heardTimer = setTimeout(() => {
-                heardTimer = null;
-                lastSkydiveUserText = '';
-                if (!state.duplex?.userSpeaking && state.phase === 'idle') push({ heard: '' });
-            }, 2400);
-        },
-        onTurnStart: () => {
-            if (skydiveSession !== session || muted) return;
-            clearTimeout(duplexTextTimer);
-            duplexTextTimer = null;
-            duplexText = '';
-            push({ duplex: { ...state.duplex, text: '' } });
-        },
-        onModelText: (delta) => {
-            if (skydiveSession !== session || muted) return;
-            clearTimeout(duplexTextTimer);
-            duplexText = `${duplexText}${delta}`.replace(/\s+/g, ' ').slice(-220);
-            push({ duplex: { ...state.duplex, text: duplexText.trim() } });
-            duplexTextTimer = setTimeout(() => {
-                duplexTextTimer = null;
-                if (skydiveSession !== session || muted || state.duplex?.speaking) return;
-                duplexText = '';
-                if (state.duplex?.text) push({ duplex: { ...state.duplex, text: '' } });
-            }, 3000);
-        },
-        onToolCall: ({ id, name, args }) => {
-            if (skydiveSession !== session || muted) return;
-            skydiveToolQueue = skydiveToolQueue.then(async () => {
-                if (skydiveSession !== session || muted) return;
-                try {
-                    const result = await executor({ name, args, userText: lastSkydiveUserText });
-                    // The local planner decides its next step from what the action left on screen:
-                    // give the window a moment to come up, then read it.
-                    let screen = '';
-                    if (provider === 'local-omni' && skydiveSession === session && !muted) {
-                        await new Promise(resolve => setTimeout(resolve, result?.ok ? 220 : 0));
-                        screen = await skydiveScreen();
-                    }
-                    if (skydiveSession === session && !muted) {
-                        session.sendToolResult({ id, name, result, screen });
-                    }
-                } catch (err) {
-                    if (skydiveSession === session && !muted) {
-                        session.sendToolResult({ id, name, result: { ok: false, error: err?.message || String(err) } });
-                    }
-                }
-            });
-        },
-        onError: (message) => {
-            if (skydiveSession !== session) return;
-            closeSkydiveSession();
-            if (!muted) {
-                // The live session is gone: nothing here would hear a transcript, so none is made
-                // (and none can reach the background chat model behind the user's back).
-                push({
-                    liveStt: false,
-                    duplex: {
-                        ...state.duplex,
-                        connected: false,
-                        engine: 'skydive',
-                        speaking: false,
-                        trouble: String(message || 'Live voice server disconnected.').slice(0, 140),
-                    },
-                });
-                lostSkydive(provider);
-            }
-        },
-        onClose: () => {
-            if (skydiveSession !== session) return;
-            closeSkydiveSession();
-            if (!muted) {
-                push({
-                    liveStt: false,
-                    duplex: {
-                        ...state.duplex,
-                        connected: false,
-                        engine: 'skydive',
-                        speaking: false,
-                        trouble: state.duplex?.trouble || 'Live voice server disconnected.',
-                    },
-                });
-                lostSkydive(provider);
-            }
-        },
-    });
-    skydiveSession = session;
-}
-
 function openDuplexSession() {
     closeDuplexSession();
-    showWords();
     if (muted || !config.personaplexEnabled || !config.personaplexUrl) return;
-    ensurePpLocalListener();
-    let connectUrl = config.personaplexUrl;
-    const localSnap = deps.personaplex?.localStatus?.(config.personaplexModel);
-    if (isManagedLocalServer()) {
-        // Wait for the managed GPU server if it is currently installing/downloading/loading;
-        // ensurePpLocalListener() connects automatically the instant it reaches 'running'.
-        if (['installing', 'downloading', 'loading', 'starting'].includes(localSnap?.state)) {
-            return;
-        }
-        // Local managed moshi.server speaks plain ws:// on loopback (even if an older config saved wss://).
-        if (localSnap?.state === 'running' && /^wss:/i.test(connectUrl)) {
-            connectUrl = connectUrl.replace(/^wss:/i, 'ws:');
-        }
-    }
     const listed = roster();
     const currentAgent = listed.agents.find(a => a.id === listed.agentId);
     const prompt = deps.personaplex.buildPersonaPrompt({
@@ -2113,7 +1505,7 @@ function openDuplexSession() {
     });
     const apiKey = voiceKey('personaplex');
     const session = deps.personaplex.createSession({
-        url: connectUrl,
+        url: config.personaplexUrl,
         voicePrompt: config.personaplexVoice,
         textPrompt: prompt,
         apiKey,
@@ -2198,14 +1590,9 @@ function setMuted(nextMuted, { silent = false } = {}) {
             return { muted: true };
         }
         clearTimeout(lingerTimer);
-        clearPpIdleTimer();
-        ensurePpLocalListener();
         muted = false;
-        const useSkydive = effectiveLiveEngine() === 'skydive';
-        const skydiveProvider = effectiveSkydiveProvider();
-        // Pre-warm the buddy conversation only in non-Skydive mode; in Skydive mode
-        // the live omni model owns the voice loop and only invokes the chat agent on delegate_to_agent.
-        if (!useSkydive && !steerable()) {
+        // Pre-warm the buddy conversation while the user starts speaking so first action has zero cold-start delay.
+        if (!steerable()) {
             try {
                 const target = ensureConversation();
                 deps.ai.warm?.(target)?.catch?.(() => {});
@@ -2213,47 +1600,26 @@ function setMuted(nextMuted, { silent = false } = {}) {
                 // Handled when an utterance arrives.
             }
         }
-        // Smart auto-start: spin up the local GPU voice server automatically when the user unmutes.
-        if (isManagedLocalServer() && config.personaplexLifecycle !== 'manual') {
-            const snap = deps.personaplex?.localStatus?.(config.personaplexModel);
-            if ((!snap || snap.state === 'stopped' || snap.state === 'error')
-                && deps.personaplex?.localInstalled?.(config.personaplexModel)) {
-                startPersonaPlex().catch(() => {});
-            }
-        }
-        if (useSkydive && skydiveProvider === 'local-omni' && deps.liveOmni?.isLocalAddress?.(config.skydiveUrl) && config.personaplexLifecycle !== 'manual') {
-            const mcSnap = deps.minicpmo?.localStatus?.();
-            if ((!mcSnap || mcSnap.state === 'stopped' || mcSnap.state === 'error') && deps.minicpmo?.localInstalled?.()) {
-                startMiniCpmO().catch(() => {});
-            }
-        }
         push({
             muted: false,
-            liveStt: useSkydive ? wantsLiveStt() : voice.live,
+            liveStt: voice.live,
             heard: '',
             notice: '',
             duplex: {
                 connected: false,
-                engine: useSkydive ? 'skydive' : (config.personaplexEnabled ? 'personaplex' : 'fallback'),
+                engine: config.personaplexEnabled ? 'personaplex' : 'fallback',
                 speaking: false,
                 userSpeaking: false,
                 text: '',
                 trouble: '',
             },
         });
-        skydiveRetries = 0;
-        if (useSkydive) openSkydiveSession();
-        else if (config.personaplexEnabled) openDuplexSession();
+        if (config.personaplexEnabled) openDuplexSession();
         return { muted: false };
     }
 
     muted = true;
     closeDuplexSession();
-    closeSkydiveSession();
-    schedulePpIdleStop();
-    clearTimeout(heardTimer);
-    heardTimer = null;
-    heardStale = false;
     hush();
     if (!silent && present) {
         const idleReset = !isBusy(shown) && ['listening', 'hearing', 'speaking', 'done'].includes(state.phase)
@@ -2292,13 +1658,6 @@ function duplexAudio(sender, payload = {}) {
     return duplexSession.sendAudio(payload.chunk, { isHeader: Boolean(payload.isHeader) });
 }
 
-/** Forward raw mono Int16 PCM mic audio from Buddy renderer directly to Skydive live omni WebSocket. */
-function duplexPcm(sender, payload = {}) {
-    if (sender && !isBuddyWindow(sender)) return false;
-    if (muted || !skydiveSession || !payload?.pcm) return false;
-    return skydiveSession.sendAudio(payload.pcm, Number(payload.rate) || 16000);
-}
-
 /** Handle real-time VAD / utterance / barge-in events from the Buddy renderer's live mic. */
 function duplexEvent(sender, payload = {}) {
     if (sender && !isBuddyWindow(sender)) return;
@@ -2317,14 +1676,9 @@ function duplexEvent(sender, payload = {}) {
     if (muted) return;
 
     if (type === 'speech-start') {
-        // True full-duplex barge-in: clear stale text from a prior utterance and open the notch immediately.
+        // True full-duplex barge-in: talking immediately stops any fallback TTS readout.
         hush();
-        clearTimeout(heardTimer);
-        heardTimer = null;
-        const resetHeard = heardStale ? { heard: '' } : {};
-        heardStale = false;
         push({
-            ...resetHeard,
             say: null,
             duplex: { ...state.duplex, userSpeaking: true },
         });
@@ -2334,91 +1688,17 @@ function duplexEvent(sender, payload = {}) {
         if (state.duplex?.userSpeaking) {
             push({ duplex: { ...state.duplex, userSpeaking: false } });
         }
-        if (state.heard && !heardTimer) {
-            heardTimer = setTimeout(() => {
-                heardTimer = null;
-                if (!state.duplex?.userSpeaking && state.phase === 'idle') push({ heard: '' });
-            }, 1400);
-        }
-        return;
-    }
-    if (type === 'barge-in') {
-        // The user talked over the local model: its audio is already cut in the
-        // overlay, and this stops the model itself and makes it listen.
-        if (!localSkydive() || !skydiveSession) return;
-        skydiveSession.interrupt?.();
-        clearTimeout(duplexSpeakTimer);
-        duplexSpeakTimer = null;
-        clearTimeout(duplexTextTimer);
-        duplexTextTimer = null;
-        duplexText = '';
-        if (state.duplex?.speaking || state.duplex?.text) {
-            push({ duplex: { ...state.duplex, speaking: false, text: '' } });
-        }
         return;
     }
     if (type === 'interim') {
-        if (effectiveLiveEngine() === 'skydive') {
-            if (!localSkydive() || !skydiveSession) return;
-            const draft = String(payload.text || '').trim().slice(-400);
-            clearTimeout(heardTimer);
-            heardTimer = null;
-            heardStale = false;
-            if (draft && draft !== state.heard) push({ heard: draft });
-            // Read the screen while they are still talking, so the words go out the moment they are
-            // final, and hand it to the planner now: it is most of what it has to read.
-            if (draft && (!skydiveLook || Date.now() - skydiveLook.at > 900)) {
-                const session = skydiveSession;
-                const promise = skydiveScreen();
-                skydiveLook = { at: Date.now(), promise };
-                promise.then((screen) => {
-                    if (screen && skydiveSession === session) session.sendScreen?.(screen);
-                }).catch(() => {});
-            }
-            return;
-        }
         const text = String(payload.text || '').trim().slice(-400);
-        clearTimeout(heardTimer);
-        heardTimer = null;
-        heardStale = false;
-        if (text && (text !== state.heard || !state.duplex?.userSpeaking)) {
-            push({ heard: text, duplex: { ...state.duplex, userSpeaking: true } });
-        }
-        // Pre-capture the screen while the user is still speaking so dispatch starts instantly.
-        if (text && !steerable() && (!preLook || Date.now() - preLook.at > 1500)) {
-            preLook = { at: Date.now(), promise: deps.computer.look().catch(() => null) };
-        }
+        if (text && text !== state.heard) push({ heard: text });
         return;
     }
     if (type === 'utterance') {
-        // In Skydive mode the live omni model owns the voice conversation and delegates via tools.
-        // Never dispatch stray local-STT utterances directly to the background chat model.
-        if (effectiveLiveEngine() === 'skydive') {
-            // The local model is the exception: its planner acts from these words.
-            if (!localSkydive() || !skydiveSession) return;
-            const said = String(payload.text || '').trim();
-            if (!said) return;
-            lastSkydiveUserText = said.slice(-300);
-            clearTimeout(heardTimer);
-            heardStale = true;
-            push({ heard: said.slice(-400) });
-            heardTimer = setTimeout(() => {
-                heardTimer = null;
-                if (!state.duplex?.userSpeaking && heardStale) push({ heard: '' });
-            }, 2400);
-            sendSkydiveUtterance(said).catch(() => {});
-            return;
-        }
         const text = String(payload.text || '').trim();
-        clearTimeout(heardTimer);
-        heardTimer = null;
-        heardStale = true;
-        push({ ...(text ? { heard: text } : {}), duplex: { ...state.duplex, userSpeaking: false } });
+        push({ duplex: { ...state.duplex, userSpeaking: false } });
         if (!text) return;
-        heardTimer = setTimeout(() => {
-            heardTimer = null;
-            if (!state.duplex?.userSpeaking && heardStale) push({ heard: '' });
-        }, 2200);
         // Instant voice stop while an agent is actively driving the desktop.
         if (VOICE_STOP_RE.test(text) && isBusy(shown)) {
             hush();
@@ -2433,7 +1713,7 @@ function duplexEvent(sender, payload = {}) {
 }
 
 /** Dispatch a live spoken utterance to steer an active agent OR start a new desktop action immediately. */
-async function dispatchDuplexUtterance(text, { frame: liveFrame = null } = {}) {
+async function dispatchDuplexUtterance(text) {
     const busyTarget = steerable();
     if (busyTarget) {
         push({ heard: text });
@@ -2461,42 +1741,20 @@ async function dispatchDuplexUtterance(text, { frame: liveFrame = null } = {}) {
         return;
     }
     shown = target;
-    const cachedLook = preLook && (Date.now() - preLook.at <= 2000) ? preLook.promise : null;
-    preLook = null;
     push({
         heard: text,
-        phase: 'thinking',
-        since: Date.now(),
+        phase: 'looking',
         action: null,
         ask: null,
         held: '',
         said: '',
-        reply: '',
         chat: false,
         title: '',
         agent: '',
         point: null,
         drawing: null,
-        others: othersCount(),
     });
-    const look = liveFrame?.data
-        ? {
-            ok: true,
-            image: { name: 'screen.jpg', mediaType: liveFrame.mediaType || 'image/jpeg', data: liveFrame.data },
-            width: liveFrame.width,
-            height: liveFrame.height,
-            pointer: liveFrame.pointer || null,
-            frame: {
-                hwnd: 0,
-                screen: true,
-                region: liveFrame.region,
-                scale: liveFrame.scale,
-                width: liveFrame.width,
-                height: liveFrame.height,
-                mode: 'image',
-            },
-        }
-        : await (cachedLook || deps.computer.look());
+    const look = await deps.computer.look();
     if (!deps.ai.has?.(target)) {
         notice('The conversation was closed. Try again.');
         return;
@@ -2517,6 +1775,19 @@ async function dispatchDuplexUtterance(text, { frame: liveFrame = null } = {}) {
     }
     texts = [];
     lastTurnAt = Date.now();
+    push({
+        phase: 'thinking',
+        since: Date.now(),
+        action: null,
+        ask: null,
+        reply: '',
+        said: '',
+        held: '',
+        chat: false,
+        title: '',
+        agent: '',
+        others: othersCount(),
+    });
     const result = await deps.ai.send(target, text, look?.ok ? [look.image] : [], [], [], { spoken: true, note });
     if (!result?.success) notice(result?.message || 'The agent did not take that.');
 }
@@ -2530,7 +1801,6 @@ function voiceSettings() {
     }
     return {
         enabled: current.voiceInput !== false,
-        engine: String(current.voiceEngine || ''),
         live: current.voiceEngine === 'parakeet' || current.voiceEngine === 'nemotron',
     };
 }
@@ -2885,17 +2155,35 @@ function onEvent(event, info) {
             return;
         case 'tool-call': {
             actionSeq += 1;
-            // What it said before a tool call is shown in the notch; no slow TTS API calls in full-duplex mode.
+            // What it said before a tool call was narration; in full-duplex mode
+            // speak brief mid-turn updates aloud WHILE the tool executes.
+            let liveSay = null;
             if (texts.length) {
                 const rawLine = texts[texts.length - 1];
                 const { body, recap } = readTags(rawLine);
                 const clean = (recap || body || rawLine).replace(/\s+/g, ' ').trim().slice(0, 160);
                 if (clean) push({ said: clean });
+                const now = Date.now();
+                const canSpeakLive = voiced
+                    && config.mode === 'duplex'
+                    && !muted
+                    && !listening
+                    && !state.duplex?.userSpeaking
+                    && !state.duplex?.speaking
+                    && (now - lastLiveNarrateAt >= LIVE_NARRATE_GAP_MS);
+                if (canSpeakLive && clean) {
+                    const spokenLine = recapOf(body, recap);
+                    if (spokenLine && spokenLine.length >= 3) {
+                        lastLiveNarrateAt = now;
+                        liveSay = speak(spokenLine);
+                    }
+                }
             }
             texts = [];
             push({
                 ...(listening ? {} : { phase: 'acting' }),
                 action: { name: event.name || '', input: slim(event.input), aim: '', seq: actionSeq },
+                ...(liveSay ? { say: liveSay } : {}),
             });
             return;
         }
@@ -2913,8 +2201,9 @@ function onEvent(event, info) {
                     options: event.secret ? [] : (event.options || []).slice(0, 4).map(option => String(option).slice(0, 40)),
                 }
                 : { question: `Allow: ${String(event.title || event.name || 'this step').slice(0, 200)}?`, options: ['Yes', 'No'] };
-            // Full-duplex mode uses PersonaPlex live audio instead of slow turn-based TTS.
-            const said = listening || !voiced || config.mode === 'duplex' ? null : speak(questionWords(ask));
+            // Said aloud too, in the buddy's own turns: it is answered by
+            // voice, often without looking up at the notch.
+            const said = listening || !voiced ? null : speak(questionWords(ask));
             push({
                 ...(listening ? {} : { phase: 'waiting' }),
                 action: null,
@@ -3062,14 +2351,8 @@ function finish({ error = '', stopped = false } = {}) {
         return;
     }
     if (error) {
-        if (skydiveSession?.isReady?.()) {
-            skydiveSession.sendContext(`[Background agent error] ${String(error).slice(0, 300)}`, { triggerResponse: true });
-        }
         notice(error);
         return;
-    }
-    if (voiced && plain && skydiveSession?.isReady?.()) {
-        skydiveSession.sendContext(`[Background agent finished] ${plain}`, { triggerResponse: true });
     }
     if (stopped) {
         if (!refocus({ settling: true })) rest({ action: null, ask: null, held: '' });
@@ -3081,10 +2364,7 @@ function finish({ error = '', stopped = false } = {}) {
     // thing drawn, as the hand that draws it, saying nothing of its own.
     const named = voiced && point ? place(point) : null;
     const spot = named || (drawn.length ? { ...anchorOf(drawn[0]), label: '', at: Date.now() } : null);
-    // Full-duplex mode uses the live model's own voice, never slow turn-based TTS APIs.
-    // The local model is the exception: it speaks only from what it hears, so the
-    // result of a job it handed over can only be said by the ordinary voice.
-    const say = voiced && (config.mode !== 'duplex' || (localSkydive() && !muted)) ? speak(short) : null;
+    const say = voiced && !state.duplex?.userSpeaking ? speak(short) : null;
     push({
         phase: say ? 'speaking' : 'done',
         action: null,
@@ -3383,13 +2663,6 @@ function status() {
         openrouterKey: keySource('openrouter').from,
         personaplexKey: Boolean(deps.secrets?.has(personaplex.SECRET, current.agentId || '')),
         huggingfaceKey: Boolean(deps.secrets?.has(personaplex.HF_SECRET, current.agentId || '')),
-        geminiKey: Boolean(deps.secrets?.has(liveOmni.SECRETS['gemini-live'], current.agentId || '')),
-        openaiRealtimeKey: Boolean(
-            deps.secrets?.has(liveOmni.SECRETS['openai-realtime'], current.agentId || '')
-            || deps.settings?.keyFor?.('openai', current.agentId || ''),
-        ),
-        localOmniKey: Boolean(deps.secrets?.has(liveOmni.SECRETS['local-omni'], current.agentId || '')),
-        liveEngine: config.liveEngine,
         personaplex: deps.personaplex?.localStatus?.() || null,
         muted,
         mode: config.mode,
@@ -3401,30 +2674,21 @@ async function probePersonaPlex(url = '') {
     return deps.personaplex.probe(url || config.personaplexUrl);
 }
 
-async function personaPlexStatus() {
-    if (typeof deps.personaplex.detectGpu === 'function') {
-        await deps.personaplex.detectGpu().catch(() => {});
-    }
+function personaPlexStatus() {
     return {
-        ...deps.personaplex.localStatus(config.personaplexModel),
-        model: config.personaplexModel,
-        models: deps.personaplex.MODELS,
+        ...deps.personaplex.localStatus(),
         url: config.personaplexUrl,
         voice: config.personaplexVoice,
         voices: deps.personaplex.VOICES,
-        lifecycle: config.personaplexLifecycle,
-        idleMinutes: config.personaplexIdleMinutes,
         connected: Boolean(duplexSession?.isReady?.()),
     };
 }
 
 async function installPersonaPlex() {
-    return deps.personaplex.installLocal({ model: config.personaplexModel });
+    return deps.personaplex.installLocal();
 }
 
 async function startPersonaPlex() {
-    clearPpIdleTimer();
-    ensurePpLocalListener();
     let port = 8998;
     try {
         const parsed = new URL(config.personaplexUrl);
@@ -3435,65 +2699,14 @@ async function startPersonaPlex() {
     const hfToken = voiceKey('huggingface');
     return deps.personaplex.startLocal({
         port,
-        model: config.personaplexModel,
         hfToken,
         cpuOffload: Boolean(config.personaplexCpuOffload),
     });
 }
 
 function stopPersonaPlex() {
-    clearPpIdleTimer();
     closeDuplexSession();
     return deps.personaplex.stopLocal();
-}
-
-async function miniCpmOStatus() {
-    if (typeof deps.personaplex.detectGpu === 'function') {
-        await deps.personaplex.detectGpu().catch(() => {});
-    }
-    const base = deps.minicpmo.localStatus();
-    const pp = deps.personaplex.localStatus();
-    return {
-        ...base,
-        gpu: base.gpu || pp.gpu || null,
-        url: config.skydiveUrl,
-        fps: config.skydiveFps,
-        connected: Boolean(skydiveSession?.isReady?.() && config.skydiveProvider === 'local-omni'),
-    };
-}
-
-async function startMiniCpmO() {
-    ensureMiniCpmOListener();
-    // Ensure liveEngine stays on Skydive Local Omni and persist it so sync()/restarts keep it.
-    config.mode = 'duplex';
-    config.liveEngine = 'skydive';
-    config.skydiveProvider = 'local-omni';
-    try {
-        deps.setSettings?.({
-            buddyMode: 'duplex',
-            buddyLiveEngine: 'skydive',
-            buddySkydiveProvider: 'local-omni',
-        });
-    } catch {
-        // Best-effort persistence.
-    }
-    let port = 8999;
-    try {
-        const parsed = new URL(config.skydiveUrl);
-        if (parsed.port) port = Number(parsed.port) || 8999;
-    } catch {
-        // Default port 8999.
-    }
-    return deps.minicpmo.startLocal({
-        port,
-        model: config.skydiveModel || deps.minicpmo.DEFAULT_MODEL,
-        fps: config.skydiveFps,
-    });
-}
-
-function stopMiniCpmO() {
-    if (config.skydiveProvider === 'local-omni') closeSkydiveSession();
-    return deps.minicpmo.stopLocal();
 }
 
 /**
@@ -3553,13 +2766,9 @@ async function speechModels() {
  */
 function shutdown({ final: last = false } = {}) {
     if (last) final = true;
-    clearPpIdleTimer();
     if (enabled) stop();
     leave();
-    if (last) {
-        deps.personaplex?.stopLocal?.();
-        deps.minicpmo?.stopLocal?.();
-    }
+    if (last) deps.personaplex?.stopLocal?.();
 }
 
 module.exports = {
@@ -3587,16 +2796,12 @@ module.exports = {
     toggleMute,
     setMuted,
     duplexAudio,
-    duplexPcm,
     duplexEvent,
     probePersonaPlex,
     personaPlexStatus,
     installPersonaPlex,
     startPersonaPlex,
     stopPersonaPlex,
-    miniCpmOStatus,
-    startMiniCpmO,
-    stopMiniCpmO,
     aimed,
     held,
     status,
@@ -3620,19 +2825,10 @@ module.exports = {
             enabled = false;
             nativeIdle = false;
             clearIdleHandoff();
-            clearPpIdleTimer();
-            unsubPpLocal?.();
-            unsubPpLocal = null;
-            unsubMiniCpmO?.();
-            unsubMiniCpmO = null;
             closeDuplexSession();
-            closeSkydiveSession();
             muted = true;
             chordDown = null;
-            preLook = null;
-            clearTimeout(heardTimer);
-            heardTimer = null;
-            heardStale = false;
+            lastLiveNarrateAt = 0;
             press = null;
             lastSeq = 0;
             freshNext = false;

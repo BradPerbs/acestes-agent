@@ -41,8 +41,6 @@ const aiWindows = require('./ai/windows');
 const computer = require('./ai/computer');
 const spaceyard = lazy('./ai/spaceyard');
 const buddy = require('./ai/buddy');
-const personaplex = require('./ai/personaplex');
-const minicpmo = require('./ai/minicpmo');
 const tray = require('./tray');
 const speech = lazy('./ai/speech');
 const updates = require('./updates');
@@ -439,8 +437,6 @@ function register(getWindow) {
         settings: assistant.settings,
         // The ElevenLabs key, read from the keychain at the moment of use.
         secrets: aiSecrets,
-        // What writes its local voice's words down, so that it can act on them.
-        speech,
         // Who it can talk to; and the one picked in its notch, saved as
         // Settings saves it, so Settings and the panel show it too.
         agents,
@@ -1880,9 +1876,6 @@ function register(getWindow) {
             openrouter: 'openrouter',
             personaplex: 'personaplex',
             huggingface: 'huggingface',
-            gemini: 'gemini',
-            'openai-realtime': 'openai-realtime',
-            'local-omni': 'local-omni',
         };
         const name = names[engine] || 'elevenlabs';
         const stored = aiSecrets.set(name, String(value ?? '').trim(), '');
@@ -1900,9 +1893,6 @@ function register(getWindow) {
     ipcMain.on('buddy-duplex-audio', (event, payload) => {
         if (buddy.isBuddyWindow(event.sender)) buddy.duplexAudio(event.sender, payload || {});
     });
-    ipcMain.on('buddy-duplex-pcm', (event, payload) => {
-        if (buddy.isBuddyWindow(event.sender)) buddy.duplexPcm(event.sender, payload || {});
-    });
     ipcMain.on('buddy-duplex-event', (event, payload) => {
         if (buddy.isBuddyWindow(event.sender)) buddy.duplexEvent(event.sender, payload || {});
     });
@@ -1911,11 +1901,6 @@ function register(getWindow) {
     handle('buddy-personaplex-install', () => buddy.installPersonaPlex());
     handle('buddy-personaplex-start', () => buddy.startPersonaPlex());
     handle('buddy-personaplex-stop', () => buddy.stopPersonaPlex());
-    personaplex.onLocalChange(snap => broadcast('buddy-personaplex-status', snap));
-    handle('buddy-minicpmo-status', () => buddy.miniCpmOStatus());
-    handle('buddy-minicpmo-start', () => buddy.startMiniCpmO());
-    handle('buddy-minicpmo-stop', () => buddy.stopMiniCpmO());
-    minicpmo.onLocalChange(snap => broadcast('buddy-minicpmo-status', snap));
     // The notch's agents: where they are, so that place alone takes the
     // mouse, and the one clicked. See `hit` and `choose` in ai/buddy.js.
     ipcMain.on('buddy-hit', (event, rect) => {
@@ -2544,16 +2529,12 @@ function register(getWindow) {
     // Live dictation (Parakeet or Nemotron, as Settings says): audio streamed
     // in while the user talks, the words so far sent back to the window that
     // is listening, the rest handed over on stop. See ai/live-speech.js.
-    handle('ai-dictation-start', (event, options) => {
+    handle('ai-dictation-start', (event) => {
         const current = assistant.settings.get();
         if (!current.voiceInput) return { error: 'Voice input is switched off in Settings.' };
         const sender = event.sender;
-        // A listener that acts on the words keeps only the last moments said
-        // while the model was loading: a minute-old request is not one to act on.
-        const hold = Math.min(30, Math.max(0, Number(options?.hold) || 0));
         return speech.dictation.start(current.voiceEngine, {
             language: current.voiceLanguage || '',
-            hold,
             onUpdate: (update) => {
                 if (!sender.isDestroyed()) sender.send('ai-dictation', update);
             },

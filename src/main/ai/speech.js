@@ -19,8 +19,6 @@ function liveEngine(name) {
  */
 const dictation = {
     start: (name, options) => (liveEngine(name) || parakeet).start(options),
-    // The same engine, fetched and loaded ahead of the first word.
-    prepare: name => (liveEngine(name) || parakeet).prepare(),
     audio: (id, samples) => Object.values(LIVE).find(engine => engine.owns(id))?.audio(id, samples),
     stop: (id) => {
         const engine = Object.values(LIVE).find(candidate => candidate.owns(id));
@@ -100,39 +98,13 @@ let failedAt = 0;
 let failure = '';
 let tell = () => {};
 
-const watchers = new Set();
-
-/** Progress as the engines tell it, to the windows and to whoever watches from this process. */
-function relay(state) {
-    tell(state);
-    for (const watcher of watchers) {
-        try {
-            watcher(state);
-        } catch {
-            // One listener's trouble is not the others'.
-        }
-    }
-}
-
 /** Where progress goes (download, install, loading): set by ipc, to every window. */
 function setNotifier(fn) {
     tell = typeof fn === 'function' ? fn : () => {};
+    fasterWhisper.setNotifier(tell);
+    parakeet.setNotifier(tell);
+    nemotron.setNotifier(tell);
 }
-
-/**
- * The same progress, for a listener in the main process: the buddy, whose
- * local voice cannot act until the words are being written down. Returns how
- * to stop watching.
- */
-function watch(fn) {
-    if (typeof fn !== 'function') return () => {};
-    watchers.add(fn);
-    return () => watchers.delete(fn);
-}
-
-fasterWhisper.setNotifier(relay);
-parakeet.setNotifier(relay);
-nemotron.setNotifier(relay);
 
 function whisperModel(size) {
     return WHISPER_MODELS[size] || WHISPER_MODELS.small;
@@ -251,6 +223,5 @@ module.exports = {
     liveEngine,
     dictation,
     setNotifier,
-    watch,
     _test: { clean, loudness },
 };

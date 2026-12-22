@@ -221,17 +221,6 @@ async function main() {
         assert.strictEqual(headers[1].type, 'tags');
         assert.strictEqual(packets.length, 1);
         assert.deepStrictEqual(packets[0], bigPayload);
-
-        // Verify glitch-free 48 kHz -> 16 kHz resampling across 1024-sample chunks (zero dropped samples).
-        const resampler = ogg.createPcmResampler(48000, 16000);
-        let totalOut = 0;
-        const totalIn = 1024 * 30; // 30720 samples = exact 10240 output samples (minus 2-sample FIR tail)
-        for (let offset = 0; offset < totalIn; offset += 1024) {
-            const block = new Float32Array(1024);
-            for (let i = 0; i < 1024; i += 1) block[i] = Math.sin(2 * Math.PI * 440 * (offset + i) / 48000);
-            totalOut += resampler.push(block).length;
-        }
-        assert.ok(totalOut >= 10238 && totalOut <= 10240, `expected ~10240 samples without drops, got ${totalOut}`);
     });
 
     // Stub Electron for Buddy full-duplex integration tests.
@@ -392,12 +381,11 @@ async function main() {
         assert.strictEqual(fakeSession.closed, true);
     });
 
-    await test('full-duplex Buddy dispatches without slow TTS, pre-captures screen, steers live, and supports voice stop', async () => {
+    await test('full-duplex Buddy dispatches, speaks while acting, steers live, and supports barge-in + voice stop', async () => {
         buddy.toggleMute(windows[0].webContents);
         assert.strictEqual(buddy._test.state().muted, false);
 
-        // 1. Interim words pre-capture screen and live utterance dispatches immediately.
-        buddy.duplexEvent(windows[0].webContents, { type: 'interim', text: 'open Chrome' });
+        // 1. Live utterance while idle -> dispatches to agent with duplex briefing.
         buddy.duplexEvent(windows[0].webContents, { type: 'utterance', text: 'open Chrome and search weather' });
         await wait(20);
         const sentCall = asked.filter(a => a[0] === 'send').pop();
@@ -405,17 +393,20 @@ async function main() {
         assert.strictEqual(sentCall[2], 'open Chrome and search weather');
         assert.ok(sentCall[6].note.includes('full-duplex'), 'briefed for full-duplex live mode');
 
-        // 2. Agent narrates before tool call -> shown in notch, zero slow TTS API calls in duplex mode!
+        // 2. Agent narrates before tool call -> Buddy speaks aloud WHILE tool runs!
         busy.add('duplex-conv-1');
         observer?.({ type: 'assistant-text', text: 'Opening Chrome now.' }, { conversationId: 'duplex-conv-1', remembering: false });
         observer?.({ type: 'tool-call', name: 'open_app', input: { app: 'chrome' } }, { conversationId: 'duplex-conv-1', remembering: false });
         assert.strictEqual(buddy._test.state().phase, 'acting');
-        assert.strictEqual(buddy._test.state().said, 'Opening Chrome now.');
-        assert.strictEqual(buddy._test.state().say, null, 'no slow TTS API in full-duplex mode');
+        assert.ok(buddy._test.state().say, 'speaks mid-turn narration while acting');
+        assert.strictEqual(buddy._test.state().say.text, 'Opening Chrome now.');
 
-        // 3. Utterance while agent is busy -> steers live without stopping mic!
+        // 3. User starts speaking over it -> instant barge-in clears active TTS.
         buddy.duplexEvent(windows[0].webContents, { type: 'speech-start' });
+        assert.strictEqual(buddy._test.state().say, null, 'barge-in silenced fallback TTS');
         assert.strictEqual(buddy._test.state().duplex.userSpeaking, true);
+
+        // 4. Utterance while agent is busy -> steers live without stopping mic!
         buddy.duplexEvent(windows[0].webContents, { type: 'utterance', text: 'make it Tokyo instead' });
         await wait(20);
         const steerCall = asked.filter(a => a[0] === 'steer').pop();
@@ -423,76 +414,10 @@ async function main() {
         assert.ok(steerCall[2].includes('make it Tokyo instead'));
         assert.strictEqual(buddy._test.state().muted, false, 'mic stayed live');
 
-        // 4. Saying "stop" while busy interrupts immediately.
+        // 5. Saying "stop" while busy interrupts immediately.
         buddy.duplexEvent(windows[0].webContents, { type: 'utterance', text: 'stop' });
         await wait(10);
         assert.ok(asked.some(a => a[0] === 'interrupt' && a[1] === 'duplex-conv-1'));
-    });
-
-    await test('smart auto lifecycle starts local server on unmute, auto-connects on ready, and auto-stops after idle', async () => {
-        let localState = { state: 'stopped', stage: '', model: personaplex.DEFAULT_MODEL };
-        const listeners = new Set();
-        let startCalls = 0;
-        let stopCalls = 0;
-        let lastSessionUrl = '';
-        let sessionObj = null;
-
-        buddy._test.reset();
-        buddy._test.setTiming({ ppIdle: 40 });
-        buddy.configure({
-            personaplex: {
-                ...personaplex,
-                localInstalled: () => true,
-                localStatus: () => ({ ...localState }),
-                onLocalChange: (fn) => {
-                    listeners.add(fn);
-                    return () => listeners.delete(fn);
-                },
-                startLocal: async () => {
-                    startCalls += 1;
-                    localState = { state: 'loading', stage: 'moshi', model: personaplex.DEFAULT_MODEL };
-                    for (const fn of listeners) fn({ ...localState });
-                    return { ...localState };
-                },
-                stopLocal: () => {
-                    stopCalls += 1;
-                    localState = { state: 'stopped', stage: '', model: personaplex.DEFAULT_MODEL };
-                    for (const fn of listeners) fn({ ...localState });
-                    return { ...localState };
-                },
-                createSession: (opts) => {
-                    lastSessionUrl = opts.url;
-                    sessionObj = {
-                        opts,
-                        closed: false,
-                        isReady: () => false,
-                        sendAudio: () => true,
-                        close: () => { sessionObj.closed = true; },
-                    };
-                    return sessionObj;
-                },
-            },
-        });
-
-        await buddy.sync();
-        windows.forEach(w => buddy.ready(w.webContents));
-
-        // Unmuting in 'auto' mode triggers local server start and waits while loading (does not dial prematurely).
-        buddy.toggleMute(windows[0].webContents);
-        assert.strictEqual(startCalls, 1, 'auto-started local GPU server on unmute');
-        assert.strictEqual(sessionObj, null, 'waited for server to finish loading before dialing');
-
-        // When server finishes loading onto GPU, Buddy automatically connects over plain ws:// even if wss:// was saved.
-        localState = { state: 'running', stage: 'running', model: personaplex.DEFAULT_MODEL };
-        for (const fn of listeners) fn({ ...localState });
-        assert.ok(sessionObj && !sessionObj.closed, 'auto-connected once server reached running');
-        assert.ok(lastSessionUrl.startsWith('ws://127.0.0.1:8998'), `normalized local URL to ws://, got ${lastSessionUrl}`);
-
-        // Muting schedules idle VRAM sleep and stops the local server automatically.
-        buddy.toggleMute(windows[0].webContents);
-        assert.strictEqual(stopCalls, 0, 'does not stop immediately on mute');
-        await wait(70);
-        assert.strictEqual(stopCalls, 1, 'auto-stopped local server after idle timeout to free VRAM');
     });
 
     console.log(`\n${failures ? `${failures} failed` : 'all passed'}`);

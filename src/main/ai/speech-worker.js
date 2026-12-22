@@ -32,12 +32,12 @@ const RATE = 16000;
 /** Silero's window: what the detector takes at a time. */
 const WINDOW = 512;
 /** How often the piece being spoken is written down as a draft. */
-const DRAFT_EVERY = 350;
+const DRAFT_EVERY = 450;
 /** A draft covers the end of the piece so far, not all of a long one. */
 const DRAFT_SECONDS = 12;
 /** Seconds of what came before a piece and after it, kept with it. */
-const LEAD_IN = 0.8;
-const TRAIL = 0.2;
+const LEAD_IN = 1;
+const TRAIL = 0.3;
 
 /** Silence fed in after the last word, so the streaming model's last step has it whole. */
 const STREAM_TAIL = 0.8;
@@ -107,10 +107,10 @@ async function load(message) {
     vadConfig = {
         sileroVad: {
             model: vad,
-            // 0.35 catches natural conversational speech reliably even through browser AEC/NS.
-            threshold: 0.35,
-            minSilenceDuration: 0.35,
-            minSpeechDuration: 0.14,
+            threshold: 0.5,
+            // A breath is not a pause; half a second is.
+            minSilenceDuration: 0.5,
+            minSpeechDuration: 0.25,
             // Long runs without a pause are cut anyway, so no piece is huge.
             maxSpeechDuration: 15,
             windowSize: WINDOW,
@@ -157,7 +157,6 @@ function begin(id) {
         audio: new Float32Array(RATE * 30),
         length: 0,
         cut: 0,
-        speechAt: -1,
         heardSpeech: false,
         pieces: [],
         draft: '',
@@ -177,17 +176,11 @@ function enqueue(session, job) {
     return session.queue;
 }
 
-function update(session, piece = '') {
+function update(session) {
     const text = joined([...session.pieces, session.draft]);
-    if (text === session.sent && !piece) return;
+    if (text === session.sent) return;
     session.sent = text;
-    post({
-        type: 'update',
-        id: session.id,
-        text,
-        draft: session.draft || '',
-        ...(piece ? { piece } : {}),
-    });
+    post({ type: 'update', id: session.id, text });
 }
 
 /** Everything heard, kept end to end in one buffer that grows as it fills. */
@@ -214,12 +207,11 @@ function takePieces(session) {
         const to = Math.min(session.length, end + TRAIL * RATE);
         const samples = session.audio.slice(from, to);
         session.cut = Math.max(session.cut, to);
-        session.speechAt = -1;
         enqueue(session, async () => {
             const text = await decode(samples);
-            if (text) session.pieces.push(text);
+            session.pieces.push(text);
             session.draft = '';
-            update(session, text);
+            update(session);
         });
     }
 }
@@ -239,18 +231,11 @@ function audio(id, samples) {
     takePieces(session);
 
     // A draft of the piece so far, when speech is under way and none is in hand.
-    const detected = session.vad.isDetected();
-    if (detected && session.speechAt < 0) {
-        session.speechAt = Math.max(session.cut, session.length - Math.round(LEAD_IN * RATE));
-    } else if (!detected) {
-        session.speechAt = -1;
-    }
     const now = Date.now();
-    if (detected && !session.drafting && now - session.lastDraft >= DRAFT_EVERY) {
+    if (session.vad.isDetected() && !session.drafting && now - session.lastDraft >= DRAFT_EVERY) {
         session.drafting = true;
         session.lastDraft = now;
-        const startAt = session.speechAt >= 0 ? session.speechAt : session.cut;
-        const tail = session.audio.slice(Math.max(session.cut, startAt, session.length - DRAFT_SECONDS * RATE), session.length);
+        const tail = session.audio.slice(Math.max(session.cut, session.length - DRAFT_SECONDS * RATE), session.length);
         const count = session.pieces.length;
         enqueue(session, async () => {
             try {
@@ -331,19 +316,15 @@ function beginStreaming(id, language) {
 function drainStreaming(session, { finishing = false } = {}) {
     while (online.isReady(session.stream)) online.decode(session.stream);
     const text = String(online.getResult(session.stream)?.text || '').trim();
-    let closedPiece = '';
     if (!finishing && online.isEndpoint(session.stream)) {
-        if (text) {
-            session.pieces.push(text);
-            closedPiece = text;
-        }
+        if (text) session.pieces.push(text);
         session.draft = '';
         online.reset(session.stream);
         pin(session);
     } else {
         session.draft = text;
     }
-    update(session, closedPiece);
+    update(session);
 }
 
 function audioStreaming(id, samples) {

@@ -773,7 +773,7 @@ contextBridge.exposeInMainWorld('api', {
         speechDownload: (engine) => ipcRenderer.invoke('ai-speech-download', engine),
         // Live dictation (Parakeet): audio streamed in as it is recorded,
         // `onDictation` hearing the words so far, stop handing back the rest.
-        dictationStart: options => ipcRenderer.invoke('ai-dictation-start', options || {}),
+        dictationStart: () => ipcRenderer.invoke('ai-dictation-start'),
         dictationAudio: (id, samples) => ipcRenderer.send('ai-dictation-audio', id, samples),
         dictationStop: (id) => ipcRenderer.invoke('ai-dictation-stop', id),
         dictationCancel: (id) => ipcRenderer.invoke('ai-dictation-cancel', id),
@@ -836,19 +836,13 @@ contextBridge.exposeInMainWorld('api', {
         // and PersonaPlex server management.
         toggleMute: () => ipcRenderer.send('buddy-toggle-mute'),
         duplexAudio: (chunk, isHeader = false) => ipcRenderer.send('buddy-duplex-audio', { chunk, isHeader }),
-        duplexPcm: (pcm, rate = 16000) => ipcRenderer.send('buddy-duplex-pcm', { pcm, rate }),
         duplexEvent: (payload) => ipcRenderer.send('buddy-duplex-event', payload || {}),
         onDuplexAudio: (callback) => subscribe('buddy-duplex-audio', callback),
         probePersonaPlex: (url) => ipcRenderer.invoke('buddy-personaplex-probe', url),
         personaPlexStatus: () => ipcRenderer.invoke('buddy-personaplex-status'),
-        onPersonaPlexStatus: (callback) => subscribe('buddy-personaplex-status', callback),
         installPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-install'),
         startPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-start'),
         stopPersonaPlex: () => ipcRenderer.invoke('buddy-personaplex-stop'),
-        miniCpmOStatus: () => ipcRenderer.invoke('buddy-minicpmo-status'),
-        onMiniCpmOStatus: (callback) => subscribe('buddy-minicpmo-status', callback),
-        startMiniCpmO: () => ipcRenderer.invoke('buddy-minicpmo-start'),
-        stopMiniCpmO: () => ipcRenderer.invoke('buddy-minicpmo-stop'),
         // ElevenLabs' or OpenRouter's audio for a recap, as it streams in:
         // { id, chunk, rate? } then { id, done } or { id, error }. Raw 16-bit
         // PCM at the chunk's rate when it has one, else the say's.

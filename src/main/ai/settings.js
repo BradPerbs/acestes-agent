@@ -5,7 +5,6 @@ const agents = require('../agents');
 const buddyTone = require('./buddy-tone');
 const openrouterTts = require('./openrouter-tts');
 const personaplex = require('./personaplex');
-const liveOmni = require('./live-omni');
 
 /**
  * How the assistant is configured.
@@ -111,10 +110,6 @@ const COMPUTER_PACES = new Set(['slow', 'normal', 'fast', 'turbo']);
 
 /** How the buddy listens: live full-duplex with mute toggle, or legacy push-to-talk. */
 const BUDDY_MODES = new Set(['duplex', 'ptt']);
-/** How the local GPU voice server lifecycle is managed: smart auto (start on unmute, stop when idle), always warm, or manual. */
-const BUDDY_PP_LIFECYCLES = new Set(['auto', 'always', 'manual']);
-/** Live voice engine: Skydive (live vision + voice + tools) or local audio-only Moshi/PersonaPlex. */
-const BUDDY_LIVE_ENGINES = new Set(['skydive', 'personaplex']);
 
 /** Who turns speech into text, and how big a model. See speech.js. */
 const VOICE_ENGINES = new Set(['parakeet', 'nemotron', 'whisper', 'faster-whisper']);
@@ -332,25 +327,12 @@ const DEFAULTS = {
     buddyAgent: '',
     buddySpeak: true,
     buddyNotch: true,
-    // Full-duplex speech-to-speech server configuration (Kyutai Moshi / NVIDIA PersonaPlex).
+    // NVIDIA PersonaPlex full-duplex speech-to-speech server configuration.
     buddyPersonaPlexEnabled: true,
-    buddyPersonaPlexModel: personaplex.DEFAULT_MODEL,
     buddyPersonaPlexUrl: personaplex.DEFAULT_URL,
     buddyPersonaPlexVoice: personaplex.DEFAULT_VOICE,
     buddyPersonaPlexPrompt: '',
     buddyPersonaPlexCpuOffload: false,
-    buddyPersonaPlexLifecycle: 'auto',
-    buddyPersonaPlexIdleMinutes: 10,
-    // Skydive live multimodal (vision + voice + two-tier tools) configuration.
-    buddyLiveEngine: 'personaplex',
-    buddySkydiveProvider: liveOmni.DEFAULT_PROVIDER,
-    buddySkydiveModel: '',
-    buddySkydiveVoice: 'Aoede',
-    buddySkydiveUrl: liveOmni.DEFAULT_LOCAL_OMNI_URL,
-    buddySkydiveVision: true,
-    buddySkydiveFps: 4,
-    buddySkydiveReflexes: true,
-    buddySkydiveRecordTraces: false,
     // Where the notch was dragged to, kept across restarts: the display (by
     // its id) and a place on it as fractions of its size, docked to the top
     // edge or a side, or floating. Null for the top middle of the main display. See
@@ -428,55 +410,6 @@ const DEFAULTS = {
 const HISTORY_MAX_DAYS = 3650;
 
 const stateFile = () => path.join(app.getPath('userData'), 'assistant.json');
-
-/**
- * Newer full-duplex Buddy settings mirrored to a sidecar file so an older
- * installed build writing `assistant.json` cannot strip them out.
- */
-const BUDDY_LIVE_KEYS = [
-    'buddyMode',
-    'buddyLiveEngine',
-    'buddyPersonaPlexEnabled',
-    'buddyPersonaPlexModel',
-    'buddyPersonaPlexUrl',
-    'buddyPersonaPlexVoice',
-    'buddyPersonaPlexPrompt',
-    'buddyPersonaPlexCpuOffload',
-    'buddyPersonaPlexLifecycle',
-    'buddyPersonaPlexIdleMinutes',
-    'buddySkydiveProvider',
-    'buddySkydiveModel',
-    'buddySkydiveVoice',
-    'buddySkydiveUrl',
-    'buddySkydiveVision',
-    'buddySkydiveFps',
-    'buddySkydiveReflexes',
-    'buddySkydiveRecordTraces',
-];
-const buddyLiveFile = () => path.join(app.getPath('userData'), 'buddy-live.json');
-
-function readBuddyLiveSidecar() {
-    try {
-        if (!fs.existsSync(buddyLiveFile())) return null;
-        const parsed = JSON.parse(fs.readFileSync(buddyLiveFile(), 'utf8'));
-        return parsed && typeof parsed === 'object' ? parsed : null;
-    } catch {
-        return null;
-    }
-}
-
-function writeBuddyLiveSidecar(cfg) {
-    if (!cfg || typeof cfg !== 'object') return;
-    try {
-        const snapshot = { version: CONFIG_VERSION };
-        for (const key of BUDDY_LIVE_KEYS) {
-            if (key in cfg) snapshot[key] = cfg[key];
-        }
-        fs.writeFileSync(buddyLiveFile(), JSON.stringify(snapshot), 'utf8');
-    } catch {
-        // Best-effort sidecar mirror.
-    }
-}
 
 let config = null;
 
@@ -689,24 +622,10 @@ function sanitize(raw) {
         if ('buddySpeak' in raw) next.buddySpeak = Boolean(raw.buddySpeak);
         if ('buddyNotch' in raw) next.buddyNotch = Boolean(raw.buddyNotch);
         if ('buddyPersonaPlexEnabled' in raw) next.buddyPersonaPlexEnabled = Boolean(raw.buddyPersonaPlexEnabled);
-        if ('buddyPersonaPlexModel' in raw) next.buddyPersonaPlexModel = personaplex.cleanModel(raw.buddyPersonaPlexModel);
         if ('buddyPersonaPlexUrl' in raw) next.buddyPersonaPlexUrl = personaplex.cleanUrl(raw.buddyPersonaPlexUrl, personaplex.DEFAULT_URL);
         if ('buddyPersonaPlexVoice' in raw) next.buddyPersonaPlexVoice = personaplex.cleanVoice(raw.buddyPersonaPlexVoice);
         if (typeof raw.buddyPersonaPlexPrompt === 'string') next.buddyPersonaPlexPrompt = raw.buddyPersonaPlexPrompt.replace(/\s+/g, ' ').trim().slice(0, 1200);
         if ('buddyPersonaPlexCpuOffload' in raw) next.buddyPersonaPlexCpuOffload = Boolean(raw.buddyPersonaPlexCpuOffload);
-        if (BUDDY_PP_LIFECYCLES.has(raw.buddyPersonaPlexLifecycle)) next.buddyPersonaPlexLifecycle = raw.buddyPersonaPlexLifecycle;
-        if ('buddyPersonaPlexIdleMinutes' in raw) {
-            next.buddyPersonaPlexIdleMinutes = clampNumber(raw.buddyPersonaPlexIdleMinutes, DEFAULTS.buddyPersonaPlexIdleMinutes, 1, 120);
-        }
-        if (BUDDY_LIVE_ENGINES.has(raw.buddyLiveEngine)) next.buddyLiveEngine = raw.buddyLiveEngine;
-        if ('buddySkydiveProvider' in raw) next.buddySkydiveProvider = liveOmni.cleanProvider(raw.buddySkydiveProvider);
-        if (typeof raw.buddySkydiveModel === 'string') next.buddySkydiveModel = raw.buddySkydiveModel.trim().slice(0, 140);
-        if (typeof raw.buddySkydiveVoice === 'string') next.buddySkydiveVoice = raw.buddySkydiveVoice.trim().slice(0, 40) || DEFAULTS.buddySkydiveVoice;
-        if ('buddySkydiveUrl' in raw) next.buddySkydiveUrl = liveOmni.cleanLocalUrl(raw.buddySkydiveUrl, liveOmni.DEFAULT_LOCAL_OMNI_URL);
-        if ('buddySkydiveVision' in raw) next.buddySkydiveVision = Boolean(raw.buddySkydiveVision);
-        if ('buddySkydiveFps' in raw) next.buddySkydiveFps = clampNumber(raw.buddySkydiveFps, DEFAULTS.buddySkydiveFps, 1, 5);
-        if ('buddySkydiveReflexes' in raw) next.buddySkydiveReflexes = Boolean(raw.buddySkydiveReflexes);
-        if ('buddySkydiveRecordTraces' in raw) next.buddySkydiveRecordTraces = Boolean(raw.buddySkydiveRecordTraces);
         if ('buddyNotchPlace' in raw) next.buddyNotchPlace = cleanNotchPlace(raw.buddyNotchPlace);
         if (BUDDY_MARK_COLORS.has(raw.buddyMarkColor) || /^#[0-9a-f]{6}$/i.test(String(raw.buddyMarkColor || ''))) {
             next.buddyMarkColor = String(raw.buddyMarkColor).toLowerCase();
@@ -807,16 +726,9 @@ function readSecrets(parsed, provider) {
 function load() {
     if (config) return config;
     try {
-        const sidecar = readBuddyLiveSidecar();
         if (fs.existsSync(stateFile())) {
             const parsed = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
-            const rawConfig = parsed?.config && typeof parsed.config === 'object' ? { ...parsed.config } : {};
-            if (sidecar) {
-                for (const key of BUDDY_LIVE_KEYS) {
-                    if (!(key in rawConfig) && key in sidecar) rawConfig[key] = sidecar[key];
-                }
-            }
-            config = sanitize(rawConfig);
+            config = sanitize(parsed?.config);
             secrets = readSecrets(parsed, config.provider);
             // From before the buddy was on by default: on, as for a new install.
             if ((Number(parsed?.version) || 0) < BUDDY_ON_FROM) config.buddy = true;
@@ -824,7 +736,7 @@ function load() {
             // Not written until something is changed, so until then each
             // start looks again and a Claude Code installed in the meantime
             // is ticked on the next run.
-            config = sanitize(sidecar || null);
+            config = sanitize(null);
             config.providers = firstRunProviders();
         }
     } catch (error) {
@@ -841,7 +753,6 @@ function persist() {
             JSON.stringify({ version: CONFIG_VERSION, config, keys: secrets }),
             'utf8'
         );
-        writeBuddyLiveSidecar(config);
     } catch (error) {
         console.error('Could not save the assistant settings:', error.message);
     }
