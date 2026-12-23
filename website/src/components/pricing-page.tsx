@@ -13,7 +13,7 @@ import { BrandIcon, Icon } from "./icon";
  * The pricing section and /pricing page: Free (the open source app on your own
  * computer), and two cloud plans that come with a cloud computer and a shared
  * monthly allowance ($50 on Pro, $250 on Max) usable across GPT 6.3 Astra,
- * Opus 5.5 and Gemini Neon (mix and match freely).
+ * Opus 5.5, Opus 5.6, Gemini Neon and Gemini Helium (mix and match freely).
  */
 
 type Ai = "openai" | "claude" | "gemini";
@@ -22,7 +22,9 @@ type BillingCycle = "monthly" | "yearly";
 const INCLUDED_MODELS: { id: Ai; name: string }[] = [
   { id: "openai", name: "GPT 6.3 Astra" },
   { id: "claude", name: "Opus 5.5" },
+  { id: "claude", name: "Opus 5.6" },
   { id: "gemini", name: "Gemini Neon" },
+  { id: "gemini", name: "Gemini Helium" },
 ];
 
 type Plan = {
@@ -358,7 +360,7 @@ function Card({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolea
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               {INCLUDED_MODELS.map((m) => (
                 <span
-                  key={m.id}
+                  key={m.name}
                   className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel/70 px-2.5 py-1 text-[12px] font-medium text-fg/90"
                 >
                   <AiMark ai={m.id} size={13} />
@@ -479,8 +481,8 @@ export function PricingPlans() {
           Plans and pricing
         </h1>
         <p data-pp-fade className="mx-auto mt-5 max-w-[600px] text-[17px] leading-relaxed text-muted">
-          Free and open source on your computer. Or start a 7-day free trial in the cloud, with GPT 6.3 Astra, Opus 5.5
-          and Gemini Neon included.
+          Free and open source on your computer. Or start a 7-day free trial in the cloud, with GPT 6.3 Astra, Opus 5.5,
+          Opus 5.6, Gemini Neon and Gemini Helium included.
         </p>
       </div>
       <PlanCards className="mt-12" />
@@ -505,7 +507,9 @@ function Credit({ amount }: { amount: number }) {
           <AiMark ai="gemini" size={13} />
         </span>
       </span>
-      <span className="block text-[12px] text-subtle">GPT 6.3 Astra, Opus 5.5 or Gemini Neon (mix &amp; match)</span>
+      <span className="block text-[12px] text-subtle">
+        GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium (mix &amp; match)
+      </span>
     </div>
   );
 }

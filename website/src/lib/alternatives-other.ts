@@ -31,7 +31,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
     chooseAcestes: [
       "You want a clean native desktop app you download and open in 30 seconds instead of configuring a CLI gateway and openclaw.json.",
       "You want real-screen desktop computer use on Windows, Mac and Linux, plus built-in SSH terminals, Coding diffs and push-to-talk voice.",
-      "You want an optional hosted Cloud tier ($20/month with Cloud computer and GPT 6.3 Astra, Opus 5.5 and Gemini Neon included) when you do not want to keep a box running.",
+      "You want an optional hosted Cloud tier ($20/month with Cloud computer and GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon and Gemini Helium included) when you do not want to keep a box running.",
       "You want 187+ built-in connectors and multi-PC fleet handoff without maintaining separate plugins.",
     ],
     chooseCompetitor: [
@@ -52,7 +52,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       },
       {
         topic: "Hosted option",
-        acestes: "Acestes Cloud starts at $20/month with a persistent Cloud computer and $50 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon included.",
+        acestes: "Acestes Cloud starts at $20/month with a persistent Cloud computer and $50 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium included.",
         competitor: "No hosted service. You run and maintain the Gateway on your own computer or server.",
       },
       {
@@ -136,7 +136,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
     chooseAcestes: [
       "You want Telegram, Discord, Slack and Matrix built right in without running a separate gateway process.",
       "You want real-screen graphical computer use on Windows, Mac and Linux apps, not only terminal backends.",
-      "You want a ready-to-go Cloud option ($20/month with a persistent Cloud computer and bundled GPT 6.3 Astra, Opus 5.5 and Gemini Neon).",
+      "You want a ready-to-go Cloud option ($20/month with a persistent Cloud computer and bundled GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon and Gemini Helium).",
       "You want 187+ visual connectors, multi-PC fleet handoff and push-to-talk voice without hand-editing config.yaml.",
     ],
     chooseCompetitor: [
@@ -225,7 +225,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       "Compare Acestes and Rakazo side by side. Native desktop computer use, SSH servers, multi-PC fleet control, and Acestes Cloud with AI included from $20/mo.",
     cardSummary: "Apache-2.0 self-hosted AI bot app ($15/mo hosted BYOK), compared with Acestes Desktop and Cloud.",
     heroLead:
-      "Rakazo is an Apache-2.0 open source app for AI bots you self-host with Docker or run hosted from $15/month using your own AI keys or subscriptions. Acestes Desktop runs natively without Docker with real-screen desktop use and SSH servers, and Acestes Cloud ($20/month) bundles $50 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon right in.",
+      "Rakazo is an Apache-2.0 open source app for AI bots you self-host with Docker or run hosted from $15/month using your own AI keys or subscriptions. Acestes Desktop runs natively without Docker with real-screen desktop use and SSH servers, and Acestes Cloud ($20/month) bundles $50 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium right in.",
     glance: {
       price: "Free to self-host (BYOK); hosted Rakazo from $15/mo (bring your own AI)",
       whereItRuns: "Docker self-host, Electron desktop + Expo mobile, or Rakazo Cloud",
@@ -240,7 +240,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       computerUse: "Docker / cloud sandboxes",
     },
     chooseAcestes: [
-      "You want Acestes Cloud to include your AI models ($50 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon inside the $20/month plan) instead of paying $15/month plus separate AI bills.",
+      "You want Acestes Cloud to include your AI models ($50 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium inside the $20/month plan) instead of paying $15/month plus separate AI bills.",
       "You want native real-screen desktop computer use on Windows, Mac and Linux without installing Docker first.",
       "You manage servers over SSH/SFTP, want Coding and Bots modes, push-to-talk voice and multi-PC fleet sync.",
       "You want 187+ built-in connectors ready out of the box without configuring Composio or Pipedream.",
@@ -263,7 +263,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       },
       {
         topic: "Hosted Cloud pricing",
-        acestes: "$20/month Pro includes a persistent Cloud computer AND $50 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon ($100/mo Max includes 5x).",
+        acestes: "$20/month Pro includes a persistent Cloud computer AND $50 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium ($100/mo Max includes 5x).",
         competitor: "Hosted plans start at $15/month, and you still bring your own ChatGPT/Claude subscription or API keys on top.",
       },
       {
@@ -285,7 +285,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
     whySwitch: [
       {
         title: "Cloud includes the AI models too",
-        body: "Pay $20/month on Acestes Cloud and get both a persistent Cloud computer and $50 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon included.",
+        body: "Pay $20/month on Acestes Cloud and get both a persistent Cloud computer and $50 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium included.",
       },
       {
         title: "No Docker needed on your desktop",
@@ -299,7 +299,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
     faqs: [
       {
         q: "Does Acestes Cloud require me to bring my own AI subscription like Rakazo?",
-        a: "No. Acestes Cloud includes $50 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon on Pro ($20/month) and 5x that on Max ($100/month). On Acestes Desktop ($0), you can bring any AI account or local model.",
+        a: "No. Acestes Cloud includes $50 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium on Pro ($20/month) and 5x that on Max ($100/month). On Acestes Desktop ($0), you can bring any AI account or local model.",
       },
       {
         q: "Do I need Docker installed to run Acestes Desktop?",
@@ -463,7 +463,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       },
       {
         topic: "Price",
-        acestes: "$0 forever on Desktop. Acestes Cloud Pro is $20/month ($50 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon) and Max is $100/month ($250 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon).",
+        acestes: "$0 forever on Desktop. Acestes Cloud Pro is $20/month ($50 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium) and Max is $100/month ($250 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium).",
         competitor: "Limited free tier, Pro $20/month, Teams from $80/month, Max $200/month and Enterprise billed in ACUs.",
       },
       {
@@ -494,7 +494,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       },
       {
         title: "Half the price of Devin Max on Cloud",
-        body: "Acestes Cloud Max is $100/month with $250 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon and a persistent Cloud computer.",
+        body: "Acestes Cloud Max is $100/month with $250 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium and a persistent Cloud computer.",
       },
       {
         title: "Works after the PR is merged too",
@@ -566,7 +566,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       },
       {
         topic: "Price and credits",
-        acestes: "$0 forever on Desktop. Acestes Cloud Pro is $20/month ($50 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon) and Max is $100/month.",
+        acestes: "$0 forever on Desktop. Acestes Cloud Pro is $20/month ($50 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium) and Max is $100/month.",
         competitor: "Free trial, then Team from $49.99/user/month with 5,000 shared monthly credits (credits do not roll over; top-ups extra).",
       },
       {
@@ -673,7 +673,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       },
       {
         topic: "Price",
-        acestes: "$0 forever on Desktop. Acestes Cloud Pro is $20/month ($50 of GPT 6.3 Astra, Opus 5.5 or Gemini Neon) and Max is $100/month.",
+        acestes: "$0 forever on Desktop. Acestes Cloud Pro is $20/month ($50 of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium) and Max is $100/month.",
         competitor: "$100 trial, then from $50/month for 20,000 shared workspace credits.",
       },
       {
@@ -703,7 +703,7 @@ export const otherAlternatives: AlternativeBaseItem[] = [
       },
       {
         title: "Pick the exact model you want",
-        body: "Use Claude Opus 5.5, Gemini Neon, Grok, Codex or local models instead of an opaque credit pool.",
+        body: "Use Claude Opus 5.5, Opus 5.6, Gemini Neon, Gemini Helium, Grok, Codex or local models instead of an opaque credit pool.",
       },
     ],
     faqs: [

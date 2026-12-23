@@ -129,7 +129,7 @@ export function PriceComparisonBlock({ item }: { item: AlternativeItem }) {
             </div>
             <p className="mt-2 text-[13px] text-fg/85">
               Includes <strong className="font-medium text-fg">{formatUsd(acestesIncludedAiTotal)}{suffix}</strong> of
-              GPT 6.3 Astra, Opus 5.5 &amp; Gemini Neon plus a persistent Cloud computer.
+              GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon &amp; Gemini Helium plus a persistent Cloud computer.
             </p>
           </div>
 

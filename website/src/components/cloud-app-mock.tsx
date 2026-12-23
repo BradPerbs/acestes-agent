@@ -129,7 +129,7 @@ const BOTS: CloudBot[] = [
         ),
       },
     ],
-    model: { brand: "claude", label: "Opus 5.5", effort: "High" },
+    model: { brand: "claude", label: "Opus 5.6", effort: "High" },
     defaultTab: "desktop",
     routines: [
       { name: "Morning health check", schedule: "Every day at 8:00 AM", active: true },
@@ -222,7 +222,7 @@ const BOTS: CloudBot[] = [
         ),
       },
     ],
-    model: { brand: "gemini", label: "Gemini Neon", effort: "Medium" },
+    model: { brand: "gemini", label: "Gemini Helium", effort: "Medium" },
     defaultTab: "files",
     routines: [
       { name: "Morning briefing", schedule: "Weekdays at 8:00 AM", active: true },

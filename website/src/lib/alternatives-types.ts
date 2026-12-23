@@ -122,7 +122,7 @@ export const ALTERNATIVE_CATEGORIES: AlternativeCategory[] = [
 export const ACESTES_GLANCE = {
   price: "$0 on desktop, $20/mo Cloud with $50 AI",
   whereItRuns: "Your own Windows, Mac or Linux PC, or an Acestes Cloud computer",
-  models: "GPT 6.3 Astra, Opus 5.5, Gemini Neon, Grok, Codex or local",
+  models: "GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon, Gemini Helium, Grok, Codex or local",
   sourceCode: "Fair-code open source on GitHub",
 } as const;
 
@@ -143,7 +143,7 @@ export const CAPABILITY_LABELS: {
   { key: "realScreenControl", label: "Controls real desktop apps", detail: "Clicks, types and reads apps on your screen" },
   { key: "liveCloudComputer", label: "Watchable Cloud computer", detail: "Persistent cloud machine you can watch or take over" },
   { key: "bringYourOwnModels", label: "Bring your own AI models", detail: "Use existing subscriptions, API keys or Ollama" },
-  { key: "bundledFrontierAi", label: "Frontier AI bundled in Cloud", detail: "$50-$250/mo across GPT 6.3 Astra, Opus 5.5 & Gemini Neon" },
+  { key: "bundledFrontierAi", label: "Frontier AI bundled in Cloud", detail: "$50-$250/mo across GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon & Gemini Helium" },
   { key: "sshAndServers", label: "Built-in SSH and servers", detail: "Saved hosts, terminals, SFTP and multi-PC fleet" },
   { key: "chatChannels247", label: "24/7 messaging channels", detail: "Telegram, Discord, Slack and Matrix bots" },
   { key: "publicSourceCode", label: "Public source on GitHub", detail: "Inspectable code you can audit yourself" },
