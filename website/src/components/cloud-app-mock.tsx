@@ -255,7 +255,7 @@ const BOTS: CloudBot[] = [
         ),
       },
     ],
-    model: { brand: "claude", label: "Opus 5.5", effort: "High" },
+    model: { brand: "claude", label: "Sonnet 5.6", effort: "High" },
     defaultTab: "desktop",
     routines: [
       { name: "Deploy status ping", schedule: "Every hour", active: true },
@@ -317,7 +317,7 @@ const BOTS: CloudBot[] = [
         ),
       },
     ],
-    model: { brand: "claude", label: "Opus 5.5", effort: "Medium" },
+    model: { brand: "claude", label: "Sonnet 5.6", effort: "Medium" },
     defaultTab: "files",
     routines: [
       { name: "Release draft check", schedule: "Fridays at 4:00 PM", active: true },

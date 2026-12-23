@@ -1082,7 +1082,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                           </span>
                           <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
                             <BrandIcon name="claude" size={13} />
-                            <span className="font-medium">Opus 5.5</span>
+                            <span className="font-medium">Sonnet 5.6</span>
                             <span className="text-neutral-400">work</span>
                             <span className="text-neutral-400">Extra high</span>
                             <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="text-neutral-400" />

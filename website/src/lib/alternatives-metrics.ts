@@ -10,7 +10,7 @@ export const ALTERNATIVE_METRICS: Record<
       competitorPriceLabel: "$200/mo",
       competitorTierNote: "ChatGPT Pro (first dot included; Business Premium also eligible)",
       competitorIncludesAi: true,
-      takeaway: "Acestes Cloud Pro is $20/mo (10x less than ChatGPT Pro) and includes $50/mo of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon and Gemini Helium.",
+      takeaway: "Acestes Cloud Pro is $20/mo (10x less than ChatGPT Pro) and includes $50/mo of GPT 6.3 Astra, Opus 5.6, Sonnet 5.6, Gemini Neon and Gemini Helium.",
     },
     capabilities: {
       freeDesktopApp: "no",
@@ -67,7 +67,7 @@ export const ALTERNATIVE_METRICS: Record<
       competitorPriceLabel: "$20/mo",
       competitorTierNote: "Claude Pro (US waitlist; Max from $100/mo, shares plan limits)",
       competitorIncludesAi: true,
-      takeaway: "Same $20/mo entry price, available worldwide today, with a live watchable Cloud computer and GPT 6.3 Astra, Opus 5.6, Gemini Neon and Gemini Helium alongside Opus 5.5.",
+      takeaway: "Same $20/mo entry price, available worldwide today, with a live watchable Cloud computer and GPT 6.3 Astra, Opus 5.6, Sonnet 5.6, Gemini Neon and Gemini Helium.",
     },
     capabilities: {
       freeDesktopApp: "no",
@@ -276,7 +276,7 @@ export const ALTERNATIVE_METRICS: Record<
       competitorPriceLabel: "$20/mo",
       competitorTierNote: "Hark Pro 2x usage ($100/mo for 10x; proprietary Hark models)",
       competitorIncludesAi: true,
-      takeaway: "Same $20/mo and $100/mo Cloud tiers, plus $0 native Desktop on Windows/Mac/Linux and open choice of GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon and Gemini Helium.",
+      takeaway: "Same $20/mo and $100/mo Cloud tiers, plus $0 native Desktop on Windows/Mac/Linux and open choice of GPT 6.3 Astra, Opus 5.6, Sonnet 5.6, Gemini Neon and Gemini Helium.",
     },
     capabilities: {
       freeDesktopApp: "no",

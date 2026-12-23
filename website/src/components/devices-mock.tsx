@@ -388,7 +388,7 @@ function Composer({ name, typing = false }: { name: string; typing?: boolean }) 
               </span>
               <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
                 <BrandIcon name="claude" size={13} />
-                <span className="font-medium">Opus 5.5</span>
+                <span className="font-medium">Sonnet 5.6</span>
                 <span className="opacity-60">work</span>
                 <span className="opacity-60">Extra high</span>
                 <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />

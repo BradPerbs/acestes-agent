@@ -116,7 +116,7 @@ const AGENTS: Agent[] = [
     from: "#7C3AED",
     to: "#C084FC",
     brand: "claude",
-    model: "Opus 5.5",
+    model: "Sonnet 5.6",
     account: "work",
     effort: "Extra high",
     mode: "writes",

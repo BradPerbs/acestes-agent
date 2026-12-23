@@ -13,7 +13,7 @@ import { BrandIcon, Icon } from "./icon";
  * The pricing section and /pricing page: Free (the open source app on your own
  * computer), and two cloud plans that come with a cloud computer and a shared
  * monthly allowance ($50 on Pro, $250 on Max) usable across GPT 6.3 Astra,
- * Opus 5.5, Opus 5.6, Gemini Neon and Gemini Helium (mix and match freely).
+ * Opus 5.6, Sonnet 5.6, Gemini Neon and Gemini Helium (mix and match freely).
  */
 
 type Ai = "openai" | "claude" | "gemini";
@@ -21,8 +21,8 @@ type BillingCycle = "monthly" | "yearly";
 
 const INCLUDED_MODELS: { id: Ai; name: string }[] = [
   { id: "openai", name: "GPT 6.3 Astra" },
-  { id: "claude", name: "Opus 5.5" },
   { id: "claude", name: "Opus 5.6" },
+  { id: "claude", name: "Sonnet 5.6" },
   { id: "gemini", name: "Gemini Neon" },
   { id: "gemini", name: "Gemini Helium" },
 ];
@@ -481,8 +481,8 @@ export function PricingPlans() {
           Plans and pricing
         </h1>
         <p data-pp-fade className="mx-auto mt-5 max-w-[600px] text-[17px] leading-relaxed text-muted">
-          Free and open source on your computer. Or start a 7-day free trial in the cloud, with GPT 6.3 Astra, Opus 5.5,
-          Opus 5.6, Gemini Neon and Gemini Helium included.
+          Free and open source on your computer. Or start a 7-day free trial in the cloud, with GPT 6.3 Astra, Opus 5.6,
+          Sonnet 5.6, Gemini Neon and Gemini Helium included.
         </p>
       </div>
       <PlanCards className="mt-12" />
@@ -508,7 +508,7 @@ function Credit({ amount }: { amount: number }) {
         </span>
       </span>
       <span className="block text-[12px] text-subtle">
-        GPT 6.3 Astra, Opus 5.5, Opus 5.6, Gemini Neon or Gemini Helium (mix &amp; match)
+        GPT 6.3 Astra, Opus 5.6, Sonnet 5.6, Gemini Neon or Gemini Helium (mix &amp; match)
       </span>
     </div>
   );
