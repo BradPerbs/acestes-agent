@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
     BotIcon,
@@ -41,10 +41,18 @@ export default function CloudPage() {
     const [cloudUrl, setCloudUrl] = useState(cloud.cloudUrl || 'https://cloud.tryacestes.com');
     const [showAdvanced, setShowAdvanced] = useState(false);
     const [busyAction, setBusyAction] = useState('');
+    const autoSyncedRef = useRef(false);
 
     useEffect(() => {
         if (cloud.cloudUrl) setCloudUrl(cloud.cloudUrl);
     }, [cloud.cloudUrl]);
+
+    // Quietly refresh profile, beta flags, and plan usage when opening Cloud settings.
+    useEffect(() => {
+        if (!cloud.signedIn || cloud.sessionExpired || autoSyncedRef.current) return;
+        autoSyncedRef.current = true;
+        sync({ enableProvider: false, importAgents: false }).catch(() => {});
+    }, [cloud.signedIn, cloud.sessionExpired, sync]);
 
     const providerEnabled = Boolean(settings?.providers?.includes('acestes-cloud'));
 

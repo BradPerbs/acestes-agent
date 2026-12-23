@@ -14,6 +14,7 @@ const cloudBridge = require('./cloud-bridge');
 const DEFAULT_CLOUD_URL = String(process.env.ACESTES_CLOUD_URL || 'https://cloud.tryacestes.com').trim().replace(/\/+$/, '');
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
 const REFRESH_DEBOUNCE_MS = 1200;
+const PROFILE_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
 const stateFile = () => path.join(app.getPath('userData'), 'acestes-cloud.json');
 
@@ -25,6 +26,7 @@ let onModelsChanged = () => {};
 let pendingLogin = null;
 let syncInFlight = null;
 let refreshTimer = null;
+let profileSyncTimer = null;
 
 function setHooks({ notify: notifyFn, focusWindow: focusFn, onModelsChanged: modelsFn } = {}) {
     if (typeof notifyFn === 'function') notify = notifyFn;
@@ -430,6 +432,23 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
+function scheduleProfileRefresh() {
+    clearInterval(profileSyncTimer);
+    profileSyncTimer = setInterval(() => {
+        if (!isSignedIn()) {
+            stopProfileRefresh();
+            return;
+        }
+        sync({ enableProvider: false, importAgents: false }).catch(() => {});
+    }, PROFILE_REFRESH_INTERVAL_MS);
+    profileSyncTimer.unref?.();
+}
+
+function stopProfileRefresh() {
+    clearInterval(profileSyncTimer);
+    profileSyncTimer = null;
+}
+
 function callbackHtml({ ok, title, detail }) {
     return `<!DOCTYPE html>
 <html lang="en">
@@ -438,17 +457,23 @@ function callbackHtml({ ok, title, detail }) {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(title)}</title>
   <style>
-    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0d0d12;color:#f3f4f6;font-family:Inter,system-ui,-apple-system,sans-serif;padding:24px}
-    .card{max-width:410px;width:100%;background:#171720;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:28px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45)}
-    .badge{width:48px;height:48px;border-radius:14px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;background:${ok ? 'rgba(16,185,129,.16)' : 'rgba(239,68,68,.16)'};color:${ok ? '#34d399' : '#f87171'}}
-    h1{margin:0 0 8px;font-size:18px;font-weight:600;letter-spacing:-0.01em}
-    p{margin:0 0 20px;font-size:13.5px;line-height:1.5;color:#a1a1aa}
-    button{background:#7c3aed;color:#fff;border:0;border-radius:10px;padding:9px 18px;font-size:13px;font-weight:500;cursor:pointer}
-    button:hover{background:#6d28d9}
+    :root{color-scheme:dark light;--bg:#f3f4f6;--card:#ffffff;--border:rgba(0,0,0,.09);--text:#111827;--muted:#6b7280;--accent:#7c3aed;--accent-hover:#6d28d9;--ok-bg:rgba(16,185,129,.12);--ok-fg:#059669;--err-bg:rgba(239,68,68,.12);--err-fg:#dc2626;--glow:rgba(139,92,246,.10)}
+    @media (prefers-color-scheme: dark){:root{--bg:#0b0b0f;--card:#141418;--border:rgba(255,255,255,.09);--text:#f4f4f5;--muted:#a1a1aa;--accent:#7c3aed;--accent-hover:#6d28d9;--ok-bg:rgba(16,185,129,.15);--ok-fg:#34d399;--err-bg:rgba(239,68,68,.15);--err-fg:#f87171;--glow:rgba(139,92,246,.14)}}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(640px circle at 50% 42%,var(--glow),transparent 70%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px}
+    .card{max-width:400px;width:100%;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px 26px}
+    .brand{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:-0.01em;color:var(--muted);margin-bottom:20px}
+    .dot{width:8px;height:8px;border-radius:999px;background:var(--accent);box-shadow:0 0 10px rgba(124,58,237,.6)}
+    .badge{width:40px;height:40px;border-radius:12px;margin-bottom:14px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;background:${ok ? 'var(--ok-bg)' : 'var(--err-bg)'};color:${ok ? 'var(--ok-fg)' : 'var(--err-fg)'}}
+    h1{margin:0 0 6px;font-size:20px;font-weight:600;letter-spacing:-0.025em;line-height:1.25}
+    p{margin:0 0 22px;font-size:13.5px;line-height:1.55;color:var(--muted)}
+    button{width:100%;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:13.5px;font-weight:500;cursor:pointer;transition:background .15s ease}
+    button:hover{background:var(--accent-hover)}
   </style>
 </head>
 <body>
   <div class="card">
+    <div class="brand"><span class="dot"></span><span>Acestes Cloud</span></div>
     <div class="badge">${ok ? '&#10003;' : '!'}</div>
     <h1>${escapeHtml(title)}</h1>
     <p>${escapeHtml(detail)}</p>
@@ -626,6 +651,7 @@ async function startLogin({ cloudUrl, openBrowser = true } = {}) {
                 enableProvider: true,
                 importAgents: current.autoSyncAgents !== false,
             });
+            scheduleProfileRefresh();
             resolveDone({ ok: true, sync: syncResult });
         } catch (error) {
             try {
@@ -692,6 +718,7 @@ async function startLogin({ cloudUrl, openBrowser = true } = {}) {
 
 async function logout() {
     cancelLogin();
+    stopProfileRefresh();
     await cloudBridge.stop({ disconnect: true }).catch(() => {});
     const current = load();
     const creds = getCredentials();
@@ -774,6 +801,7 @@ function bridgeSync() {
 }
 
 function shutdown() {
+    stopProfileRefresh();
     return cloudBridge.stop({ disconnect: true });
 }
 
@@ -808,11 +836,12 @@ function init() {
     pushLimitsFromState();
     if (isSignedIn()) {
         cloudBridge.refresh();
-        // Quietly refresh cloud profile, models, and plan usage shortly after launch.
+        // Quietly refresh cloud profile, models, and plan usage shortly after launch and periodically thereafter.
         const timer = setTimeout(() => {
             sync({ enableProvider: false, importAgents: false }).catch(() => {});
         }, 2000);
         timer.unref?.();
+        scheduleProfileRefresh();
     }
 }
 
@@ -836,6 +865,7 @@ module.exports = {
     _test: {
         reset: () => {
             cleanupPendingLogin();
+            stopProfileRefresh();
             state = null;
             cachedToken = '';
         },
