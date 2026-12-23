@@ -82,6 +82,7 @@ const REST_H = 18;
 /** The notch at rest in full-duplex mode: room for the live Mute/Unmute button. */
 const DUPLEX_MUTED_W = 112;
 const DUPLEX_LIVE_W = 164;
+const DUPLEX_SIDE_H = 48;
 const DUPLEX_REST_H = 26;
 /** Where it is unless it was dragged: hanging from the top edge, in the middle. */
 const TOP_MIDDLE = { x: 0.5, y: 0, dock: 'top' };
@@ -677,7 +678,7 @@ function Who({ state }) {
     );
 }
 
-function NotchBody({ state, peek, download, heardHere }) {
+function NotchBody({ state, peek, download, heardHere, compact = false }) {
     const t = useT();
     const needsPhrase = Boolean(!state.held && (state.phase === 'thinking' || state.phase === 'acting'));
     const phrase = usePhrase('think', needsPhrase);
@@ -810,7 +811,7 @@ function NotchBody({ state, peek, download, heardHere }) {
                 const live = !state.muted;
                 const liveLine = live ? (state.duplex?.text || state.heard || '') : '';
                 if (!peek && !liveLine) {
-                    return <MuteButton state={state} />;
+                    return <MuteButton state={state} compact={compact} />;
                 }
                 return (
                     <>
@@ -1103,15 +1104,6 @@ function Notch({ state, cursor, download, heardHere }) {
     // button is always clickable right on the pill.
     const movable = dragging || (peek && !BUSY.has(phase));
     const interactive = movable || (isDuplex && closed);
-    const duplexRestSize = state.muted ? [DUPLEX_MUTED_W, DUPLEX_REST_H] : [DUPLEX_LIVE_W, DUPLEX_REST_H];
-    const [openWidth, least] = closed
-        ? (isDuplex ? duplexRestSize : SIZES.idle)
-        : picking
-            ? [PICKER_W, 0]
-            : duplexLiveText && resting
-                ? [340, 0]
-                : (SIZES[phase] || SIZES.idle);
-
     const saved = state.place;
     const savedKey = saved ? `${saved.display}:${saved.x}:${saved.y}:${saved.dock}` : '';
     useEffect(() => setDropped(null), [savedKey]);
@@ -1125,6 +1117,16 @@ function Notch({ state, cursor, download, heardHere }) {
     // Docked to a side, it stands on end at rest; open, it is the same panel
     // as anywhere else, flush with that side.
     const side = onSide(place);
+    const duplexRestSize = side
+        ? [DUPLEX_SIDE_H, DUPLEX_REST_H]
+        : (state.muted ? [DUPLEX_MUTED_W, DUPLEX_REST_H] : [DUPLEX_LIVE_W, DUPLEX_REST_H]);
+    const [openWidth, least] = closed
+        ? (isDuplex ? duplexRestSize : SIZES.idle)
+        : picking
+            ? [PICKER_W, 0]
+            : duplexLiveText && resting
+                ? [340, 0]
+                : (SIZES[phase] || SIZES.idle);
     const restH = isDuplex ? DUPLEX_REST_H : REST_H;
     const width = closed && side ? restH : openWidth;
     const drawnHeight = closed ? (side ? openWidth : restH) : height;
@@ -1275,7 +1277,7 @@ function Notch({ state, cursor, download, heardHere }) {
             <div className="buddy-notch-clip">
                 <div
                     ref={body}
-                    key={closed ? (isDuplex ? `rest-duplex:${state.muted ? 'm' : 'l'}` : 'rest') : picking ? 'agents' : `open:${phase}`}
+                    key={closed ? (isDuplex ? `rest-duplex:${side ? 's' : 'h'}:${state.muted ? 'm' : 'l'}` : 'rest') : picking ? 'agents' : `open:${phase}`}
                     className={`buddy-notch-body ${showCornerControls ? 'buddy-notch-body-controls' : ''}`}
                     // At the width it opens to from the first frame, so its
                     // height is measured once rather than as it widens.
@@ -1293,7 +1295,7 @@ function Notch({ state, cursor, download, heardHere }) {
                                 <AgentPicker state={state} peek={peek} switched={switched} own={!movable} />
                             </>
                         )
-                        : <NotchBody state={state} peek={peek} download={download} heardHere={heardHere} />}
+                        : <NotchBody state={state} peek={peek} download={download} heardHere={heardHere} compact={closed && side} />}
                 </div>
             </div>
             {showCornerControls && <WorkControls state={state} showWork={working} />}

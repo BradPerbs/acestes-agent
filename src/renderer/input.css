@@ -1603,6 +1603,14 @@ input[type="color"]::-webkit-color-swatch {
     border-radius: 13px;
 }
 
+.buddy-notch.buddy-notch-duplex-rest.buddy-notch-left {
+    border-radius: 0 13px 13px 0;
+}
+
+.buddy-notch.buddy-notch-duplex-rest.buddy-notch-right {
+    border-radius: 13px 0 0 13px;
+}
+
 .buddy-notch.buddy-notch-live {
     box-shadow: 0 12px 30px -10px rgb(16 185 129 / 0.42), 0 0 0 1px rgb(52 211 153 / 0.28);
 }
