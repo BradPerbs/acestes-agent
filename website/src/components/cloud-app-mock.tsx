@@ -5,20 +5,22 @@ import {
   ArrowDown01Icon,
   ArrowLeft02Icon,
   ArrowRight02Icon,
-  Attachment01Icon,
+  ArrowUp01Icon,
   BrainIcon,
   Cancel01Icon,
-  ComputerIcon,
+  Copy01Icon,
   CreditCardIcon,
+  EyeIcon,
   File01Icon,
+  FileAddIcon,
+  FlashIcon,
   Folder01Icon,
-  Globe02Icon,
+  FolderAddIcon,
+  FolderUnlockedIcon,
   Home01Icon,
-  ImageAdd01Icon,
   KanbanIcon,
   Layers01Icon,
   LinkSquare02Icon,
-  LockIcon,
   Maximize01Icon,
   Mic01Icon,
   MoreHorizontalIcon,
@@ -30,7 +32,7 @@ import {
   Shield01Icon,
   SidebarLeftIcon,
   SlidersHorizontalIcon,
-  Tick02Icon,
+  Upload01Icon,
 } from "@hugeicons/core-free-icons";
 import type { ShapeId } from "@/lib/face/renderer";
 import { BrandIcon, Icon } from "./icon";
@@ -52,7 +54,7 @@ const H = 800;
 
 const RAISED = "#0a0a0a";
 const CONTROL = "#141414";
-const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
+const HOVER = "#1f1f1f";
 const LIST_FADE =
   "linear-gradient(to bottom, #000 calc(100% - 56px), rgb(0 0 0 / 0.85) calc(100% - 36px), rgb(0 0 0 / 0.35) calc(100% - 16px), transparent)";
 const MONO = "font-[family-name:var(--font-app-mono)]";
@@ -536,74 +538,86 @@ function UsageBarsGlyph() {
 
 function PreviewPane() {
   return (
-    <div className="flex h-full flex-col bg-[#08080b]">
-      {/* Exposed port + URL bar */}
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-white/[0.06] px-3">
-        <span className="inline-flex h-5 items-center gap-1 rounded-full border border-white/[0.14] bg-white/[0.08] px-2 text-[10.5px] font-medium text-white tabular-nums">
+    <div className="flex h-full flex-col">
+      {/* Borderless port pills row */}
+      <div className="flex shrink-0 items-center gap-1.5 px-3 py-1.5">
+        <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#1f1f1f] pr-2.5 pl-2.5 text-xs font-medium text-white tabular-nums">
           <span className="size-1.5 rounded-full bg-emerald-500" />
           :5173
         </span>
-        <div className="flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 text-[11px] text-neutral-400">
-          <Icon icon={LockIcon} size={10} strokeWidth={2} className="shrink-0 text-emerald-500" />
-          <span className={`truncate ${MONO}`}>5173-app.tryacestes.dev</span>
-        </div>
-        <span className="grid size-6 place-items-center rounded-md text-neutral-500">
-          <Icon icon={RefreshIcon} size={12} strokeWidth={2} />
+        <span className="inline-flex h-7 items-center gap-1 rounded-full bg-[#0a0a0a]/70 px-2.5 text-[11px] font-medium text-gray-300">
+          <Icon icon={PlusSignIcon} size={11} strokeWidth={2} />
+          Port
         </span>
-        <span className="grid size-6 place-items-center rounded-md text-neutral-500">
-          <Icon icon={LinkSquare02Icon} size={12} strokeWidth={2} />
+        <span className="ml-auto grid size-7 place-items-center rounded-full text-gray-400">
+          <Icon icon={RefreshIcon} size={13} strokeWidth={1.8} />
         </span>
       </div>
 
-      {/* Rendered live web app inside the Preview tab */}
-      <div className="flex-1 overflow-hidden p-3.5">
-        <div className="flex h-full flex-col rounded-xl border border-white/[0.08] bg-[#0d0d12] p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-medium text-violet-300">Acestes API Status</p>
-              <h4 className="mt-0.5 text-[15px] font-semibold tracking-[-0.015em] text-white">
-                All systems operational
-              </h4>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 tabular-nums">
-              <span className="size-1.5 rounded-full bg-emerald-400" />
-              99.98%
-            </span>
-          </div>
+      {/* Browser address & quick actions bar */}
+      <div className="flex shrink-0 items-center gap-1.5 px-3 pt-0.5 pb-2">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+          <Icon icon={RefreshIcon} size={13} strokeWidth={1.8} />
+        </span>
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-[#0a0a0a]/85 px-3 text-[11px] text-gray-300">
+          <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+          <span className={`truncate ${MONO}`}>5173-app.tryacestes.dev</span>
+        </div>
+        <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+          <Icon icon={Copy01Icon} size={13} strokeWidth={1.8} />
+        </span>
+        <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+          <Icon icon={LinkSquare02Icon} size={13} strokeWidth={1.8} />
+        </span>
+      </div>
 
-          <div className="mt-4 flex-1 space-y-2">
-            {SERVICES.map((svc, idx) => (
-              <div key={svc.name} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-                <div className="flex items-center justify-between gap-2 text-[11.5px]">
-                  <div className="flex items-center gap-2">
-                    <span className="size-1.5 rounded-full bg-emerald-400" />
-                    <span className="font-medium text-white">{svc.name}</span>
-                    <span className={`text-[10px] text-neutral-400 ${MONO}`}>{svc.region}</span>
-                  </div>
-                  <div className="flex items-center gap-2.5 tabular-nums">
-                    <span className={`text-[10.5px] text-neutral-400 ${MONO}`}>{svc.latency}</span>
-                    <span className="text-[10.5px] font-medium text-emerald-400">{svc.uptime}</span>
-                  </div>
+      {/* Rendered live web app inside the inset Preview card */}
+      <div className="mx-2.5 mb-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-[#0a0a0a] p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-medium text-violet-300">Acestes API Status</p>
+            <h4 className="mt-0.5 text-[15px] font-semibold tracking-[-0.015em] text-white">
+              All systems operational
+            </h4>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300 tabular-nums">
+            <span className="size-1.5 rounded-full bg-emerald-400" />
+            99.98%
+          </span>
+        </div>
+
+        <div className="mt-3.5 flex-1 space-y-2">
+          {SERVICES.map((svc, idx) => (
+            <div key={svc.name} className="rounded-xl bg-[#141414]/80 px-3 py-2">
+              <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                <div className="flex items-center gap-2">
+                  <span className="size-1.5 rounded-full bg-emerald-400" />
+                  <span className="font-medium text-white">{svc.name}</span>
+                  <span className={`text-[10px] text-neutral-400 ${MONO}`}>{svc.region}</span>
                 </div>
-                <div className="mt-1.5 flex gap-[2px]" aria-hidden="true">
-                  {Array.from({ length: 36 }, (_, i) => {
-                    const blip = idx === 3 && i === 21;
-                    return (
-                      <span
-                        key={i}
-                        className={`h-2.5 flex-1 rounded-[1.5px] ${blip ? "bg-amber-400/80" : "bg-emerald-500/70"}`}
-                      />
-                    );
-                  })}
+                <div className="flex items-center gap-2.5 tabular-nums">
+                  <span className={`text-[10.5px] text-neutral-400 ${MONO}`}>{svc.latency}</span>
+                  <span className="text-[10.5px] font-medium text-emerald-400">{svc.uptime}</span>
                 </div>
               </div>
-            ))}
-          </div>
+              <div className="mt-1.5 flex gap-[2px]" aria-hidden="true">
+                {Array.from({ length: 36 }, (_, i) => {
+                  const blip = idx === 3 && i === 21;
+                  return (
+                    <span
+                      key={i}
+                      className={`h-2.5 flex-1 rounded-[1.5px] ${blip ? "bg-amber-400/80" : "bg-emerald-500/70"}`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
 
-          <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-neutral-400 tabular-nums">
-            <span>Auto-refreshing every 30s</span>
-            <span className={MONO}>Updated 2s ago</span>
-          </div>
+        <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-neutral-400 tabular-nums">
+          <span>Auto-refreshing every 30s</span>
+          <span className={MONO}>Updated 2s ago</span>
         </div>
       </div>
     </div>
@@ -612,64 +626,69 @@ function PreviewPane() {
 
 function FilesPane() {
   return (
-    <div className="flex h-full flex-col bg-[#08080b]">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0c0c10] px-3 text-[11px] text-neutral-400">
-        <div className={`flex items-center gap-1 ${MONO}`}>
-          <span className="text-neutral-500">/</span>
-          <span>workspace</span>
+    <div className="flex h-full flex-col">
+      {/* Breadcrumbs + circular icon toolbar */}
+      <div className="flex shrink-0 items-center gap-1 px-3 py-1.5 text-xs text-gray-400">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 truncate">
+          <span className="rounded-full px-1.5 py-0.5 text-neutral-400">/</span>
+          <span className="rounded-full px-1.5 py-0.5 text-neutral-400">workspace</span>
           <span className="text-neutral-600">/</span>
-          <span className="text-white">status-page</span>
+          <span className="rounded-full px-1.5 py-0.5 font-semibold text-white">status-page</span>
         </div>
-        <span className="text-[10.5px] text-neutral-400">6 items</span>
+        {[FileAddIcon, FolderAddIcon, Upload01Icon, RefreshIcon].map((ic, i) => (
+          <span key={i} className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
+            <Icon icon={ic} size={13} strokeWidth={1.8} />
+          </span>
+        ))}
       </div>
 
-      <div className="divide-y divide-white/[0.04] border-b border-white/[0.06]">
+      {/* Borderless rounded file rows */}
+      <div className="space-y-0.5 px-2 pb-2">
         {SANDBOX_FILES.map((f) => (
           <div
             key={f.name}
-            className={`flex items-center gap-2.5 px-3 py-2 text-[12px] ${
-              f.active ? "bg-violet-500/10 text-white" : "text-neutral-300"
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs ${
+              f.active ? "bg-[#0a0a0a]/80 text-white" : "text-neutral-300"
             }`}
           >
             <Icon
               icon={f.kind === "dir" ? Folder01Icon : File01Icon}
               size={14}
               strokeWidth={1.8}
-              className={f.kind === "dir" ? "text-amber-400" : f.active ? "text-violet-300" : "text-neutral-500"}
+              className={f.kind === "dir" ? "text-amber-400" : f.active ? "text-violet-300" : "text-violet-400/75"}
             />
             <span className="flex-1 truncate font-medium">{f.name}</span>
-            {f.size && <span className={`text-[10.5px] text-neutral-400 tabular-nums ${MONO}`}>{f.size}</span>}
+            {f.size && <span className={`text-[11px] text-neutral-500 tabular-nums ${MONO}`}>{f.size}</span>}
           </div>
         ))}
       </div>
 
-      <div className="flex-1 overflow-hidden p-3">
-        <div className="h-full overflow-hidden rounded-lg border border-white/[0.07] bg-black/70">
-          <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-1.5 text-[10.5px] text-neutral-400">
-            <span className={MONO}>src/App.tsx</span>
-            <span className="text-emerald-400">Saved</span>
-          </div>
-          <pre className={`p-3 text-[11px] leading-[1.65] text-neutral-300 ${MONO}`}>
-            <code>
-              <span className="text-violet-400">import</span> {"{ endpoints }"} <span className="text-violet-400">from</span>{" "}
-              <span className="text-emerald-300">&quot;./endpoints&quot;</span>;{"\n"}
-              {"\n"}
-              <span className="text-violet-400">export function</span>{" "}
-              <span className="text-sky-300">StatusDashboard</span>() {"{"}
-              {"\n"}
-              {"  "}const checks = useLiveChecks(endpoints, 30_000);{"\n"}
-              {"  "}const healthy = checks.every((c) =&gt; c.ok);{"\n"}
-              {"\n"}
-              {"  "}return ({"\n"}
-              {"    "}&lt;<span className="text-sky-300">main</span> className=<span className="text-emerald-300">&quot;status-shell&quot;</span>&gt;{"\n"}
-              {"      "}&lt;<span className="text-sky-300">Header</span> ok={"{healthy}"} /&gt;{"\n"}
-              {"      "}&lt;<span className="text-sky-300">ServiceGrid</span> items={"{checks}"} /&gt;{"\n"}
-              {"    "}&lt;/<span className="text-sky-300">main</span>&gt;{"\n"}
-              {"  "});{"\n"}
-              {"}"}
-            </code>
-          </pre>
+      {/* Inset borderless code viewer */}
+      <div className="mx-2.5 mb-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-[#0a0a0a]">
+        <div className="flex items-center justify-between px-3.5 pt-2.5 pb-1.5 text-[11px] text-neutral-400">
+          <span className={MONO}>src/App.tsx</span>
+          <span className="text-emerald-400">Saved</span>
         </div>
+        <pre className={`flex-1 overflow-hidden px-3.5 pb-3 text-[11px] leading-[1.65] text-neutral-300 ${MONO}`}>
+          <code>
+            <span className="text-violet-400">import</span> {"{ endpoints }"} <span className="text-violet-400">from</span>{" "}
+            <span className="text-emerald-300">&quot;./endpoints&quot;</span>;{"\n"}
+            {"\n"}
+            <span className="text-violet-400">export function</span>{" "}
+            <span className="text-sky-300">StatusDashboard</span>() {"{"}
+            {"\n"}
+            {"  "}const checks = useLiveChecks(endpoints, 30_000);{"\n"}
+            {"  "}const healthy = checks.every((c) =&gt; c.ok);{"\n"}
+            {"\n"}
+            {"  "}return ({"\n"}
+            {"    "}&lt;<span className="text-sky-300">main</span> className=<span className="text-emerald-300">&quot;status-shell&quot;</span>&gt;{"\n"}
+            {"      "}&lt;<span className="text-sky-300">Header</span> ok={"{healthy}"} /&gt;{"\n"}
+            {"      "}&lt;<span className="text-sky-300">ServiceGrid</span> items={"{checks}"} /&gt;{"\n"}
+            {"    "}&lt;/<span className="text-sky-300">main</span>&gt;{"\n"}
+            {"  "});{"\n"}
+            {"}"}
+          </code>
+        </pre>
       </div>
     </div>
   );
@@ -677,9 +696,9 @@ function FilesPane() {
 
 function ComputerPane({ bot }: { bot: CloudBot }) {
   return (
-    <div className="flex h-full flex-col overflow-hidden px-4 pt-1 pb-5">
-      {/* Rounded 16:9 live computer screen card */}
-      <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-neutral-950">
+    <div className="flex h-full flex-col overflow-hidden px-3.5 pt-0.5 pb-5">
+      {/* Borderless rounded 16:9 live computer screen card */}
+      <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-2xl bg-neutral-950 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.4)]">
         <img
           src="/cloud-win11-terminal.webp"
           alt="Windows 11 Pro cloud computer running Windows Terminal inside Acestes Cloud"
@@ -693,21 +712,24 @@ function ComputerPane({ bot }: { bot: CloudBot }) {
       </div>
 
       {/* Centered quiet screen caption */}
-      <p className="mt-2.5 text-center text-[12px] text-neutral-400">
+      <p className="mt-2.5 text-center text-[12.5px] text-neutral-400">
         {bot.name}&apos;s screen
       </p>
 
-      {/* Routines list underneath */}
-      <div className="mt-6 min-h-0 flex-1">
-        <div className="mb-3 text-[12px] text-neutral-400">Routines</div>
-        <div className="space-y-3">
+      {/* Borderless matte routine cards underneath */}
+      <div className="mt-5 min-h-0 flex-1">
+        <div className="mb-2.5 px-1 text-[12px] font-medium text-neutral-400">Routines</div>
+        <div className="space-y-1.5">
           {bot.routines.map((routine) => (
-            <div key={routine.name} className="flex items-start gap-2.5">
+            <div
+              key={routine.name}
+              className="flex items-start gap-3 rounded-2xl bg-[#0a0a0a]/70 px-3 py-2.5"
+            >
               <span
-                className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border ${
+                className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full ${
                   routine.active
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                    : "border-white/[0.14] bg-white/[0.04] text-neutral-500"
+                    ? "bg-emerald-500/15 text-emerald-400"
+                    : "bg-[#1f1f1f] text-neutral-400"
                 }`}
               >
                 {routine.active ? (
@@ -723,10 +745,10 @@ function ComputerPane({ bot }: { bot: CloudBot }) {
                 )}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12.5px] leading-snug font-medium text-neutral-100">
+                <span className="block truncate text-[13px] leading-snug font-medium text-neutral-100">
                   {routine.name}
                 </span>
-                <span className="block truncate text-[11.5px] leading-snug text-neutral-400">
+                <span className="mt-0.5 block truncate text-[12px] leading-snug text-neutral-400">
                   {routine.schedule}
                 </span>
               </span>
@@ -790,41 +812,30 @@ export function CloudAppMock({
         {/* Authentic macOS Safari Window Chrome */}
         <SafariChrome activeTitle={activeBot.name} />
 
-        {/* Real Acestes Cloud Viewport (.app-ground) */}
+        {/* Real Acestes Cloud Viewport (clean matte .app-ground) */}
         <div
-          className="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-1 pb-3"
-          style={{ backgroundColor: "#000", backgroundImage: GROUND }}
+          className="flex min-h-0 flex-1 flex-col gap-2 bg-black px-3 pt-1 pb-3"
         >
-          {/* Real CloudTitleBar (h-10) */}
+          {/* Real CloudTitleBar (h-10): circular nav buttons on left, matte account pill on right */}
           <header className="flex h-10 shrink-0 items-center justify-between px-0.5">
             <div className="flex items-center gap-0.5">
               {[SidebarLeftIcon, ArrowLeft02Icon, ArrowRight02Icon].map((ic, i) => (
-                <span key={i} className="grid size-8 place-items-center rounded-xl text-gray-400">
+                <span key={i} className="grid size-8 place-items-center rounded-full text-gray-400">
                   <Icon icon={ic} size={i === 0 ? 16 : 15} strokeWidth={1.75} />
                 </span>
               ))}
               <span className="mx-1 h-4 w-px bg-white/[0.1]" />
-              <span className="grid size-8 place-items-center rounded-xl text-gray-400">
+              <span className="grid size-8 place-items-center rounded-full text-gray-400">
                 <Icon icon={Home01Icon} size={15} strokeWidth={1.75} />
               </span>
             </div>
 
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setSandboxOpen(true);
-                  setTab("desktop");
-                }}
-                className="flex h-7 items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 text-xs font-medium text-gray-300 transition-colors hover:bg-[#141414]"
+              <div
+                className="flex h-8 items-center gap-2 rounded-full pr-3 pl-1.5 text-xs font-medium text-gray-100"
+                style={{ background: "rgb(20 20 20 / 0.8)" }}
               >
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                <span>Computer</span>
-                <span className="text-neutral-400 tabular-nums">1 preview</span>
-              </button>
-
-              <div className="flex h-7 items-center gap-1.5 rounded-lg pr-2.5 pl-1.5 text-xs font-medium text-gray-200">
-                <span className="grid size-5 place-items-center rounded-md bg-white text-[10px] font-semibold text-black">
+                <span className="grid size-5 place-items-center rounded-full bg-white text-[10px] font-semibold text-black">
                   B
                 </span>
                 <span>Brad</span>
@@ -943,9 +954,9 @@ export function CloudAppMock({
               </div>
             </nav>
 
-            {/* Unified #0a0a0a Main Panel: CloudConversationView + Docked CloudSandboxWorkspace */}
+            {/* Unified #0a0a0a Main Panel: CloudConversationView + Inset Borderless CloudSandboxWorkspace */}
             <div
-              className="relative flex min-w-0 flex-1 overflow-hidden rounded-[16px]"
+              className="relative flex min-w-0 flex-1 overflow-hidden rounded-[18px]"
               style={{ background: RAISED }}
             >
               {/* Left: Conversation Pane */}
@@ -957,28 +968,28 @@ export function CloudAppMock({
                   <div className="app-chat-top-veil-scrim" />
                 </div>
 
-                {/* Floating top-center AgentMark + name pill (exact CloudConversationView.tsx lines 633-650) */}
-                <div className="pointer-events-none absolute top-2.5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
+                {/* Floating top-center AgentMark + name pill (exact CloudConversationView.tsx) */}
+                <div className="pointer-events-none absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
                   <span className="flex">
-                    <LiveFace shape={activeBot.shape} from={activeBot.from} to={activeBot.to} size={36} />
+                    <LiveFace shape={activeBot.shape} from={activeBot.from} to={activeBot.to} size={38} />
                   </span>
-                  <span className="-mt-1 max-w-[11rem] truncate rounded-full bg-white/[0.1] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white">
+                  <span className="-mt-1 max-w-[11rem] truncate rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[12px] leading-4 font-medium tracking-[-0.01em] text-white">
                     {activeBot.name}
                   </span>
                 </div>
 
-                {/* Top-right exact CloudConversationView controls: :5173 pill + Computer pill + More (...) */}
-                <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1">
+                {/* Top-right exact borderless CloudConversationView controls: :5173 pill + Computer pill + circular More (...) */}
+                <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       setSandboxOpen(true);
                       setTab("preview");
                     }}
-                    className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                       sandboxOpen && tab === "preview"
-                        ? "border-white/[0.16] bg-white/[0.11] text-white"
-                        : "border-white/[0.09] bg-transparent text-neutral-300 hover:bg-white/[0.07] hover:text-white"
+                        ? "bg-[#2a2a2a] text-white"
+                        : "bg-[#141414]/85 text-gray-200 hover:bg-[#1f1f1f] hover:text-white"
                     }`}
                   >
                     <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -988,18 +999,18 @@ export function CloudAppMock({
                   <button
                     type="button"
                     onClick={() => setSandboxOpen((v) => !v)}
-                    className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                       sandboxOpen
-                        ? "border-white/[0.16] bg-white/[0.11] text-white"
-                        : "border-white/[0.09] bg-transparent text-neutral-300 hover:bg-white/[0.07] hover:text-white"
+                        ? "bg-[#2a2a2a] text-white"
+                        : "bg-[#141414]/85 text-gray-200 hover:bg-[#1f1f1f] hover:text-white"
                     }`}
                   >
                     <span className="size-1.5 rounded-full bg-emerald-500" />
                     <span>Computer</span>
                   </button>
 
-                  <span className="grid size-6 place-items-center rounded-lg text-neutral-400">
-                    <Icon icon={MoreHorizontalIcon} size={15} strokeWidth={2} />
+                  <span className="grid size-8 place-items-center rounded-full bg-[#141414]/85 text-gray-300">
+                    <Icon icon={MoreHorizontalIcon} size={17} strokeWidth={2} />
                   </span>
                 </div>
 
@@ -1026,165 +1037,180 @@ export function CloudAppMock({
                   </div>
                 </div>
 
-                {/* Exact Acestes Composer */}
+                {/* Exact Acestes Cloud Unified Borderless Matte Composer */}
                 <div className="mx-auto w-full max-w-[560px] shrink-0 px-3 pt-1.5 pb-3">
-                  <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
-                    <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5">
-                      <span
-                        className={`shrink-0 rounded-md px-1.5 text-[11px] font-medium ${
-                          activeBot.mode.loud
-                            ? "bg-amber-500/10 text-amber-400"
-                            : "bg-violet-500/10 text-violet-300"
-                        }`}
-                      >
-                        {activeBot.mode.label}
-                      </span>
-                      <div className="ml-auto flex items-center gap-2">
-                        <span className="flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
-                          <span className="text-neutral-400">Plan</span>
-                          <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
-                            <span className="absolute inset-y-0 left-0 w-[16%] rounded-full bg-neutral-300/80" />
-                          </span>
-                          <span className="text-neutral-400">84%</span>
-                        </span>
-                      </div>
+                  <div
+                    className="relative w-full rounded-[26px]"
+                    style={{ background: "rgb(20 20 20 / 0.85)" }}
+                  >
+                    <div className="min-h-[3.25rem] px-5 pt-4 pb-2 text-[15px] leading-relaxed text-neutral-500">
+                      Message {activeBot.name}...
                     </div>
+                    <div className="flex items-center gap-2 px-3.5 pt-1 pb-3">
+                      <span
+                        className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                        style={{ background: "rgb(31 31 31 / 0.75)" }}
+                      >
+                        <Icon icon={PlusSignIcon} size={18} strokeWidth={1.9} />
+                      </span>
+                      <span
+                        className={`flex h-9 shrink-0 items-center gap-1 rounded-full pr-2 pl-2.5 ${
+                          activeBot.mode.loud ? "bg-amber-500/15 text-amber-400" : "text-gray-300"
+                        }`}
+                        style={activeBot.mode.loud ? undefined : { background: "rgb(31 31 31 / 0.75)" }}
+                      >
+                        <Icon
+                          icon={
+                            activeBot.mode.label === "Yolo Mode"
+                              ? FlashIcon
+                              : activeBot.mode.label === "Full Access"
+                                ? FolderUnlockedIcon
+                                : Shield01Icon
+                          }
+                          size={15}
+                          strokeWidth={1.85}
+                        />
+                        <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="opacity-65" />
+                      </span>
 
-                    <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
-                      <div className="min-h-[2.6rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-gray-600">
-                        Message {activeBot.name}...
-                      </div>
-                      <div className="flex items-center gap-1 px-2 pb-1.5">
+                      <div className="ml-auto flex items-center gap-2">
+                        <span className="grid size-7 shrink-0 place-items-center text-gray-400">
+                          <svg width="16" height="16" viewBox="0 0 16 16">
+                            <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2" />
+                            <circle
+                              cx="8"
+                              cy="8"
+                              r="7"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeDasharray={ringFill(24)}
+                              transform="rotate(-90 8 8)"
+                            />
+                          </svg>
+                        </span>
                         <span
-                          className={`flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 ${
-                            activeBot.mode.loud ? "text-amber-400" : "text-gray-600"
-                          }`}
+                          className="flex h-9 items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[12.5px] text-gray-200"
+                          style={{ background: "rgb(31 31 31 / 0.75)" }}
                         >
-                          <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
+                          <BrandIcon
+                            name={activeBot.model.brand}
+                            size={14}
+                            className={
+                              activeBot.model.brand === "claude"
+                                ? "text-[#d97757]"
+                                : activeBot.model.brand === "gemini"
+                                  ? "text-[#7aa7ff]"
+                                  : "text-white"
+                            }
+                          />
+                          <span className="font-medium text-gray-200">{activeBot.model.label}</span>
+                          <span className="opacity-60">{activeBot.model.effort}</span>
                           <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
                         </span>
-                        <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                          /
+                        <span
+                          className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                          style={{ background: "rgb(31 31 31 / 0.75)" }}
+                        >
+                          <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
                         </span>
-                        <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                          @
+                        <span
+                          className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500"
+                          style={{ background: "rgb(31 31 31 / 0.7)" }}
+                        >
+                          <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
                         </span>
-                        <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                          <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
-                        </span>
-                        <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                          <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
-                        </span>
-
-                        <div className="ml-auto flex items-center gap-1">
-                          <span className="grid size-7 shrink-0 place-items-center text-gray-400">
-                            <svg width="16" height="16" viewBox="0 0 16 16">
-                              <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2" />
-                              <circle
-                                cx="8"
-                                cy="8"
-                                r="7"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeDasharray={ringFill(24)}
-                                transform="rotate(-90 8 8)"
-                              />
-                            </svg>
-                          </span>
-                          <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
-                            <BrandIcon
-                              name={activeBot.model.brand}
-                              size={13}
-                              className={
-                                activeBot.model.brand === "claude"
-                                  ? "text-[#d97757]"
-                                  : activeBot.model.brand === "gemini"
-                                    ? "text-[#7aa7ff]"
-                                    : "text-white"
-                              }
-                            />
-                            <span className="font-medium text-gray-300">{activeBot.model.label}</span>
-                            <span className="text-neutral-400">{activeBot.model.effort}</span>
-                            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="text-neutral-400" />
-                          </span>
-                          <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                            <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
-                          </span>
-                        </div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Subtle borderless plan usage line underneath composer */}
+                  <div className="mt-2 flex items-center justify-end gap-2.5 px-3">
+                    <span className="flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
+                      <span className="text-neutral-400">Plan</span>
+                      <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
+                        <span className="absolute inset-y-0 left-0 w-[16%] rounded-full bg-neutral-300/80" />
+                      </span>
+                      <span className="text-neutral-400">84%</span>
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* Right: Minimal Docked Computer Drawer inside the SAME #0a0a0a panel, separated by hairline */}
+              {/* Right: Inset Borderless Matte Computer Drawer inside the #0a0a0a panel */}
               {sandboxOpen && (
-                <div className="flex w-[348px] shrink-0 flex-col border-l border-white/[0.06]" style={{ background: RAISED }}>
-                  {/* Single minimal workspace header */}
-                  <div className={`flex h-11 shrink-0 items-center gap-4 pr-3 pl-4 ${tab !== "desktop" ? "border-b border-white/[0.06]" : ""}`}>
-                    <div
-                      role="tablist"
-                      aria-label="Computer workspace views"
-                      className="inline-flex items-center gap-3.5"
-                    >
-                      {(
-                        [
-                          { id: "desktop", label: "Computer", badge: 0 },
-                          { id: "files", label: "Files", badge: 0 },
-                          { id: "preview", label: "Preview", badge: 1 },
-                        ] as const
-                      ).map((item) => {
-                        const active = tab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => setTab(item.id)}
-                            className={`inline-flex items-center gap-1.5 text-[12.5px] transition-colors ${
-                              active ? "font-medium text-white" : "font-normal text-neutral-400 hover:text-neutral-200"
-                            }`}
-                          >
-                            <span>{item.label}</span>
-                            {item.badge > 0 && <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="ml-auto flex items-center gap-0.5 text-neutral-500">
-                      {tab === "desktop" && (
-                        <>
-                          <span className="grid size-7 place-items-center rounded-lg">
-                            <Icon icon={RefreshIcon} size={13} strokeWidth={1.8} />
-                          </span>
-                          <span className="grid size-7 place-items-center rounded-lg">
-                            <Icon icon={LinkSquare02Icon} size={13} strokeWidth={1.8} />
-                          </span>
-                        </>
-                      )}
-                      <span className="grid size-7 place-items-center rounded-lg">
-                        <Icon icon={Maximize01Icon} size={13} strokeWidth={1.8} />
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Hide computer drawer"
-                        onClick={() => setSandboxOpen(false)}
-                        className="grid size-7 place-items-center rounded-lg transition-colors hover:bg-white/[0.06] hover:text-white"
+                <div className="w-[368px] shrink-0 p-2.5 pl-1.5">
+                  <div
+                    className="flex h-full flex-col overflow-hidden rounded-[22px]"
+                    style={{ background: "rgb(20 20 20 / 0.75)" }}
+                  >
+                    {/* Single minimal borderless header with pill tablist */}
+                    <div className="flex h-12 shrink-0 items-center gap-1.5 px-3">
+                      <div
+                        role="tablist"
+                        aria-label="Computer workspace views"
+                        className="inline-flex shrink-0 items-center rounded-full bg-[#0a0a0a]/80 p-0.5"
                       >
-                        <Icon icon={Cancel01Icon} size={14} strokeWidth={1.8} />
-                      </button>
-                    </div>
-                  </div>
+                        {(
+                          [
+                            { id: "desktop", label: "Computer", badge: 0 },
+                            { id: "files", label: "Files", badge: 0 },
+                            { id: "preview", label: "Preview", badge: 1 },
+                          ] as const
+                        ).map((item) => {
+                          const active = tab === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => setTab(item.id)}
+                              className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] transition-colors ${
+                                active
+                                  ? "bg-[#1f1f1f] font-medium text-white"
+                                  : "font-normal text-neutral-400 hover:text-white"
+                              }`}
+                            >
+                              <span>{item.label}</span>
+                              {item.badge > 0 && <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />}
+                            </button>
+                          );
+                        })}
+                      </div>
 
-                  {/* Active workspace pane */}
-                  <div className="min-h-0 flex-1">
-                    {tab === "preview" && <PreviewPane />}
-                    {tab === "files" && <FilesPane />}
-                    {tab === "desktop" && <ComputerPane bot={activeBot} />}
+                      <div className="ml-auto flex items-center gap-0.5 text-neutral-400">
+                        {tab === "desktop" && (
+                          <>
+                            <span className="grid size-7 place-items-center rounded-full">
+                              <Icon icon={EyeIcon} size={13} strokeWidth={1.8} />
+                            </span>
+                            <span className="grid size-7 place-items-center rounded-full">
+                              <Icon icon={RefreshIcon} size={13} strokeWidth={1.8} />
+                            </span>
+                          </>
+                        )}
+                        <span className="grid size-7 place-items-center rounded-full">
+                          <Icon icon={Maximize01Icon} size={13} strokeWidth={1.8} />
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Hide computer drawer"
+                          onClick={() => setSandboxOpen(false)}
+                          className="grid size-7 place-items-center rounded-full transition-colors hover:bg-[#1f1f1f] hover:text-white"
+                        >
+                          <Icon icon={Cancel01Icon} size={14} strokeWidth={1.8} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Active workspace pane */}
+                    <div className="min-h-0 flex-1">
+                      {tab === "preview" && <PreviewPane />}
+                      {tab === "files" && <FilesPane />}
+                      {tab === "desktop" && <ComputerPane bot={activeBot} />}
+                    </div>
                   </div>
                 </div>
               )}

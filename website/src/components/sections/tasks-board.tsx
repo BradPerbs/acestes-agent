@@ -27,7 +27,6 @@ import { StillFace } from "../still-face";
 import { ButtonLink } from "../ui";
 
 const RAISED = "#0a0a0a";
-const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
 
 type TaskStatus = "queued" | "running" | "blocked" | "done";
 
@@ -330,7 +329,6 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
       <div className="px-3 py-8 sm:px-8 sm:py-12 lg:px-12">
         <div
           className="mx-auto flex max-w-[1140px] flex-col overflow-hidden rounded-[20px] bg-black p-3 text-white ring-1 ring-black/10 dark:ring-white/[0.1]"
-          style={{ backgroundColor: "#000", backgroundImage: GROUND }}
         >
           <div className="flex min-h-[540px] gap-3">
             {/* Left 44px icon rail matching CloudSidebar (KanbanIcon active) */}
@@ -371,9 +369,9 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
               </div>
             </div>
 
-            {/* Unified #0a0a0a Tasks Panel (matching JobsPanel.jsx) */}
+            {/* Unified #0a0a0a Tasks Panel (matching borderless matte JobsPanel.jsx) */}
             <div
-              className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[16px]"
+              className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[18px]"
               style={{ background: RAISED }}
             >
               {/* Minimal header bar */}
@@ -390,7 +388,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                         setView("board");
                         setSelectedId("t-stripe");
                       }}
-                      className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300 transition-colors hover:bg-amber-500/25"
+                      className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 transition-colors hover:bg-amber-500/25"
                     >
                       <Icon icon={Alert02Icon} size={11} strokeWidth={2} />
                       <span>{isZh ? `${blockedCount} 项需你确认` : `${blockedCount} needs you`}</span>
@@ -401,7 +399,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                     <button
                       type="button"
                       onClick={resetDemo}
-                      className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-neutral-300 transition-colors hover:bg-white/[0.1] hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#141414] px-2.5 py-0.5 text-[11px] text-neutral-300 transition-colors hover:bg-[#1f1f1f] hover:text-white"
                     >
                       <Icon icon={RefreshIcon} size={11} strokeWidth={2} />
                       <span>{isZh ? "重置" : "Reset"}</span>
@@ -410,16 +408,16 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Subtle bot scope toggle */}
-                  <div className="hidden items-center gap-1 sm:flex">
+                  {/* Borderless pill bot scope filter chips */}
+                  <div className="hidden items-center gap-1.5 sm:flex">
                     <button
                       type="button"
                       onClick={() => setBotFilter("all")}
                       aria-pressed={botFilter === "all"}
-                      className={`rounded-lg px-2 py-1 text-[11.5px] font-medium transition-colors ${
+                      className={`rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors ${
                         botFilter === "all"
-                          ? "bg-white/[0.1] text-white"
-                          : "text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-200"
+                          ? "bg-white text-black"
+                          : "bg-[#141414]/85 text-neutral-300 hover:bg-[#1f1f1f] hover:text-white"
                       }`}
                     >
                       {isZh ? "全部机器人" : "All bots"}
@@ -430,10 +428,10 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                         type="button"
                         onClick={() => setBotFilter(botFilter === b.id ? "all" : b.id)}
                         aria-pressed={botFilter === b.id}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors ${
                           botFilter === b.id
-                            ? "bg-white/[0.1] text-white"
-                            : "text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-200"
+                            ? "bg-white text-black"
+                            : "bg-[#141414]/85 text-neutral-300 hover:bg-[#1f1f1f] hover:text-white"
                         }`}
                       >
                         <StillFace shape={b.shape} from={b.from} to={b.to} size={13} />
@@ -442,11 +440,11 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                     ))}
                   </div>
 
-                  {/* Real SegmentedControl style */}
+                  {/* Real borderless pill SegmentedControl */}
                   <div
                     role="tablist"
                     aria-label={isZh ? "任务视图" : "Tasks view"}
-                    className="inline-flex items-center rounded-lg bg-white/[0.05] p-0.5 text-[12px]"
+                    className="inline-flex items-center rounded-full bg-[#141414]/85 p-[3px] text-[12px]"
                   >
                     {(
                       [
@@ -466,8 +464,8 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                           role="tab"
                           aria-selected={active}
                           onClick={() => setView(tab.id)}
-                          className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                            active ? "bg-[#1e1e22] text-white shadow-sm" : "text-neutral-400 hover:text-neutral-200"
+                          className={`rounded-full px-3 py-1 font-medium transition-colors ${
+                            active ? "bg-[#1f1f1f] text-white" : "text-neutral-400 hover:text-neutral-200"
                           }`}
                         >
                           {tab.label}
@@ -481,23 +479,23 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
               {/* View Body */}
               <div className="flex-1 p-4 sm:p-5">
                 {view === "board" && (
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {columns.map((col) => {
                       const colTasks = visibleTasks.filter((t) => t.status === col.id);
                       return (
                         <div
                           key={col.id}
-                          className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.05] bg-white/[0.02]"
+                          className="flex flex-col overflow-hidden rounded-[22px] bg-[#141414]/75"
                         >
-                          <div className="flex items-center gap-2 border-b border-white/[0.05] px-3 py-2.5">
-                            <span aria-hidden="true" className={`size-1.5 rounded-full ${col.dot}`} />
-                            <span className="text-[12px] font-medium text-neutral-300">{col.label}</span>
+                          <div className="flex items-center gap-2 border-b border-white/[0.05] px-3.5 py-3">
+                            <span aria-hidden="true" className={`size-2 rounded-full ${col.dot}`} />
+                            <span className="text-[12px] font-semibold text-neutral-200">{col.label}</span>
                             <span className="ml-auto font-mono text-[11px] text-neutral-500 tabular-nums">
                               {colTasks.length}
                             </span>
                           </div>
 
-                          <div className="flex-1 space-y-2 p-2">
+                          <div className="flex-1 space-y-2 p-2.5">
                             {colTasks.length === 0 ? (
                               <p className="py-8 text-center text-[12px] text-neutral-600">
                                 {isZh ? "暂无任务" : "Nothing here"}
@@ -510,12 +508,12 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                                     key={task.id}
                                     type="button"
                                     onClick={() => setSelectedId(task.id)}
-                                    className={`block w-full rounded-xl border p-3 text-left transition-colors ${
+                                    className={`block w-full rounded-2xl p-3 text-left transition-colors ${
                                       isSelected
-                                        ? "border-white/[0.22] bg-[#141417]"
+                                        ? "bg-[#1f1f1f] ring-1 ring-white/[0.16]"
                                         : task.status === "blocked"
-                                          ? "border-amber-500/25 bg-amber-500/[0.04] hover:border-amber-500/45"
-                                          : "border-white/[0.06] bg-[#0f0f11] hover:border-white/[0.13]"
+                                          ? "bg-amber-500/[0.09] hover:bg-amber-500/[0.14]"
+                                          : "bg-[#0a0a0a]/85 hover:bg-[#1f1f1f]/85"
                                     }`}
                                   >
                                     <p className="text-[13px] leading-snug font-medium text-gray-100">{task.title}</p>
@@ -525,7 +523,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
 
                                     {task.chip && (
                                       <div className="mt-2">
-                                        <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.05] px-1.5 py-0.5 text-[11px] text-neutral-400">
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] text-neutral-300">
                                           <Icon
                                             icon={task.chip.kind === "dep" ? Link01Icon : Clock01Icon}
                                             size={10}
@@ -562,7 +560,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                 )}
 
                 {view === "list" && (
-                  <div className="divide-y divide-white/[0.05] overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02]">
+                  <div className="space-y-2">
                     {visibleTasks.map((task) => {
                       const col = columns.find((c) => c.id === task.status) ?? columns[0];
                       const isSelected = selected?.id === task.id;
@@ -571,11 +569,11 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                           key={task.id}
                           type="button"
                           onClick={() => setSelectedId(task.id)}
-                          className={`flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left transition-colors ${
-                            isSelected ? "bg-white/[0.05]" : "hover:bg-white/[0.03]"
+                          className={`flex w-full flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors ${
+                            isSelected ? "bg-[#1f1f1f] ring-1 ring-white/[0.14]" : "bg-[#141414]/75 hover:bg-[#141414]"
                           }`}
                         >
-                          <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${col.dot}`} />
+                          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${col.dot}`} />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[13px] font-medium text-gray-100">{task.title}</p>
                             <p className="truncate text-[12px] text-neutral-400">{task.summary}</p>
@@ -592,11 +590,14 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                 )}
 
                 {view === "recurring" && (
-                  <div className="divide-y divide-white/[0.05] overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02]">
+                  <div className="space-y-2">
                     {recurringPreview.map((job) => (
-                      <div key={job.name} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                      <div
+                        key={job.name}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#141414]/75 px-4 py-3"
+                      >
                         <div className="flex items-center gap-3">
-                          <span className="grid size-7 place-items-center rounded-lg bg-white/[0.05] text-neutral-400">
+                          <span className="grid size-8 place-items-center rounded-xl bg-[#0a0a0a]/85 text-neutral-300">
                             <Icon icon={Calendar03Icon} size={14} strokeWidth={1.8} />
                           </span>
                           <div>
@@ -617,9 +618,9 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                 )}
               </div>
 
-              {/* Minimal inline TaskDrawer footer inside the same #0a0a0a surface */}
+              {/* Borderless matte inline TaskDrawer footer inside the #0a0a0a surface */}
               {view !== "recurring" && selected && (
-                <div className="flex flex-col justify-between gap-4 border-t border-white/[0.06] bg-white/[0.015] px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center">
+                <div className="mx-4 mb-4 flex flex-col justify-between gap-4 rounded-[20px] bg-[#141414]/75 px-4 py-3.5 sm:mx-5 sm:mb-5 lg:flex-row lg:items-center">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <StillFace shape={selected.bot.shape} from={selected.bot.from} to={selected.bot.to} size={18} />

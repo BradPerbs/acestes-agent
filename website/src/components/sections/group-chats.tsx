@@ -4,11 +4,10 @@ import { useState } from "react";
 import {
   ArrowDown01Icon,
   ArrowTurnBackwardIcon,
-  Attachment01Icon,
+  ArrowUp01Icon,
   BrainIcon,
   CreditCardIcon,
   File01Icon,
-  ImageAdd01Icon,
   KanbanIcon,
   Layers01Icon,
   Mic01Icon,
@@ -28,8 +27,6 @@ import { StillFace } from "../still-face";
 import { ButtonLink } from "../ui";
 
 const RAISED = "#0a0a0a";
-const CONTROL = "#141414";
-const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
 
 type BotMember = {
   id: string;
@@ -322,7 +319,6 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
       <div className="px-3 py-8 sm:px-8 sm:py-12 lg:px-12">
         <div
           className="mx-auto flex max-w-[1140px] flex-col overflow-hidden rounded-[20px] bg-black p-3 text-white ring-1 ring-black/10 dark:ring-white/[0.1]"
-          style={{ backgroundColor: "#000", backgroundImage: GROUND }}
         >
           <div className="flex min-h-[560px] flex-col gap-3 lg:flex-row">
             {/* Real Acestes Cloud Sidebar (left icon rail + Groups column on flat #000 ground) */}
@@ -419,7 +415,7 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
 
             {/* Unified #0a0a0a Conversation Card (exact CloudConversationView) */}
             <div
-              className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[16px]"
+              className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[18px]"
               style={{ background: RAISED }}
             >
               {/* Subtle top blur veil */}
@@ -432,13 +428,13 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
               {/* Floating top-center GroupAvatar + room pill */}
               <div className="pointer-events-none absolute top-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
                 <GroupAvatarStack members={room.members} size={34} />
-                <span className="-mt-0.5 rounded-full bg-white/[0.1] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-sm">
+                <span className="-mt-0.5 rounded-full bg-white/[0.08] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white backdrop-blur-sm">
                   {room.name}
                 </span>
               </div>
 
-              {/* Top-right compact member filter pills (matching :5173 / Computer pill style) */}
-              <div className="relative z-20 flex flex-wrap items-center justify-end gap-1 px-3 pt-3 sm:absolute sm:top-3 sm:right-3 sm:p-0">
+              {/* Top-right compact borderless matte member filter pills */}
+              <div className="relative z-20 flex flex-wrap items-center justify-end gap-1.5 px-3 pt-3 sm:absolute sm:top-3 sm:right-3 sm:p-0">
                 {room.members.map((m) => {
                   const selected = focusedBotId === m.id;
                   return (
@@ -447,10 +443,10 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setFocusedBotId(selected ? null : m.id)}
-                      className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                      className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition-colors ${
                         selected
-                          ? "border-white/[0.2] bg-white/[0.12] text-white"
-                          : "border-white/[0.08] bg-transparent text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                          ? "bg-[#2a2a2a] text-white"
+                          : "bg-[#141414]/85 text-neutral-300 hover:bg-[#1f1f1f] hover:text-white"
                       }`}
                     >
                       <StillFace shape={m.shape} from={m.from} to={m.to} size={13} />
@@ -527,37 +523,44 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
                 </div>
               </div>
 
-              {/* Exact Acestes Cloud Composer */}
+              {/* Exact Acestes Cloud Unified Borderless Matte Composer */}
               <div className="mx-auto w-full max-w-[600px] shrink-0 px-3 pt-1 pb-3">
-                <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
-                  <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
-                    <div className="min-h-[2.4rem] px-3.5 pt-2.5 pb-1 text-[13px] text-neutral-500">
-                      {isZh
-                        ? `给 ${room.name} 发消息... 输入 @ 提及机器人`
-                        : `Message ${room.name}... type @ to mention a bot`}
-                    </div>
-                    <div className="flex items-center gap-1 px-2 pb-1.5">
-                      <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-neutral-500">
-                        <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
-                        <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                <div
+                  className="relative w-full rounded-[26px]"
+                  style={{ background: "rgb(20 20 20 / 0.85)" }}
+                >
+                  <div className="min-h-[3rem] px-4 pt-3.5 pb-1.5 text-[14.5px] text-neutral-500">
+                    {isZh
+                      ? `给 ${room.name} 发消息... 输入 @ 提及机器人`
+                      : `Message ${room.name}... type @ to mention a bot`}
+                  </div>
+                  <div className="flex items-center gap-2 px-3 pt-1 pb-2.5">
+                    <span
+                      className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                      style={{ background: "rgb(31 31 31 / 0.75)" }}
+                    >
+                      <Icon icon={PlusSignIcon} size={18} strokeWidth={1.9} />
+                    </span>
+                    <span
+                      className="flex h-9 shrink-0 items-center gap-1 rounded-full pr-2 pl-2.5 text-gray-300"
+                      style={{ background: "rgb(31 31 31 / 0.75)" }}
+                    >
+                      <Icon icon={Shield01Icon} size={15} strokeWidth={1.85} />
+                      <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="opacity-65" />
+                    </span>
+                    <div className="ml-auto flex items-center gap-2">
+                      <span
+                        className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                        style={{ background: "rgb(31 31 31 / 0.75)" }}
+                      >
+                        <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
                       </span>
-                      <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-neutral-400">
-                        /
+                      <span
+                        className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500"
+                        style={{ background: "rgb(31 31 31 / 0.7)" }}
+                      >
+                        <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
                       </span>
-                      <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-violet-300">
-                        @
-                      </span>
-                      <span className="grid size-7 place-items-center rounded-full text-neutral-400">
-                        <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
-                      </span>
-                      <span className="grid size-7 place-items-center rounded-full text-neutral-400">
-                        <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
-                      </span>
-                      <div className="ml-auto flex items-center gap-1">
-                        <span className="grid size-7 place-items-center rounded-full text-neutral-400">
-                          <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
-                        </span>
-                      </div>
                     </div>
                   </div>
                 </div>

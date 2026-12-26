@@ -3,17 +3,15 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown01Icon,
-  ArrowLeft02Icon,
-  ArrowRight02Icon,
-  Attachment01Icon,
+  ArrowUp01Icon,
   Cancel01Icon,
   ComputerIcon,
-  Folder01Icon,
-  Globe02Icon,
+  FlashIcon,
+  FolderUnlockedIcon,
   Home01Icon,
-  ImageAdd01Icon,
   Mic01Icon,
   MoreHorizontalIcon,
+  PlusSignIcon,
   Shield01Icon,
   SidebarLeftIcon,
   Tick02Icon,
@@ -51,8 +49,6 @@ const TOTAL_W = CHASSIS_W + PAD_X * 2;
 const TOTAL_H = CHASSIS_H;
 
 const RAISED = "#0a0a0a";
-const CONTROL = "#141414";
-const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
 const MONO = "font-[family-name:var(--font-app-mono)]";
 const IOS_SANS = "font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Text','SF_Pro_Display',var(--font-sans)]";
 
@@ -328,46 +324,25 @@ export function CloudPhoneMock({
                 </div>
               </div>
 
-              {/* REAL Acestes Cloud Mobile Viewport (.app-ground) */}
-              <div
-                className="flex min-h-0 flex-1 flex-col gap-1.5 px-2 pt-0.5 pb-2"
-                style={{ backgroundColor: "#000", backgroundImage: GROUND }}
-              >
-                {/* Exact Real CloudTitleBar (h-10, mobile responsive: user displayName hidden below sm) */}
+              {/* REAL Acestes Cloud Mobile Viewport (clean matte .app-ground) */}
+              <div className="flex min-h-0 flex-1 flex-col gap-1.5 bg-black px-2 pt-0.5 pb-2">
+                {/* Exact Real CloudTitleBar (mobile: sidebar + home circular buttons on left, matte account pill on right) */}
                 <header className="flex h-10 shrink-0 items-center justify-between px-0.5">
                   <div className="flex items-center gap-0.5">
-                    <span className="grid size-8 place-items-center rounded-xl text-gray-400">
+                    <span className="grid size-8 place-items-center rounded-full text-gray-400">
                       <Icon icon={SidebarLeftIcon} size={16} strokeWidth={1.75} />
                     </span>
-                    <span className="grid size-8 place-items-center rounded-xl text-gray-400 opacity-35">
-                      <Icon icon={ArrowLeft02Icon} size={15} strokeWidth={1.75} />
-                    </span>
-                    <span className="grid size-8 place-items-center rounded-xl text-gray-400 opacity-35">
-                      <Icon icon={ArrowRight02Icon} size={15} strokeWidth={1.75} />
-                    </span>
-                    <span className="mx-1 h-4 w-px bg-white/[0.1]" />
-                    <span className="grid size-8 place-items-center rounded-xl text-gray-400">
+                    <span className="grid size-8 place-items-center rounded-full text-gray-400">
                       <Icon icon={Home01Icon} size={15} strokeWidth={1.75} />
                     </span>
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDockOpen((v) => !v);
-                        setDockTab("desktop");
-                      }}
-                      className="flex h-7 items-center gap-1.5 rounded-lg border border-white/[0.08] px-2 text-xs font-medium text-gray-300 transition-colors hover:bg-[#141414]"
+                    <div
+                      className="flex h-8 items-center rounded-full px-1.5 text-xs font-medium text-gray-100"
+                      style={{ background: "rgb(20 20 20 / 0.8)" }}
                     >
-                      <span className="size-1.5 rounded-full bg-emerald-500" />
-                      <span>Computer</span>
-                      <span className="text-neutral-500 tabular-nums">1 preview</span>
-                    </button>
-
-                    {/* Exact mobile Account trigger: initial square only (displayName has hidden sm:inline) */}
-                    <div className="flex h-7 items-center rounded-lg px-1.5 text-xs font-medium text-gray-200">
-                      <span className="grid size-5 place-items-center rounded-md bg-white text-[10px] font-semibold text-black">
+                      <span className="grid size-5 place-items-center rounded-full bg-white text-[10px] font-semibold text-black">
                         B
                       </span>
                     </div>
@@ -376,52 +351,72 @@ export function CloudPhoneMock({
 
                 {/* Exact Real #0a0a0a Rounded CloudConversationView Card */}
                 <div
-                  className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px]"
+                  className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px]"
                   style={{ background: RAISED }}
                 >
                   {/* Conversation Pane */}
                   <div className="relative flex min-h-0 flex-1 flex-col">
-                    {/* Exact progressive blur veil */}
-                    <div className="app-chat-top-veil" aria-hidden="true">
-                      <div className="app-chat-top-veil-blur app-chat-top-veil-blur-1" />
-                      <div className="app-chat-top-veil-blur app-chat-top-veil-blur-2" />
-                      <div className="app-chat-top-veil-scrim" />
-                    </div>
+                    {/* Compact mobile top fade matching single-row header */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[56px]"
+                      style={{
+                        background:
+                          "linear-gradient(to bottom, rgb(10 10 10 / 0.96) 0%, rgb(10 10 10 / 0.8) 55%, rgb(10 10 10 / 0) 100%)",
+                      }}
+                    />
 
-                    {/* Exact floating top-center AgentMark + name pill (CloudConversationView.tsx lines 633-650) */}
-                    <div className="pointer-events-none absolute top-2.5 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">
-                      <span className="flex">
-                        <LiveFace shape={bot.shape} from={bot.from} to={bot.to} size={36} />
+                    {/* Exact mobile top-left AgentMark + name pill (CloudConversationView.tsx < sm) */}
+                    <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex max-w-[calc(100%-8.5rem)] items-center gap-1.5">
+                      <span className="flex shrink-0">
+                        <LiveFace shape={bot.shape} from={bot.from} to={bot.to} size={28} />
                       </span>
-                      <span className="-mt-1 max-w-[11rem] truncate rounded-full bg-white/[0.1] px-2.5 py-0.5 text-[11.5px] leading-4 font-medium tracking-[-0.01em] text-white">
+                      <span className="truncate rounded-full bg-white/[0.08] px-2 py-0.5 text-[12px] leading-4 font-medium tracking-[-0.01em] text-white">
                         {bot.name}
                       </span>
                     </div>
 
-                    {/* Exact top-right CloudConversationView controls (Computer + More) */}
-                    <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1">
+                    {/* Exact mobile top-right borderless CloudConversationView controls (:5173 + Computer icon + circular More) */}
+                    <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setDockOpen((v) => !v)}
-                        className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium transition-colors ${
-                          dockOpen
-                            ? "border-white/[0.16] bg-white/[0.11] text-white"
-                            : "border-white/[0.09] bg-transparent text-neutral-300 hover:bg-white/[0.07] hover:text-white"
+                        onClick={() => {
+                          setDockOpen(true);
+                          setDockTab("preview");
+                        }}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors ${
+                          dockOpen && dockTab === "preview"
+                            ? "bg-[#2a2a2a] text-white"
+                            : "bg-[#141414]/85 text-gray-200 hover:bg-[#1f1f1f] hover:text-white"
                         }`}
                       >
                         <span className="size-1.5 rounded-full bg-emerald-500" />
-                        <span>Computer</span>
+                        <span className="tabular-nums">:5173</span>
                       </button>
 
-                      <span className="grid size-6 place-items-center rounded-lg text-neutral-400">
-                        <Icon icon={MoreHorizontalIcon} size={15} strokeWidth={2} />
+                      <button
+                        type="button"
+                        aria-label="Toggle computer drawer"
+                        onClick={() => setDockOpen((v) => !v)}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors ${
+                          dockOpen
+                            ? "bg-[#2a2a2a] text-white"
+                            : "bg-[#141414]/85 text-gray-200 hover:bg-[#1f1f1f] hover:text-white"
+                        }`}
+                      >
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        <Icon icon={ComputerIcon} size={14} strokeWidth={1.85} />
+                      </button>
+
+                      <span className="grid size-8 place-items-center rounded-full bg-[#141414]/85 text-gray-300">
+                        <Icon icon={MoreHorizontalIcon} size={16} strokeWidth={2} />
                       </span>
                     </div>
 
-                    {/* Exact Real Transcript (Bots mode: clean messaging bubbles, no tool steps) */}
+                    {/* Exact Real Transcript (Bots mode: clean messaging bubbles, compact mobile top padding) */}
                     <div className="relative flex min-h-0 flex-1 flex-col">
-                      <div className="app-chat-top-fade relative min-h-0 flex-1 overflow-hidden">
-                        <div className="flex w-full flex-col gap-2.5 px-3.5 pt-[98px] pb-3">
+                      <div className="relative min-h-0 flex-1 overflow-hidden">
+                        <div className="flex w-full flex-col gap-2.5 px-3 pt-[62px] pb-3">
                           {bot.messages.map((msg, idx) =>
                             msg.role === "user" ? (
                               <div key={idx} className="flex justify-end">
@@ -441,103 +436,115 @@ export function CloudPhoneMock({
                       </div>
                     </div>
 
-                    {/* Exact Real Acestes Composer (hidden only when bottom sandbox drawer is expanded) */}
+                    {/* Exact Real Acestes Cloud Mobile Unified Borderless Matte Composer */}
                     {!dockOpen && (
                       <div className="w-full shrink-0 px-2.5 pt-1 pb-2.5">
-                        <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
-                          <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5">
+                        <div
+                          className="relative w-full rounded-[26px]"
+                          style={{ background: "rgb(20 20 20 / 0.85)" }}
+                        >
+                          <div className="min-h-[3rem] px-4 pt-3.5 pb-1.5 text-[14.5px] leading-relaxed text-neutral-500">
+                            Message {bot.name}...
+                          </div>
+                          <div className="flex items-center gap-1.5 px-3 pt-1 pb-2.5">
                             <span
-                              className={`shrink-0 rounded-md px-1.5 text-[11px] font-medium ${
-                                bot.mode.loud
-                                  ? "bg-amber-500/10 text-amber-400"
-                                  : "bg-violet-500/10 text-violet-300"
-                              }`}
+                              className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                              style={{ background: "rgb(31 31 31 / 0.75)" }}
                             >
-                              {bot.mode.label}
+                              <Icon icon={PlusSignIcon} size={17} strokeWidth={1.9} />
                             </span>
-                            <div className="ml-auto flex items-center gap-2">
-                              <span className="flex h-5 shrink-0 items-center gap-1.5 px-1 text-[11px] leading-none font-medium tabular-nums">
-                                <span className="text-neutral-500">Plan</span>
-                                <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
-                                  <span className="absolute inset-y-0 left-0 w-[16%] rounded-full bg-neutral-300/80" />
-                                </span>
-                                <span className="text-neutral-400">84%</span>
-                              </span>
-                            </div>
-                          </div>
+                            <span
+                              className={`flex h-9 shrink-0 items-center gap-1 rounded-full pr-2 pl-2.5 ${
+                                bot.mode.loud ? "bg-amber-500/15 text-amber-400" : "text-gray-300"
+                              }`}
+                              style={bot.mode.loud ? undefined : { background: "rgb(31 31 31 / 0.75)" }}
+                            >
+                              <Icon
+                                icon={
+                                  bot.mode.label === "Yolo Mode"
+                                    ? FlashIcon
+                                    : bot.mode.label === "Full Access"
+                                      ? FolderUnlockedIcon
+                                      : Shield01Icon
+                                }
+                                size={15}
+                                strokeWidth={1.85}
+                              />
+                              <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-65" />
+                            </span>
 
-                          <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
-                            <div className="min-h-[2.45rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-gray-600">
-                              Message {bot.name}...
-                            </div>
-                            <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
+                            <div className="ml-auto flex min-w-0 items-center gap-1.5">
+                              <span className="grid size-7 shrink-0 place-items-center text-gray-400">
+                                <svg width="16" height="16" viewBox="0 0 16 16">
+                                  <circle
+                                    cx="8"
+                                    cy="8"
+                                    r="7"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeOpacity="0.22"
+                                    strokeWidth="2"
+                                  />
+                                  <circle
+                                    cx="8"
+                                    cy="8"
+                                    r="7"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeDasharray={ringFill(24)}
+                                    transform="rotate(-90 8 8)"
+                                  />
+                                </svg>
+                              </span>
                               <span
-                                className={`flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 ${
-                                  bot.mode.loud ? "text-amber-400" : "text-gray-600"
-                                }`}
+                                className="flex h-9 max-w-[8.2rem] items-center gap-1.5 rounded-full pr-2 pl-2.5 text-[12px] text-gray-200"
+                                style={{ background: "rgb(31 31 31 / 0.75)" }}
                               >
-                                <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
-                                <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                                <BrandIcon name={bot.model.brand} size={13} className={`shrink-0 ${brandTint}`} />
+                                <span className="truncate font-medium text-gray-200">{bot.model.label}</span>
+                                <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="shrink-0 opacity-60" />
                               </span>
-                              <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                                /
+                              <span
+                                className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                                style={{ background: "rgb(31 31 31 / 0.75)" }}
+                              >
+                                <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
                               </span>
-                              <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                                @
+                              <span
+                                className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500"
+                                style={{ background: "rgb(31 31 31 / 0.7)" }}
+                              >
+                                <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
                               </span>
-                              <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                                <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
-                              </span>
-                              <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                                <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
-                              </span>
-
-                              <div className="ml-auto flex items-center gap-0.5">
-                                <span className="grid size-7 shrink-0 place-items-center text-gray-400">
-                                  <svg width="16" height="16" viewBox="0 0 16 16">
-                                    <circle
-                                      cx="8"
-                                      cy="8"
-                                      r="7"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeOpacity="0.22"
-                                      strokeWidth="2"
-                                    />
-                                    <circle
-                                      cx="8"
-                                      cy="8"
-                                      r="7"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeWidth="2"
-                                      strokeLinecap="round"
-                                      strokeDasharray={ringFill(24)}
-                                      transform="rotate(-90 8 8)"
-                                    />
-                                  </svg>
-                                </span>
-                                <span className="flex h-7 items-center gap-1 rounded-xl pr-1 pl-1.5 text-[11px] text-gray-400">
-                                  <BrandIcon name={bot.model.brand} size={13} className={brandTint} />
-                                  <span className="font-medium text-gray-300">{bot.model.label}</span>
-                                  <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
-                                </span>
-                                <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                                  <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
-                                </span>
-                              </div>
                             </div>
                           </div>
+                        </div>
+
+                        {/* Subtle borderless plan usage line underneath composer */}
+                        <div className="mt-1.5 flex items-center justify-end px-2.5">
+                          <span className="flex h-4 shrink-0 items-center gap-1.5 text-[11px] leading-none font-medium tabular-nums">
+                            <span className="text-neutral-500">Plan</span>
+                            <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
+                              <span className="absolute inset-y-0 left-0 w-[16%] rounded-full bg-neutral-300/80" />
+                            </span>
+                            <span className="text-neutral-400">84%</span>
+                          </span>
                         </div>
                       </div>
                     )}
                   </div>
 
-                  {/* Exact Real Mobile Column-Docked CloudSandboxWorkspace (when :5173 or Sandbox tapped) */}
+                  {/* Exact Real Mobile Bottom Sheet CloudSandboxWorkspace (when :5173 or Computer tapped) */}
                   {dockOpen && (
-                    <div className="flex h-[320px] shrink-0 flex-col border-t border-white/[0.06]" style={{ background: RAISED }}>
-                      <div className="flex h-10 shrink-0 items-center gap-3.5 border-b border-white/[0.06] px-3.5">
-                        <div className="inline-flex items-center gap-3.5">
+                    <div className="flex h-[348px] shrink-0 flex-col rounded-t-3xl bg-[#141414] shadow-[0_-16px_48px_rgba(0,0,0,0.38)]">
+                      {/* Swipe-down handle */}
+                      <div className="flex h-6 shrink-0 items-center justify-center">
+                        <span className="h-1 w-10 rounded-full bg-white/20" aria-hidden="true" />
+                      </div>
+                      <div className="flex h-11 shrink-0 items-center gap-2 px-3.5">
+                        <div className="inline-flex items-center rounded-full bg-[#0a0a0a]/80 p-0.5">
                           {(
                             [
                               { id: "desktop", label: "Computer", badge: 0 },
@@ -551,8 +558,10 @@ export function CloudPhoneMock({
                                 key={item.id}
                                 type="button"
                                 onClick={() => setDockTab(item.id)}
-                                className={`inline-flex items-center gap-1.5 text-[12.5px] transition-colors ${
-                                  active ? "font-medium text-white" : "font-normal text-neutral-500 hover:text-neutral-200"
+                                className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] transition-colors ${
+                                  active
+                                    ? "bg-[#1f1f1f] font-medium text-white"
+                                    : "font-normal text-neutral-400 hover:text-white"
                                 }`}
                               >
                                 <span>{item.label}</span>
@@ -565,18 +574,18 @@ export function CloudPhoneMock({
                           type="button"
                           aria-label="Hide computer drawer"
                           onClick={() => setDockOpen(false)}
-                          className="ml-auto grid size-7 place-items-center rounded-lg text-neutral-500 transition-colors hover:bg-white/[0.06] hover:text-white"
+                          className="ml-auto grid size-8 place-items-center rounded-full text-neutral-400 transition-colors hover:bg-[#1f1f1f] hover:text-white"
                         >
-                          <Icon icon={Cancel01Icon} size={14} strokeWidth={1.8} />
+                          <Icon icon={Cancel01Icon} size={15} strokeWidth={1.8} />
                         </button>
                       </div>
 
-                      <div className="min-h-0 flex-1 overflow-hidden p-3">
+                      <div className="min-h-0 flex-1 overflow-hidden px-3 pb-3">
                         {dockTab === "preview" && (
-                          <div className="flex h-full flex-col">
-                            <div className="flex items-center justify-between rounded-lg border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-neutral-400">
-                              <span className={`truncate ${MONO}`}>https://5173-app.tryacestes.dev</span>
-                              <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+                          <div className="flex h-full flex-col rounded-2xl bg-[#0a0a0a] p-3">
+                            <div className="flex items-center justify-between rounded-full bg-[#141414] px-3 py-1.5 text-[11px] text-neutral-300">
+                              <span className={`truncate ${MONO}`}>5173-app.tryacestes.dev</span>
+                              <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
                                 200 OK
                               </span>
                             </div>
@@ -590,7 +599,7 @@ export function CloudPhoneMock({
                               {PREVIEW_SERVICES.map((svc) => (
                                 <div
                                   key={svc.name}
-                                  className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.025] px-2.5 py-1.5 text-[11.5px]"
+                                  className="flex items-center justify-between rounded-xl bg-[#141414]/80 px-2.5 py-1.5 text-[11.5px]"
                                 >
                                   <span className="flex items-center gap-2 text-neutral-200">
                                     <span className="size-1.5 rounded-full bg-emerald-400" />
@@ -603,12 +612,12 @@ export function CloudPhoneMock({
                           </div>
                         )}
                         {dockTab === "files" && (
-                          <div className="space-y-1.5">
+                          <div className="space-y-1">
                             {SANDBOX_FILES.map((file) => (
                               <div
                                 key={file.name}
-                                className={`flex items-center justify-between rounded-lg px-2.5 py-2 text-[12px] ${
-                                  file.active ? "bg-white/[0.07] text-white" : "text-neutral-400"
+                                className={`flex items-center justify-between rounded-xl px-3 py-2 text-[12px] ${
+                                  file.active ? "bg-[#0a0a0a]/80 text-white" : "text-neutral-400"
                                 }`}
                               >
                                 <span className={MONO}>{file.name}</span>
@@ -618,7 +627,7 @@ export function CloudPhoneMock({
                           </div>
                         )}
                         {dockTab === "desktop" && (
-                          <div className="flex h-full flex-col justify-between rounded-xl border border-white/[0.08] bg-[#08090c] p-3">
+                          <div className="flex h-full flex-col justify-between rounded-2xl bg-[#0a0a0a] p-3">
                             <div className="flex items-center justify-between text-[11.5px] text-neutral-300">
                               <span className="flex items-center gap-1.5">
                                 <span className="size-2 rounded-full bg-emerald-400" />

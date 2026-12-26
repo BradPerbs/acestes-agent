@@ -6,7 +6,7 @@ import {
   ArrowDown01Icon,
   ArrowLeft02Icon,
   ArrowRight02Icon,
-  Attachment01Icon,
+  ArrowUp01Icon,
   BotIcon,
   BrainIcon,
   Calendar03Icon,
@@ -22,7 +22,6 @@ import {
   File01Icon,
   GitBranchIcon,
   Home01Icon,
-  ImageAdd01Icon,
   Layers01Icon,
   Mic01Icon,
   MoreHorizontalIcon,
@@ -30,6 +29,7 @@ import {
   PencilEdit02Icon,
   PlugSocketIcon,
   PlusMinusSquare01Icon,
+  PlusSignIcon,
   RefreshIcon,
   Search01Icon,
   ServerStack03Icon,
@@ -66,9 +66,7 @@ const VIOLET = "#a375f2";
 // Black theme ramp (lib/app-colors.js)
 const RAISED = "#0a0a0a";
 const CONTROL = "#141414";
-
-/** The window's ground (.app-ground in input.css): faint top sheen over flat black. */
-const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
+const HOVER = "#1f1f1f";
 
 /** The sidebar's list fading out at its foot (.sidebar-list-fade, at its full 72px). */
 const LIST_FADE =
@@ -624,7 +622,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
           ref={root}
           aria-hidden="true"
           className="mock-scale-1200 absolute top-0 left-0 flex origin-top-left flex-col gap-1.5 overflow-hidden bg-black p-1.5 font-[family-name:var(--font-app)] text-[14px] text-gray-100 antialiased select-none"
-          style={{ width: W, height: H, backgroundImage: GROUND }}
+          style={{ width: W, height: H }}
         >
           {/* ---------------- Title bar ---------------- */}
           <div className="relative flex h-12 shrink-0 items-center justify-between">
@@ -807,7 +805,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
 
             {/* Conversation panel: floating agent header over progressive blur top fade */}
             <div
-              className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[16px]"
+              className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[18px]"
               style={{ background: RAISED }}
             >
               {/* Progressive blur and deep top fade underneath the floating agent badge */}
@@ -831,7 +829,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
 
               {/* Top-right three-dots menu holding conversation actions */}
               <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1">
-                <span className="grid size-8 place-items-center rounded-xl bg-black/55 text-gray-400">
+                <span className="grid size-8 place-items-center rounded-full text-gray-400">
                   <Icon icon={MoreHorizontalIcon} size={17} strokeWidth={2} />
                 </span>
               </div>
@@ -1009,11 +1007,14 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                   </div>
                 )}
 
-                {/* Composer: outer card with mode tag + live stats strip, compact inner box */}
+                {/* Composer: nested borderless matte card (outer tray holds mode badge, stats & usage; inner matte card holds input & pill controls) */}
                 <div className="relative z-10 shrink-0 px-3 pt-1.5 pb-3">
-                  <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
-                    <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5">
-                      <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">
+                  <div
+                    className="w-full rounded-[28px] p-1.5"
+                    style={{ background: "rgb(20 20 20 / 0.55)" }}
+                  >
+                    <div className="flex items-center gap-2 px-3 pt-1 pb-1.5 leading-5">
+                      <span className="shrink-0 rounded-full bg-violet-500/10 px-2 py-0.5 text-[11px] leading-4 font-medium text-violet-300">
                         Workspace only
                       </span>
                       <div className="ml-auto flex min-w-0 items-center gap-2">
@@ -1030,31 +1031,28 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                         <PlanMeter used={61} />
                       </div>
                     </div>
-                    <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
-                      <div className="min-h-[2.75rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-neutral-400">
+                    <div className="relative rounded-[22px]" style={{ background: CONTROL }}>
+                      <div className="min-h-[3rem] px-4 pt-3.5 pb-1.5 text-[15px] leading-relaxed text-neutral-500">
                         <span data-idle>Ask about your servers</span>
                         <span data-busy style={hidden}>
                           Queue a follow-up…
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 px-2 pb-1.5">
-                        <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-gray-600">
-                          <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
-                          <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                      <div className="flex items-center gap-2 px-3 pt-1 pb-2.5">
+                        <span
+                          className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                          style={{ background: "rgb(31 31 31 / 0.75)" }}
+                        >
+                          <Icon icon={PlusSignIcon} size={18} strokeWidth={1.9} />
                         </span>
-                        <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                          /
+                        <span
+                          className="flex h-9 shrink-0 items-center gap-1 rounded-full pr-2 pl-2.5 text-gray-300"
+                          style={{ background: "rgb(31 31 31 / 0.75)" }}
+                        >
+                          <Icon icon={Shield01Icon} size={15} strokeWidth={1.85} />
+                          <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="opacity-65" />
                         </span>
-                        <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                          @
-                        </span>
-                        <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                          <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
-                        </span>
-                        <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                          <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
-                        </span>
-                        <div className="ml-auto flex items-center gap-1">
+                        <div className="ml-auto flex items-center gap-2">
                           <span className="grid size-7 shrink-0 place-items-center text-gray-400">
                             <svg width="16" height="16" viewBox="0 0 16 16">
                               <circle
@@ -1080,22 +1078,35 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                               />
                             </svg>
                           </span>
-                          <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
+                          <span
+                            className="flex h-9 items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[12.5px] text-gray-200"
+                            style={{ background: "rgb(31 31 31 / 0.75)" }}
+                          >
                             <BrandIcon name="claude" size={13} />
                             <span className="font-medium">Sonnet 5.6</span>
-                            <span className="text-neutral-400">work</span>
-                            <span className="text-neutral-400">Extra high</span>
-                            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="text-neutral-400" />
+                            <span className="opacity-60">work</span>
+                            <span className="opacity-60">Extra high</span>
+                            <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
                           </span>
-                          <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                            <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
+                          <span
+                            className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                            style={{ background: "rgb(31 31 31 / 0.75)" }}
+                          >
+                            <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
+                          </span>
+                          <span
+                            data-idle
+                            className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500"
+                            style={{ background: "rgb(31 31 31 / 0.7)" }}
+                          >
+                            <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
                           </span>
                           <span
                             data-busy
-                            className="grid size-7 place-items-center rounded-full text-gray-300"
-                            style={{ ...hidden, background: CONTROL }}
+                            className="grid size-9 shrink-0 place-items-center rounded-full text-gray-200"
+                            style={{ ...hidden, background: HOVER }}
                           >
-                            <Icon icon={StopCircleIcon} size={15} strokeWidth={2} />
+                            <Icon icon={StopCircleIcon} size={17} strokeWidth={2} />
                           </span>
                         </div>
                       </div>
