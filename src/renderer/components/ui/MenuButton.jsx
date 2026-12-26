@@ -128,11 +128,11 @@ export default function MenuButton({
                 disabled={disabled}
                 onClick={() => setOpen(value => !value)}
                 {...triggerProps}
-                className={`relative w-8 h-8 flex items-center justify-center rounded-xl transition-colors
+                className={`relative w-8 h-8 flex items-center justify-center rounded-full transition-colors
                     disabled:opacity-40 disabled:cursor-not-allowed ${
                     open || active
-                        ? 'bg-gray-100 text-gray-900 dark:bg-surface-control dark:text-white'
-                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-surface-control dark:hover:text-white'
+                        ? 'bg-black/[0.07] text-gray-900 dark:bg-surface-control dark:text-white'
+                        : 'text-gray-500 dark:text-gray-400 hover:bg-black/[0.05] hover:text-gray-900 dark:hover:bg-surface-control dark:hover:text-white'
                 } ${className}`}
             >
                 {icon}
@@ -158,11 +158,10 @@ export default function MenuButton({
                 <div
                     ref={menuRef}
                     role="menu"
-                    className={`fixed rounded-xl z-[9999]
-                        bg-white dark:bg-surface-raised
-                        border border-gray-200 dark:border-surface-control
-                        shadow-xl shadow-black/10 dark:shadow-black/40
-                        ${children ? menuClassName : `min-w-[220px] p-1 ${menuClassName}`}`}
+                    className={`fixed rounded-2xl z-[9999]
+                        bg-white dark:bg-surface-control
+                        shadow-[0_14px_38px_-8px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)]
+                        ${children ? menuClassName : `min-w-[220px] p-1.5 ${menuClassName}`}`}
                     style={{
                         top: position?.top ?? -9999,
                         left: position?.left ?? -9999,
@@ -177,7 +176,7 @@ export default function MenuButton({
                         item.separator ? (
                             <div
                                 key={`separator-${index}`}
-                                className="-mx-1 my-1.5 border-t border-gray-100 dark:border-surface-control"
+                                className="-mx-1 my-1.5 border-t border-black/[0.06] dark:border-white/[0.07]"
                             />
                         ) : (
                             <button
@@ -186,11 +185,11 @@ export default function MenuButton({
                                 role="menuitem"
                                 disabled={item.disabled}
                                 onClick={() => { close(); item.onSelect?.(); }}
-                                className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors
+                                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] text-left transition-colors
                                     disabled:opacity-40 disabled:cursor-not-allowed ${
                                     item.danger
-                                        ? 'text-red-600 dark:text-red-400 enabled:hover:bg-red-50 dark:enabled:hover:bg-red-900/20'
-                                        : 'text-gray-700 dark:text-gray-300 enabled:hover:bg-gray-100 dark:enabled:hover:bg-surface-control'
+                                        ? 'text-red-600 dark:text-red-400 enabled:hover:bg-red-500/10'
+                                        : 'text-gray-700 dark:text-gray-200 enabled:hover:bg-gray-100 dark:enabled:hover:bg-surface-hover enabled:hover:text-gray-900 dark:enabled:hover:text-white'
                                 }`}
                             >
                                 {item.icon && (

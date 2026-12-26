@@ -51,7 +51,7 @@ export default function HooksCard({ agentId }) {
             {hooks.length > 0 && (
                 <ul className="space-y-2 mb-3">
                     {hooks.map((hook, index) => (
-                        <li key={hook.id} className="flex flex-col gap-2 rounded-lg px-3 py-2 bg-gray-50 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700">
+                        <li key={hook.id} className="flex flex-col gap-2 rounded-2xl px-3.5 py-2.5 bg-white/75 dark:bg-surface-raised/70">
                             <div className="flex items-center gap-2">
                                 <Select
                                     value={hook.event}

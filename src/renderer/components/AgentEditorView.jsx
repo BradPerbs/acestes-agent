@@ -103,8 +103,8 @@ function ModeInfo() {
                 visibility: position ? 'visible' : 'hidden',
             }}
             className="z-[300] overflow-y-auto p-4 rounded-2xl text-[12px] leading-snug
-                bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700
-                shadow-xl text-gray-700 dark:text-gray-300"
+                bg-white dark:bg-surface-control
+                shadow-[0_14px_38px_-8px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)] text-gray-700 dark:text-gray-300"
         >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {MODES.map(mode => (
@@ -142,7 +142,7 @@ function ModeInfo() {
                     </section>
                 ))}
             </div>
-            <p className="mt-4 pt-3 border-t border-gray-200 dark:border-neutral-700 text-[11px] text-gray-500 dark:text-neutral-400">
+            <p className="mt-4 pt-3 border-t border-black/[0.06] dark:border-white/[0.07] text-[11px] text-gray-500 dark:text-neutral-400">
                 {t('agents.mode.footnote')}
             </p>
         </div>,

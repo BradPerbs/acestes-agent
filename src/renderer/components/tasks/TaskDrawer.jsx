@@ -18,13 +18,13 @@ import { duration, moment, when } from '../jobs/schedule';
 import { useT } from '../../i18n';
 
 export const TASK_STATUS_META = {
-    waiting: { dot: 'bg-gray-400', badge: 'bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300' },
-    ready: { dot: 'bg-sky-500', badge: 'bg-sky-500/10 text-sky-700 dark:text-sky-300' },
-    running: { dot: 'bg-blue-500 animate-pulse', badge: 'bg-blue-500/12 text-blue-700 dark:text-blue-300' },
+    waiting: { dot: 'bg-gray-400', badge: 'bg-black/[0.06] dark:bg-white/[0.08] text-gray-600 dark:text-gray-300' },
+    ready: { dot: 'bg-sky-500', badge: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+    running: { dot: 'bg-blue-500 animate-pulse', badge: 'bg-blue-500/15 text-blue-700 dark:text-blue-300' },
     blocked: { dot: 'bg-amber-500 animate-pulse', badge: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
-    done: { dot: 'bg-emerald-500', badge: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' },
-    failed: { dot: 'bg-red-500', badge: 'bg-red-500/12 text-red-700 dark:text-red-300' },
-    canceled: { dot: 'bg-gray-400 dark:bg-neutral-600', badge: 'bg-gray-100 dark:bg-white/[0.05] text-gray-500 dark:text-gray-400' },
+    done: { dot: 'bg-emerald-500', badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+    failed: { dot: 'bg-red-500', badge: 'bg-red-500/15 text-red-700 dark:text-red-300' },
+    canceled: { dot: 'bg-gray-400 dark:bg-neutral-600', badge: 'bg-black/[0.05] dark:bg-white/[0.06] text-gray-500 dark:text-gray-400' },
 };
 
 const EVENT_LABEL = {
@@ -133,21 +133,21 @@ export default function TaskDrawer({
                 aria-modal="true"
                 aria-label={task?.title || t('tasks.detailTitle')}
                 onClick={e => e.stopPropagation()}
-                className="w-full max-w-xl h-full bg-white dark:bg-surface-raised border-l border-gray-200 dark:border-neutral-800
-                    shadow-2xl flex flex-col min-h-0"
+                className="w-full max-w-xl h-full rounded-l-[24px] bg-white dark:bg-surface-control
+                    shadow-[0_24px_64px_-12px_rgba(0,0,0,0.28)] dark:shadow-[0_24px_64px_-12px_rgba(0,0,0,0.75)] flex flex-col min-h-0"
             >
-                <div className="px-5 py-4 border-b border-gray-100 dark:border-neutral-800 flex items-start gap-3 shrink-0">
+                <div className="px-5 py-4 border-b border-black/[0.055] dark:border-white/[0.06] flex items-start gap-3 shrink-0">
                     <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                             {task && (
-                                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium ${statusMeta.badge}`}>
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${statusMeta.badge}`}>
                                     <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
                                     {t(`tasks.status.${task.status}`)}
                                 </span>
                             )}
                             {owner && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium
-                                    bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-200">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium
+                                    bg-black/[0.05] dark:bg-white/[0.08] text-gray-700 dark:text-gray-200">
                                     <AgentMark size={12} look={owner} />
                                     <span>{owner.name}</span>
                                 </span>
@@ -165,7 +165,7 @@ export default function TaskDrawer({
 
                 {task && (
                     <>
-                        <div className="px-5 py-2.5 border-b border-gray-100 dark:border-neutral-800 flex flex-wrap items-center gap-1.5 shrink-0 bg-gray-50/60 dark:bg-white/[0.015]">
+                        <div className="px-5 py-2.5 border-b border-black/[0.055] dark:border-white/[0.06] flex flex-wrap items-center gap-1.5 shrink-0">
                             {task.status === 'waiting' && (
                                 <Button size="sm" variant="primary" disabled={busy} icon={<PlayIcon size={13} strokeWidth={2} />} onClick={() => runAction(() => window.api.tasks.runNow(task.id))}>
                                     {t('tasks.action.runNow')}

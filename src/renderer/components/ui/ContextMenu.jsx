@@ -67,14 +67,14 @@ export default function ContextMenu({ x, y, items, onClose }) {
             // fixed box near the right edge would otherwise shrink to what is
             // left of the viewport and wrap its labels before being moved
             // left. Sized to its content, it is measured once and then placed.
-            className="fixed z-[300] min-w-[190px] w-max max-w-[calc(100vw-16px)] p-1 rounded-xl bg-white dark:bg-surface-raised border border-gray-200 dark:border-surface-control shadow-2xl"
+            className="fixed z-[300] min-w-[190px] w-max max-w-[calc(100vw-16px)] p-1.5 rounded-2xl bg-white dark:bg-surface-control shadow-[0_14px_38px_-8px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)]"
             style={{ left: position.left, top: position.top, visibility: position.ready ? 'visible' : 'hidden' }}
             onMouseDown={(event) => event.stopPropagation()}
             onContextMenu={(event) => event.preventDefault()}
             role="menu"
         >
             {visible.map((item, index) => item.type === 'separator' ? (
-                <div key={`sep-${index}`} className="-mx-1 my-1 border-t border-gray-100 dark:border-surface-control" />
+                <div key={`sep-${index}`} className="-mx-1 my-1.5 border-t border-black/[0.06] dark:border-white/[0.07]" />
             ) : item.type === 'heading' ? (
                 <div
                     key={`head-${index}`}
@@ -98,10 +98,10 @@ export default function ContextMenu({ x, y, items, onClose }) {
                         onClose();
                         item.onClick();
                     }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                         item.danger
-                            ? 'text-red-600 dark:text-red-400 enabled:hover:bg-red-50 dark:enabled:hover:bg-red-900/20'
-                            : 'text-gray-700 dark:text-gray-300 enabled:hover:bg-gray-100 dark:enabled:hover:bg-surface-control'
+                            ? 'text-red-600 dark:text-red-400 enabled:hover:bg-red-500/10'
+                            : 'text-gray-700 dark:text-gray-200 enabled:hover:bg-gray-100 dark:enabled:hover:bg-surface-hover enabled:hover:text-gray-900 dark:enabled:hover:text-white'
                     }`}
                 >
                     <span className="shrink-0 w-4 flex items-center justify-center">{item.icon}</span>

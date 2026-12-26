@@ -95,9 +95,9 @@ export default function DictationButton({ live = false, onText, onNotice }) {
                     type="button"
                     aria-label={t('assistant.dictateStop')}
                     onClick={stop}
-                    className="h-7 shrink-0 flex items-center gap-2 pl-2.5 pr-3 rounded-full transition-colors
-                        bg-red-500/10 dark:bg-red-500/15 text-red-600 dark:text-red-400
-                        hover:bg-red-500/15 dark:hover:bg-red-500/25"
+                    className="h-9 shrink-0 flex items-center gap-2 pl-3 pr-3.5 rounded-full transition-colors
+                        bg-red-500/15 dark:bg-red-500/20 text-red-600 dark:text-red-400
+                        hover:bg-red-500/20 dark:hover:bg-red-500/25"
                 >
                     <span
                         ref={meterRef}
@@ -105,7 +105,7 @@ export default function DictationButton({ live = false, onText, onNotice }) {
                         className="w-2 h-2 rounded-full bg-red-500 transition-transform duration-75"
                         style={{ transform: 'scale(calc(1 + var(--level, 0) * 0.9))' }}
                     />
-                    <span className="text-[11px] font-medium tabular-nums">
+                    <span className="text-[12px] font-medium tabular-nums">
                         {download !== null ? t('assistant.speechModel', { percent: download }) : clock(seconds)}
                     </span>
                 </button>
@@ -115,10 +115,10 @@ export default function DictationButton({ live = false, onText, onNotice }) {
         content = (
             <span
                 role="status"
-                className="h-7 shrink-0 flex items-center gap-1.5 px-2.5 rounded-full
-                    text-[11px] text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-surface-control"
+                className="h-9 shrink-0 flex items-center gap-1.5 px-3 rounded-full
+                    text-[12px] text-gray-500 dark:text-gray-300 bg-black/[0.05] dark:bg-surface-hover/75"
             >
-                <Loading03Icon size={12} strokeWidth={2} className="animate-spin" />
+                <Loading03Icon size={13} strokeWidth={2} className="animate-spin" />
                 {download !== null ? t('assistant.speechModel', { percent: download }) : t('assistant.transcribing')}
             </span>
         );
@@ -130,12 +130,12 @@ export default function DictationButton({ live = false, onText, onNotice }) {
                     aria-label={t('assistant.dictate')}
                     onClick={start}
                     disabled={state === 'starting'}
-                    className="w-7 h-7 shrink-0 flex items-center justify-center rounded-full transition-colors
-                        text-gray-500 dark:text-gray-400
-                        hover:bg-gray-100 dark:hover:bg-surface-control
-                        hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-50"
+                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-colors
+                        bg-black/[0.05] dark:bg-surface-hover/75 text-gray-600 dark:text-gray-300
+                        hover:bg-black/[0.09] dark:hover:bg-surface-hover
+                        hover:text-gray-900 dark:hover:text-white disabled:opacity-50"
                 >
-                    <Mic01Icon size={15} strokeWidth={2} />
+                    <Mic01Icon size={16} strokeWidth={1.9} />
                 </button>
             </Tooltip>
         );

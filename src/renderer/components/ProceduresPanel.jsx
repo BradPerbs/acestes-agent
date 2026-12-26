@@ -47,7 +47,7 @@ const TYPE_DOT = {
     CHECK: 'bg-amber-500',
 };
 
-const ROW_BUTTON = `w-8 h-8 rounded-lg flex items-center justify-center transition-colors
+const ROW_BUTTON = `w-8 h-8 rounded-full flex items-center justify-center transition-colors
     text-gray-400 dark:text-neutral-500`;
 
 /** What changed in a revision, in a few words: "3 steps and 4 transitions added". */
@@ -115,7 +115,7 @@ function Step({ node, edges, onDeleteNode, onDeleteEdge }) {
     const t = useT();
     const fixed = node.type === 'START' || node.type === 'END';
     return (
-        <div className="group/step py-2.5 border-t border-gray-100 dark:border-neutral-800 first:border-t-0">
+        <div className="group/step py-2.5 border-t border-black/[0.055] dark:border-white/[0.06] first:border-t-0">
             <div className="flex items-start gap-2">
                 <span className={`shrink-0 mt-[7px] w-1.5 h-1.5 rounded-full ${TYPE_DOT[node.type] || TYPE_DOT.ACTION}`} />
                 <div className="min-w-0 flex-1">
@@ -132,7 +132,7 @@ function Step({ node, edges, onDeleteNode, onDeleteEdge }) {
                         <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500 dark:text-neutral-400">
                             <span>{t('procedures.cues')}</span>
                             {node.cues.map(cue => (
-                                <span key={cue} className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-800 font-mono">{cue}</span>
+                                <span key={cue} className="px-2 py-0.5 rounded-full bg-black/[0.055] dark:bg-surface-raised/85 font-mono">{cue}</span>
                             ))}
                         </p>
                     )}
@@ -182,7 +182,7 @@ function MapCard({ graph, open, onToggle, onEdit, onUndo, onRemove }) {
     ].sort((a, b) => b.at - a.at).slice(0, 8);
 
     return (
-        <div className="rounded-xl bg-white dark:bg-neutral-800/50 border border-gray-200 dark:border-neutral-800">
+        <div className="rounded-[20px] bg-[#f4f5f7] dark:bg-surface-control/75">
             <div className="group/row flex items-center gap-3 px-4 py-3">
                 <button
                     type="button"
@@ -242,7 +242,7 @@ function MapCard({ graph, open, onToggle, onEdit, onUndo, onRemove }) {
             </div>
 
             {open && (
-                <div className="px-4 pb-3 border-t border-gray-100 dark:border-neutral-800">
+                <div className="px-4 pb-3 border-t border-black/[0.055] dark:border-white/[0.06]">
                     {shown.map(node => (
                         <Step
                             key={node.id}
@@ -268,7 +268,7 @@ function MapCard({ graph, open, onToggle, onEdit, onUndo, onRemove }) {
                     ))}
 
                     {history.length > 0 && (
-                        <div className="mt-1 pt-2.5 border-t border-gray-100 dark:border-neutral-800">
+                        <div className="mt-1 pt-2.5 border-t border-black/[0.055] dark:border-white/[0.06]">
                             <p className="text-[11px] font-medium text-gray-500 dark:text-neutral-400">{t('procedures.history')}</p>
                             {history.map((item, index) => (
                                 <p

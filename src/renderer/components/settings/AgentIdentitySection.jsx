@@ -42,10 +42,10 @@ function CustomColorCircle({ value, selected, onPick, label }) {
                 onClick={open}
                 style={{
                     background: value || WHEEL,
-                    ...(selected && value ? { boxShadow: `0 0 0 2px var(--ring-gap, transparent), 0 0 0 4px ${value}` } : null),
+                    ...(selected && value ? { boxShadow: `0 0 0 2px var(--ring-gap, #f4f5f7), 0 0 0 4px ${value}` } : null),
                 }}
                 className={`w-6 h-6 rounded-full transition-transform hover:scale-110 active:scale-95 outline-none
-                    ${selected && !value ? 'ring-2 ring-offset-2 ring-gray-900 dark:ring-white ring-offset-white dark:ring-offset-surface-base' : ''}
+                    ${selected && !value ? 'ring-2 ring-offset-2 ring-gray-900 dark:ring-white ring-offset-[#f4f5f7] dark:ring-offset-surface-control' : ''}
                     ${!selected ? 'focus-visible:ring-2 focus-visible:ring-gray-900/30 dark:focus-visible:ring-white/40' : ''}`}
             />
             <input
@@ -161,7 +161,7 @@ export default function AgentIdentitySection({ agentId = '' }) {
                                                 ${isWhite ? 'border border-black/15 dark:border-white/20' : ''}
                                                 ${isBlack ? 'border border-black/10 dark:border-white/25' : ''}
                                                 ${selected
-                                                    ? `ring-2 ring-offset-2 ring-offset-white dark:ring-offset-surface-base ${isWhite || isBlack ? 'ring-gray-900 dark:ring-white' : ''}`
+                                                    ? `ring-2 ring-offset-2 ring-offset-[#f4f5f7] dark:ring-offset-surface-control ${isWhite || isBlack ? 'ring-gray-900 dark:ring-white' : ''}`
                                                     : 'focus-visible:ring-2 focus-visible:ring-gray-900/30 dark:focus-visible:ring-white/40'}`}
                                         />
                                     );

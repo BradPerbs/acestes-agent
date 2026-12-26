@@ -79,28 +79,17 @@ import { useT } from '../../i18n';
  * tick, because a tick in the corner is not an answer to "which one am I on".
  */
 
-const ITEM = `w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left
+const ITEM = `w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left
     transition-colors`;
 
-/** A row you are not on: nothing at rest, the ramp's first step under the pointer. */
-const HOVER = 'hover:bg-gray-100 dark:hover:bg-surface-control';
+/** A row you are not on: nothing at rest, the ramp's hover step under the pointer. */
+const HOVER = 'hover:bg-gray-100 dark:hover:bg-surface-hover';
 
 /**
  * The row you are on.
- *
- * The next step up the same ramp the hover uses, rather than a translucent
- * white laid over the menu. Those are two different systems, and it showed:
- * an overlay does not move when the app is retinted, so the current choice
- * drifted grey against a themed hover sitting right above it.
- *
- * One step, not several. It has a tick as well, so this only has to answer
- * "which one am I on" at a glance, and it has to keep doing that while the
- * pointer is resting on some other row. Its own hover is a step further up
- * again, or the row you are on would be the one row in the menu that does not
- * respond to the pointer.
  */
-const SELECTED = `bg-gray-200 dark:bg-surface-hover
-    hover:bg-gray-300 dark:hover:bg-surface-active`;
+const SELECTED = `bg-gray-100/95 dark:bg-surface-hover/85
+    hover:bg-gray-200/80 dark:hover:bg-surface-active`;
 
 const REMOVE = `absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md
     flex items-center justify-center transition-colors
@@ -388,11 +377,10 @@ export default function PanelMenu({
         <div
             ref={menuRef}
             role="menu"
-            className={`${place} ${menuClassName} rounded-xl
+            className={`${place} ${menuClassName} rounded-2xl
                 max-h-80 flex flex-col
-                bg-white dark:bg-surface-raised
-                border border-gray-200 dark:border-surface-control
-                shadow-xl shadow-black/10 dark:shadow-black/40`}
+                bg-white dark:bg-surface-control
+                shadow-[0_14px_38px_-8px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)]`}
             style={portal ? {
                 ...(position || {}),
                 // Placed before it is measured, so hold it back for one frame
@@ -402,13 +390,13 @@ export default function PanelMenu({
         >
                     {/* Above the scroller rather than inside it, so a search
                         field stays put while the list it filters moves. */}
-                    {header && <div className="shrink-0 p-1 pb-0">{header}</div>}
+                    {header && <div className="shrink-0 p-1.5 pb-0">{header}</div>}
 
-                    <div className="flex-1 min-h-0 overflow-y-auto p-1">
+                    <div className="flex-1 min-h-0 overflow-y-auto p-1.5">
                         {sections.map((section, index) => (
                             <div key={section.heading || `section-${index}`}>
                                 {index > 0 && (
-                                    <div className="-mx-1 my-1.5 border-t border-gray-100 dark:border-surface-control" />
+                                    <div className="-mx-1 my-1.5 border-t border-black/[0.06] dark:border-white/[0.07]" />
                                 )}
                                 {section.heading && (
                                     <div className="px-2.5 pb-1.5 pt-1 flex items-baseline gap-2

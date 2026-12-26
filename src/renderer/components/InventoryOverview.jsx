@@ -52,9 +52,9 @@ const inAgent = (agentId) => (record) => !agentId || record.agentId === agentId;
  */
 const SLOT = 'w-11 h-11 rounded-[14px] flex items-center justify-center transition-colors';
 
-/** The same card surface as the host and key cards' pages: rounded-2xl, hairline edge. */
-const CARD = `flex flex-col rounded-2xl border min-w-0
-    border-black/[0.06] dark:border-white/[0.06] bg-white/60 dark:bg-white/[0.02]`;
+/** Borderless matte card surface aligned with the app design language. */
+const CARD = `flex flex-col rounded-[22px] min-w-0
+    bg-[#f4f5f7] dark:bg-surface-control/75`;
 
 /** The name line under a slot, or the space it would take so rows stay level. */
 const CAPTION = 'w-full h-3.5 text-center text-[11px] leading-[14px] truncate';
@@ -77,7 +77,7 @@ function EmptySlot({ onClick, label }) {
                     <PlusSignIcon size={16} strokeWidth={1.75} />
                 </button>
             ) : (
-                <span aria-hidden="true" className={`${SLOT} bg-gray-900/[0.03] dark:bg-white/[0.03]`} />
+                <span aria-hidden="true" className={`${SLOT} bg-black/[0.04] dark:bg-surface-raised/60`} />
             )}
             <span className={CAPTION} aria-hidden="true" />
         </div>

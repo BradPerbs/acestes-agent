@@ -1,22 +1,16 @@
-import { ArrowDown01Icon, FlashIcon, FolderUnlockedIcon, SecurityCheckIcon, Shield01Icon } from 'hugeicons-react';
-import PanelMenu from './PanelMenu';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown01Icon, FlashIcon, FolderUnlockedIcon, SecurityCheckIcon, Shield01Icon, Tick02Icon } from 'hugeicons-react';
+import Tooltip from '../ui/Tooltip';
+import { useEnterOn } from '../../hooks/useEnter';
 import { useT } from '../../i18n';
 
 /**
- * What the assistant will do before asking, as a chip in the composer. It is
+ * What the assistant will do before asking, as a pill in the composer. It is
  * the conversation's, like the model: a pick moves this tab only, and is the
  * mode the next conversation starts in (see main's start-model.js).
  *
- * This is the setting people reach for mid-conversation more than any other:
- * loosen it because the approvals are getting in the way of an investigation,
- * tighten it because the box being worked on turned out to matter. Sending
- * someone to a settings page for that costs them the thread they were pulling
- * on, so the whole choice is here and the settings page keeps the long
- * explanation.
- *
- * Icon only. It is a standing state rather than an action, and the composer row
- * has one label on it already; two competing bits of small text is what makes
- * that row look like a toolbar.
+ * Matches the borderless rounded-2xl submenu style and theme surface tokens of
+ * the composer plus menu.
  */
 
 const APPROVALS = [
@@ -24,19 +18,19 @@ const APPROVALS = [
         value: 'always',
         labelKey: 'assistant.approvalAlways',
         hintKey: 'assistant.approvalAlwaysHint',
-        icon: <SecurityCheckIcon size={14} strokeWidth={1.5} />,
+        Icon: SecurityCheckIcon,
     },
     {
         value: 'writes',
         labelKey: 'assistant.approvalWrites',
         hintKey: 'assistant.approvalWritesHint',
-        icon: <Shield01Icon size={14} strokeWidth={1.5} />,
+        Icon: Shield01Icon,
     },
     {
         value: 'never',
         labelKey: 'assistant.approvalNever',
         hintKey: 'assistant.approvalNeverHint',
-        icon: <FlashIcon size={14} strokeWidth={1.5} />,
+        Icon: FlashIcon,
     },
     // One step past Yolo: the folder fence and the runtimes' own sandboxes
     // come off too. Only the blocked list still refuses.
@@ -44,7 +38,7 @@ const APPROVALS = [
         value: 'full',
         labelKey: 'assistant.approvalFull',
         hintKey: 'assistant.approvalFullHint',
-        icon: <FolderUnlockedIcon size={14} strokeWidth={1.5} />,
+        Icon: FolderUnlockedIcon,
     },
 ];
 
@@ -65,69 +59,141 @@ export function effectiveApprovalMode(approval, runPolicy) {
 
 export default function ApprovalMenu({ settings, onChange, runPolicy }) {
     const t = useT();
+    const [open, setOpen] = useState(false);
+    const wrapRef = useRef(null);
+    const menuRef = useRef(null);
 
-    const options = APPROVALS.map(option => ({
-        ...option,
-        label: t(option.labelKey),
-        hint: t(option.hintKey),
-    }));
+    useEnterOn(menuRef, open && 'dialog');
 
-    const effectiveMode = effectiveApprovalMode(settings.approval, runPolicy);
-    const readOnlyOption = effectiveMode === 'read-only'
-        ? {
-            value: 'read-only',
-            label: t('assistant.approvalReadOnlyRun'),
-            hint: t('assistant.approvalReadOnlyRunHint'),
-            icon: <Shield01Icon size={14} strokeWidth={1.5} />,
+    useEffect(() => {
+        if (!open) return undefined;
+        const onPointerDown = (event) => {
+            if (wrapRef.current?.contains(event.target)) return;
+            setOpen(false);
+        };
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onPointerDown, true);
+        document.addEventListener('keydown', onKeyDown, true);
+        return () => {
+            document.removeEventListener('mousedown', onPointerDown, true);
+            document.removeEventListener('keydown', onKeyDown, true);
+        };
+    }, [open]);
+
+    const effectiveMode = effectiveApprovalMode(settings?.approval, runPolicy);
+    const options = useMemo(() => {
+        const base = APPROVALS.map(option => ({
+            value: option.value,
+            label: t(option.labelKey),
+            hint: t(option.hintKey),
+            Icon: option.Icon,
+        }));
+        if (effectiveMode === 'read-only') {
+            return [
+                {
+                    value: 'read-only',
+                    label: t('assistant.approvalReadOnlyRun'),
+                    hint: t('assistant.approvalReadOnlyRunHint'),
+                    Icon: Shield01Icon,
+                },
+                ...base,
+            ];
         }
-        : null;
-    const menuOptions = readOnlyOption ? [readOnlyOption, ...options] : options;
-    const current = readOnlyOption || options.find(option => option.value === effectiveMode) || options[1];
+        return base;
+    }, [effectiveMode, t]);
 
-    // The one state worth colouring. Somebody who has turned approvals off and
-    // then forgotten deserves to notice before the next destructive command,
-    // and the chip is the only place in the panel that can tell them.
+    const current = options.find(option => option.value === effectiveMode) || options[1] || options[0];
+    const CurrentIcon = current.Icon;
     const loud = current.value === 'never' || current.value === 'full';
 
     return (
-        <PanelMenu
-            direction="up"
-            menuClassName="w-56"
-            sections={[
-                {
-                    value: current.value,
-                    onChange: (value) => {
-                        if (value !== 'read-only') onChange({ approval: value });
-                    },
-                    options: menuOptions,
-                },
-            ]}
-            trigger={({ open, toggle }) => (
+        <div ref={wrapRef} className="relative shrink-0">
+            <Tooltip label={t('assistant.approvalsLabel', { mode: current.label })} placement="top" enabled={!open}>
                 <button
                     type="button"
                     aria-haspopup="menu"
                     aria-expanded={open}
                     aria-label={t('assistant.approvalsLabel', { mode: current.label })}
-                    onClick={toggle}
-                    title={t('assistant.approvalsLabel', { mode: current.label })}
-                    className={`h-7 pl-1.5 pr-1 rounded-xl flex items-center gap-0.5 transition-colors
+                    onClick={() => setOpen(v => !v)}
+                    className={`h-9 pl-2.5 pr-2 shrink-0 flex items-center gap-1 rounded-full transition-colors
                         outline-none focus-visible:ring-2
                         focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
                         ${loud
-                            ? 'text-amber-500 dark:text-amber-400 hover:bg-amber-500/10'
+                            ? open
+                                ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                                : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 dark:hover:bg-amber-500/25'
                             : open
-                                ? 'bg-gray-100 dark:bg-white/[0.08] text-gray-700 dark:text-gray-200'
-                                : 'text-gray-400 dark:text-gray-600 hover:bg-gray-100 dark:hover:bg-white/[0.06] '
-                                    + 'hover:text-gray-600 dark:hover:text-gray-400'}`}
+                                ? 'bg-black/[0.1] dark:bg-surface-active text-gray-900 dark:text-white'
+                                : 'bg-black/[0.05] dark:bg-surface-hover/75 text-gray-600 dark:text-gray-300 '
+                                    + 'hover:bg-black/[0.09] dark:hover:bg-surface-hover hover:text-gray-900 dark:hover:text-white'}`}
                 >
-                    {current.icon}
+                    <CurrentIcon size={15} strokeWidth={1.85} />
                     <ArrowDown01Icon
-                        size={11}
+                        size={12}
                         strokeWidth={2}
-                        className={`shrink-0 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`}
+                        className={`shrink-0 opacity-65 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
                     />
                 </button>
+            </Tooltip>
+
+            {open && (
+                <div
+                    ref={menuRef}
+                    role="menu"
+                    aria-label={t('assistant.approvalsLabel', { mode: current.label })}
+                    className="absolute bottom-full left-0 mb-2 z-40 w-64 max-w-[calc(100vw-2rem)] p-1.5 rounded-2xl
+                        bg-white dark:bg-surface-control
+                        shadow-[0_14px_38px_-8px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)]"
+                >
+                    <div className="space-y-0.5">
+                        {options.map((option) => {
+                            const selected = option.value === current.value;
+                            const OptionIcon = option.Icon;
+                            return (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    role="menuitemradio"
+                                    aria-checked={selected}
+                                    onClick={() => {
+                                        setOpen(false);
+                                        if (option.value !== 'read-only' && option.value !== current.value) {
+                                            onChange({ approval: option.value });
+                                        }
+                                    }}
+                                    className={`w-full flex items-start gap-2.5 px-3 py-2 rounded-xl text-left transition-colors outline-none
+                                        ${selected
+                                            ? 'bg-gray-100/90 dark:bg-surface-hover/80 text-gray-900 dark:text-white'
+                                            : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-surface-hover hover:text-gray-900 dark:hover:text-white'}`}
+                                >
+                                    <OptionIcon size={16} strokeWidth={1.8} className="shrink-0 mt-0.5 opacity-75" />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-[13px] font-medium leading-tight">
+                                            {option.label}
+                                        </span>
+                                        <span className="block mt-0.5 text-[11.5px] leading-snug text-gray-500 dark:text-gray-400">
+                                            {option.hint}
+                                        </span>
+                                    </span>
+                                    {selected && (
+                                        <Tick02Icon
+                                            size={14}
+                                            strokeWidth={2.4}
+                                            className="shrink-0 mt-0.5 text-gray-900 dark:text-white"
+                                        />
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
             )}
-        />
+        </div>
     );
 }

@@ -75,9 +75,8 @@ export default function SegmentedControl({
             role="tablist"
             aria-label={ariaLabel}
             onKeyDown={handleKeyDown}
-            className={`relative inline-grid p-[3px] rounded-[10px] border
-                bg-gray-100 dark:bg-surface-base
-                border-gray-200/70 dark:border-surface-control ${className}`}
+            className={`relative inline-grid p-[3px] rounded-full
+                bg-black/[0.055] dark:bg-surface-raised/85 ${className}`}
             style={{ gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` }}
         >
             {/* The thumb. One segment wide, moved by whole multiples of itself,
@@ -85,10 +84,9 @@ export default function SegmentedControl({
             <span
                 ref={thumbRef}
                 aria-hidden="true"
-                className="absolute top-[3px] bottom-[3px] left-[3px] rounded-[7px]
-                    bg-white dark:bg-surface-control
-                    shadow-[0_1px_2px_rgba(0,0,0,0.07)]
-                    ring-1 ring-black/[0.04] dark:ring-white/[0.06]"
+                className="absolute top-[3px] bottom-[3px] left-[3px] rounded-full
+                    bg-white dark:bg-surface-hover
+                    shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:shadow-none"
                 style={{ width: `calc((100% - 6px) / ${segments.length})` }}
             />
 
@@ -134,7 +132,7 @@ function Segment({ segment, isActive, onSelect, sizing }) {
                 aria-disabled={segment.disabled || undefined}
                 onClick={() => { if (!segment.disabled) onSelect(segment.value); }}
                 {...triggerProps}
-                className={`relative z-10 flex items-center justify-center rounded-[7px]
+                className={`relative z-10 flex items-center justify-center rounded-full
                     font-semibold whitespace-nowrap outline-none
                     transition-colors duration-150
                     focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25

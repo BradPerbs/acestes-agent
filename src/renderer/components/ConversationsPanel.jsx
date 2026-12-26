@@ -118,14 +118,14 @@ function GroupLabel({ children }) {
 }
 
 /** One hover action beside a row: the pin and the bin share this shape. */
-const ROW_ACTION = `w-8 h-8 rounded-lg flex items-center justify-center transition-colors
+const ROW_ACTION = `w-8 h-8 rounded-full flex items-center justify-center transition-colors
     text-gray-400 dark:text-neutral-500`;
 
-const CHIP = `h-7 px-2.5 rounded-lg text-[11px] font-medium transition-colors outline-none
+const CHIP = `h-7 px-3 rounded-full text-[11px] font-medium transition-colors outline-none
     focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25`;
 const CHIP_ON = 'bg-gray-900 text-white dark:bg-white dark:text-gray-900';
-const CHIP_OFF = `bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-gray-300
-    hover:bg-gray-200 dark:hover:bg-neutral-700`;
+const CHIP_OFF = `bg-black/[0.045] dark:bg-surface-control/85 text-gray-600 dark:text-gray-300
+    hover:bg-black/[0.085] dark:hover:bg-surface-hover hover:text-gray-900 dark:hover:text-white`;
 
 function ConversationsPanel({
     /** The selected agent's conversations, pinned first, kept current by App. */
@@ -482,10 +482,10 @@ function ConversationsPanel({
                         aria-expanded={helpOpen}
                         title={t('conversations.searchHelp')}
                         onClick={() => setHelpOpen(value => !value)}
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors outline-none
+                        className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors outline-none
                             focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
                             ${helpOpen
-                                ? 'bg-gray-900/[0.08] dark:bg-surface-control text-gray-900 dark:text-white'
+                                ? 'bg-black/[0.08] dark:bg-surface-control text-gray-900 dark:text-white'
                                 : 'text-gray-400 dark:text-neutral-500 hover:text-gray-700 dark:hover:text-gray-200'}`}
                     >
                         <HelpCircleIcon size={16} strokeWidth={1.75} />
@@ -495,8 +495,9 @@ function ConversationsPanel({
                             role="dialog"
                             aria-label={t('conversations.searchHelpTitle')}
                             className="absolute right-0 top-9 z-30 w-[26rem] max-w-[calc(100vw-3rem)] p-4 rounded-2xl
-                                bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700
-                                shadow-xl text-[12px] leading-snug text-gray-700 dark:text-gray-300"
+                                bg-white dark:bg-surface-control
+                                shadow-[0_18px_44px_-10px_rgba(0,0,0,0.18)] dark:shadow-[0_22px_54px_-10px_rgba(0,0,0,0.78)]
+                                text-[12px] leading-snug text-gray-700 dark:text-gray-300"
                         >
                             <div className="text-[13px] font-semibold text-gray-900 dark:text-white">
                                 {t('conversations.searchHelpTitle')}
@@ -524,7 +525,7 @@ function ConversationsPanel({
                                     </div>
                                 ))}
                             </dl>
-                            <p className="mt-3 pt-3 border-t border-gray-200 dark:border-neutral-700 text-[11px] text-gray-500 dark:text-neutral-400">
+                            <p className="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.07] text-[11px] text-gray-500 dark:text-neutral-400">
                                 {t('conversations.searchHelpMeaning')}
                             </p>
                         </div>

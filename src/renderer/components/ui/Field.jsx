@@ -13,10 +13,10 @@
  * `sm`: it belongs to h-8 controls, and these are h-9 and taller.
  */
 
-export const FIELD_CLASS = 'w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-surface-control '
-    + 'bg-white dark:bg-surface-base text-gray-900 dark:text-white text-sm outline-none '
-    + 'transition-colors focus:border-gray-400 dark:focus:border-neutral-600 '
-    + 'placeholder:text-gray-400 disabled:opacity-50';
+export const FIELD_CLASS = 'w-full px-3.5 py-2 rounded-2xl border-0 '
+    + 'bg-black/[0.045] focus:bg-black/[0.075] dark:bg-surface-hover/65 dark:focus:bg-surface-hover '
+    + 'text-gray-900 dark:text-white text-sm outline-none transition-colors '
+    + 'placeholder:text-gray-400 dark:placeholder:text-neutral-500 disabled:opacity-50';
 
 /** Same box, for anything the user reads as code: paths, keys, commands. */
 export const MONO_FIELD_CLASS = `${FIELD_CLASS} font-mono text-xs leading-relaxed`;

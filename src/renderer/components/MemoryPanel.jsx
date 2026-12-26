@@ -61,7 +61,7 @@ const KIND_DOT = {
 function KindBadge({ kind, carried, over }) {
     const t = useT();
     return (
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-neutral-300">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/[0.055] dark:bg-surface-raised/85 text-gray-600 dark:text-neutral-300">
             <span className={`w-1.5 h-1.5 rounded-full ${KIND_DOT[kind] || KIND_DOT.fact}`} />
             {t(`memory.kind.${kind}`)}
             {kind === 'rule' && carried && <span className="text-gray-400 dark:text-neutral-500">· {t('memory.inEveryChat')}</span>}
@@ -522,8 +522,8 @@ function MemoryPanel({ agentId = '' }) {
                         {visible.map(entry => (
                             <div
                                 key={entry.id}
-                                className="group/row flex items-start gap-3 px-4 py-3 rounded-xl
-                                    bg-white dark:bg-neutral-800/50 border border-gray-200 dark:border-neutral-800"
+                                className="group/row flex items-start gap-3 px-4 py-3.5 rounded-[20px]
+                                    bg-[#f4f5f7] hover:bg-[#eceef2] dark:bg-surface-control/75 dark:hover:bg-surface-control transition-colors"
                             >
                                 <div className="min-w-0 flex-1">
                                     <p className="text-sm text-gray-900 dark:text-white whitespace-pre-wrap break-words">
@@ -541,7 +541,7 @@ function MemoryPanel({ agentId = '' }) {
                                         {entry.tags.map(tag => (
                                             <span
                                                 key={tag}
-                                                className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-800 text-gray-500 dark:text-neutral-400"
+                                                className="px-2 py-0.5 rounded-full bg-black/[0.055] dark:bg-surface-raised/85 text-gray-500 dark:text-neutral-400"
                                             >
                                                 #{tag}
                                             </span>
@@ -553,9 +553,9 @@ function MemoryPanel({ agentId = '' }) {
                                         type="button"
                                         aria-label={t('common.edit')}
                                         onClick={() => setEditing({ note: entry })}
-                                        className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors
+                                        className="w-8 h-8 rounded-full flex items-center justify-center transition-colors
                                             text-gray-400 dark:text-neutral-500
-                                            hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-surface-control dark:hover:text-white"
+                                            hover:bg-black/[0.06] hover:text-gray-900 dark:hover:bg-surface-hover dark:hover:text-white"
                                     >
                                         <Edit02Icon size={15} strokeWidth={1.5} />
                                     </button>
@@ -563,7 +563,7 @@ function MemoryPanel({ agentId = '' }) {
                                         type="button"
                                         aria-label={t('common.delete')}
                                         onClick={() => confirmDelete(entry)}
-                                        className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors
+                                        className="w-8 h-8 rounded-full flex items-center justify-center transition-colors
                                             text-gray-400 dark:text-neutral-500
                                             hover:bg-red-500/10 hover:text-red-500 dark:hover:text-red-400"
                                     >

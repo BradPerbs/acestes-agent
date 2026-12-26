@@ -37,10 +37,9 @@ import { useT } from '../../i18n';
  * nothing to a model.
  */
 
-const FIELD_CLASS = `w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-neutral-800
-    border border-gray-300 dark:border-neutral-700
-    text-gray-900 dark:text-gray-100 outline-none
-    focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25`;
+const FIELD_CLASS = `w-full px-3.5 py-2 rounded-2xl text-sm border-0
+    bg-black/[0.045] focus:bg-black/[0.075] dark:bg-surface-hover/65 dark:focus:bg-surface-hover
+    text-gray-900 dark:text-white outline-none transition-colors`;
 
 function AccountRow({
     provider, account, entry, login, selectable = false, ticked, last, checking, now, canSignIn, onToggle, onCheck, onLogin, onSubmitLogin, onCancelLogin, onRename, onRemove,
@@ -69,9 +68,9 @@ function AccountRow({
     };
 
     return (
-        <li className={`rounded-xl border p-3 transition-colors ${selectable && ticked
-            ? 'border-gray-900/40 dark:border-white/40 bg-gray-50/60 dark:bg-white/[0.03]'
-            : 'border-gray-200 dark:border-neutral-800'}`}
+        <li className={`rounded-2xl p-3.5 transition-colors ${selectable && ticked
+            ? 'bg-white dark:bg-surface-hover/75 ring-1 ring-inset ring-black/15 dark:ring-white/20'
+            : 'bg-white/75 dark:bg-surface-raised/70'}`}
         >
             <div className="flex items-start gap-3">
                 {/* Tick the accounts this agent uses: one, or several, and
@@ -301,7 +300,7 @@ function AddAccount({ provider, canSignIn, onAdded, onClose }) {
     );
 
     return (
-        <form onSubmit={submit} className="rounded-xl border border-dashed border-gray-300 dark:border-neutral-700 p-3 space-y-3">
+        <form onSubmit={submit} className="rounded-2xl bg-white/75 dark:bg-surface-raised/70 p-3.5 space-y-3">
             <input
                 autoFocus
                 aria-label={t('settings.accounts.label')}
@@ -339,8 +338,8 @@ function AddAccount({ provider, canSignIn, onAdded, onClose }) {
                                     key={folder}
                                     type="button"
                                     onClick={() => { setHome(folder); setError(''); }}
-                                    className="px-2 py-1 rounded-lg text-[11px] font-jetbrains border border-gray-200 dark:border-neutral-700
-                                        text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-neutral-800"
+                                    className="px-2.5 py-1 rounded-full text-[11px] font-jetbrains bg-black/[0.05] dark:bg-surface-hover/75
+                                        text-gray-600 dark:text-gray-300 hover:bg-black/[0.09] dark:hover:bg-surface-hover"
                                 >
                                     {folder}
                                 </button>

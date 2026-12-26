@@ -47,11 +47,8 @@ export function TemplateCard({ template, added, onPick, showCategory = true, t }
         <button
             type="button"
             onClick={() => onPick(template)}
-            className="group/card text-left flex items-start gap-3 p-3.5 rounded-2xl border transition-colors outline-none
-                bg-white dark:bg-surface-raised
-                border-gray-200 dark:border-neutral-800
-                hover:border-gray-300 dark:hover:border-neutral-700
-                hover:bg-gray-50/70 dark:hover:bg-white/[0.03]
+            className="group/card text-left flex items-start gap-3 p-4 rounded-[20px] transition-colors outline-none
+                bg-[#f4f5f7] hover:bg-[#eceef2] dark:bg-surface-control/75 dark:hover:bg-surface-control
                 focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25"
         >
             <IconTile>
@@ -72,7 +69,7 @@ export function TemplateCard({ template, added, onPick, showCategory = true, t }
                         {template.name}
                     </span>
                     {showCategoryBadge && (
-                        <span className="shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium bg-gray-100 dark:bg-white/[0.06] text-gray-500 dark:text-neutral-400">
+                        <span className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium bg-black/[0.055] dark:bg-surface-raised/85 text-gray-500 dark:text-neutral-400">
                             {categoryLabel}
                         </span>
                     )}

@@ -88,10 +88,10 @@ export function PermissionBadge({ value = 'park', t }) {
     const Icon = meta.icon;
     return (
         <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium
+            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium
                 ${meta.loud
-                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
-                    : 'bg-gray-100 dark:bg-white/[0.06] text-gray-600 dark:text-gray-300'}`}
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                    : 'bg-black/[0.055] dark:bg-white/[0.08] text-gray-600 dark:text-gray-300'}`}
         >
             <Icon size={12} strokeWidth={1.75} className="shrink-0" />
             <span>{t(meta.labelKey)}</span>

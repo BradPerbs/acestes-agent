@@ -755,7 +755,11 @@ function ConversationView({
                         onTransitionEnd={dock.onTransitionEnd}
                     >
                         <div
-                            className={`local-term-dock absolute ${direction === 'row' ? `border-l ${HAIRLINE}` : `border-t ${HAIRLINE}`}`}
+                            className={`local-term-dock absolute ${
+                                isSandboxDock
+                                    ? (direction === 'row' ? 'p-2.5 pl-1.5' : 'p-2.5 pt-1.5')
+                                    : (direction === 'row' ? `border-l ${HAIRLINE}` : `border-t ${HAIRLINE}`)
+                            }`}
                             data-expanded={dock.expanded ? 'true' : 'false'}
                             data-direction={direction}
                             style={dockContentBox(dock.animating, direction, bodyRef.current, share)}

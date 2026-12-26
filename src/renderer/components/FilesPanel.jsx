@@ -152,11 +152,11 @@ function RowAction({ label, onClick, danger = false, children }) {
             aria-label={label}
             title={label}
             onClick={onClick}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors
                 text-gray-400 dark:text-neutral-500
                 ${danger
                     ? 'hover:bg-red-500/10 hover:text-red-500 dark:hover:text-red-400'
-                    : 'hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-surface-control dark:hover:text-white'}`}
+                    : 'hover:bg-black/[0.06] hover:text-gray-900 dark:hover:bg-surface-hover dark:hover:text-white'}`}
         >
             {children}
         </button>
@@ -338,8 +338,8 @@ function FilesPanel({ agentId = '' }) {
                             <div
                                 key={file.id}
                                 onDoubleClick={() => open(file)}
-                                className="group/row flex items-center gap-3 px-4 py-3 rounded-xl
-                                    bg-white dark:bg-neutral-800/50 border border-gray-200 dark:border-neutral-800"
+                                className="group/row flex items-center gap-3 px-4 py-3.5 rounded-[20px]
+                                    bg-[#f4f5f7] hover:bg-[#eceef2] dark:bg-surface-control/75 dark:hover:bg-surface-control transition-colors"
                             >
                                 <span className="shrink-0 w-10 h-10 rounded-[13px] flex items-center justify-center
                                     bg-cyan-500/10 text-cyan-600 dark:bg-cyan-400/10 dark:text-cyan-300">
@@ -351,8 +351,8 @@ function FilesPanel({ agentId = '' }) {
                                             {file.name}
                                         </span>
                                         {file.shared && (
-                                            <span className="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide
-                                                bg-gray-100 dark:bg-neutral-800 text-gray-500 dark:text-neutral-400">
+                                            <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold
+                                                bg-black/[0.055] dark:bg-surface-raised/85 text-gray-500 dark:text-neutral-400">
                                                 {t('files.shared')}
                                             </span>
                                         )}
@@ -371,7 +371,7 @@ function FilesPanel({ agentId = '' }) {
                                         {(file.tags || []).map(tag => (
                                             <span
                                                 key={tag}
-                                                className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-800 text-gray-500 dark:text-neutral-400"
+                                                className="px-2 py-0.5 rounded-full bg-black/[0.055] dark:bg-surface-raised/85 text-gray-500 dark:text-neutral-400"
                                             >
                                                 #{tag}
                                             </span>

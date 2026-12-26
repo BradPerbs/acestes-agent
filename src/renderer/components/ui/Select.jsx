@@ -316,10 +316,9 @@ export default function Select({
                     role="listbox"
                     tabIndex={-1}
                     aria-activedescendant={options[active] ? `${id || 'select'}-option-${active}` : undefined}
-                    className={`fixed z-[9999] p-1 rounded-xl overflow-y-auto outline-none
-                        bg-white dark:bg-surface-raised
-                        border border-gray-200 dark:border-surface-control
-                        shadow-xl shadow-black/10 dark:shadow-black/40
+                    className={`fixed z-[9999] p-1.5 rounded-2xl overflow-y-auto outline-none
+                        bg-white dark:bg-surface-control
+                        shadow-[0_14px_38px_-8px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)]
                         ${menuClassName}`}
                     style={{
                         left: position?.left ?? -9999,
@@ -360,12 +359,12 @@ export default function Select({
                                 disabled={option.disabled}
                                 onClick={() => pick(option)}
                                 onMouseMove={() => setActive(index)}
-                                className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg
-                                    text-sm text-left transition-colors
+                                className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl
+                                    text-[13px] font-medium text-left transition-colors
                                     disabled:opacity-40 disabled:cursor-not-allowed ${
                                     index === active
-                                        ? 'bg-gray-100 dark:bg-surface-control text-gray-900 dark:text-white'
-                                        : 'text-gray-700 dark:text-gray-300'
+                                        ? 'bg-gray-100 dark:bg-surface-hover text-gray-900 dark:text-white'
+                                        : 'text-gray-700 dark:text-gray-200'
                                 }`}
                             >
                                 <span className="flex-1 min-w-0 truncate">{option.label}</span>

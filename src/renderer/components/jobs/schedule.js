@@ -206,8 +206,8 @@ export const STATUS_DOT = {
 export const LIVE_STATUSES = new Set(['queued', 'running', 'parked']);
 
 /** Selectable chip styling shared across Schedules views. */
-export const CHIP = `h-7 px-2.5 rounded-lg text-[11px] font-medium transition-colors outline-none shrink-0
+export const CHIP = `h-7 px-3 rounded-full text-[11px] font-medium transition-colors outline-none shrink-0
     focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25`;
 export const CHIP_ON = 'bg-gray-900 text-white dark:bg-white dark:text-gray-900';
-export const CHIP_OFF = `bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-gray-300
-    hover:bg-gray-200 dark:hover:bg-neutral-700`;
+export const CHIP_OFF = `bg-black/[0.045] dark:bg-surface-control/85 text-gray-600 dark:text-gray-300
+    hover:bg-black/[0.085] dark:hover:bg-surface-hover hover:text-gray-900 dark:hover:text-white`;

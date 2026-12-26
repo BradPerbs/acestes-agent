@@ -39,7 +39,7 @@ export default function SettingRow({
                 : `flex ${align === 'center' ? 'items-center' : 'items-start'} justify-between gap-6`}
             >
                 <div className="min-w-0">
-                    <h4 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h4>
+                    <h4 className="text-[15px] font-semibold tracking-[-0.01em] text-gray-900 dark:text-white">{title}</h4>
                     {description && (
                         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{description}</p>
                     )}
@@ -59,4 +59,4 @@ export default function SettingRow({
  * Separator for a second setting inside the same card. The rule is what stops
  * two unrelated controls reading as one group.
  */
-export const DIVIDED = 'mt-8 pt-8 border-t border-gray-200 dark:border-neutral-700';
+export const DIVIDED = 'mt-6 pt-6 border-t border-black/[0.055] dark:border-white/[0.06]';

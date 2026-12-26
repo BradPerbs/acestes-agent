@@ -20,7 +20,7 @@ const EDGE = 8;
 
 function NotificationItem({ item }) {
     return (
-        <button className="w-full flex items-start gap-2 px-2 py-1.5 rounded-lg text-left transition-colors hover:bg-gray-100 dark:hover:bg-neutral-800">
+        <button className="w-full flex items-start gap-2 px-2.5 py-2 rounded-xl text-left transition-colors hover:bg-gray-100 dark:hover:bg-surface-hover">
             <span
                 aria-hidden="true"
                 className={`mt-[7px] w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -138,8 +138,7 @@ export default function NotificationsMenu({ items = [], onMarkAllRead }) {
                     ref={panelRef}
                     role="dialog"
                     aria-label="Notifications"
-                    className="fixed p-1 rounded-xl bg-white dark:bg-neutral-900 border border-gray-200
-                        dark:border-neutral-700 shadow-xl z-[9999] app-no-drag"
+                    className="fixed p-1.5 rounded-2xl bg-white dark:bg-surface-control shadow-[0_14px_38px_-8px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)] z-[9999] app-no-drag"
                     style={{
                         top: pos?.top ?? -9999,
                         right: pos?.right ?? EDGE,

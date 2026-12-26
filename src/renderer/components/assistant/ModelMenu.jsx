@@ -199,9 +199,9 @@ function MenuBody({ rows, model, settings, providers, catalogs, offered, loading
 
     return (
         <>
-            <div className="shrink-0 px-2 pt-2 pb-1.5 flex items-center gap-1">
-                <label className="flex-1 min-w-0 flex items-center gap-2 h-8 px-2.5 rounded-lg bg-gray-100/80 dark:bg-white/[0.05]
-                    focus-within:ring-1 focus-within:ring-gray-900/15 dark:focus-within:ring-white/15 transition-shadow"
+            <div className="shrink-0 px-2 pt-2 pb-1.5 flex items-center gap-1.5">
+                <label className="flex-1 min-w-0 flex items-center gap-2 h-8 px-2.5 rounded-xl bg-gray-100/80 dark:bg-surface-hover/65
+                    transition-colors"
                 >
                     <Search01Icon size={13} strokeWidth={2} className="shrink-0 text-gray-400 dark:text-neutral-500" />
                     <input
@@ -231,9 +231,9 @@ function MenuBody({ rows, model, settings, providers, catalogs, offered, loading
                     onClick={() => onRefresh(null)}
                     aria-label={t('assistant.refreshModels')}
                     title={t('assistant.refreshModels')}
-                    className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg transition-colors
-                        text-gray-400 dark:text-neutral-500 hover:text-gray-900 dark:hover:text-white
-                        hover:bg-gray-100 dark:hover:bg-white/[0.06] disabled:hover:bg-transparent
+                    className="shrink-0 w-8 h-8 flex items-center justify-center rounded-xl transition-colors
+                        text-gray-400 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-white
+                        hover:bg-gray-100 dark:hover:bg-surface-hover disabled:hover:bg-transparent
                         outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25"
                 >
                     <Refresh01Icon size={13} strokeWidth={2} className={loading ? 'animate-spin' : ''} />
@@ -263,7 +263,7 @@ function MenuBody({ rows, model, settings, providers, catalogs, offered, loading
                     >
                         {marked && (
                             <div className={`sticky top-0 z-10 flex items-center gap-1.5 h-7 px-2 mt-1 first:mt-0
-                                bg-white/95 dark:bg-surface-raised/95 backdrop-blur-sm ${HEADING}`}
+                                bg-white/95 dark:bg-surface-control/95 backdrop-blur-sm ${HEADING}`}
                             >
                                 <span className="leading-none text-gray-600 dark:text-gray-300"><ProviderMark provider={group.provider} size={11} /></span>
                                 <span className="shrink-0">{PROVIDER_NAMES[group.provider]}</span>
@@ -286,8 +286,8 @@ function MenuBody({ rows, model, settings, providers, catalogs, offered, loading
                                 <div
                                     key={row.key}
                                     onMouseEnter={() => { if (active !== position) { followKeyboard.current = false; setActive(position); } }}
-                                    className={`group/row flex items-center rounded-lg transition-colors
-                                        ${highlighted ? 'bg-gray-100 dark:bg-white/[0.06]' : ''}`}
+                                    className={`group/row flex items-center rounded-xl transition-colors
+                                        ${highlighted ? 'bg-gray-100 dark:bg-surface-hover' : ''}`}
                                 >
                                     <button
                                         type="button"
@@ -348,28 +348,30 @@ function MenuBody({ rows, model, settings, providers, catalogs, offered, loading
 
             {/* The highlighted model in a sentence, and the dial, both fixed
                 below the list so neither has to be scrolled to. */}
-            <div className="shrink-0 border-t border-gray-100 dark:border-white/[0.06] bg-gray-50/70 dark:bg-black/10">
-                {/* Always the same height: the hint changes with the hovered
-                    row, and a footer that grows and shrinks moves the list
-                    under a still pointer, which shakes. */}
-                <p className="px-3.5 pt-2.5 text-[11px] leading-snug text-gray-500 dark:text-neutral-400 line-clamp-2 min-h-[2.75rem]">
-                    {described?.hint || '\u00a0'}
-                </p>
-                {stops.length > 1 ? (
-                    <div className="pt-2">
-                        <div className="px-3.5 pb-1.5 flex items-baseline justify-between text-[11px]">
-                            <span className="font-semibold text-gray-500 dark:text-neutral-400">{t('assistant.effort')}</span>
-                            <span className="font-medium text-gray-900 dark:text-white">{effortLabel(effort)}</span>
-                        </div>
-                        <div className="px-1">
+            <div className="shrink-0 px-2 pb-2 pt-1">
+                <div className="rounded-xl bg-gray-100/80 dark:bg-surface-hover/55">
+                    {/* Always the same height: the hint changes with the hovered
+                        row, and a footer that grows and shrinks moves the list
+                        under a still pointer, which shakes. */}
+                    <p className={`px-2.5 py-2 text-[11px] leading-snug text-gray-500 dark:text-gray-300 line-clamp-2 min-h-[2.75rem] ${
+                        stops.length > 1 ? 'border-b border-black/[0.06] dark:border-white/[0.06]' : ''
+                    }`}>
+                        {described?.hint || '\u00a0'}
+                    </p>
+                    {stops.length > 1 ? (
+                        <div className="pt-2">
+                            <div className="px-2.5 pb-1 flex items-baseline justify-between text-[11px]">
+                                <span className="font-medium text-gray-500 dark:text-gray-400">{t('assistant.effort')}</span>
+                                <span className="font-semibold text-gray-900 dark:text-white">{effortLabel(effort)}</span>
+                            </div>
                             <EffortSlider options={stops} value={shown} onChange={onEffort} accent={accent} />
                         </div>
-                    </div>
-                ) : (
-                    <p className="px-3.5 py-2.5 text-[11px] text-gray-400 dark:text-neutral-500">
-                        {model ? t('assistant.noEffort') : t('assistant.pickModel')}
-                    </p>
-                )}
+                    ) : (
+                        <p className="px-2.5 py-2 text-[11px] text-gray-400 dark:text-neutral-400">
+                            {model ? t('assistant.noEffort') : t('assistant.pickModel')}
+                        </p>
+                    )}
+                </div>
             </div>
         </>
     );
@@ -510,10 +512,9 @@ export default function ModelMenu({ settings, catalogs, providers, loading, onRe
             ref={menuRef}
             role="dialog"
             aria-label={t('assistant.modelAndEffort')}
-            className={`${portal ? 'fixed z-[9999]' : `absolute z-40 ${placement === 'down' ? 'top-full mt-1.5 left-0' : 'bottom-full mb-1.5 right-0'}`} ${WIDTH} flex flex-col overflow-hidden rounded-2xl
-                bg-white dark:bg-surface-raised
-                border border-gray-200 dark:border-white/[0.08]
-                shadow-[0_20px_48px_-12px_rgba(0,0,0,0.3)] dark:shadow-[0_20px_48px_-12px_rgba(0,0,0,0.65)]`}
+            className={`${portal ? 'fixed z-[9999]' : `absolute z-40 ${placement === 'down' ? 'top-full mt-2 left-0' : 'bottom-full mb-2 right-0'}`} ${WIDTH} flex flex-col overflow-hidden rounded-2xl
+                bg-white dark:bg-surface-control
+                shadow-[0_16px_42px_-10px_rgba(0,0,0,0.18)] dark:shadow-[0_22px_52px_-10px_rgba(0,0,0,0.75)]`}
             style={portal ? {
                 ...(position || {}),
                 visibility: position ? 'visible' : 'hidden',
@@ -548,13 +549,13 @@ export default function ModelMenu({ settings, catalogs, providers, loading, onRe
                 title={model?.accountName
                     ? `${t('assistant.modelAndEffort')} · ${model.accountName}`
                     : t('assistant.modelAndEffort')}
-                className={`h-7 pl-2 pr-1.5 rounded-xl flex items-center gap-1 transition-colors
-                    text-[11px] outline-none focus-visible:ring-2
+                className={`h-9 pl-3 pr-2.5 rounded-full flex items-center gap-1.5 transition-colors
+                    text-[12.5px] outline-none focus-visible:ring-2
                     focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
                     ${open
-                        ? 'bg-gray-100 dark:bg-white/[0.08] text-gray-900 dark:text-gray-100'
-                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/[0.06] '
-                            + 'hover:text-gray-700 dark:hover:text-gray-200'}`}
+                        ? 'bg-black/[0.1] dark:bg-surface-active text-gray-900 dark:text-white'
+                        : 'bg-black/[0.05] dark:bg-surface-hover/75 text-gray-700 dark:text-gray-200 '
+                            + 'hover:bg-black/[0.09] dark:hover:bg-surface-hover hover:text-gray-900 dark:hover:text-white'}`}
             >
                 {/* Which agent as well as which model, always: with several on,
                     two of them can offer a model called `sonnet`; with one,

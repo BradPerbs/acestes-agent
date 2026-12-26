@@ -95,7 +95,7 @@ function SettingsNav({ active, onChange, collapsed = false }) {
                     <div
                         role="separator"
                         aria-hidden="true"
-                        className={`my-1.5 h-px bg-gray-900/[0.08] dark:bg-white/[0.08] ${collapsed ? 'mx-1.5' : 'mx-3'}`}
+                        className={`my-1.5 h-px bg-black/[0.06] dark:bg-white/[0.06] ${collapsed ? 'mx-1.5' : 'mx-3'}`}
                     />
                 );
 
@@ -107,13 +107,13 @@ function SettingsNav({ active, onChange, collapsed = false }) {
                         aria-label={collapsed ? label : undefined}
                         tabIndex={isActive ? 0 : -1}
                         onClick={() => onChange(id)}
-                        className={`flex items-center h-9 rounded-xl text-left outline-none
+                        className={`flex items-center h-9 rounded-full text-left outline-none
                             text-sm transition-colors
                             focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
-                            ${collapsed ? 'w-9 justify-center' : 'gap-2.5 px-3'}
+                            ${collapsed ? 'w-9 justify-center' : 'gap-2.5 px-3.5'}
                             ${isActive
-                                ? 'bg-gray-900/[0.08] dark:bg-surface-control text-gray-900 dark:text-white font-semibold'
-                                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-900/[0.04] dark:hover:bg-surface-raised'
+                                ? 'bg-black/[0.075] dark:bg-surface-control text-gray-900 dark:text-white font-semibold'
+                                : 'text-gray-600 dark:text-gray-400 hover:bg-black/[0.04] dark:hover:bg-surface-control/60 hover:text-gray-900 dark:hover:text-white'
                             }`}
                     >
                         <Icon size={17} strokeWidth={isActive ? 2 : 1.5} className="shrink-0" />

@@ -69,13 +69,13 @@ export default function Dialog({ title, subtitle, icon, onClose, children, foote
 
             <div
                 ref={cardRef}
-                className="relative w-full bg-white dark:bg-surface-raised border border-gray-200 dark:border-surface-control rounded-2xl shadow-2xl flex flex-col max-h-full"
+                className="relative w-full bg-white dark:bg-surface-control rounded-[24px] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_64px_-12px_rgba(0,0,0,0.72)] flex flex-col max-h-full"
                 style={{ maxWidth: width }}
             >
                 <div className="flex items-start gap-3 p-5 pb-4">
                     {icon && <div className="shrink-0 mt-0.5">{icon}</div>}
                     <div className="min-w-0 flex-1">
-                        <h3 className="text-base font-bold text-gray-900 dark:text-white">{title}</h3>
+                        <h3 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h3>
                         {subtitle && (
                             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 break-words">
                                 {subtitle}
@@ -87,7 +87,7 @@ export default function Dialog({ title, subtitle, icon, onClose, children, foote
                 {children && <div className="px-5 pb-2 overflow-y-auto">{children}</div>}
 
                 {footer && (
-                    <div className="flex items-center justify-end gap-2 p-5 pt-4 border-t border-gray-100 dark:border-surface-control mt-2">
+                    <div className="flex items-center justify-end gap-2 p-5 pt-4 mt-2">
                         {footer}
                     </div>
                 )}
@@ -101,13 +101,13 @@ export function DialogButton({ variant = 'ghost', children, ...props }) {
     const styles = {
         primary: 'bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90',
         danger: 'bg-red-600 text-white hover:bg-red-500',
-        ghost: 'border border-gray-300 dark:border-surface-control text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-surface-control',
+        ghost: 'bg-black/[0.06] dark:bg-surface-hover/80 text-gray-700 dark:text-gray-200 hover:bg-black/[0.1] dark:hover:bg-surface-active',
     };
 
     return (
         <button
             type="button"
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${styles[variant]}`}
+            className={`px-4 py-2 rounded-full text-sm font-semibold transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${styles[variant]}`}
             {...props}
         >
             {children}

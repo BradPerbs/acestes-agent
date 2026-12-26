@@ -70,7 +70,7 @@ const keep = (key, value) => {
 /** A row of choices in one pill, the one in force raised: T3's range and view pickers. */
 function Segmented({ options, value, onChange, label }) {
     return (
-        <div role="radiogroup" aria-label={label} className="flex items-center p-0.5 rounded-xl bg-gray-900/[0.05] dark:bg-white/[0.05]">
+        <div role="radiogroup" aria-label={label} className="flex items-center p-[3px] rounded-full bg-black/[0.055] dark:bg-surface-control/85">
             {options.map(option => {
                 const on = option.value === value;
                 return (
@@ -80,8 +80,8 @@ function Segmented({ options, value, onChange, label }) {
                         role="radio"
                         aria-checked={on}
                         onClick={() => onChange(option.value)}
-                        className={`h-7 px-3 rounded-[10px] text-[13px] font-medium whitespace-nowrap transition-colors ${FOCUS} ${on
-                            ? 'bg-white dark:bg-white/[0.1] shadow-sm text-gray-900 dark:text-white'
+                        className={`h-7 px-3 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors ${FOCUS} ${on
+                            ? 'bg-white dark:bg-surface-hover shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:shadow-none text-gray-900 dark:text-white'
                             : 'text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-white'}`}
                     >
                         {option.label}
@@ -658,8 +658,8 @@ function UsagePage({ agentId, agentName, onOpenSettings }) {
                             onClick={refresh}
                             disabled={busy}
                             aria-label={view === 'limits' ? t('settings.accounts.checkAll') : t('usage.refresh')}
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${FOCUS} ${MUTED}
-                                hover:bg-gray-900/[0.05] hover:text-gray-900 dark:hover:bg-white/[0.06] dark:hover:text-white disabled:opacity-60`}
+                            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${FOCUS} ${MUTED}
+                                hover:bg-black/[0.05] hover:text-gray-900 dark:hover:bg-surface-control dark:hover:text-white disabled:opacity-60`}
                         >
                             {busy
                                 ? <Loading03Icon size={15} className="animate-spin" />
@@ -691,10 +691,10 @@ function UsagePage({ agentId, agentName, onOpenSettings }) {
                             </div>
                             <div className="mt-2">
                                 {cloud.signedIn && cloud.user && (
-                                    <div className={`mb-5 p-4 rounded-xl border ${RULE} bg-gray-50/70 dark:bg-white/[0.025] space-y-3`}>
+                                    <div className="mb-5 p-5 rounded-[22px] bg-[#f4f5f7] dark:bg-surface-control/75 space-y-3">
                                         <div className="flex flex-wrap items-center justify-between gap-3">
                                             <div className="flex items-center gap-2.5 min-w-0">
-                                                <span className="w-7 h-7 rounded-lg bg-violet-500/12 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                                                <span className="w-8 h-8 rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
                                                     <CloudIcon size={15} strokeWidth={1.8} />
                                                 </span>
                                                 <div className="min-w-0">
@@ -703,7 +703,7 @@ function UsagePage({ agentId, agentName, onOpenSettings }) {
                                                             Acestes Cloud · {cloud.user.planName || cloud.user.plan}
                                                         </span>
                                                         {cloud.user.extraUsagePct > 0 && (
-                                                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300 tabular-nums">
+                                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/15 text-violet-700 dark:text-violet-300 tabular-nums">
                                                                 +{cloud.user.extraUsagePct}% {t('settings.cloud.boost')}
                                                             </span>
                                                         )}

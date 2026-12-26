@@ -109,11 +109,11 @@ function RunRow({ run, onCancel, onRemove, t }) {
     const reason = run.result?.reason || '';
 
     return (
-        <div className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-surface-raised overflow-hidden">
+        <div className="rounded-[20px] bg-[#f4f5f7] dark:bg-surface-control/75 overflow-hidden">
             <button
                 type="button"
                 onClick={() => setOpen(value => !value)}
-                className="w-full px-3 h-11 flex items-center gap-3 text-left hover:bg-gray-50 dark:hover:bg-white/[0.03]"
+                className="w-full px-4 h-12 flex items-center gap-3 text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors"
             >
                 <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[run.status] || STATUS_DOT.done}`} />
                 <span className="min-w-0 flex-1 truncate text-sm text-gray-900 dark:text-white">

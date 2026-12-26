@@ -11,14 +11,14 @@
 
 const SIZES = {
     sm: 'w-8 h-8 rounded-[10px]',
-    md: 'w-9 h-9 rounded-xl',
+    md: 'w-9 h-9 rounded-[14px]',
 };
 
 export default function IconTile({ size = 'md', className = '', children }) {
     return (
         <span
             className={`${SIZES[size] || SIZES.md} shrink-0 relative flex items-center justify-center
-                bg-gray-900/[0.06] dark:bg-white/[0.07] ${className}`}
+                bg-white/85 dark:bg-surface-raised/85 ${className}`}
         >
             {children}
         </span>

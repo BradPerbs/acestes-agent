@@ -35,11 +35,11 @@ export const CATEGORIES = [
     'other',
 ];
 
-export const CHIP = `h-7 px-2.5 rounded-lg text-xs font-medium transition-colors outline-none shrink-0 inline-flex items-center gap-1.5
+export const CHIP = `h-7 px-3 rounded-full text-xs font-medium transition-colors outline-none shrink-0 inline-flex items-center gap-1.5
     focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25`;
 export const CHIP_ON = 'bg-gray-900 text-white dark:bg-white dark:text-gray-900';
-export const CHIP_OFF = `bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-gray-300
-    hover:bg-gray-200 dark:hover:bg-neutral-700`;
+export const CHIP_OFF = `bg-black/[0.045] dark:bg-surface-control/85 text-gray-600 dark:text-gray-300
+    hover:bg-black/[0.085] dark:hover:bg-surface-hover hover:text-gray-900 dark:hover:text-white`;
 
 /** What a card says on its bottom line: what it needs, or that it is ready. */
 export function needsLine(template, t) {
@@ -55,10 +55,8 @@ export function PopularCard({ template, added, onPick, t }) {
         <button
             type="button"
             onClick={() => onPick(template)}
-            className="group/card text-left flex items-center gap-3 px-3 py-2.5 rounded-2xl border transition-colors outline-none
-                bg-white dark:bg-surface-raised
-                border-gray-200 dark:border-neutral-800
-                hover:border-gray-300 dark:hover:border-neutral-700
+            className="group/card text-left flex items-center gap-3 px-3.5 py-3 rounded-[20px] transition-colors outline-none
+                bg-[#f4f5f7] hover:bg-[#eceef2] dark:bg-surface-control/75 dark:hover:bg-surface-control
                 focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25"
         >
             <IconTile>
@@ -92,10 +90,8 @@ export function TemplateCard({ template, added, onPick, t }) {
         <button
             type="button"
             onClick={() => onPick(template)}
-            className="group/card text-left flex items-start gap-3 p-3.5 rounded-2xl border transition-colors outline-none
-                bg-white dark:bg-surface-raised
-                border-gray-200 dark:border-neutral-800
-                hover:border-gray-300 dark:hover:border-neutral-700
+            className="group/card text-left flex items-start gap-3 p-4 rounded-[20px] transition-colors outline-none
+                bg-[#f4f5f7] hover:bg-[#eceef2] dark:bg-surface-control/75 dark:hover:bg-surface-control
                 focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25"
         >
             <IconTile>

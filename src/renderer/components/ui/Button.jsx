@@ -14,46 +14,37 @@ import Tooltip from './Tooltip';
  */
 
 const SIZES = {
-    sm: 'h-8 px-3 text-xs gap-1.5 rounded-lg',
-    md: 'h-9 px-4 text-sm gap-2 rounded-xl',
-    lg: 'h-10 px-5 text-sm gap-2 rounded-xl',
+    sm: 'h-8 px-3.5 text-xs gap-1.5 rounded-full',
+    md: 'h-9 px-4 text-sm gap-2 rounded-full',
+    lg: 'h-10 px-5 text-sm gap-2 rounded-full',
 };
 
 const ICON_SIZES = {
-    sm: 'w-8 h-8 rounded-lg',
-    md: 'w-9 h-9 rounded-xl',
-    lg: 'w-10 h-10 rounded-xl',
+    sm: 'w-8 h-8 rounded-full',
+    md: 'w-9 h-9 rounded-full',
+    lg: 'w-10 h-10 rounded-full',
 };
 
 const VARIANTS = {
     // The one action a screen is really offering.
-    primary: 'bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90 shadow-md',
+    primary: 'bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90',
     // Sits beside a primary without competing with it.
-    secondary: 'border border-gray-300 dark:border-surface-control text-gray-700 dark:text-gray-300 '
-        + 'hover:bg-gray-50 dark:hover:bg-surface-control',
-    // `secondary`, retuned for a button that sits on a raised card rather than
-    // on a panel. Its border and its hover are both the control step of the
-    // dark ramp, which is fine over `surface-raised` and useless over anything
-    // already at that level: the border disappears into the card and the hover
-    // repaints it in its own colour. These are overlays instead, so they step
-    // away from whatever they are dropped on, and light mode gets a hover with
-    // enough in it to be seen against white.
-    outline: 'border border-gray-300 dark:border-white/[0.16] text-gray-700 dark:text-gray-200 '
-        + 'hover:bg-gray-100 hover:border-gray-400 '
-        + 'dark:hover:bg-white/[0.12] dark:hover:border-white/[0.28]',
+    secondary: 'bg-black/[0.06] dark:bg-surface-hover/80 text-gray-900 dark:text-gray-100 '
+        + 'hover:bg-black/[0.1] dark:hover:bg-surface-active',
+    // Borderless soft pill for buttons on raised cards or panels.
+    outline: 'bg-black/[0.06] dark:bg-surface-hover/80 text-gray-900 dark:text-gray-100 '
+        + 'hover:bg-black/[0.1] dark:hover:bg-surface-active',
     // Filled but quiet, for the icon buttons that flank a primary.
-    subtle: 'bg-gray-100 dark:bg-surface-control text-gray-500 dark:text-gray-400 '
-        + 'hover:bg-gray-200 dark:hover:bg-surface-hover hover:text-gray-900 dark:hover:text-white shadow-sm',
+    subtle: 'bg-black/[0.05] dark:bg-surface-control text-gray-600 dark:text-gray-300 '
+        + 'hover:bg-black/[0.09] dark:hover:bg-surface-hover hover:text-gray-900 dark:hover:text-white',
     // No chrome until you touch it.
-    ghost: 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-surface-control '
+    ghost: 'text-gray-500 dark:text-gray-400 hover:bg-black/[0.05] dark:hover:bg-surface-hover/75 '
         + 'hover:text-gray-900 dark:hover:text-white',
-    danger: 'bg-red-600 text-white hover:bg-red-500 shadow-md',
-    dangerOutline: 'border border-red-300 dark:border-red-900/80 text-red-600 dark:text-red-400 '
-        + 'hover:bg-red-600 hover:text-white hover:border-red-600 dark:hover:bg-red-600 dark:hover:text-white',
-    // A destructive action among quiet ones: the same no-chrome-until-you-touch-it
-    // as `ghost`, coloured, which is how the menus mark their delete rows too. An
-    // outline here would be a third border in a row that is meant to have none.
-    dangerGhost: 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20',
+    danger: 'bg-red-600 text-white hover:bg-red-500',
+    dangerOutline: 'bg-red-500/15 text-red-600 dark:text-red-400 '
+        + 'hover:bg-red-600 hover:text-white dark:hover:bg-red-600 dark:hover:text-white',
+    // A destructive action among quiet ones.
+    dangerGhost: 'text-red-600 dark:text-red-400 hover:bg-red-500/10',
 };
 
 const BASE = 'inline-flex items-center justify-center font-semibold whitespace-nowrap '

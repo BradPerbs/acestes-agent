@@ -186,7 +186,7 @@ function ServerDialog({ server, onClose, onSave }) {
     );
 }
 
-const ROW_ACTION = `w-8 h-8 rounded-lg flex items-center justify-center transition-colors
+const ROW_ACTION = `w-8 h-8 rounded-full flex items-center justify-center transition-colors
     text-gray-400 dark:text-neutral-500 disabled:opacity-40 disabled:cursor-default`;
 
 /** The dot on the connector's tile: grey until asked, pulsing while asked, then green or red. */
@@ -541,8 +541,8 @@ function McpPanel({ agent, onSave, reachedForPage = 0 }) {
                                 return (
                                     <div
                                         key={server.id}
-                                        className="group/row flex items-center gap-3 px-3.5 py-2.5 rounded-2xl
-                                            bg-white dark:bg-surface-raised border border-gray-200 dark:border-neutral-800"
+                                        className="group/row flex items-center gap-3 px-4 py-3 rounded-[20px]
+                                            bg-[#f4f5f7] hover:bg-[#eceef2] dark:bg-surface-control/75 dark:hover:bg-surface-control transition-colors"
                                     >
                                         <IconTile size="sm">
                                             <ConnectorMark
@@ -703,7 +703,7 @@ function McpPanel({ agent, onSave, reachedForPage = 0 }) {
 
                 {/* Browse thousands more in the official MCP registry */}
                 {!showRegistrySection && !needle && (
-                    <section className="rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white/60 dark:bg-white/[0.02] px-4 py-3.5 flex flex-wrap items-center gap-3">
+                    <section className="rounded-[22px] bg-[#f4f5f7] dark:bg-surface-control/75 px-4 py-3.5 flex flex-wrap items-center gap-3">
                         <IconTile size="sm">
                             <GlobalIcon size={16} strokeWidth={1.6} className="text-gray-600 dark:text-gray-300" />
                         </IconTile>

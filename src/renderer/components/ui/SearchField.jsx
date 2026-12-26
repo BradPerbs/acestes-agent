@@ -43,7 +43,9 @@ const SearchField = forwardRef(function SearchField({
                 placeholder={placeholder}
                 spellCheck={false}
                 aria-label={ariaLabel}
-                className={`${FIELD_CLASS} h-9 pl-9 pr-8`}
+                className="w-full h-9 pl-9 pr-8 rounded-full border-0 text-sm outline-none transition-colors
+                    bg-black/[0.045] focus:bg-black/[0.075] dark:bg-surface-control/85 dark:focus:bg-surface-control
+                    text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-neutral-500"
             />
             {value && (
                 <button
@@ -51,8 +53,8 @@ const SearchField = forwardRef(function SearchField({
                     aria-label="Clear search"
                     onClick={() => onChange('')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center
-                        rounded-md text-gray-400 hover:text-gray-900 dark:hover:text-white
-                        hover:bg-gray-100 dark:hover:bg-surface-control transition-colors"
+                        rounded-full text-gray-400 hover:text-gray-900 dark:hover:text-white
+                        hover:bg-black/[0.06] dark:hover:bg-surface-hover transition-colors"
                 >
                     <Cancel01Icon size={12} strokeWidth={2.5} />
                 </button>

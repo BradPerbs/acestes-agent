@@ -375,17 +375,17 @@ const SandboxPreviewPane = memo(function SandboxPreviewPane({ sandbox, agentId, 
     }
 
     return (
-        <div className="absolute inset-0 flex flex-col bg-white dark:bg-surface-base">
-            <div className={`shrink-0 px-2.5 py-1.5 flex items-center gap-1.5 flex-wrap border-b ${HAIRLINE} bg-gray-50/70 dark:bg-surface-raised/60`}>
+        <div className="absolute inset-0 flex flex-col bg-[#f4f5f7] dark:bg-surface-control/75">
+            <div className="shrink-0 px-3 py-2 flex items-center gap-1.5 flex-wrap border-b border-black/[0.05] dark:border-white/[0.06]">
                 {ports.map((entry) => {
                     const isSelected = active?.port === entry.port;
                     return (
                         <div
                             key={entry.port}
-                            className={`inline-flex items-center rounded-lg border text-xs transition-colors ${
+                            className={`inline-flex items-center rounded-full text-xs transition-colors ${
                                 isSelected
-                                    ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                                    : 'border-gray-200/80 dark:border-white/[0.08] bg-white dark:bg-surface-control/60 text-gray-600 dark:text-neutral-300'
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-black/[0.05] dark:bg-surface-raised/80 text-gray-600 dark:text-neutral-300'
                             }`}
                         >
                             <button
@@ -1348,9 +1348,9 @@ function SandboxScreenPanel({
 
     return (
         // Keep keys typed inside the panel from triggering conversation chords (Ctrl+W / Ctrl+T).
-        <div data-sandbox-screens className="absolute inset-0 flex flex-col bg-white dark:bg-surface-raised" onKeyDown={(event) => event.stopPropagation()}>
+        <div data-sandbox-screens className="relative h-full w-full flex flex-col rounded-[22px] overflow-hidden bg-[#f4f5f7] dark:bg-surface-control/75" onKeyDown={(event) => event.stopPropagation()}>
             <div
-                className={`shrink-0 pl-2 pr-2 flex items-center gap-1 border-b ${HAIRLINE}`}
+                className="shrink-0 pl-2.5 pr-2 flex items-center gap-1 border-b border-black/[0.05] dark:border-white/[0.06]"
                 style={{ height: PANE_HEADER_HEIGHT }}
             >
                 <div className="relative min-w-0 flex-1 flex items-center">
@@ -1398,7 +1398,7 @@ function SandboxScreenPanel({
                     <div
                         role="tablist"
                         aria-label="Sandbox view"
-                        className="shrink-0 inline-flex items-center p-0.5 rounded-lg bg-gray-100 dark:bg-surface-control"
+                        className="shrink-0 inline-flex items-center p-0.5 rounded-full bg-black/[0.055] dark:bg-surface-raised/85"
                     >
                         {[
                             { id: 'desktop', label: 'Desktop', Icon: ComputerIcon, badge: 0 },
@@ -1413,9 +1413,9 @@ function SandboxScreenPanel({
                                     role="tab"
                                     aria-selected={active}
                                     onClick={() => setMode(id)}
-                                    className={`h-6 px-2 rounded-md text-[11px] font-medium inline-flex items-center gap-1 transition-colors outline-none ${
+                                    className={`h-6 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 transition-colors outline-none ${
                                         active
-                                            ? 'bg-white dark:bg-surface-base text-gray-900 dark:text-white shadow-sm'
+                                            ? 'bg-white dark:bg-surface-hover text-gray-900 dark:text-white shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:shadow-none'
                                             : 'text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-white'
                                     }`}
                                 >

@@ -9,13 +9,14 @@ import {
     ArrowUpRight01Icon,
     Delete02Icon,
     Edit02Icon,
+    PlusSignIcon,
 } from 'hugeicons-react';
 import Tooltip from '../ui/Tooltip';
 import AgentMark from './AgentMark';
 import GroupAvatar from './GroupAvatar';
 import Markdown from '../../lib/markdown';
 import useAssistant from '../../hooks/useAssistant';
-import useEnter from '../../hooks/useEnter';
+import useEnter, { useEnterOn } from '../../hooks/useEnter';
 import useTypewriter from '../../hooks/useTypewriter';
 import useMentionables from '../../hooks/useMentionables';
 import useSkills, { matchSkills } from '../../hooks/useSkills';
@@ -116,15 +117,6 @@ export const HAIRLINE = 'border-black/[0.06] dark:border-white/[0.06]';
 /** Tabs that have sent the first message Home handed them. See `launch`. */
 const launchedTabs = new Set();
 
-/** The mode's name, for the tag on Home's card. Matches ApprovalMenu. */
-const MODE_LABELS = {
-    always: 'assistant.approvalAlways',
-    writes: 'assistant.approvalWrites',
-    never: 'assistant.approvalNever',
-    full: 'assistant.approvalFull',
-    'read-only': 'assistant.approvalReadOnlyRun',
-};
-
 /** Which greeting the hour calls for. */
 function greetingKey(hour = new Date().getHours()) {
     if (hour >= 5 && hour < 12) return 'home.greeting.morning';
@@ -147,10 +139,10 @@ export function HeaderButton({ title, hint, icon, onClick, placement = 'bottom',
                 aria-label={title}
                 onClick={onClick}
                 {...buttonProps}
-                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-xl transition-colors
+                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full transition-colors
                     outline-none text-gray-500 dark:text-gray-400
-                    hover:bg-gray-100 hover:text-gray-900
-                    dark:hover:bg-surface-control dark:hover:text-white
+                    hover:bg-black/[0.06] hover:text-gray-900
+                    dark:hover:bg-white/[0.09] dark:hover:text-white
                     focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25"
             >
                 {icon}
@@ -239,15 +231,15 @@ function BackgroundTasks({ tasks }) {
         ['task', count('task')],
     ].filter(([, n]) => n > 0).map(([kind, n]) => t(`assistant.background.${kind}`, { count: n }));
     return (
-        <div className="px-3 pb-2">
+        <div className="px-2 pb-2">
             <button
                 type="button"
                 aria-expanded={open}
                 onClick={() => setOpen(value => !value)}
-                className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium
-                    bg-gray-100 dark:bg-white/[0.06]
-                    text-gray-600 dark:text-gray-300
-                    hover:bg-gray-200/70 dark:hover:bg-white/10"
+                className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11.5px] font-medium
+                    bg-black/[0.045] dark:bg-white/[0.07]
+                    text-gray-600 dark:text-neutral-300
+                    hover:bg-black/[0.08] dark:hover:bg-white/[0.11] transition-colors"
             >
                 <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 {t('assistant.background.running', { what: parts.join(', ') })}
@@ -277,14 +269,13 @@ function SideAnswers({ entries, onDismiss }) {
     const t = useT();
     if (!entries.length) return null;
     return (
-        <div className="px-3 pb-2 space-y-1.5" role="list" aria-label={t('assistant.btwTitle')}>
+        <div className="px-1 pb-2.5 space-y-1.5" role="list" aria-label={t('assistant.btwTitle')}>
             {entries.map(entry => (
                 <div
                     key={entry.id}
                     role="listitem"
-                    className="relative rounded-xl pl-3 pr-8 py-2 max-h-64 overflow-y-auto
-                        border border-amber-200/70 dark:border-amber-300/15
-                        bg-amber-50/70 dark:bg-amber-300/[0.05]"
+                    className="relative rounded-2xl pl-3.5 pr-9 py-2.5 max-h-64 overflow-y-auto
+                        bg-amber-500/[0.08] dark:bg-amber-400/[0.08]"
                 >
                     <div className="text-[11px] font-medium text-amber-700 dark:text-amber-300/80">
                         /btw <span className="font-normal text-gray-600 dark:text-gray-400">{entry.question}</span>
@@ -325,13 +316,13 @@ function MessageQueue({ queue, onSteer, onEdit, onRemove }) {
     const t = useT();
     if (!queue.length) return null;
     return (
-        <div className="px-3 pb-2 space-y-1.5" role="list" aria-label={t('assistant.queue')}>
+        <div className="px-1 pb-2.5 space-y-1.5" role="list" aria-label={t('assistant.queue')}>
             {queue.map(entry => (
                 <div
                     key={entry.id}
                     role="listitem"
-                    className="flex items-center gap-1.5 rounded-xl pl-2.5 pr-1.5 py-1.5
-                        bg-gray-100 dark:bg-white/[0.06]"
+                    className="flex items-center gap-1.5 rounded-2xl pl-3 pr-2 py-2
+                        bg-black/[0.045] dark:bg-white/[0.06]"
                 >
                     <span aria-hidden="true" className="shrink-0 grid grid-cols-2 gap-[2px] opacity-40">
                         {[0, 1, 2, 3, 4, 5].map(dot => (
@@ -427,6 +418,133 @@ function BotTypingIndicator({ speaker = null }) {
                     />
                 </span>
             </AssistantBubble>
+        </div>
+    );
+}
+
+/**
+ * Clean "+" action menu anchored to the circular plus button on the bottom-left
+ * of the borderless composer: attach files, attach images, @mention, or /skill.
+ */
+function ComposerPlusMenu({
+    canAttach,
+    hasAttachments,
+    onAttachFile,
+    onAttachImage,
+    onOpenMention,
+    onOpenSlash,
+}) {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    const wrapRef = useRef(null);
+    const menuRef = useRef(null);
+
+    useEnterOn(menuRef, open && 'dialog');
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const onPointerDown = (event) => {
+            if (wrapRef.current?.contains(event.target)) return;
+            setOpen(false);
+        };
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onPointerDown, true);
+        document.addEventListener('keydown', onKeyDown, true);
+        return () => {
+            document.removeEventListener('mousedown', onPointerDown, true);
+            document.removeEventListener('keydown', onKeyDown, true);
+        };
+    }, [open]);
+
+    const itemClass = 'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-[13px] font-medium '
+        + 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-surface-hover '
+        + 'hover:text-gray-900 dark:hover:text-white transition-colors outline-none';
+
+    return (
+        <div ref={wrapRef} className="relative shrink-0">
+            <Tooltip label={t('assistant.attachFile')} placement="top" enabled={!open}>
+                <button
+                    type="button"
+                    aria-label={t('assistant.attachFile')}
+                    aria-haspopup="menu"
+                    aria-expanded={open}
+                    onClick={() => setOpen(v => !v)}
+                    className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-colors outline-none
+                        focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
+                        ${open || hasAttachments
+                            ? 'bg-black/[0.1] dark:bg-surface-active text-gray-900 dark:text-white'
+                            : 'bg-black/[0.05] dark:bg-surface-hover/75 text-gray-600 dark:text-gray-300 '
+                                + 'hover:bg-black/[0.09] dark:hover:bg-surface-hover hover:text-gray-900 dark:hover:text-white'}`}
+                >
+                    <PlusSignIcon
+                        size={18}
+                        strokeWidth={1.9}
+                        className={`transition-transform duration-150 ${open ? 'rotate-45' : ''}`}
+                    />
+                </button>
+            </Tooltip>
+
+            {open && (
+                <div
+                    ref={menuRef}
+                    role="menu"
+                    className="absolute bottom-full left-0 mb-2 z-40 w-52 p-1.5 rounded-2xl
+                        bg-white dark:bg-surface-control
+                        shadow-[0_14px_38px_-8px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)]"
+                >
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setOpen(false); onAttachFile(); }}
+                        className={itemClass}
+                    >
+                        <Attachment01Icon size={16} strokeWidth={1.8} className="shrink-0 opacity-75" />
+                        <span className="truncate">{t('assistant.attachFile')}</span>
+                    </button>
+
+                    {canAttach && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => { setOpen(false); onAttachImage(); }}
+                            className={itemClass}
+                        >
+                            <ImageAdd01Icon size={16} strokeWidth={1.8} className="shrink-0 opacity-75" />
+                            <span className="truncate">{t('assistant.attachImage')}</span>
+                        </button>
+                    )}
+
+                    <div className="my-1 mx-2 h-px bg-black/[0.06] dark:bg-white/[0.07]" />
+
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setOpen(false); onOpenMention(); }}
+                        className={itemClass}
+                    >
+                        <span className="w-4 text-center text-[14px] font-semibold opacity-75">@</span>
+                        <span className="flex-1 truncate">{t('mentions.tag')}</span>
+                        <span className="text-[11px] text-gray-400 dark:text-neutral-500">@</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setOpen(false); onOpenSlash(); }}
+                        className={itemClass}
+                    >
+                        <span className="w-4 text-center text-[14px] font-semibold opacity-75">/</span>
+                        <span className="flex-1 truncate">{t('skills.tag')}</span>
+                        <span className="text-[11px] text-gray-400 dark:text-neutral-500">/</span>
+                    </button>
+                </div>
+            )}
         </div>
     );
 }
@@ -1778,142 +1896,461 @@ export default function AssistantConversation({
     }, [warm]);
 
     const welcomeSubtitle = useWelcomeSubtitle(agentId, agentLook, startView && active, t);
+    const hasDraft = Boolean(text.trim() || images.length > 0 || files.length > 0 || mentions.length > 0);
+    const hasAttachments = Boolean(
+        slash || mention || mentions.length > 0 || files.length > 0 || images.length > 0,
+    );
 
-    // Start screen greeting: the agent's mark, large, the hour's greeting and
-    // a contextual note reflecting whether the agent is brand new or carries
-    // memory and recent history, centred in the space above the composer.
-    const hero = startView ? (
-        <div className="flex flex-col items-center text-center select-none">
-            {isGroup ? (
-                <>
-                    <span data-home-agent-mark="" className="mb-5 inline-flex">
-                        <GroupAvatar members={groupMembers} size={68} />
-                    </span>
-                    <h1 className="text-[30px] leading-[1.15] font-medium tracking-[-0.03em]
-                        text-gray-900 dark:text-white">
-                        {group.name}
-                    </h1>
-                    <p className="mt-2.5 max-w-md text-[13px] leading-relaxed text-gray-500 dark:text-neutral-400">
-                        {t('groups.emptyHint', {
-                            members: groupMembers.map(m => m.name).join(', '),
-                        })}
-                    </p>
-                </>
-            ) : (
-                <>
-                    <span data-home-agent-mark="" className="mb-6 inline-flex">
-                        <AgentMark size={72} animated active={active} look={agentLook} />
-                    </span>
-                    <h1 className="text-[34px] leading-[1.15] font-medium tracking-[-0.03em]
-                        text-gray-900 dark:text-white">
-                        {t(greetingKey())}
-                    </h1>
-                    <p className="mt-3 max-w-md text-[13px] leading-relaxed text-gray-500 dark:text-neutral-400">
-                        {welcomeSubtitle}
-                    </p>
-                </>
-            )}
-        </div>
-    ) : null;
+    const composerBox = (
+        <div className="w-full">
+            {!home && !botMode && <BackgroundTasks tasks={assistant.background || []} />}
+            <SideAnswers entries={asideList} onDismiss={dismissAside} />
+            <MessageQueue
+                queue={queue}
+                onSteer={steerQueued}
+                onEdit={editQueued}
+                onRemove={removeQueued}
+            />
 
-    // Under the greeting: only this agent's own quick prompts, once its
-    // settings have arrived. No canned starter buttons when none are set.
-    const chipClass = `h-8 max-w-[18rem] px-2.5 rounded-lg flex items-center gap-1.5 select-none
-        text-[12px] font-medium transition-colors
-        border border-gray-200 dark:border-white/[0.08]
-        text-gray-600 dark:text-neutral-300
-        hover:bg-gray-50 dark:hover:bg-white/[0.04]
-        hover:text-gray-900 dark:hover:text-white`;
-    const chips = startView && ownReady && settings && quickPrompts.length > 0 ? (
-        <div className="mt-7 flex flex-wrap justify-center gap-1.5">
-            {quickPrompts.map(prompt => (
-                <button key={prompt} type="button" title={prompt} className={chipClass} onClick={() => applyPrompt(prompt)}>
-                    <span className="truncate">{prompt}</span>
-                </button>
-            ))}
-        </div>
-    ) : null;
-
-    // The top edge of the composer's outer card: the mode as a tag, amber
-    // when nothing stops, as on the chip. On the right: live speed and cache
-    // stats once a chat is underway, the selected model's plan usage, and
-    // octopus controls on the start screen.
-    const mode = effectiveApprovalMode(shownSettings?.approval, assistant.runPolicy);
-    const loudMode = mode === 'never' || mode === 'full';
-    const strip = (
-        <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5 select-none">
-            <span className={`shrink-0 px-1.5 rounded-md text-[11px] font-medium
-                ${loudMode
-                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                    : 'bg-violet-500/10 text-violet-700 dark:text-violet-300'}`}
+            {/* Single lifted borderless matte composer card following the active theme palette */}
+            <div
+                ref={cardRef}
+                className="relative w-full rounded-[28px] transition-colors
+                    bg-[#f4f5f7] dark:bg-surface-control"
+                onDrop={onDrop}
+                onDragOver={onDragOver}
+                onDragEnter={onDragEnter}
+                onDragLeave={onDragLeave}
             >
-                {t(MODE_LABELS[mode] || MODE_LABELS.writes)}
-            </span>
-            <div className="ml-auto flex items-center gap-2 min-w-0">
-                {!startView && (
-                    <ChatStats
-                        turnRates={assistant.turnRates}
-                        context={assistant.context}
-                        provider={shownSettings?.provider}
+                {dragging && (
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-0 z-10 pointer-events-none
+                            flex items-center justify-center rounded-[28px]
+                            bg-white/95 dark:bg-surface-control/95 backdrop-blur-sm"
+                    >
+                        <span className="w-11 h-11 flex items-center justify-center rounded-full
+                            bg-black/[0.06] dark:bg-white/[0.1]
+                            text-gray-700 dark:text-gray-200">
+                            <Attachment01Icon size={20} strokeWidth={2} className="animate-bounce" />
+                        </span>
+                    </div>
+                )}
+
+                {slash && (
+                    <SlashPicker
+                        items={slashMatches}
+                        query={slash.query}
+                        active={slashRow}
+                        onPick={pickSlash}
+                        onHover={setSlashRow}
                     />
                 )}
-                {shownSettings && (
-                    <ModelUsage
-                        settings={shownSettings}
-                        active={active}
+
+                {mention && !slash && (
+                    <MentionPicker
+                        items={matches}
+                        query={mention.query}
+                        active={activeRow}
+                        onPick={pickMention}
+                        onHover={setActiveRow}
                     />
                 )}
-                {homeAside}
+
+                {replyTo && (
+                    <div className="px-4 pt-3">
+                        <div className="flex items-start gap-2 pl-3 pr-2 py-2 rounded-2xl border-l-2 border-violet-500/80
+                            bg-black/[0.04] dark:bg-white/[0.06]">
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1 text-[11px] font-medium text-violet-700 dark:text-violet-300 leading-tight">
+                                    <ArrowTurnBackwardIcon size={12} strokeWidth={2} className="shrink-0" />
+                                    <span className="truncate">
+                                        {t('assistant.replyingTo', {
+                                            name: replyTo.role === 'user'
+                                                ? t('assistant.replyYou')
+                                                : (replyTo.agentName || agentLook?.name || t('assistant.replyAgent')),
+                                        })}
+                                    </span>
+                                </div>
+                                <div className="mt-0.5 text-[12px] text-gray-500 dark:text-neutral-400 truncate">
+                                    {replyTo.text.replace(/\s+/g, ' ')}
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                aria-label={t('assistant.cancelReply')}
+                                onClick={() => setReplyTo(null)}
+                                className="w-5 h-5 shrink-0 flex items-center justify-center rounded-full
+                                    text-gray-400 dark:text-neutral-500
+                                    hover:bg-black/[0.06] dark:hover:bg-white/10
+                                    hover:text-gray-900 dark:hover:text-white transition-colors"
+                            >
+                                <Cancel01Icon size={11} strokeWidth={2.25} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {mentions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 px-4 pt-3">
+                        {mentions.map(entry => (
+                            <span
+                                key={`${entry.kind}:${entry.id}`}
+                                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 h-7 rounded-full
+                                    text-xs font-medium select-none
+                                    bg-black/[0.06] dark:bg-white/[0.09]
+                                    text-gray-700 dark:text-neutral-200"
+                            >
+                                <MentionIcon item={entry} size={12} />
+                                <span className="max-w-[12rem] truncate">{entry.kind === 'skill' ? `/${entry.name}` : entry.name}</span>
+                                <button
+                                    type="button"
+                                    aria-label={t('mentions.remove', { name: entry.name })}
+                                    onClick={() => dropMention(entry.kind, entry.id)}
+                                    className="w-4 h-4 flex items-center justify-center rounded-full
+                                        text-gray-500 dark:text-neutral-400
+                                        hover:text-gray-900 dark:hover:text-white
+                                        hover:bg-black/[0.08] dark:hover:bg-white/15 transition-colors"
+                                >
+                                    <Cancel01Icon size={10} strokeWidth={2.5} />
+                                </button>
+                            </span>
+                        ))}
+                    </div>
+                )}
+
+                {images.length > 0 && (
+                    <div className="flex flex-wrap gap-2 px-4 pt-3">
+                        {images.map(image => (
+                            <div key={image.id} className="relative group">
+                                <img
+                                    src={image.dataUrl}
+                                    alt={image.name}
+                                    className="h-14 w-14 rounded-xl object-cover"
+                                />
+                                <button
+                                    type="button"
+                                    aria-label={t('assistant.removeImage')}
+                                    onClick={() => removeImage(image.id)}
+                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center
+                                        rounded-full shadow transition-opacity
+                                        bg-gray-900 dark:bg-white text-white dark:text-black
+                                        opacity-0 group-hover:opacity-100 focus:opacity-100"
+                                >
+                                    <Cancel01Icon size={10} strokeWidth={2.5} />
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                {imageNotice && (
+                    <div className="px-5 pt-2 text-xs text-amber-600 dark:text-amber-400">
+                        {imageNotice}
+                    </div>
+                )}
+
+                {files.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 px-4 pt-3">
+                        {files.map(file => (
+                            <span
+                                key={file.id}
+                                className="inline-flex items-center gap-1.5 pl-3 pr-1.5 h-7 rounded-full
+                                    text-xs font-medium select-none
+                                    bg-black/[0.06] dark:bg-white/[0.09]
+                                    text-gray-700 dark:text-neutral-200"
+                            >
+                                <span className="max-w-[12rem] truncate">{file.name}</span>
+                                <button
+                                    type="button"
+                                    aria-label={t('assistant.removeFile', { name: file.name })}
+                                    onClick={() => removeFile(file.id)}
+                                    className="w-4 h-4 flex items-center justify-center rounded-full
+                                        text-gray-500 dark:text-neutral-400
+                                        hover:text-gray-900 dark:hover:text-white
+                                        hover:bg-black/[0.08] dark:hover:bg-white/15 transition-colors"
+                                >
+                                    <Cancel01Icon size={10} strokeWidth={2.5} />
+                                </button>
+                            </span>
+                        ))}
+                    </div>
+                )}
+
+                {fileNotice && (
+                    <div className="px-5 pt-2 text-xs text-amber-600 dark:text-amber-400">
+                        {fileNotice}
+                    </div>
+                )}
+                {voiceNotice && (
+                    <div className="px-5 pt-2 text-xs text-amber-600 dark:text-amber-400">
+                        {voiceNotice}
+                    </div>
+                )}
+
+                <textarea
+                    ref={inputRef}
+                    rows={1}
+                    value={text}
+                    readOnly={dictating}
+                    onChange={onText}
+                    onKeyDown={onKeyDown}
+                    onClick={(event) => {
+                        const slashed = readSlash(event.target.value, event.target.selectionStart);
+                        setSlash(slashed);
+                        setMention(slashed ? null : readMention(event.target.value, event.target.selectionStart));
+                    }}
+                    onBlur={() => {
+                        setMention(null);
+                        setSlash(null);
+                    }}
+                    onPaste={onPaste}
+                    placeholder={startView
+                        ? (homePlaceholder || t('home.placeholder'))
+                        : (assistant.busy ? t('assistant.queuePlaceholder') : t('assistant.askAbout', { about: described.sentence }))}
+                    className="block w-full min-h-[3.25rem] max-h-44 px-5 pt-4 pb-2 bg-transparent border-0
+                        resize-none outline-none shadow-none
+                        text-[15px] leading-relaxed text-gray-900 dark:text-white
+                        placeholder:text-gray-400 dark:placeholder:text-neutral-500"
+                    onInput={(event) => {
+                        event.target.style.height = 'auto';
+                        event.target.style.height = `${Math.min(event.target.scrollHeight, 176)}px`;
+                    }}
+                />
+
+                {/* Hidden file inputs */}
+                <input
+                    ref={docRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={(event) => {
+                        addDropped(Array.from(event.target.files || []));
+                        event.target.value = '';
+                    }}
+                />
+                {canAttach && (
+                    <input
+                        ref={fileRef}
+                        type="file"
+                        accept={IMAGE_TYPES.join(',')}
+                        multiple
+                        className="hidden"
+                        onChange={(event) => {
+                            addImageFiles(Array.from(event.target.files || []));
+                            event.target.value = '';
+                        }}
+                    />
+                )}
+
+                {/* Bottom row: clean "+" circle + approval pill on left; context, model pill, mic, and send circle on right */}
+                <div className="flex items-center gap-2 px-3.5 pb-3 pt-1">
+                    <ComposerPlusMenu
+                        canAttach={canAttach}
+                        hasAttachments={hasAttachments}
+                        onAttachFile={() => docRef.current?.click()}
+                        onAttachImage={() => fileRef.current?.click()}
+                        onOpenMention={openMentions}
+                        onOpenSlash={openSlash}
+                    />
+
+                    {shownSettings && (
+                        <ApprovalMenu settings={shownSettings} onChange={changeMode} runPolicy={assistant.runPolicy} />
+                    )}
+
+                    <div className="ml-auto flex items-center gap-1.5 sm:gap-2 min-w-0">
+                        {!startView && (
+                            <ContextRing
+                                context={assistant.context}
+                                provider={shownSettings?.provider}
+                                {...(WINDOW_PICKERS.has(shownSettings?.provider) ? {
+                                    windowPick: Number(shownSettings?.contextWindow) || 0,
+                                    onPickWindow: pickWindow,
+                                } : {})}
+                            />
+                        )}
+
+                        <Usage
+                            account={assistant.account}
+                            costUsd={assistant.costUsd}
+                            hasStoredKey={Boolean(settings?.hasApiKey)}
+                        />
+
+                        {shownSettings && (
+                            <ModelMenu
+                                settings={shownSettings}
+                                catalogs={catalogs}
+                                providers={providers}
+                                loading={readingModels}
+                                onRefresh={refreshModels}
+                                onChange={changeModel}
+                                starred={startModel?.starred || null}
+                                onStar={starModel}
+                                accent={sliderAccent}
+                            />
+                        )}
+
+                        {settings?.voiceInput && (
+                            <DictationButton
+                                live={settings.voiceEngine === 'parakeet' || settings.voiceEngine === 'nemotron'}
+                                onText={addDictation}
+                                onNotice={setVoiceNotice}
+                            />
+                        )}
+
+                        {hasDraft && assistant.busy ? (
+                            <Tooltip label={t('assistant.queue')} hint="Enter" placement="top">
+                                <button
+                                    type="button"
+                                    aria-label={t('assistant.queue')}
+                                    onClick={submit}
+                                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-all active:scale-95
+                                        bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90"
+                                >
+                                    <ArrowUp01Icon size={17} strokeWidth={2.4} />
+                                </button>
+                            </Tooltip>
+                        ) : null}
+
+                        {assistant.busy ? (
+                            <Tooltip label={t('assistant.stop')} placement="top">
+                                <button
+                                    type="button"
+                                    aria-label={t('assistant.stop')}
+                                    onClick={assistant.interrupt}
+                                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-colors
+                                        bg-black/[0.08] dark:bg-surface-hover
+                                        text-gray-700 dark:text-gray-200
+                                        hover:bg-black/[0.13] dark:hover:bg-surface-active"
+                                >
+                                    <StopCircleIcon size={17} strokeWidth={2} />
+                                </button>
+                            </Tooltip>
+                        ) : (
+                            <Tooltip label={t('assistant.send')} hint="Enter" placement="top">
+                                <button
+                                    type="button"
+                                    aria-label={t('assistant.send')}
+                                    disabled={!hasDraft || dictating}
+                                    onClick={submit}
+                                    className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-all outline-none
+                                        focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
+                                        ${hasDraft && !dictating
+                                            ? 'bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90 active:scale-95 cursor-pointer'
+                                            : 'bg-black/[0.06] dark:bg-surface-hover/70 text-gray-400 dark:text-neutral-500 cursor-default'}`}
+                                >
+                                    <ArrowUp01Icon size={17} strokeWidth={2.4} />
+                                </button>
+                            </Tooltip>
+                        )}
+                    </div>
+                </div>
             </div>
+
+            {/* Subtle borderless metadata line underneath composer only when stats, usage, or octopus controls exist */}
+            {((!startView && assistant.turnRates) || shownSettings || homeAside) && (
+                <div className="mt-2 px-3 flex items-center justify-end gap-2.5 min-h-[1.25rem] select-none empty:hidden">
+                    {!startView && (
+                        <ChatStats
+                            turnRates={assistant.turnRates}
+                            context={assistant.context}
+                            provider={shownSettings?.provider}
+                        />
+                    )}
+                    {shownSettings && (
+                        <ModelUsage
+                            settings={shownSettings}
+                            active={active}
+                        />
+                    )}
+                    {homeAside}
+                </div>
+            )}
         </div>
     );
 
-    return (
-        <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
-            {/* Behind the start screen: the band of cipher text around the
-                composer card, across the pane's full width. */}
-            {startView && (
+    if (startView) {
+        return (
+            <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
                 <CipherField
                     cardRef={cardRef}
                     active={active}
                     className="absolute inset-0 w-full h-full pointer-events-none
                         text-gray-400 dark:text-neutral-500"
                 />
-            )}
-
-            {/* No header of its own: the tab strip above is the one row of
-                chrome, and which servers this tab is about is a chip on the
-                composer, beside the other things that shape the next
-                message. History and closing live in the strip's menu.
-
-                Home and an empty new conversation tab share the same start
-                screen: the centred agent mark, greeting and starters above
-                the composer pinned to the bottom. */}
-            {startView ? (
                 <div className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
-                    <div className="min-h-full w-full max-w-3xl mx-auto px-6 py-8
-                        flex flex-col items-center justify-center">
-                        {hero}
-                        {chips}
+                    <div className="min-h-full w-full max-w-[740px] mx-auto px-4 sm:px-6 py-10 flex flex-col justify-center">
+                        <div className="select-none">
+                            {isGroup ? (
+                                <>
+                                    <div className="mb-4 inline-flex items-center gap-2.5">
+                                        <span data-home-agent-mark="" className="inline-flex">
+                                            <GroupAvatar members={groupMembers} size={42} />
+                                        </span>
+                                    </div>
+                                    <h1 className="text-[28px] sm:text-[32px] leading-[1.2] font-semibold tracking-[-0.025em]
+                                        text-gray-900 dark:text-white">
+                                        {group.name}
+                                    </h1>
+                                    <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-gray-500 dark:text-neutral-400">
+                                        {t('groups.emptyHint', {
+                                            members: groupMembers.map(m => m.name).join(', '),
+                                        })}
+                                    </p>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="mb-3.5 inline-flex items-center gap-2.5">
+                                        <span data-home-agent-mark="" className="inline-flex">
+                                            <AgentMark size={38} animated active={active} look={agentLook} />
+                                        </span>
+                                        {agentLook?.name && (
+                                            <span className="text-[13px] font-medium text-gray-500 dark:text-neutral-400">
+                                                {agentLook.name}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <h1 className="text-[28px] sm:text-[32px] leading-[1.2] font-semibold tracking-[-0.025em]
+                                        text-gray-900 dark:text-white">
+                                        {t(greetingKey())}
+                                    </h1>
+                                    {welcomeSubtitle && (
+                                        <p className="mt-1.5 text-[20px] sm:text-[23px] leading-[1.3] font-normal tracking-[-0.015em] text-gray-500 dark:text-neutral-400">
+                                            {welcomeSubtitle}
+                                        </p>
+                                    )}
+                                </>
+                            )}
+                        </div>
+
+                        {ownReady && settings && quickPrompts.length > 0 && (
+                            <div className="mt-6 flex flex-col items-start gap-2">
+                                {quickPrompts.map(prompt => (
+                                    <button
+                                        key={prompt}
+                                        type="button"
+                                        title={prompt}
+                                        onClick={() => applyPrompt(prompt)}
+                                        className="h-10 max-w-full px-4 rounded-full border-0 flex items-center gap-2 select-none
+                                            text-[13.5px] font-medium transition-colors
+                                            bg-[#f2f3f5] hover:bg-[#e7e9ed] text-gray-700 hover:text-gray-900
+                                            dark:bg-surface-control/85 dark:hover:bg-surface-hover dark:text-gray-200 dark:hover:text-white"
+                                    >
+                                        <span className="truncate">{prompt}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
+                        <div className="mt-7 w-full">{composerBox}</div>
                     </div>
                 </div>
-            ) : (<>
+            </div>
+        );
+    }
 
-            {/* Transcript. One spacing step, owned here, not by the items.
-
-                A flex column's gap rather than `space-y-3`. That utility is a
-                sibling selector, `> :not([hidden]) ~ :not([hidden])`, which
-                the browser cannot narrow: every row, draft or "working" line
-                put into the column restyled everything already in it, which
-                in a long conversation was six thousand elements a time. A gap
-                is no selector at all.
-
-                `assistant-prose` opts the whole column back into text
-                selection, which the shell turns off everywhere else, and
-                repaints the highlight in the app's own colours. See the note
-                on it in input.css. The controls inside opt back out
-                individually: dragging across a transcript should pick up the
-                reply, not the label on the button next to it. */}
+    return (
+        <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
             <div ref={transcriptWrapRef} className="relative flex-1 min-h-0 flex flex-col">
                 <div
                     ref={scrollRef}
@@ -1923,7 +2360,7 @@ export default function AssistantConversation({
                     onKeyDown={onScrollKey}
                     className="assistant-prose chat-top-fade flex-1 min-h-0 overflow-y-auto"
                 >
-                    <div ref={transcriptColumnRef} className="w-full max-w-3xl mx-auto px-3 pt-24 pb-3 flex flex-col gap-3">
+                    <div ref={transcriptColumnRef} className="w-full max-w-[740px] mx-auto px-3 sm:px-4 pt-24 pb-4 flex flex-col gap-3">
                         {assistant.failure && (
                             <Notice
                                 item={{ tone: 'error', text: assistant.failure }}
@@ -2049,8 +2486,8 @@ export default function AssistantConversation({
                 the panel is not allowed to lose its reply and its composer to a
                 stack of them. */}
             {(asking.length > 0 || questions.length > 0) && (
-                <div className={`shrink-0 max-h-[55%] overflow-y-auto border-t ${HAIRLINE}`}>
-                    <div className="w-full max-w-3xl mx-auto px-3 pt-3 pb-1 space-y-2">
+                <div className="shrink-0 max-h-[55%] overflow-y-auto">
+                    <div className="w-full max-w-[740px] mx-auto px-3 sm:px-4 pt-3 pb-1 space-y-2">
                         {asking.map(group => (
                             <ApprovalRequest
                                 key={group.key}
@@ -2065,35 +2502,12 @@ export default function AssistantConversation({
                     </div>
                 </div>
             )}
-            </>)}
 
-            {/* Composer.
-                The input takes the whole width and its controls sit on a
-                row underneath, rather than crowding into the line being
-                typed on. That is what lets the model chip carry a real
-                label instead of an icon, and it keeps a long question from
-                squeezing the buttons.
-
-                No rule above it, and no surface of its own: the outline is
-                what says "type here", and a divider as well would cut the
-                card in two for no gain. Transparent rather than a colour
-                matching the card, because the card is translucent and
-                painting the same wash twice makes a pale rectangle of the
-                one part of the panel that should sit flat.
-
-                Focus lifts the border's colour and nothing else, as every
-                other input in the app does. A ring would add two pixels
-                outside the box and nudge the whole composer as you click
-                into it.
-
-                A subagent's transcript has none: it is the parent's
-                conversation that talks to it. The bar says so in the
-                composer's place and goes back to the parent. */}
             {assistant.subagent ? (
-                <div className="shrink-0 w-full max-w-3xl mx-auto p-3">
-                    <div className="min-h-[3rem] rounded-2xl px-4 py-2 flex items-center gap-3
-                        bg-gray-50 dark:bg-white/[0.035]">
-                        <span className="min-w-0 flex-1 text-[12px] leading-relaxed text-gray-500 dark:text-gray-400">
+                <div className="shrink-0 w-full max-w-[740px] mx-auto px-3 sm:px-4 py-3">
+                    <div className="min-h-[3.25rem] rounded-[22px] px-4 py-2.5 flex items-center gap-3
+                        bg-[#f2f3f5] dark:bg-surface-control/85">
+                        <span className="min-w-0 flex-1 text-[13px] leading-relaxed text-gray-500 dark:text-neutral-400">
                             {t('assistant.subagentReadOnly')}
                         </span>
                         {onOpenConversation && (
@@ -2101,11 +2515,11 @@ export default function AssistantConversation({
                                 type="button"
                                 onClick={() => onOpenConversation(assistant.subagent.parentId)}
                                 title={assistant.subagent.parentTitle || undefined}
-                                className="shrink-0 max-w-[50%] h-7 px-2.5 flex items-center gap-1 rounded-lg select-none
-                                    text-[11px] font-medium transition-colors
-                                    text-gray-600 dark:text-gray-300
-                                    hover:bg-gray-100 dark:hover:bg-white/[0.06]
-                                    hover:text-gray-900 dark:hover:text-gray-100"
+                                className="shrink-0 max-w-[50%] h-8 px-3 flex items-center gap-1 rounded-full select-none
+                                    text-[12px] font-medium transition-colors
+                                    bg-black/[0.05] dark:bg-white/[0.08]
+                                    text-gray-700 dark:text-neutral-200
+                                    hover:bg-black/[0.09] dark:hover:bg-white/[0.14]"
                             >
                                 <span className="truncate">
                                     {assistant.subagent.parentTitle
@@ -2118,447 +2532,9 @@ export default function AssistantConversation({
                     </div>
                 </div>
             ) : (
-            <div className="relative z-10 shrink-0 w-full max-w-3xl mx-auto px-3 pb-3 pt-1.5">
-                {!home && !botMode && <BackgroundTasks tasks={assistant.background || []} />}
-                <SideAnswers entries={asideList} onDismiss={dismissAside} />
-                <MessageQueue
-                    queue={queue}
-                    onSteer={steerQueued}
-                    onEdit={editQueued}
-                    onRemove={removeQueued}
-                />
-                <div
-                    ref={cardRef}
-                    className="w-full p-1 rounded-[20px] border
-                        border-gray-200 dark:border-white/[0.07]
-                        bg-gray-50 dark:bg-white/[0.025]"
-                >
-                {/* The box always sits in the same outer card whose top edge
-                    shows the mode it will run in, plus octopus controls while
-                    the tab is empty. Follows the mode chip. */}
-                {strip}
-                <div
-                    className="relative rounded-2xl transition-colors
-                        border border-gray-300 dark:border-surface-control
-                        focus-within:border-gray-400 dark:focus-within:border-neutral-600
-                        bg-white dark:bg-white/[0.035]"
-                    onDrop={onDrop}
-                    onDragOver={onDragOver}
-                    onDragEnter={onDragEnter}
-                    onDragLeave={onDragLeave}
-                >
-                    {/* The drop zone: while a file hovers, the composer
-                        empties behind an opaque cover with the attach mark
-                        in the middle. Transparent to the pointer, so the
-                        drop and the leave still land on this box. */}
-                    {dragging && (
-                        <div
-                            aria-hidden="true"
-                            className="absolute inset-0 z-10 pointer-events-none
-                                flex items-center justify-center rounded-2xl
-                                border-2 border-dashed border-gray-400 dark:border-white/40
-                                bg-white dark:bg-surface-raised"
-                        >
-                            <span className="w-11 h-11 flex items-center justify-center rounded-full
-                                bg-gray-100 dark:bg-surface-control
-                                text-gray-600 dark:text-gray-200">
-                                <Attachment01Icon size={20} strokeWidth={2} className="animate-bounce" />
-                            </span>
-                        </div>
-                    )}
-                    {/* What `/` opened, over the composer rather than in it. */}
-                    {slash && (
-                        <SlashPicker
-                            items={slashMatches}
-                            query={slash.query}
-                            active={slashRow}
-                            onPick={pickSlash}
-                            onHover={setSlashRow}
-                        />
-                    )}
-                    {/* What `@` opened, over the composer rather than in it. */}
-                    {mention && !slash && (
-                        <MentionPicker
-                            items={matches}
-                            query={mention.query}
-                            active={activeRow}
-                            onPick={pickMention}
-                            onHover={setActiveRow}
-                        />
-                    )}
-
-                    {/* Quoted message being replied to. Dismissible with the X
-                        button or Escape. */}
-                    {replyTo && (
-                        <div className="px-2.5 pt-2">
-                            <div className="flex items-start gap-2 pl-2.5 pr-1.5 py-1.5 rounded-xl border-l-2 border-violet-500/80
-                                bg-gray-100/80 dark:bg-white/[0.05]">
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-1 text-[11px] font-medium text-violet-700 dark:text-violet-300 leading-tight">
-                                        <ArrowTurnBackwardIcon size={12} strokeWidth={2} className="shrink-0" />
-                                        <span className="truncate">
-                                            {t('assistant.replyingTo', {
-                                                name: replyTo.role === 'user'
-                                                    ? t('assistant.replyYou')
-                                                    : (replyTo.agentName || agentLook?.name || t('assistant.replyAgent')),
-                                            })}
-                                        </span>
-                                    </div>
-                                    <div className="mt-0.5 text-[12px] text-gray-500 dark:text-neutral-400 truncate">
-                                        {replyTo.text.replace(/\s+/g, ' ')}
-                                    </div>
-                                </div>
-                                <button
-                                    type="button"
-                                    aria-label={t('assistant.cancelReply')}
-                                    onClick={() => setReplyTo(null)}
-                                    className="w-5 h-5 shrink-0 flex items-center justify-center rounded-full
-                                        text-gray-400 dark:text-neutral-500
-                                        hover:bg-black/[0.06] dark:hover:bg-white/10
-                                        hover:text-gray-900 dark:hover:text-white transition-colors"
-                                >
-                                    <Cancel01Icon size={11} strokeWidth={2.25} />
-                                </button>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* What the message tags, as chips. Each can be taken back
-                        until it is sent; the words in the field are the user's
-                        own and are left alone. */}
-                    {mentions.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 px-3 pt-2.5">
-                            {mentions.map(entry => (
-                                <span
-                                    key={`${entry.kind}:${entry.id}`}
-                                    className="inline-flex items-center gap-1 pl-2 pr-1 h-6 rounded-md
-                                        text-xs font-medium select-none
-                                        bg-gray-100 dark:bg-surface-control
-                                        text-gray-700 dark:text-gray-200"
-                                >
-                                    <MentionIcon item={entry} size={12} />
-                                    <span className="max-w-[12rem] truncate">{entry.kind === 'skill' ? `/${entry.name}` : entry.name}</span>
-                                    <button
-                                        type="button"
-                                        aria-label={t('mentions.remove', { name: entry.name })}
-                                        onClick={() => dropMention(entry.kind, entry.id)}
-                                        className="w-4 h-4 flex items-center justify-center rounded
-                                            text-gray-500 dark:text-gray-400
-                                            hover:text-gray-900 dark:hover:text-white
-                                            hover:bg-black/[0.06] dark:hover:bg-white/10 transition-colors"
-                                    >
-                                        <Cancel01Icon size={10} strokeWidth={2.5} />
-                                    </button>
-                                </span>
-                            ))}
-                        </div>
-                    )}
-
-                    {/* What is going with the message, above the words about
-                        it. Each thumbnail can be taken back until it is sent. */}
-                    {images.length > 0 && (
-                        <div className="flex flex-wrap gap-2 px-3 pt-2.5">
-                            {images.map(image => (
-                                <div key={image.id} className="relative group">
-                                    <img
-                                        src={image.dataUrl}
-                                        alt={image.name}
-                                        className="h-14 w-14 rounded-lg object-cover
-                                            border border-gray-200 dark:border-surface-control"
-                                    />
-                                    <button
-                                        type="button"
-                                        aria-label={t('assistant.removeImage')}
-                                        onClick={() => removeImage(image.id)}
-                                        className="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center
-                                            rounded-full shadow transition-opacity
-                                            bg-gray-900 dark:bg-white text-white dark:text-black
-                                            opacity-0 group-hover:opacity-100 focus:opacity-100"
-                                    >
-                                        <Cancel01Icon size={10} strokeWidth={2.5} />
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                    {imageNotice && (
-                        <div className="px-3 pt-2 text-xs text-amber-600 dark:text-amber-400">
-                            {imageNotice}
-                        </div>
-                    )}
-                    {/* What is going with the message as words: code, logs,
-                        docs. Each chip can be taken back until it is sent. */}
-                    {files.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 px-3 pt-2.5">
-                            {files.map(file => (
-                                <span
-                                    key={file.id}
-                                    className="inline-flex items-center gap-1 pl-2 pr-1 h-6 rounded-md
-                                        text-xs font-medium select-none
-                                        bg-gray-100 dark:bg-surface-control
-                                        text-gray-700 dark:text-gray-200"
-                                >
-                                    <span className="max-w-[12rem] truncate">{file.name}</span>
-                                    <button
-                                        type="button"
-                                        aria-label={t('assistant.removeFile', { name: file.name })}
-                                        onClick={() => removeFile(file.id)}
-                                        className="w-4 h-4 flex items-center justify-center rounded
-                                            text-gray-500 dark:text-gray-400
-                                            hover:text-gray-900 dark:hover:text-white
-                                            hover:bg-black/[0.06] dark:hover:bg-white/10 transition-colors"
-                                    >
-                                        <Cancel01Icon size={10} strokeWidth={2.5} />
-                                    </button>
-                                </span>
-                            ))}
-                        </div>
-                    )}
-                    {fileNotice && (
-                        <div className="px-3 pt-2 text-xs text-amber-600 dark:text-amber-400">
-                            {fileNotice}
-                        </div>
-                    )}
-                    {voiceNotice && (
-                        <div className="px-3 pt-2 text-xs text-amber-600 dark:text-amber-400">
-                            {voiceNotice}
-                        </div>
-                    )}
-                    <textarea
-                        ref={inputRef}
-                        rows={1}
-                        value={text}
-                        readOnly={dictating}
-                        onChange={onText}
-                        onKeyDown={onKeyDown}
-                        onClick={(event) => {
-                            const slashed = readSlash(event.target.value, event.target.selectionStart);
-                            setSlash(slashed);
-                            setMention(slashed ? null : readMention(event.target.value, event.target.selectionStart));
-                        }}
-                        onBlur={() => {
-                            setMention(null);
-                            setSlash(null);
-                        }}
-                        onPaste={onPaste}
-                        placeholder={startView
-                            ? (homePlaceholder || t('home.placeholder'))
-                            : (assistant.busy ? t('assistant.queuePlaceholder') : t('assistant.askAbout', { about: described.sentence }))}
-                        className="block w-full min-h-[2.75rem] max-h-40 px-3.5 pt-2.5 pb-1 bg-transparent
-                            resize-none outline-none
-                            text-[13px] leading-relaxed text-gray-900 dark:text-white
-                            placeholder:text-gray-400 dark:placeholder:text-gray-600"
-                        onInput={(event) => {
-                            event.target.style.height = 'auto';
-                            event.target.style.height = `${Math.min(event.target.scrollHeight, 160)}px`;
-                        }}
-                    />
-
-                    <div className="flex items-center gap-1 pl-2 pr-2 pb-1.5">
-                        {/* The standing state of the panel: what it will do
-                            before asking, and where it is changed. */}
-                        {shownSettings && (
-                            <ApprovalMenu settings={shownSettings} onChange={changeMode} runPolicy={assistant.runPolicy} />
-                        )}
-
-                        {/* Anything in the inventory can be named in a message.
-                            The same thing typing `@` does, for a pointer. */}
-                        <Tooltip label={t('skills.tag')} hint="/" placement="top">
-                            <button
-                                type="button"
-                                aria-label={t('skills.tag')}
-                                onClick={openSlash}
-                                className={`w-7 h-7 shrink-0 flex items-center justify-center rounded-full
-                                    text-sm font-semibold transition-colors
-                                    ${slash || mentions.some(entry => entry.kind === 'skill')
-                                        ? 'bg-gray-100 dark:bg-surface-control text-gray-700 dark:text-gray-200'
-                                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-surface-control '
-                                            + 'hover:text-gray-700 dark:hover:text-gray-200'}`}
-                            >
-                                /
-                            </button>
-                        </Tooltip>
-                        <Tooltip label={t('mentions.tag')} hint="@" placement="top">
-                            <button
-                                type="button"
-                                aria-label={t('mentions.tag')}
-                                onClick={openMentions}
-                                className={`w-7 h-7 shrink-0 flex items-center justify-center rounded-full
-                                    text-sm font-semibold transition-colors
-                                    ${mention || mentions.length > 0
-                                        ? 'bg-gray-100 dark:bg-surface-control text-gray-700 dark:text-gray-200'
-                                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-surface-control '
-                                            + 'hover:text-gray-700 dark:hover:text-gray-200'}`}
-                            >
-                                @
-                            </button>
-                        </Tooltip>
-
-                        {/* A file off the disk: code, logs, docs. Every agent
-                            reads these, since they travel as words. */}
-                        <input
-                            ref={docRef}
-                            type="file"
-                            multiple
-                            className="hidden"
-                            onChange={(event) => {
-                                addDropped(Array.from(event.target.files || []));
-                                event.target.value = '';
-                            }}
-                        />
-                        <Tooltip label={t('assistant.attachFile')} placement="top">
-                            <button
-                                type="button"
-                                aria-label={t('assistant.attachFile')}
-                                onClick={() => docRef.current?.click()}
-                                className={`w-7 h-7 shrink-0 flex items-center justify-center
-                                    rounded-full transition-colors
-                                    ${files.length > 0
-                                        ? 'bg-gray-100 dark:bg-surface-control text-gray-700 dark:text-gray-200'
-                                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-surface-control '
-                                            + 'hover:text-gray-700 dark:hover:text-gray-200'}`}
-                            >
-                                <Attachment01Icon size={15} strokeWidth={2} />
-                            </button>
-                        </Tooltip>
-
-                        {/* The picker, for the agents that can read a picture.
-                            Paste and drop work without it; this is for the
-                            file that is not already on the clipboard. */}
-                        {canAttach && (
-                            <>
-                                <input
-                                    ref={fileRef}
-                                    type="file"
-                                    accept={IMAGE_TYPES.join(',')}
-                                    multiple
-                                    className="hidden"
-                                    onChange={(event) => {
-                                        addImageFiles(Array.from(event.target.files || []));
-                                        event.target.value = '';
-                                    }}
-                                />
-                                <Tooltip label={t('assistant.attachImage')} placement="top">
-                                    <button
-                                        type="button"
-                                        aria-label={t('assistant.attachImage')}
-                                        onClick={() => fileRef.current?.click()}
-                                        className="w-7 h-7 shrink-0 flex items-center justify-center
-                                            rounded-full transition-colors
-                                            text-gray-500 dark:text-gray-400
-                                            hover:bg-gray-100 dark:hover:bg-surface-control
-                                            hover:text-gray-700 dark:hover:text-gray-200"
-                                    >
-                                        <ImageAdd01Icon size={15} strokeWidth={2} />
-                                    </button>
-                                </Tooltip>
-                            </>
-                        )}
-
-                        <div className="ml-auto flex items-center gap-1">
-                            {/* How full the context is, beside the model it
-                                describes. Not on the start screen, which has
-                                no conversation to measure. */}
-                            {!startView && (
-                                <ContextRing
-                                    context={assistant.context}
-                                    provider={shownSettings?.provider}
-                                    // The OpenAI-compatible runtimes take their
-                                    // window from here; the agent CLIs report
-                                    // their own and keep a plain ring.
-                                    {...(WINDOW_PICKERS.has(shownSettings?.provider) ? {
-                                        windowPick: Number(shownSettings?.contextWindow) || 0,
-                                        onPickWindow: pickWindow,
-                                    } : {})}
-                                />
-                            )}
-
-                            <Usage
-                                account={assistant.account}
-                                costUsd={assistant.costUsd}
-                                hasStoredKey={Boolean(settings?.hasApiKey)}
-                            />
-
-                            {shownSettings && (
-                                <ModelMenu
-                                    settings={shownSettings}
-                                    catalogs={catalogs}
-                                    providers={providers}
-                                    loading={readingModels}
-                                    onRefresh={refreshModels}
-                                    onChange={changeModel}
-                                    starred={startModel?.starred || null}
-                                    onStar={starModel}
-                                    accent={sliderAccent}
-                                />
-                            )}
-
-                            {/* Speaking instead of typing, when switched on
-                                in Settings. The words land in the box above,
-                                to read over and send: as they are spoken,
-                                with Parakeet. */}
-                            {settings?.voiceInput && (
-                                <DictationButton
-                                    live={settings.voiceEngine === 'parakeet' || settings.voiceEngine === 'nemotron'}
-                                    onText={addDictation}
-                                    onNotice={setVoiceNotice}
-                                />
-                            )}
-
-                            {/* Nothing to press until there is something to
-                                send, so the button is absent rather than
-                                disabled: a permanently greyed control is
-                                just clutter with a hover state. */}
-                            {(text.trim() || images.length > 0 || files.length > 0 || mentions.length > 0) && assistant.busy ? (
-                                <Tooltip label={t('assistant.queue')} hint="Enter" placement="top">
-                                    <button
-                                        type="button"
-                                        aria-label={t('assistant.queue')}
-                                        onClick={submit}
-                                        className="w-7 h-7 shrink-0 flex items-center justify-center
-                                            rounded-full transition-all active:scale-95
-                                            bg-gray-900 dark:bg-white
-                                            text-white dark:text-black hover:opacity-90"
-                                    >
-                                        <ArrowUp01Icon size={15} strokeWidth={2.5} />
-                                    </button>
-                                </Tooltip>
-                            ) : null}
-                            {assistant.busy ? (
-                                <Tooltip label={t('assistant.stop')} placement="top">
-                                    <button
-                                        type="button"
-                                        aria-label={t('assistant.stop')}
-                                        onClick={assistant.interrupt}
-                                        className="w-7 h-7 shrink-0 flex items-center justify-center
-                                            rounded-full transition-colors
-                                            bg-gray-100 dark:bg-surface-control
-                                            text-gray-600 dark:text-gray-300
-                                            hover:bg-gray-200 dark:hover:bg-surface-hover"
-                                    >
-                                        <StopCircleIcon size={15} strokeWidth={2} />
-                                    </button>
-                                </Tooltip>
-                            ) : (text.trim() || images.length > 0 || files.length > 0 || mentions.length > 0) ? (
-                                <Tooltip label={t('assistant.send')} hint="Enter" placement="top">
-                                    <button
-                                        type="button"
-                                        aria-label={t('assistant.send')}
-                                        onClick={submit}
-                                        className="w-7 h-7 shrink-0 flex items-center justify-center
-                                            rounded-full transition-all active:scale-95
-                                            bg-gray-900 dark:bg-white
-                                            text-white dark:text-black hover:opacity-90"
-                                    >
-                                        <ArrowUp01Icon size={15} strokeWidth={2.5} />
-                                    </button>
-                                </Tooltip>
-                            ) : null}
-                        </div>
-                    </div>
+                <div className="relative z-10 shrink-0 w-full max-w-[740px] mx-auto px-3 sm:px-4 pb-3.5 pt-1.5">
+                    {composerBox}
                 </div>
-                </div>
-            </div>
             )}
         </div>
     );

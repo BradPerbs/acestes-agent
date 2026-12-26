@@ -119,12 +119,11 @@ function MentionPicker({ items, query, active, onPick, onHover }) {
     return (
         <div
             role="listbox"
-            className="absolute bottom-full left-0 right-0 mb-2 z-40 rounded-xl overflow-hidden
-                bg-white dark:bg-surface-raised
-                border border-gray-200 dark:border-surface-control
-                shadow-xl shadow-black/10 dark:shadow-black/40"
+            className="absolute bottom-full left-0 right-0 mb-2 z-40 rounded-2xl overflow-hidden
+                bg-white dark:bg-surface-control
+                shadow-[0_14px_38px_-8px_rgba(0,0,0,0.16)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)]"
         >
-            <div ref={listRef} className="max-h-72 overflow-y-auto p-1">
+            <div ref={listRef} className="max-h-72 overflow-y-auto p-1.5">
                 {items.length === 0 ? (
                     <p className="px-2.5 py-3 text-center text-[11px] text-gray-500 dark:text-neutral-400">
                         {query
@@ -148,11 +147,11 @@ function MentionPicker({ items, query, active, onPick, onHover }) {
                                 // textarea before the click lands on the row.
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => onPick(item)}
-                                className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left
+                                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left
                                     transition-colors
                                     ${index === active
-                                        ? 'bg-gray-100 dark:bg-surface-control'
-                                        : 'hover:bg-gray-50 dark:hover:bg-white/[0.04]'}`}
+                                        ? 'bg-gray-100 dark:bg-surface-hover'
+                                        : 'hover:bg-gray-100/70 dark:hover:bg-surface-hover/70'}`}
                             >
                                 <MentionIcon item={item} />
                                 <span className="min-w-0 flex-1">

@@ -2222,29 +2222,26 @@ body.conv-pane-dragging * {
    Built on the same surface as .glass-card, with the states a card needs once
    it can be picked up and dropped on. */
 .org-card {
-    background: rgba(0, 0, 0, 0.03);
+    background: #f4f5f7;
     border: none;
     outline: none;
     transition: background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
 }
 
 .org-card:hover {
-    background: rgba(0, 0, 0, 0.06);
+    background: #eceef2;
 }
 
 .org-card:focus-visible {
     box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.25);
 }
 
-/* Solid rather than a white overlay, for the same reason .glass-card is:
-   compositing white over the blue-tinted base washes the tint out and the card
-   drifts grey next to controls at the same elevation. */
 .dark .org-card {
-    background: rgb(var(--app-control));
+    background: rgb(var(--app-control) / 0.75);
 }
 
 .dark .org-card:hover {
-    background: rgb(var(--app-hover));
+    background: rgb(var(--app-control));
 }
 
 .dark .org-card:focus-visible {
@@ -2619,18 +2616,13 @@ body.tab-dragging .session-tab {
     }
 }
 
-/* The window's ground: what the title bar, the sidebar and the gutters stand on,
-   and so, in practice, the sidebar's background.
-
-   The flat grey (or `--app-base`) stays underneath, from the root's own classes.
-   Over it, a faint sheen down from the top edge, so the column is lit from
-   above rather than printed flat. */
+/* The window's ground: clean matte surface without top sheen. */
 .app-ground {
-    background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 420px);
+    background-image: none;
 }
 
 .dark .app-ground {
-    background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px);
+    background-image: none;
 }
 
 /* Ambience (lib/ambience.js): atmosphere over the dark themes, never Light.
@@ -2786,7 +2778,7 @@ html.dark[data-ambience="vignette"] body::after {
    of a full-scroller mask-image, avoiding a full-viewport offscreen render
    surface on every scroll, streaming, or bubble animation frame. */
 :root {
-    --chat-fade-surface: 250 250 250;
+    --chat-fade-surface: 255 255 255;
 }
 
 .dark {
@@ -2848,13 +2840,13 @@ html.dark[data-ambience="vignette"] body::after {
 /* Inset content card. Spacing comes from the app shell's gutter, so the panel
    itself carries no margin, see src/renderer/lib/layout.js */
 #main-content {
-    background: rgba(255, 255, 255, 0.6);
-    border-radius: 16px;
+    background: #ffffff;
+    border-radius: 18px;
 }
 
 .dark #main-content {
     background: rgb(var(--app-raised));
-    border-radius: 16px;
+    border-radius: 18px;
 }
 /* A scroller with no bar drawn: the assistant tab strip, which is a row of
    chips and scrolls sideways past what fits. */
@@ -2874,7 +2866,11 @@ html.dark[data-ambience="vignette"] body::after {
    status colours (good, warning, critical) are reserved for state: meters,
    uptime cells, failed runs. They never stand in for a series. */
 .chart-root {
-    --chart-surface: #ffffff;
+    border: none !important;
+    border-radius: 22px !important;
+    padding: 1.25rem 1.25rem 1rem !important;
+    background-color: #f4f5f7 !important;
+    --chart-surface: #f4f5f7;
     --chart-1: #2a78d6;
     --chart-2: #eb6834;
     --chart-3: #1baf7a;
@@ -2896,7 +2892,8 @@ html.dark[data-ambience="vignette"] body::after {
     --chart-critical: #d03b3b;
 }
 .dark .chart-root {
-    --chart-surface: rgb(var(--app-base));
+    background-color: rgb(var(--app-control) / 0.75) !important;
+    --chart-surface: rgb(var(--app-control));
     --chart-1: #3987e5;
     --chart-2: #d95926;
     --chart-3: #199e70;
@@ -3074,19 +3071,19 @@ html.dark[data-ambience="vignette"] body::after {
 :root {
     --toast-bg: #ffffff;
     --toast-fg: #111827;
-    --toast-border: #e5e7eb;
-    --toast-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+    --toast-border: transparent;
+    --toast-shadow: 0 14px 38px -8px rgba(0, 0, 0, 0.16), 0 4px 10px -2px rgba(0, 0, 0, 0.06);
 }
 
 :root.dark {
-    --toast-bg: rgb(var(--app-raised));
+    --toast-bg: rgb(var(--app-control));
     --toast-fg: #fafafa;
-    --toast-border: rgb(var(--app-control));
-    --toast-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.45), 0 4px 10px -2px rgba(0, 0, 0, 0.3);
+    --toast-border: transparent;
+    --toast-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.72), 0 4px 10px -2px rgba(0, 0, 0, 0.35);
 }
 
 .acestes-toast {
-    border-radius: 12px !important;
+    border-radius: 16px !important;
     padding: 12px 16px !important;
     font-family: inherit !important;
     font-size: 13.5px !important;
@@ -3094,7 +3091,7 @@ html.dark[data-ambience="vignette"] body::after {
     max-width: 32rem !important;
     background: var(--toast-bg) !important;
     color: var(--toast-fg) !important;
-    border: 1px solid var(--toast-border) !important;
+    border: none !important;
     box-shadow: var(--toast-shadow) !important;
-    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    transition: background-color 150ms ease, color 150ms ease;
 }

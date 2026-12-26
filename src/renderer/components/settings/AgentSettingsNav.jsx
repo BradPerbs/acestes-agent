@@ -107,14 +107,14 @@ function AgentSettingsNav({ active, onChange, agent, agents = [], onSelectAgent,
                                     aria-haspopup="menu"
                                     aria-expanded={open}
                                     onClick={toggle}
-                                    className={`w-full flex items-center rounded-xl transition-colors outline-none
+                                    className={`w-full flex items-center rounded-full transition-colors outline-none
                                         focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
                                         ${collapsed
                                             ? 'w-9 h-9 justify-center'
-                                            : 'gap-2.5 px-2.5 py-2 text-left'}
+                                            : 'gap-2.5 px-3 py-2 text-left'}
                                         ${open
-                                            ? 'bg-gray-900/[0.08] dark:bg-surface-control'
-                                            : 'bg-gray-900/[0.04] dark:bg-white/[0.04] hover:bg-gray-900/[0.07] dark:hover:bg-white/[0.07]'}`}
+                                            ? 'bg-black/[0.08] dark:bg-surface-control'
+                                            : 'bg-black/[0.045] dark:bg-surface-control/70 hover:bg-black/[0.075] dark:hover:bg-surface-control'}`}
                                 >
                                     <span className="shrink-0 flex items-center justify-center">
                                         <AgentMark size={20} look={agent} />
@@ -140,8 +140,8 @@ function AgentSettingsNav({ active, onChange, agent, agents = [], onSelectAgent,
                     />
                 ) : (
                     <div
-                        className={`flex items-center rounded-xl bg-gray-900/[0.04] dark:bg-white/[0.04]
-                            ${collapsed ? 'w-9 h-9 justify-center' : 'gap-2.5 px-2.5 py-2'}`}
+                        className={`flex items-center rounded-full bg-black/[0.045] dark:bg-surface-control/70
+                            ${collapsed ? 'w-9 h-9 justify-center' : 'gap-2.5 px-3 py-2'}`}
                     >
                         <span className="shrink-0 flex items-center justify-center">
                             <AgentMark size={20} look={agent} />
@@ -167,13 +167,13 @@ function AgentSettingsNav({ active, onChange, agent, agents = [], onSelectAgent,
                         aria-label={collapsed ? label : undefined}
                         tabIndex={isActive ? 0 : -1}
                         onClick={() => onChange(id)}
-                        className={`flex items-center h-9 rounded-xl text-left outline-none
+                        className={`flex items-center h-9 rounded-full text-left outline-none
                             text-sm transition-colors
                             focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
-                            ${collapsed ? 'w-9 justify-center' : 'gap-2.5 px-3'}
+                            ${collapsed ? 'w-9 justify-center' : 'gap-2.5 px-3.5'}
                             ${isActive
-                                ? 'bg-gray-900/[0.08] dark:bg-surface-control text-gray-900 dark:text-white font-semibold'
-                                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-900/[0.04] dark:hover:bg-surface-raised'
+                                ? 'bg-black/[0.075] dark:bg-surface-control text-gray-900 dark:text-white font-semibold'
+                                : 'text-gray-600 dark:text-gray-400 hover:bg-black/[0.04] dark:hover:bg-surface-control/60 hover:text-gray-900 dark:hover:text-white'
                             }`}
                     >
                         <Icon size={17} strokeWidth={isActive ? 2 : 1.5} className="shrink-0" />

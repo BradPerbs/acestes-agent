@@ -51,7 +51,7 @@ export default function useAssistantSettings(agentId = '') {
 }
 
 /** The field look the agent's pages use: text areas and address boxes. */
-export const FIELD_CLASS = `w-full px-3 py-2 rounded-xl text-sm bg-white dark:bg-neutral-800
-    border border-gray-300 dark:border-neutral-700
-    text-gray-900 dark:text-gray-100 outline-none
-    focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25`;
+export const FIELD_CLASS = `w-full px-3.5 py-2 rounded-2xl text-sm border-0
+    bg-black/[0.045] focus:bg-black/[0.075] dark:bg-surface-hover/65 dark:focus:bg-surface-hover
+    text-gray-900 dark:text-white outline-none transition-colors
+    placeholder:text-gray-400 dark:placeholder:text-neutral-500 disabled:opacity-50`;

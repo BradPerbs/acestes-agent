@@ -237,8 +237,8 @@ export default function SandboxCard({ agentId }) {
                             {sandbox.folders.map((folder, index) => (
                                 <li
                                     key={folder.path}
-                                    className="flex items-center gap-3 rounded-lg px-3 py-2
-                                        bg-gray-50 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700"
+                                    className="flex items-center gap-3 rounded-2xl px-3.5 py-2.5
+                                        bg-white/75 dark:bg-surface-raised/70"
                                 >
                                     <span
                                         className="flex-1 min-w-0 truncate font-mono text-xs text-gray-800 dark:text-gray-200"

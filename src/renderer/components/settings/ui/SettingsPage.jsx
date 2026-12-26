@@ -105,12 +105,12 @@ export default function SettingsPage({ title, description, query: heldQuery, onQ
     };
 
     return (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5">
             <div className={`px-1 flex ${stacked ? 'flex-col gap-3' : 'items-center justify-between gap-6'}`}>
                 <div className="min-w-0">
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-white">{title}</h2>
+                    <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-gray-900 dark:text-white">{title}</h2>
                     {description && (
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{description}</p>
+                        <p className="text-[13.5px] text-gray-500 dark:text-gray-400 mt-1">{description}</p>
                     )}
                 </div>
                 <div className={stacked ? 'flex' : 'flex w-60 shrink-0'}>
@@ -131,7 +131,7 @@ export default function SettingsPage({ title, description, query: heldQuery, onQ
                 </p>
             )}
 
-            <div ref={bodyRef} className="flex flex-col gap-6">
+            <div ref={bodyRef} className="flex flex-col gap-5">
                 {children}
             </div>
         </div>

@@ -24,10 +24,10 @@ import { useT } from '../../../i18n';
 
 function PlanBadge({ planName, isFree }) {
     return (
-        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
+        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
             isFree
-                ? 'bg-violet-500/12 text-violet-700 dark:text-violet-300'
-                : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
         }`}>
             {planName}
         </span>
@@ -183,9 +183,9 @@ export default function CloudPage() {
             {!cloud.signedIn ? (
                 <>
                     <SettingCard>
-                        <div className="p-5 space-y-4">
+                        <div className="space-y-4">
                             <div className="flex items-start gap-3.5">
-                                <div className="w-10 h-10 rounded-xl bg-violet-500/12 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                                <div className="w-10 h-10 rounded-2xl bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
                                     <CloudIcon size={20} strokeWidth={1.75} />
                                 </div>
                                 <div className="min-w-0 flex-1 space-y-1">
@@ -203,7 +203,7 @@ export default function CloudPage() {
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                                <div className="rounded-xl border border-gray-200/80 dark:border-white/[0.07] bg-gray-50/70 dark:bg-white/[0.02] p-3">
+                                <div className="rounded-2xl bg-white/75 dark:bg-surface-raised/70 p-3.5">
                                     <div className="text-xs font-medium text-gray-900 dark:text-white">
                                         {t('settings.cloud.perkModelsTitle')}
                                     </div>
@@ -211,7 +211,7 @@ export default function CloudPage() {
                                         {t('settings.cloud.perkModelsDesc')}
                                     </div>
                                 </div>
-                                <div className="rounded-xl border border-gray-200/80 dark:border-white/[0.07] bg-gray-50/70 dark:bg-white/[0.02] p-3">
+                                <div className="rounded-2xl bg-white/75 dark:bg-surface-raised/70 p-3.5">
                                     <div className="text-xs font-medium text-gray-900 dark:text-white">
                                         {t('settings.cloud.perkAgentsTitle')}
                                     </div>
@@ -219,7 +219,7 @@ export default function CloudPage() {
                                         {t('settings.cloud.perkAgentsDesc')}
                                     </div>
                                 </div>
-                                <div className="rounded-xl border border-gray-200/80 dark:border-white/[0.07] bg-gray-50/70 dark:bg-white/[0.02] p-3">
+                                <div className="rounded-2xl bg-white/75 dark:bg-surface-raised/70 p-3.5">
                                     <div className="text-xs font-medium text-gray-900 dark:text-white">
                                         {t('settings.cloud.perkUsageTitle')}
                                     </div>
@@ -317,10 +317,10 @@ export default function CloudPage() {
                 <>
                     {/* Connected account summary */}
                     <SettingCard>
-                        <div className="p-5 space-y-4">
+                        <div className="space-y-4">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl bg-violet-500/12 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 font-semibold text-sm">
+                                    <div className="w-10 h-10 rounded-full bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 font-semibold text-sm">
                                         {(user?.displayName || user?.email || 'A').charAt(0).toUpperCase()}
                                     </div>
                                     <div className="min-w-0">
@@ -404,7 +404,7 @@ export default function CloudPage() {
                                             {t('settings.cloud.remaining')}
                                         </span>
                                         {extraPct > 0 && (
-                                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300 tabular-nums">
+                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/15 text-violet-700 dark:text-violet-300 tabular-nums">
                                                 +{extraPct}% {t('settings.cloud.boost')}
                                             </span>
                                         )}
@@ -451,7 +451,7 @@ export default function CloudPage() {
                                 title={
                                     <span className="inline-flex items-center gap-2">
                                         <span>Share local harnesses with Acestes Cloud</span>
-                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300">
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-violet-500/15 text-violet-700 dark:text-violet-300">
                                             Beta
                                         </span>
                                     </span>
@@ -518,10 +518,10 @@ export default function CloudPage() {
                                                             key={rt.id}
                                                             type="button"
                                                             onClick={() => toggleBridgeRuntime(rt.id)}
-                                                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors ${
+                                                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs transition-colors ${
                                                                 active
-                                                                    ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-medium'
-                                                                    : 'border-gray-200/80 dark:border-white/[0.08] bg-gray-50/70 dark:bg-white/[0.02] text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium'
+                                                                    : 'bg-white/75 dark:bg-surface-raised/70 text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                                                             }`}
                                                         >
                                                             <span
@@ -575,9 +575,8 @@ export default function CloudPage() {
                                             {managedModels.slice(0, 12).map((model) => (
                                                 <span
                                                     key={model.value}
-                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs
-                                                        border border-gray-200/80 dark:border-white/[0.08]
-                                                        bg-gray-50/80 dark:bg-white/[0.03]
+                                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
+                                                        bg-white/75 dark:bg-surface-raised/70
                                                         text-gray-800 dark:text-gray-200"
                                                 >
                                                     <SparklesIcon size={11} className="text-violet-500 shrink-0" />
@@ -601,7 +600,7 @@ export default function CloudPage() {
                                                 {cloud.customApis.map((conn) => (
                                                     <div
                                                         key={conn.id}
-                                                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-gray-200/80 dark:border-white/[0.08] bg-gray-50/50 dark:bg-white/[0.02]"
+                                                        className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white/75 dark:bg-surface-raised/70"
                                                     >
                                                         <div className="min-w-0">
                                                             <div className="text-xs font-medium text-gray-900 dark:text-white truncate">
@@ -612,10 +611,10 @@ export default function CloudPage() {
                                                                 {conn.keyHint ? ` · ${conn.keyHint}` : ''}
                                                             </div>
                                                         </div>
-                                                        <span className={`shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full ${
+                                                        <span className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full ${
                                                             conn.enabled
-                                                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                                                                : 'bg-gray-200/80 dark:bg-white/[0.06] text-gray-500 dark:text-gray-400'
+                                                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                                : 'bg-black/[0.06] dark:bg-white/[0.08] text-gray-500 dark:text-gray-400'
                                                         }`}>
                                                             {conn.enabled ? t('settings.cloud.active') : t('settings.cloud.disabled')}
                                                         </span>
@@ -656,7 +655,7 @@ export default function CloudPage() {
                                         return (
                                             <div
                                                 key={agent.id}
-                                                className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-gray-200/80 dark:border-white/[0.08] bg-gray-50/50 dark:bg-white/[0.02]"
+                                                className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-white/75 dark:bg-surface-raised/70"
                                             >
                                                 <div className="flex items-center gap-2.5 min-w-0">
                                                     <span

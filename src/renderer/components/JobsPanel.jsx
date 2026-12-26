@@ -162,8 +162,8 @@ function ScheduleRow({ job, owner, showAgent, runs, expanded, onExpand, onEdit, 
 
     return (
         <div
-            className={`rounded-2xl border bg-white dark:bg-surface-raised overflow-hidden transition-colors
-                ${attention ? 'border-amber-300/80 dark:border-amber-500/35' : 'border-gray-200 dark:border-neutral-800'}`}
+            className={`rounded-[22px] bg-[#f4f5f7] dark:bg-surface-control/75 overflow-hidden transition-colors
+                ${attention ? 'ring-1 ring-inset ring-amber-400/50' : ''}`}
         >
             <div className="px-3.5 py-3 flex items-center gap-3">
                 <Toggle checked={job.enabled} onChange={value => onToggle(job, value)} ariaLabel={t('jobs.toggle', { name: job.name })} />
@@ -186,12 +186,12 @@ function ScheduleRow({ job, owner, showAgent, runs, expanded, onExpand, onEdit, 
                                 {job.name}
                             </span>
                             {live && (
-                                <span className="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                                <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400">
                                     {t('jobs.runningNow')}
                                 </span>
                             )}
                             {!live && attention && (
-                                <span className="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-400">
+                                <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400">
                                     {job.failures > 1 ? t('jobs.failures', { count: job.failures }) : t('jobs.filter.attention')}
                                 </span>
                             )}
@@ -317,13 +317,14 @@ function TaskCard({ task, owner, showAgent, onSelect, onQuickRun, onQuickReopen,
             tabIndex={0}
             onClick={() => onSelect(task.id)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(task.id); } }}
-            className={`group/card rounded-xl border p-3 bg-white dark:bg-surface-raised cursor-pointer transition-all
+            className={`group/card rounded-2xl p-3 bg-white dark:bg-surface-raised/85 cursor-pointer transition-colors
+                hover:bg-white/90 dark:hover:bg-surface-hover/85
                 outline-none focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
                 ${task.status === 'blocked'
-                    ? 'border-amber-300/80 dark:border-amber-500/40 hover:border-amber-400 dark:hover:border-amber-400/60'
+                    ? 'ring-1 ring-inset ring-amber-400/50'
                     : task.status === 'failed'
-                        ? 'border-red-300/70 dark:border-red-500/35 hover:border-red-400'
-                        : 'border-gray-200/90 dark:border-neutral-800 hover:border-gray-300 dark:hover:border-neutral-700'}`}
+                        ? 'ring-1 ring-inset ring-red-400/45'
+                        : ''}`}
         >
             <div className="flex items-start gap-2">
                 <span aria-hidden="true" className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${meta.dot}`} />
@@ -427,8 +428,8 @@ function TaskListRow({ task, owner, showAgent, onSelect, onQuickRun, onQuickReop
             tabIndex={0}
             onClick={() => onSelect(task.id)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(task.id); } }}
-            className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-surface-raised
-                px-3.5 py-2.5 flex items-center gap-3 cursor-pointer hover:border-gray-300 dark:hover:border-neutral-700 transition-colors"
+            className="rounded-2xl bg-[#f4f5f7] hover:bg-[#eceef2] dark:bg-surface-control/75 dark:hover:bg-surface-control
+                px-4 py-3 flex items-center gap-3 cursor-pointer transition-colors"
         >
             <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${meta.dot}`} />
             <div className="min-w-0 flex-1">
@@ -775,8 +776,8 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
             {view === 'board' && hasTasksApi && (
                 !loading && tasks.length === 0 ? (
                     <div className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-4 flex flex-col gap-6">
-                        <div className="rounded-2xl border border-gray-200/80 dark:border-white/[0.08] bg-gray-50/60 dark:bg-white/[0.02] px-6 py-8 flex flex-col items-center text-center">
-                            <div className="w-11 h-11 rounded-2xl bg-gray-100 dark:bg-white/[0.06] border border-gray-200/70 dark:border-white/[0.08] flex items-center justify-center text-gray-600 dark:text-gray-300 mb-3">
+                        <div className="rounded-[22px] bg-[#f4f5f7] dark:bg-surface-control/75 px-6 py-8 flex flex-col items-center text-center">
+                            <div className="w-11 h-11 rounded-2xl bg-white/85 dark:bg-surface-raised/85 flex items-center justify-center text-gray-600 dark:text-gray-300 mb-3">
                                 <KanbanIcon size={21} strokeWidth={1.6} />
                             </div>
                             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('tasks.emptyTitle')}</h3>
@@ -818,10 +819,10 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
                                 return (
                                     <div
                                         key={col.id}
-                                        className="flex flex-col min-h-0 rounded-2xl border border-gray-200/75 dark:border-white/[0.06]
-                                            bg-gray-50/70 dark:bg-white/[0.02] overflow-hidden"
+                                        className="flex flex-col min-h-0 rounded-[22px]
+                                            bg-[#f4f5f7] dark:bg-surface-control/75 overflow-hidden"
                                     >
-                                        <div className="px-3 py-2.5 flex items-center gap-2 border-b border-gray-200/60 dark:border-white/[0.05] shrink-0">
+                                        <div className="px-3.5 py-3 flex items-center gap-2 border-b border-black/[0.045] dark:border-white/[0.05] shrink-0">
                                             <span aria-hidden="true" className={`w-2 h-2 rounded-full ${col.dot}`} />
                                             <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                                                 {t(`tasks.col.${col.id}`)}
@@ -898,8 +899,8 @@ function JobsPanel({ agentId = '', agents = [], hosts = [], reachedForPage = 0, 
             {view === 'recurring' && (
                 !loading && jobs.length === 0 ? (
                     <div className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-4 flex flex-col gap-6">
-                        <div className="rounded-2xl border border-gray-200/80 dark:border-white/[0.08] bg-gray-50/60 dark:bg-white/[0.02] px-6 py-8 flex flex-col items-center text-center">
-                            <div className="w-11 h-11 rounded-2xl bg-gray-100 dark:bg-white/[0.06] border border-gray-200/70 dark:border-white/[0.08] flex items-center justify-center text-gray-600 dark:text-gray-300 mb-3">
+                        <div className="rounded-[22px] bg-[#f4f5f7] dark:bg-surface-control/75 px-6 py-8 flex flex-col items-center text-center">
+                            <div className="w-11 h-11 rounded-2xl bg-white/85 dark:bg-surface-raised/85 flex items-center justify-center text-gray-600 dark:text-gray-300 mb-3">
                                 <Calendar03Icon size={21} strokeWidth={1.6} />
                             </div>
                             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('jobs.emptyTitle')}</h3>

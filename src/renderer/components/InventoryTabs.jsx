@@ -24,10 +24,10 @@ function InventoryTabs({ active, onChange }) {
                     role="tab"
                     aria-selected={active === page}
                     onClick={() => onChange(page)}
-                    className={`shrink-0 px-3 h-8 rounded-lg text-sm font-medium transition-colors
+                    className={`shrink-0 px-3.5 h-8 rounded-full text-[13px] font-medium transition-colors
                         ${active === page
-                            ? 'bg-gray-900/[0.08] dark:bg-surface-control text-gray-900 dark:text-white'
-                            : 'text-gray-500 dark:text-gray-400 hover:bg-gray-900/[0.04] dark:hover:bg-surface-control '
+                            ? 'bg-black/[0.075] dark:bg-surface-control text-gray-900 dark:text-white font-semibold'
+                            : 'text-gray-500 dark:text-gray-400 hover:bg-black/[0.04] dark:hover:bg-surface-control/60 '
                                 + 'hover:text-gray-900 dark:hover:text-white'}`}
                 >
                     {t(`nav.${page}`)}

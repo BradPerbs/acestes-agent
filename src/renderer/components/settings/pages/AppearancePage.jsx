@@ -95,11 +95,11 @@ function PaletteSwatch({ colors }) {
     );
 }
 
-const TILE_BASE = 'group flex flex-col items-center gap-2 p-2 rounded-xl border transition-all cursor-pointer';
+const TILE_BASE = 'group flex flex-col items-center gap-2 p-2 rounded-2xl transition-all cursor-pointer';
 
 const tileClass = (selected) => `${TILE_BASE} ${selected
-    ? 'border-gray-900 dark:border-white ring-1 ring-gray-900 dark:ring-white'
-    : 'border-gray-200 dark:border-neutral-700 hover:border-gray-300 dark:hover:border-neutral-600'}`;
+    ? 'bg-white dark:bg-surface-hover ring-2 ring-gray-900 dark:ring-white'
+    : 'bg-white/70 dark:bg-surface-raised/70 hover:bg-white dark:hover:bg-surface-raised'}`;
 
 const labelClass = (selected) => `text-xs text-center leading-tight ${selected
     ? 'font-bold text-gray-900 dark:text-white'
@@ -202,9 +202,9 @@ export default function AppearancePage({
                         {THEME_OPTIONS.map((option) => (
                             <button
                                 key={option.id}
-                                className={`theme-option flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${theme === option.id
-                                    ? 'border-gray-900 dark:border-white bg-gray-50 dark:bg-neutral-800'
-                                    : 'border-gray-200 dark:border-neutral-700 hover:border-gray-300 dark:hover:border-neutral-600'
+                                className={`theme-option flex flex-col items-center gap-2 p-4 rounded-2xl transition-all ${theme === option.id
+                                    ? 'bg-white dark:bg-surface-hover ring-2 ring-gray-900 dark:ring-white text-gray-900 dark:text-white'
+                                    : 'bg-white/70 dark:bg-surface-raised/70 hover:bg-white dark:hover:bg-surface-raised text-gray-600 dark:text-gray-300'
                                     }`}
                                 data-theme={option.id}
                                 onClick={() => {

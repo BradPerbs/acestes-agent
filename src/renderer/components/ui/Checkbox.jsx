@@ -37,11 +37,9 @@ export default function Checkbox({
     }, [indeterminate, checked]);
 
     const wrapper = variant === 'card'
-        ? 'flex items-start gap-3 rounded-xl border p-3 transition-colors '
-          + 'border-gray-200 dark:border-surface-control '
-          + 'hover:border-gray-300 dark:hover:border-neutral-600 '
-          + 'has-[:checked]:border-gray-900/25 dark:has-[:checked]:border-white/25 '
-          + 'has-[:checked]:bg-gray-50 dark:has-[:checked]:bg-surface-control/40 '
+        ? 'flex items-start gap-3 rounded-2xl p-3.5 transition-colors '
+          + 'bg-black/[0.04] hover:bg-black/[0.065] dark:bg-surface-hover/55 dark:hover:bg-surface-hover/80 '
+          + 'has-[:checked]:bg-black/[0.07] dark:has-[:checked]:bg-surface-hover/90 '
           + 'has-[:disabled]:opacity-50 has-[:disabled]:pointer-events-none'
         : `inline-flex items-start gap-2.5 ${label || description ? '' : 'align-middle'}`;
 
