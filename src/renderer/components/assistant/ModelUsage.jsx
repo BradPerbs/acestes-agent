@@ -161,7 +161,7 @@ function ModelUsage({ settings, active = true }) {
                 aria-label={t('statusBar.usageLabel')}
                 disabled={busy}
                 onClick={() => check(provider, account.id)}
-                className={`h-5 px-1.5 flex items-center gap-2 shrink-0 rounded-md text-[11px] leading-none
+                className={`h-5 px-1.5 flex items-center gap-2 shrink-0 rounded-full text-[11px] leading-none
                     font-medium tabular-nums select-none transition-[background-color,opacity] outline-none
                     hover:bg-black/[0.04] dark:hover:bg-white/[0.06]
                     focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25

@@ -1539,10 +1539,6 @@ video {
   min-height: 2.25rem;
 }
 
-.min-h-\[1\.25rem\] {
-  min-height: 1.25rem;
-}
-
 .min-h-\[1rem\] {
   min-height: 1rem;
 }
@@ -1577,6 +1573,10 @@ video {
 
 .min-h-\[38px\] {
   min-height: 38px;
+}
+
+.min-h-\[3rem\] {
+  min-height: 3rem;
 }
 
 .min-h-full {
@@ -3027,6 +3027,11 @@ video {
 .bg-\[\#0d0e14\] {
   --tw-bg-opacity: 1;
   background-color: rgb(13 14 20 / var(--tw-bg-opacity, 1));
+}
+
+.bg-\[\#eceef2\] {
+  --tw-bg-opacity: 1;
+  background-color: rgb(236 238 242 / var(--tw-bg-opacity, 1));
 }
 
 .bg-\[\#f2f3f5\] {
@@ -4744,6 +4749,12 @@ video {
 
 .shadow-\[0_1px_2px_rgba\(0\2c 0\2c 0\2c 0\.06\)\] {
   --tw-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  --tw-shadow-colored: 0 1px 2px var(--tw-shadow-color);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+.shadow-\[0_1px_2px_rgba\(15\2c 23\2c 42\2c 0\.05\)\] {
+  --tw-shadow: 0 1px 2px rgba(15,23,42,0.05);
   --tw-shadow-colored: 0 1px 2px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
@@ -8562,10 +8573,6 @@ html.dark[data-ambience="vignette"] body::after {
   border-bottom-width: 0px;
 }
 
-.empty\:hidden:empty {
-  display: none;
-}
-
 .focus-within\:border-gray-300:focus-within {
   --tw-border-opacity: 1;
   border-color: rgb(209 213 219 / var(--tw-border-opacity, 1));
@@ -9890,6 +9897,10 @@ html.dark[data-ambience="vignette"] body::after {
 
 .dark\:bg-surface-control\/40:is(.dark *) {
   background-color: rgb(var(--app-control) / 0.4);
+}
+
+.dark\:bg-surface-control\/55:is(.dark *) {
+  background-color: rgb(var(--app-control) / 0.55);
 }
 
 .dark\:bg-surface-control\/60:is(.dark *) {

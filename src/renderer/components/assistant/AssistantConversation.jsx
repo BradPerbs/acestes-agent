@@ -117,6 +117,15 @@ export const HAIRLINE = 'border-black/[0.06] dark:border-white/[0.06]';
 /** Tabs that have sent the first message Home handed them. See `launch`. */
 const launchedTabs = new Set();
 
+/** The mode's name, for the tag on the composer's outer card. Matches ApprovalMenu. */
+const MODE_LABELS = {
+    always: 'assistant.approvalAlways',
+    writes: 'assistant.approvalWrites',
+    never: 'assistant.approvalNever',
+    full: 'assistant.approvalFull',
+    'read-only': 'assistant.approvalReadOnlyRun',
+};
+
 /** Which greeting the hour calls for. */
 function greetingKey(hour = new Date().getHours()) {
     if (hour >= 5 && hour < 12) return 'home.greeting.morning';
@@ -1901,6 +1910,38 @@ export default function AssistantConversation({
         slash || mention || mentions.length > 0 || files.length > 0 || images.length > 0,
     );
 
+    // Top strip of the composer's outer card: active approval mode on the left,
+    // and live speed, cache hit, plan usage, and octopus controls on the right.
+    const mode = effectiveApprovalMode(shownSettings?.approval, assistant.runPolicy);
+    const loudMode = mode === 'never' || mode === 'full';
+    const composerStrip = (
+        <div className="flex items-center gap-2 px-3 pt-1 pb-1.5 leading-5 select-none">
+            <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium leading-4
+                ${loudMode
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                    : 'bg-violet-500/10 text-violet-700 dark:text-violet-300'}`}
+            >
+                {t(MODE_LABELS[mode] || MODE_LABELS.writes)}
+            </span>
+            <div className="ml-auto flex items-center gap-2 min-w-0">
+                {!startView && (
+                    <ChatStats
+                        turnRates={assistant.turnRates}
+                        context={assistant.context}
+                        provider={shownSettings?.provider}
+                    />
+                )}
+                {shownSettings && (
+                    <ModelUsage
+                        settings={shownSettings}
+                        active={active}
+                    />
+                )}
+                {homeAside}
+            </div>
+        </div>
+    );
+
     const composerBox = (
         <div className="w-full">
             {!home && !botMode && <BackgroundTasks tasks={assistant.background || []} />}
@@ -1912,31 +1953,14 @@ export default function AssistantConversation({
                 onRemove={removeQueued}
             />
 
-            {/* Single lifted borderless matte composer card following the active theme palette */}
+            {/* Nested borderless matte card: outer tray holds the mode badge,
+                live stats, plan usage, and octopus controls; inner card holds
+                the input field and composer actions. */}
             <div
                 ref={cardRef}
-                className="relative w-full rounded-[28px] transition-colors
-                    bg-[#f4f5f7] dark:bg-surface-control"
-                onDrop={onDrop}
-                onDragOver={onDragOver}
-                onDragEnter={onDragEnter}
-                onDragLeave={onDragLeave}
+                className="relative w-full p-1.5 rounded-[28px] transition-colors
+                    bg-[#eceef2] dark:bg-surface-control/55"
             >
-                {dragging && (
-                    <div
-                        aria-hidden="true"
-                        className="absolute inset-0 z-10 pointer-events-none
-                            flex items-center justify-center rounded-[28px]
-                            bg-white/95 dark:bg-surface-control/95 backdrop-blur-sm"
-                    >
-                        <span className="w-11 h-11 flex items-center justify-center rounded-full
-                            bg-black/[0.06] dark:bg-white/[0.1]
-                            text-gray-700 dark:text-gray-200">
-                            <Attachment01Icon size={20} strokeWidth={2} className="animate-bounce" />
-                        </span>
-                    </div>
-                )}
-
                 {slash && (
                     <SlashPicker
                         items={slashMatches}
@@ -1957,315 +1981,322 @@ export default function AssistantConversation({
                     />
                 )}
 
-                {replyTo && (
-                    <div className="px-4 pt-3">
-                        <div className="flex items-start gap-2 pl-3 pr-2 py-2 rounded-2xl border-l-2 border-violet-500/80
-                            bg-black/[0.04] dark:bg-white/[0.06]">
-                            <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1 text-[11px] font-medium text-violet-700 dark:text-violet-300 leading-tight">
-                                    <ArrowTurnBackwardIcon size={12} strokeWidth={2} className="shrink-0" />
-                                    <span className="truncate">
-                                        {t('assistant.replyingTo', {
-                                            name: replyTo.role === 'user'
-                                                ? t('assistant.replyYou')
-                                                : (replyTo.agentName || agentLook?.name || t('assistant.replyAgent')),
-                                        })}
-                                    </span>
-                                </div>
-                                <div className="mt-0.5 text-[12px] text-gray-500 dark:text-neutral-400 truncate">
-                                    {replyTo.text.replace(/\s+/g, ' ')}
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                aria-label={t('assistant.cancelReply')}
-                                onClick={() => setReplyTo(null)}
-                                className="w-5 h-5 shrink-0 flex items-center justify-center rounded-full
-                                    text-gray-400 dark:text-neutral-500
-                                    hover:bg-black/[0.06] dark:hover:bg-white/10
-                                    hover:text-gray-900 dark:hover:text-white transition-colors"
-                            >
-                                <Cancel01Icon size={11} strokeWidth={2.25} />
-                            </button>
+                {composerStrip}
+
+                <div
+                    className="relative w-full rounded-[22px] transition-colors
+                        bg-white dark:bg-surface-control
+                        shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-none"
+                    onDrop={onDrop}
+                    onDragOver={onDragOver}
+                    onDragEnter={onDragEnter}
+                    onDragLeave={onDragLeave}
+                >
+                    {dragging && (
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 z-10 pointer-events-none
+                                flex items-center justify-center rounded-[22px]
+                                bg-white/95 dark:bg-surface-control/95 backdrop-blur-sm"
+                        >
+                            <span className="w-11 h-11 flex items-center justify-center rounded-full
+                                bg-black/[0.06] dark:bg-white/[0.1]
+                                text-gray-700 dark:text-gray-200">
+                                <Attachment01Icon size={20} strokeWidth={2} className="animate-bounce" />
+                            </span>
                         </div>
-                    </div>
-                )}
+                    )}
 
-                {mentions.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 px-4 pt-3">
-                        {mentions.map(entry => (
-                            <span
-                                key={`${entry.kind}:${entry.id}`}
-                                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 h-7 rounded-full
-                                    text-xs font-medium select-none
-                                    bg-black/[0.06] dark:bg-white/[0.09]
-                                    text-gray-700 dark:text-neutral-200"
-                            >
-                                <MentionIcon item={entry} size={12} />
-                                <span className="max-w-[12rem] truncate">{entry.kind === 'skill' ? `/${entry.name}` : entry.name}</span>
+                    {replyTo && (
+                        <div className="px-3.5 pt-3">
+                            <div className="flex items-start gap-2 pl-3 pr-2 py-2 rounded-2xl border-l-2 border-violet-500/80
+                                bg-black/[0.04] dark:bg-white/[0.06]">
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1 text-[11px] font-medium text-violet-700 dark:text-violet-300 leading-tight">
+                                        <ArrowTurnBackwardIcon size={12} strokeWidth={2} className="shrink-0" />
+                                        <span className="truncate">
+                                            {t('assistant.replyingTo', {
+                                                name: replyTo.role === 'user'
+                                                    ? t('assistant.replyYou')
+                                                    : (replyTo.agentName || agentLook?.name || t('assistant.replyAgent')),
+                                            })}
+                                        </span>
+                                    </div>
+                                    <div className="mt-0.5 text-[12px] text-gray-500 dark:text-neutral-400 truncate">
+                                        {replyTo.text.replace(/\s+/g, ' ')}
+                                    </div>
+                                </div>
                                 <button
                                     type="button"
-                                    aria-label={t('mentions.remove', { name: entry.name })}
-                                    onClick={() => dropMention(entry.kind, entry.id)}
-                                    className="w-4 h-4 flex items-center justify-center rounded-full
-                                        text-gray-500 dark:text-neutral-400
-                                        hover:text-gray-900 dark:hover:text-white
-                                        hover:bg-black/[0.08] dark:hover:bg-white/15 transition-colors"
+                                    aria-label={t('assistant.cancelReply')}
+                                    onClick={() => setReplyTo(null)}
+                                    className="w-5 h-5 shrink-0 flex items-center justify-center rounded-full
+                                        text-gray-400 dark:text-neutral-500
+                                        hover:bg-black/[0.06] dark:hover:bg-white/10
+                                        hover:text-gray-900 dark:hover:text-white transition-colors"
                                 >
-                                    <Cancel01Icon size={10} strokeWidth={2.5} />
-                                </button>
-                            </span>
-                        ))}
-                    </div>
-                )}
-
-                {images.length > 0 && (
-                    <div className="flex flex-wrap gap-2 px-4 pt-3">
-                        {images.map(image => (
-                            <div key={image.id} className="relative group">
-                                <img
-                                    src={image.dataUrl}
-                                    alt={image.name}
-                                    className="h-14 w-14 rounded-xl object-cover"
-                                />
-                                <button
-                                    type="button"
-                                    aria-label={t('assistant.removeImage')}
-                                    onClick={() => removeImage(image.id)}
-                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center
-                                        rounded-full shadow transition-opacity
-                                        bg-gray-900 dark:bg-white text-white dark:text-black
-                                        opacity-0 group-hover:opacity-100 focus:opacity-100"
-                                >
-                                    <Cancel01Icon size={10} strokeWidth={2.5} />
+                                    <Cancel01Icon size={11} strokeWidth={2.25} />
                                 </button>
                             </div>
-                        ))}
-                    </div>
-                )}
+                        </div>
+                    )}
 
-                {imageNotice && (
-                    <div className="px-5 pt-2 text-xs text-amber-600 dark:text-amber-400">
-                        {imageNotice}
-                    </div>
-                )}
-
-                {files.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 px-4 pt-3">
-                        {files.map(file => (
-                            <span
-                                key={file.id}
-                                className="inline-flex items-center gap-1.5 pl-3 pr-1.5 h-7 rounded-full
-                                    text-xs font-medium select-none
-                                    bg-black/[0.06] dark:bg-white/[0.09]
-                                    text-gray-700 dark:text-neutral-200"
-                            >
-                                <span className="max-w-[12rem] truncate">{file.name}</span>
-                                <button
-                                    type="button"
-                                    aria-label={t('assistant.removeFile', { name: file.name })}
-                                    onClick={() => removeFile(file.id)}
-                                    className="w-4 h-4 flex items-center justify-center rounded-full
-                                        text-gray-500 dark:text-neutral-400
-                                        hover:text-gray-900 dark:hover:text-white
-                                        hover:bg-black/[0.08] dark:hover:bg-white/15 transition-colors"
+                    {mentions.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 px-3.5 pt-3">
+                            {mentions.map(entry => (
+                                <span
+                                    key={`${entry.kind}:${entry.id}`}
+                                    className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 h-7 rounded-full
+                                        text-xs font-medium select-none
+                                        bg-black/[0.06] dark:bg-white/[0.09]
+                                        text-gray-700 dark:text-neutral-200"
                                 >
-                                    <Cancel01Icon size={10} strokeWidth={2.5} />
-                                </button>
-                            </span>
-                        ))}
-                    </div>
-                )}
+                                    <MentionIcon item={entry} size={12} />
+                                    <span className="max-w-[12rem] truncate">{entry.kind === 'skill' ? `/${entry.name}` : entry.name}</span>
+                                    <button
+                                        type="button"
+                                        aria-label={t('mentions.remove', { name: entry.name })}
+                                        onClick={() => dropMention(entry.kind, entry.id)}
+                                        className="w-4 h-4 flex items-center justify-center rounded-full
+                                            text-gray-500 dark:text-neutral-400
+                                            hover:text-gray-900 dark:hover:text-white
+                                            hover:bg-black/[0.08] dark:hover:bg-white/15 transition-colors"
+                                    >
+                                        <Cancel01Icon size={10} strokeWidth={2.5} />
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                    )}
 
-                {fileNotice && (
-                    <div className="px-5 pt-2 text-xs text-amber-600 dark:text-amber-400">
-                        {fileNotice}
-                    </div>
-                )}
-                {voiceNotice && (
-                    <div className="px-5 pt-2 text-xs text-amber-600 dark:text-amber-400">
-                        {voiceNotice}
-                    </div>
-                )}
+                    {images.length > 0 && (
+                        <div className="flex flex-wrap gap-2 px-3.5 pt-3">
+                            {images.map(image => (
+                                <div key={image.id} className="relative group">
+                                    <img
+                                        src={image.dataUrl}
+                                        alt={image.name}
+                                        className="h-14 w-14 rounded-xl object-cover"
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label={t('assistant.removeImage')}
+                                        onClick={() => removeImage(image.id)}
+                                        className="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center
+                                            rounded-full shadow transition-opacity
+                                            bg-gray-900 dark:bg-white text-white dark:text-black
+                                            opacity-0 group-hover:opacity-100 focus:opacity-100"
+                                    >
+                                        <Cancel01Icon size={10} strokeWidth={2.5} />
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
 
-                <textarea
-                    ref={inputRef}
-                    rows={1}
-                    value={text}
-                    readOnly={dictating}
-                    onChange={onText}
-                    onKeyDown={onKeyDown}
-                    onClick={(event) => {
-                        const slashed = readSlash(event.target.value, event.target.selectionStart);
-                        setSlash(slashed);
-                        setMention(slashed ? null : readMention(event.target.value, event.target.selectionStart));
-                    }}
-                    onBlur={() => {
-                        setMention(null);
-                        setSlash(null);
-                    }}
-                    onPaste={onPaste}
-                    placeholder={startView
-                        ? (homePlaceholder || t('home.placeholder'))
-                        : (assistant.busy ? t('assistant.queuePlaceholder') : t('assistant.askAbout', { about: described.sentence }))}
-                    className="block w-full min-h-[3.25rem] max-h-44 px-5 pt-4 pb-2 bg-transparent border-0
-                        resize-none outline-none shadow-none
-                        text-[15px] leading-relaxed text-gray-900 dark:text-white
-                        placeholder:text-gray-400 dark:placeholder:text-neutral-500"
-                    onInput={(event) => {
-                        event.target.style.height = 'auto';
-                        event.target.style.height = `${Math.min(event.target.scrollHeight, 176)}px`;
-                    }}
-                />
+                    {imageNotice && (
+                        <div className="px-4 pt-2 text-xs text-amber-600 dark:text-amber-400">
+                            {imageNotice}
+                        </div>
+                    )}
 
-                {/* Hidden file inputs */}
-                <input
-                    ref={docRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(event) => {
-                        addDropped(Array.from(event.target.files || []));
-                        event.target.value = '';
-                    }}
-                />
-                {canAttach && (
+                    {files.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 px-3.5 pt-3">
+                            {files.map(file => (
+                                <span
+                                    key={file.id}
+                                    className="inline-flex items-center gap-1.5 pl-3 pr-1.5 h-7 rounded-full
+                                        text-xs font-medium select-none
+                                        bg-black/[0.06] dark:bg-white/[0.09]
+                                        text-gray-700 dark:text-neutral-200"
+                                >
+                                    <span className="max-w-[12rem] truncate">{file.name}</span>
+                                    <button
+                                        type="button"
+                                        aria-label={t('assistant.removeFile', { name: file.name })}
+                                        onClick={() => removeFile(file.id)}
+                                        className="w-4 h-4 flex items-center justify-center rounded-full
+                                            text-gray-500 dark:text-neutral-400
+                                            hover:text-gray-900 dark:hover:text-white
+                                            hover:bg-black/[0.08] dark:hover:bg-white/15 transition-colors"
+                                    >
+                                        <Cancel01Icon size={10} strokeWidth={2.5} />
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                    )}
+
+                    {fileNotice && (
+                        <div className="px-4 pt-2 text-xs text-amber-600 dark:text-amber-400">
+                            {fileNotice}
+                        </div>
+                    )}
+                    {voiceNotice && (
+                        <div className="px-4 pt-2 text-xs text-amber-600 dark:text-amber-400">
+                            {voiceNotice}
+                        </div>
+                    )}
+
+                    <textarea
+                        ref={inputRef}
+                        rows={1}
+                        value={text}
+                        readOnly={dictating}
+                        onChange={onText}
+                        onKeyDown={onKeyDown}
+                        onClick={(event) => {
+                            const slashed = readSlash(event.target.value, event.target.selectionStart);
+                            setSlash(slashed);
+                            setMention(slashed ? null : readMention(event.target.value, event.target.selectionStart));
+                        }}
+                        onBlur={() => {
+                            setMention(null);
+                            setSlash(null);
+                        }}
+                        onPaste={onPaste}
+                        placeholder={startView
+                            ? (homePlaceholder || t('home.placeholder'))
+                            : (assistant.busy ? t('assistant.queuePlaceholder') : t('assistant.askAbout', { about: described.sentence }))}
+                        className="block w-full min-h-[3rem] max-h-44 px-4 pt-3.5 pb-1.5 bg-transparent border-0
+                            resize-none outline-none shadow-none
+                            text-[15px] leading-relaxed text-gray-900 dark:text-white
+                            placeholder:text-gray-400 dark:placeholder:text-neutral-500"
+                        onInput={(event) => {
+                            event.target.style.height = 'auto';
+                            event.target.style.height = `${Math.min(event.target.scrollHeight, 176)}px`;
+                        }}
+                    />
+
+                    {/* Hidden file inputs */}
                     <input
-                        ref={fileRef}
+                        ref={docRef}
                         type="file"
-                        accept={IMAGE_TYPES.join(',')}
                         multiple
                         className="hidden"
                         onChange={(event) => {
-                            addImageFiles(Array.from(event.target.files || []));
+                            addDropped(Array.from(event.target.files || []));
                             event.target.value = '';
                         }}
                     />
-                )}
-
-                {/* Bottom row: clean "+" circle + approval pill on left; context, model pill, mic, and send circle on right */}
-                <div className="flex items-center gap-2 px-3.5 pb-3 pt-1">
-                    <ComposerPlusMenu
-                        canAttach={canAttach}
-                        hasAttachments={hasAttachments}
-                        onAttachFile={() => docRef.current?.click()}
-                        onAttachImage={() => fileRef.current?.click()}
-                        onOpenMention={openMentions}
-                        onOpenSlash={openSlash}
-                    />
-
-                    {shownSettings && (
-                        <ApprovalMenu settings={shownSettings} onChange={changeMode} runPolicy={assistant.runPolicy} />
+                    {canAttach && (
+                        <input
+                            ref={fileRef}
+                            type="file"
+                            accept={IMAGE_TYPES.join(',')}
+                            multiple
+                            className="hidden"
+                            onChange={(event) => {
+                                addImageFiles(Array.from(event.target.files || []));
+                                event.target.value = '';
+                            }}
+                        />
                     )}
 
-                    <div className="ml-auto flex items-center gap-1.5 sm:gap-2 min-w-0">
-                        {!startView && (
-                            <ContextRing
-                                context={assistant.context}
-                                provider={shownSettings?.provider}
-                                {...(WINDOW_PICKERS.has(shownSettings?.provider) ? {
-                                    windowPick: Number(shownSettings?.contextWindow) || 0,
-                                    onPickWindow: pickWindow,
-                                } : {})}
-                            />
-                        )}
-
-                        <Usage
-                            account={assistant.account}
-                            costUsd={assistant.costUsd}
-                            hasStoredKey={Boolean(settings?.hasApiKey)}
+                    {/* Bottom row: clean "+" circle + approval pill on left; context, model pill, mic, and send circle on right */}
+                    <div className="flex items-center gap-2 px-3 pb-2.5 pt-1">
+                        <ComposerPlusMenu
+                            canAttach={canAttach}
+                            hasAttachments={hasAttachments}
+                            onAttachFile={() => docRef.current?.click()}
+                            onAttachImage={() => fileRef.current?.click()}
+                            onOpenMention={openMentions}
+                            onOpenSlash={openSlash}
                         />
 
                         {shownSettings && (
-                            <ModelMenu
-                                settings={shownSettings}
-                                catalogs={catalogs}
-                                providers={providers}
-                                loading={readingModels}
-                                onRefresh={refreshModels}
-                                onChange={changeModel}
-                                starred={startModel?.starred || null}
-                                onStar={starModel}
-                                accent={sliderAccent}
+                            <ApprovalMenu settings={shownSettings} onChange={changeMode} runPolicy={assistant.runPolicy} />
+                        )}
+
+                        <div className="ml-auto flex items-center gap-1.5 sm:gap-2 min-w-0">
+                            {!startView && (
+                                <ContextRing
+                                    context={assistant.context}
+                                    provider={shownSettings?.provider}
+                                    {...(WINDOW_PICKERS.has(shownSettings?.provider) ? {
+                                        windowPick: Number(shownSettings?.contextWindow) || 0,
+                                        onPickWindow: pickWindow,
+                                    } : {})}
+                                />
+                            )}
+
+                            <Usage
+                                account={assistant.account}
+                                costUsd={assistant.costUsd}
+                                hasStoredKey={Boolean(settings?.hasApiKey)}
                             />
-                        )}
 
-                        {settings?.voiceInput && (
-                            <DictationButton
-                                live={settings.voiceEngine === 'parakeet' || settings.voiceEngine === 'nemotron'}
-                                onText={addDictation}
-                                onNotice={setVoiceNotice}
-                            />
-                        )}
+                            {shownSettings && (
+                                <ModelMenu
+                                    settings={shownSettings}
+                                    catalogs={catalogs}
+                                    providers={providers}
+                                    loading={readingModels}
+                                    onRefresh={refreshModels}
+                                    onChange={changeModel}
+                                    starred={startModel?.starred || null}
+                                    onStar={starModel}
+                                    accent={sliderAccent}
+                                />
+                            )}
 
-                        {hasDraft && assistant.busy ? (
-                            <Tooltip label={t('assistant.queue')} hint="Enter" placement="top">
-                                <button
-                                    type="button"
-                                    aria-label={t('assistant.queue')}
-                                    onClick={submit}
-                                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-all active:scale-95
-                                        bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90"
-                                >
-                                    <ArrowUp01Icon size={17} strokeWidth={2.4} />
-                                </button>
-                            </Tooltip>
-                        ) : null}
+                            {settings?.voiceInput && (
+                                <DictationButton
+                                    live={settings.voiceEngine === 'parakeet' || settings.voiceEngine === 'nemotron'}
+                                    onText={addDictation}
+                                    onNotice={setVoiceNotice}
+                                />
+                            )}
 
-                        {assistant.busy ? (
-                            <Tooltip label={t('assistant.stop')} placement="top">
-                                <button
-                                    type="button"
-                                    aria-label={t('assistant.stop')}
-                                    onClick={assistant.interrupt}
-                                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-colors
-                                        bg-black/[0.08] dark:bg-surface-hover
-                                        text-gray-700 dark:text-gray-200
-                                        hover:bg-black/[0.13] dark:hover:bg-surface-active"
-                                >
-                                    <StopCircleIcon size={17} strokeWidth={2} />
-                                </button>
-                            </Tooltip>
-                        ) : (
-                            <Tooltip label={t('assistant.send')} hint="Enter" placement="top">
-                                <button
-                                    type="button"
-                                    aria-label={t('assistant.send')}
-                                    disabled={!hasDraft || dictating}
-                                    onClick={submit}
-                                    className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-all outline-none
-                                        focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
-                                        ${hasDraft && !dictating
-                                            ? 'bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90 active:scale-95 cursor-pointer'
-                                            : 'bg-black/[0.06] dark:bg-surface-hover/70 text-gray-400 dark:text-neutral-500 cursor-default'}`}
-                                >
-                                    <ArrowUp01Icon size={17} strokeWidth={2.4} />
-                                </button>
-                            </Tooltip>
-                        )}
+                            {hasDraft && assistant.busy ? (
+                                <Tooltip label={t('assistant.queue')} hint="Enter" placement="top">
+                                    <button
+                                        type="button"
+                                        aria-label={t('assistant.queue')}
+                                        onClick={submit}
+                                        className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-all active:scale-95
+                                            bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90"
+                                    >
+                                        <ArrowUp01Icon size={17} strokeWidth={2.4} />
+                                    </button>
+                                </Tooltip>
+                            ) : null}
+
+                            {assistant.busy ? (
+                                <Tooltip label={t('assistant.stop')} placement="top">
+                                    <button
+                                        type="button"
+                                        aria-label={t('assistant.stop')}
+                                        onClick={assistant.interrupt}
+                                        className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-colors
+                                            bg-black/[0.08] dark:bg-surface-hover
+                                            text-gray-700 dark:text-gray-200
+                                            hover:bg-black/[0.13] dark:hover:bg-surface-active"
+                                    >
+                                        <StopCircleIcon size={17} strokeWidth={2} />
+                                    </button>
+                                </Tooltip>
+                            ) : (
+                                <Tooltip label={t('assistant.send')} hint="Enter" placement="top">
+                                    <button
+                                        type="button"
+                                        aria-label={t('assistant.send')}
+                                        disabled={!hasDraft || dictating}
+                                        onClick={submit}
+                                        className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-all outline-none
+                                            focus-visible:ring-2 focus-visible:ring-gray-900/20 dark:focus-visible:ring-white/25
+                                            ${hasDraft && !dictating
+                                                ? 'bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90 active:scale-95 cursor-pointer'
+                                                : 'bg-black/[0.06] dark:bg-surface-hover/70 text-gray-400 dark:text-neutral-500 cursor-default'}`}
+                                    >
+                                        <ArrowUp01Icon size={17} strokeWidth={2.4} />
+                                    </button>
+                                </Tooltip>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
-
-            {/* Subtle borderless metadata line underneath composer only when stats, usage, or octopus controls exist */}
-            {((!startView && assistant.turnRates) || shownSettings || homeAside) && (
-                <div className="mt-2 px-3 flex items-center justify-end gap-2.5 min-h-[1.25rem] select-none empty:hidden">
-                    {!startView && (
-                        <ChatStats
-                            turnRates={assistant.turnRates}
-                            context={assistant.context}
-                            provider={shownSettings?.provider}
-                        />
-                    )}
-                    {shownSettings && (
-                        <ModelUsage
-                            settings={shownSettings}
-                            active={active}
-                        />
-                    )}
-                    {homeAside}
-                </div>
-            )}
         </div>
     );
 
