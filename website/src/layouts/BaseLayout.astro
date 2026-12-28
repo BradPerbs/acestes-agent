@@ -203,13 +203,13 @@ const structuredData = JSON.stringify({
     >
       {metaDefaults.skipToContent}
     </a>
-    <StudioLamp />
     <SiteHeader activePath={activePath} locale={locale} />
     <div class="relative z-10 overflow-x-clip">
-      <main id="main" class="pt-16 md:pt-[70px]">
+      <StudioLamp />
+      <main id="main" class="relative z-10 pt-16 md:pt-[70px]">
         <slot />
       </main>
-      <div class="cv-auto"><SiteFooter locale={locale} /></div>
+      <div class="cv-auto relative z-10"><SiteFooter locale={locale} /></div>
     </div>
     <script src="../scripts/motion.ts"></script>
   </body>

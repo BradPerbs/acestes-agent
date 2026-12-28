@@ -56,7 +56,7 @@
       const resize = () => {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
         w = window.innerWidth;
-        h = Math.min(window.innerHeight, 960);
+        h = 860;
         canvas.width = Math.max(1, Math.round(w * dpr));
         canvas.height = Math.max(1, Math.round(h * dpr));
         canvas.style.width = `${w}px`;
@@ -66,10 +66,15 @@
 
       const draw = (now: number) => {
         if (!running) return;
+        // Skip painting dust when scrolled past the hero lamp
+        if (window.scrollY > 960) {
+          raf = window.requestAnimationFrame(draw);
+          return;
+        }
         ctx.clearRect(0, 0, w, h);
         const isDark = document.documentElement.classList.contains("dark");
         const rgb = isDark ? "245, 244, 241" : "124, 58, 237";
-        const baseScale = isDark ? 1 : 0.35;
+        const baseScale = isDark ? 0.65 : 0.25;
 
         for (let i = 0; i < motes.length; i++) {
           const m = motes[i];
