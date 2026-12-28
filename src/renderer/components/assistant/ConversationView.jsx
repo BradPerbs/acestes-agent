@@ -30,6 +30,7 @@ import { useT } from '../../i18n';
 // @xterm/* or SnippetPalette (~500 kB) on first click.
 const LocalTerminalPanel = lazy(() => import('./LocalTerminalPanel'));
 const SandboxScreenPanel = lazy(() => import('./SandboxScreenPanel'));
+const AppPreviewPanel = lazy(() => import('./AppPreviewPanel'));
 
 /**
  * A conversation as the thing on screen.
@@ -55,6 +56,7 @@ const MAX_SHARE = 0.8;
 
 const SHARE_KEY = 'assistant.localTerminal.share.v1';
 const SANDBOX_SHARE_KEY = 'assistant.sandboxScreen.share.v1';
+const PREVIEW_SHARE_KEY = 'assistant.appPreview.share.v1';
 
 /** The panel's slide: long enough to follow, short enough not to wait on. */
 const DOCK_MS = 380;
@@ -365,7 +367,55 @@ function ConversationView({
             sandboxes.show();
         }
     }, [activeSandboxPorts, sandboxes, terminals]);
-    const activeDock = sandboxes.open ? 'sandbox' : (terminals.open ? 'terminal' : null);
+    const [previews, setPreviews] = useState([]);
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const [activePreviewId, setActivePreviewId] = useState('');
+
+    useEffect(() => {
+        setPreviews([]);
+        setPreviewOpen(false);
+        setActivePreviewId('');
+    }, [tab.conversationId]);
+
+    const handlePreviewsChange = useCallback((nextList) => {
+        setPreviews((prev) => {
+            if (prev.length === nextList.length && prev.every((entry, i) => entry.url === nextList[i].url && entry.label === nextList[i].label)) {
+                return prev;
+            }
+            return nextList;
+        });
+    }, []);
+
+    const openAppPreview = useCallback((entry) => {
+        if (!entry?.url) return;
+        if (terminals.open) terminals.hide();
+        if (sandboxes.open) sandboxes.hide();
+        setPreviews((prev) => {
+            const exists = prev.some(item => item.url === entry.url);
+            if (exists) {
+                return prev.map(item => (item.url === entry.url ? { ...item, ...entry } : item));
+            }
+            return [...prev, entry];
+        });
+        setActivePreviewId(entry.id || entry.url);
+        setPreviewOpen(true);
+    }, [sandboxes, terminals]);
+
+    const toggleAppPreview = useCallback(() => {
+        if (previewOpen) {
+            setPreviewOpen(false);
+            return;
+        }
+        if (terminals.open) terminals.hide();
+        if (sandboxes.open) sandboxes.hide();
+        if (!activePreviewId && previews.length > 0) {
+            const latest = previews[previews.length - 1];
+            setActivePreviewId(latest.id || latest.url);
+        }
+        setPreviewOpen(true);
+    }, [previewOpen, activePreviewId, previews, sandboxes, terminals]);
+
+    const activeDock = previewOpen ? 'preview' : (sandboxes.open ? 'sandbox' : (terminals.open ? 'terminal' : null));
     const [lastDock, setLastDock] = useState(activeDock || 'terminal');
     useEffect(() => {
         if (activeDock) setLastDock(activeDock);
@@ -376,6 +426,7 @@ function ConversationView({
 
     const [terminalShares, setTerminalShares] = useState(() => readShares(SHARE_KEY, { row: 0.45, column: 0.4 }));
     const [sandboxShares, setSandboxShares] = useState(() => readShares(SANDBOX_SHARE_KEY, { row: 0.5, column: 0.48 }));
+    const [previewShares, setPreviewShares] = useState(() => readShares(PREVIEW_SHARE_KEY, { row: 0.5, column: 0.48 }));
     const [sideBySide, setSideBySide] = useState(true);
     const bodyRef = useRef(null);
 
@@ -397,10 +448,11 @@ function ConversationView({
 
     const direction = sideBySide ? 'row' : 'column';
     const isSandboxDock = shownDock === 'sandbox';
-    const share = (isSandboxDock ? sandboxShares : terminalShares)[direction];
+    const isPreviewDock = shownDock === 'preview';
+    const share = (isPreviewDock ? previewShares : (isSandboxDock ? sandboxShares : terminalShares))[direction];
     const setShare = useCallback((next) => {
-        const key = isSandboxDock ? SANDBOX_SHARE_KEY : SHARE_KEY;
-        const update = isSandboxDock ? setSandboxShares : setTerminalShares;
+        const key = isPreviewDock ? PREVIEW_SHARE_KEY : (isSandboxDock ? SANDBOX_SHARE_KEY : SHARE_KEY);
+        const update = isPreviewDock ? setPreviewShares : (isSandboxDock ? setSandboxShares : setTerminalShares);
         update((previous) => {
             const updated = { ...previous, [direction]: next };
             try {
@@ -410,31 +462,34 @@ function ConversationView({
             }
             return updated;
         });
-    }, [direction, isSandboxDock]);
+    }, [direction, isPreviewDock, isSandboxDock]);
 
     const toggleTerminals = useCallback(() => {
+        if (previewOpen) setPreviewOpen(false);
         if (sandboxes.open) sandboxes.hide();
         terminals.toggle();
-    }, [sandboxes, terminals]);
+    }, [previewOpen, sandboxes, terminals]);
 
     const toggleSandboxes = useCallback(() => {
         if (sandboxes.open) {
             sandboxes.hide();
         } else {
+            if (previewOpen) setPreviewOpen(false);
             if (terminals.open) terminals.hide();
             sandboxes.show();
         }
-    }, [sandboxes, terminals]);
+    }, [previewOpen, sandboxes, terminals]);
 
     const openSandboxMode = useCallback((nextMode, toggleIfSame = false) => {
         if (toggleIfSame && sandboxes.open && sandboxMode === nextMode) {
             sandboxes.hide();
             return;
         }
+        if (previewOpen) setPreviewOpen(false);
         if (terminals.open) terminals.hide();
         setSandboxMode(nextMode);
         sandboxes.show();
-    }, [sandboxes, sandboxMode, terminals]);
+    }, [previewOpen, sandboxes, sandboxMode, terminals]);
 
     const [copied, setCopied] = useState(false);
     const copyTimer = useRef(0);
@@ -521,6 +576,14 @@ function ConversationView({
             });
         }
 
+        if (previews.length > 0) {
+            items.push({
+                label: previewOpen ? t('assistant.previewHidePanel') : t('assistant.previewShowPanel'),
+                icon: <Globe02Icon size={15} strokeWidth={1.75} />,
+                onSelect: toggleAppPreview,
+            });
+        }
+
         items.push({
             label: activeDock === 'terminal' ? t('assistant.localTerminalHide') : t('assistant.localTerminalShow'),
             icon: <CommandLineIcon size={15} strokeWidth={1.75} />,
@@ -567,6 +630,9 @@ function ConversationView({
         activeSandboxPorts,
         openSandboxMode,
         toggleSandboxes,
+        previews.length,
+        previewOpen,
+        toggleAppPreview,
         activeDock,
         toggleTerminals,
         canSplit,
@@ -685,9 +751,9 @@ function ConversationView({
                         </div>
                     ) : null}
 
-                    {/* Top-right live preview pill (when ports are exposed) + three-dots menu. */}
+                    {/* Top-right live preview pill + three-dots menu. */}
                     <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1.5">
-                        {activeSandboxPorts.length > 0 && (
+                        {activeSandboxPorts.length > 0 ? (
                             <button
                                 type="button"
                                 onClick={() => openSandboxMode('preview', true)}
@@ -703,7 +769,23 @@ function ConversationView({
                                     {activeSandboxPorts.length === 1 ? `:${activeSandboxPorts[0].port}` : `Preview (${activeSandboxPorts.length})`}
                                 </span>
                             </button>
-                        )}
+                        ) : previews.length > 0 ? (
+                            <button
+                                type="button"
+                                onClick={toggleAppPreview}
+                                title={previewOpen ? t('assistant.previewHidePanel') : t('assistant.previewShowPanel')}
+                                className={`h-7 px-2.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 transition-colors outline-none ${
+                                    previewOpen
+                                        ? 'border-black/15 dark:border-white/20 bg-black/[0.08] dark:bg-white/[0.14] text-gray-900 dark:text-white'
+                                        : 'border-black/10 dark:border-white/12 bg-black/[0.04] dark:bg-white/[0.06] text-gray-700 dark:text-neutral-200 hover:bg-black/[0.08] dark:hover:bg-white/[0.12]'
+                                }`}
+                            >
+                                <Globe02Icon size={12} strokeWidth={1.85} className="shrink-0" />
+                                <span className="max-w-[9rem] truncate">
+                                    {previews[previews.length - 1]?.label || t('assistant.previewTitle')}
+                                </span>
+                            </button>
+                        ) : null}
                         <MenuButton
                             icon={<MoreHorizontalIcon size={17} strokeWidth={2} />}
                             title={t('jobs.more')}
@@ -736,6 +818,8 @@ function ConversationView({
                         onOpenSettings={onOpenSettings}
                         onOpenSnippets={onOpenSnippets}
                         onOpenConversation={onOpenConversation}
+                        onOpenPreview={openAppPreview}
+                        onPreviewsChange={handlePreviewsChange}
                         onLaunch={octopusActive ? octopus.launch : undefined}
                         homeAside={octopusAside}
                         homePlaceholder={octopusActive ? octopus.placeholder : ''}
@@ -756,7 +840,7 @@ function ConversationView({
                     >
                         <div
                             className={`local-term-dock absolute ${
-                                isSandboxDock
+                                isSandboxDock || isPreviewDock
                                     ? (direction === 'row' ? 'p-2.5 pl-1.5' : 'p-2.5 pt-1.5')
                                     : (direction === 'row' ? `border-l ${HAIRLINE}` : `border-t ${HAIRLINE}`)
                             }`}
@@ -765,7 +849,15 @@ function ConversationView({
                             style={dockContentBox(dock.animating, direction, bodyRef.current, share)}
                         >
                             <Suspense fallback={null}>
-                                {isSandboxDock ? (
+                                {isPreviewDock ? (
+                                    <AppPreviewPanel
+                                        previews={previews}
+                                        activeId={activePreviewId}
+                                        resizing={dockResizing}
+                                        onSelect={setActivePreviewId}
+                                        onClose={() => setPreviewOpen(false)}
+                                    />
+                                ) : isSandboxDock ? (
                                     <SandboxScreenPanel
                                         sandboxes={sandboxes}
                                         agentId={agentId}

@@ -57,6 +57,8 @@ export function describeCall(name, input = {}) {
         case 'read_metric':
         case 'stop_metric':
             return { mono: true, text: input.watchId || '' };
+        case 'preview_app':
+            return { mono: true, text: input.label || input.title || input.url || (input.port ? `localhost:${input.port}` : '') };
         case 'read_file':
         case 'view_file':
         case 'write_file':

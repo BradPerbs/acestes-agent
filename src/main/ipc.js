@@ -1979,6 +1979,8 @@ function register(getWindow) {
     // its stop button. The samples themselves arrive on `ai-metric`.
     handle('ai-metric-snapshot', (event, watchId) => assistant.metricSnapshot(watchId));
     handle('ai-metric-stop', (event, watchId) => assistant.stopMetric(watchId));
+    // Live app preview probe: check if a local or Spaceyard preview URL is up.
+    handle('ai-preview-probe', (event, url) => assistant.probePreview(url));
 
     /* ---------------- Runs ---------------- */
 

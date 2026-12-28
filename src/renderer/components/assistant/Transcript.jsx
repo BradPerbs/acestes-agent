@@ -19,6 +19,7 @@ import { groupRows } from '../../lib/group-rows';
 import ApprovalRequest from './ApprovalRequest';
 import QuestionRequest from './QuestionRequest';
 import LiveMetric from './LiveMetric';
+import AppPreviewCard from './AppPreviewCard';
 import { TurnActions, TurnChanges } from './TurnFooter';
 import useEnter, { useEnterOn } from '../../hooks/useEnter';
 import { useT } from '../../i18n';
@@ -402,6 +403,7 @@ function RowContent({
     onAnswer,
     onRevert,
     onOpenConversation,
+    onOpenPreview,
 }) {
     const t = useT();
     if (item.kind === 'user') {
@@ -547,7 +549,7 @@ function RowContent({
         if (botMode) {
             return String(item.text || '').trim() ? (
                 <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted} speaker={speaker}>
-                    <Markdown text={item.text} />
+                    <Markdown text={item.text} onOpenPreview={onOpenPreview} />
                 </AssistantBubble>
             ) : null;
         }
@@ -557,14 +559,14 @@ function RowContent({
         if (!String(item.text || '').trim()) {
             return thinking ? <Thought key={item.id} item={item} /> : (
                 <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted} speaker={speaker}>
-                    <Markdown text={item.text} />
+                    <Markdown text={item.text} onOpenPreview={onOpenPreview} />
                 </AssistantBubble>
             );
         }
         if (!thinking) {
             return (
                 <AssistantBubble key={item.id} onReply={replyAction} highlighted={highlighted} speaker={speaker}>
-                    <Markdown text={item.text} />
+                    <Markdown text={item.text} onOpenPreview={onOpenPreview} />
                 </AssistantBubble>
             );
         }
@@ -572,7 +574,7 @@ function RowContent({
             <div key={item.id} className="space-y-1.5">
                 <Thought item={{ id: item.id, thinking: item.thinking }} />
                 <AssistantBubble onReply={replyAction} highlighted={highlighted} speaker={speaker}>
-                    <Markdown text={item.text} />
+                    <Markdown text={item.text} onOpenPreview={onOpenPreview} />
                 </AssistantBubble>
             </div>
         );
@@ -646,6 +648,7 @@ function RowContent({
     }
     if (item.kind === 'divider') return <Divider key={item.id} item={item} />;
     if (item.kind === 'metric') return <LiveMetric key={item.id} item={item} />;
+    if (item.kind === 'preview') return <AppPreviewCard key={item.id} item={item} onOpenPreview={onOpenPreview} />;
     return <Notice key={item.id} item={item} onDismiss={onDismissNotice} />;
 }
 
@@ -663,7 +666,7 @@ function Divider({ item }) {
 /** Which entrance animation a newly arriving transcript row uses. */
 function enterKindFor(item) {
     if (item.kind === 'user' || item.kind === 'steer') return 'messageUser';
-    if ((item.kind === 'assistant' && String(item.text || '').trim()) || item.kind === 'changes') return 'messageAgent';
+    if ((item.kind === 'assistant' && String(item.text || '').trim()) || item.kind === 'changes' || item.kind === 'preview') return 'messageAgent';
     if (item.kind === 'tool' || item.kind === 'tools' || item.kind === 'subagents' || item.kind === 'assistant') {
         return 'messageStep';
     }
@@ -693,6 +696,7 @@ const Row = memo(function Row({
     onRevert,
     onBranch,
     onOpenConversation,
+    onOpenPreview,
 }) {
     // Capture the entrance once on mount so rapid follow-up messages never cut
     // short a bubble's arrival mid-flight.
@@ -739,6 +743,7 @@ const Row = memo(function Row({
                     onAnswer={onAnswer}
                     onRevert={onRevert}
                     onOpenConversation={onOpenConversation}
+                    onOpenPreview={onOpenPreview}
                 />
             )}
             {ends && (
@@ -894,6 +899,8 @@ function Transcript({
     onBranch,
     /** Open a conversation by id in a tab: one a tool call started. */
     onOpenConversation,
+    /** Open an inline app preview in the full-size docked preview panel. */
+    onOpenPreview = null,
     /** Told after every change to what is drawn, so the panel can follow the bottom. */
     onLayout,
     /** Fold consecutive tool calls into one summary row. On unless switched off in settings. */
@@ -1173,8 +1180,9 @@ function Transcript({
             onRevert,
             onBranch,
             onOpenConversation,
+            onOpenPreview,
         }),
-        [conversationId, botMode, isGroup, agentById, agentName, onReply, onJumpToMessage, onDismissNotice, onRespond, onAnswer, onRevert, onBranch, onOpenConversation],
+        [conversationId, botMode, isGroup, agentById, agentName, onReply, onJumpToMessage, onDismissNotice, onRespond, onAnswer, onRevert, onBranch, onOpenConversation, onOpenPreview],
     );
 
     const start = Math.min(from, items.length);

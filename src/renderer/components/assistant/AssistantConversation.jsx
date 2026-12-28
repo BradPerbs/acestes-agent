@@ -592,6 +592,10 @@ export default function AssistantConversation({
     onOpenSettings,
     /** Bring a conversation to the front by id, in a tab of its own: a branch. */
     onOpenConversation,
+    /** Open a live app preview in the docked preview panel beside the chat. */
+    onOpenPreview = null,
+    /** Notify the parent pane when the list of app previews in this transcript changes. */
+    onPreviewsChange = null,
     /**
      * Drawn as Home: the greeting, the composer and the starters, centred,
      * with no transcript. Nothing is sent from here: the message and the
@@ -1901,6 +1905,24 @@ export default function AssistantConversation({
         [assistant.items],
     );
 
+    // Report inline app previews from this transcript up to the pane so the
+    // docked preview drawer and header menu know every app the conversation ran.
+    useEffect(() => {
+        if (!onPreviewsChange) return;
+        const seen = new Map();
+        for (const item of assistant.items) {
+            if (item.kind !== 'preview' || !item.url) continue;
+            seen.set(item.url, {
+                id: item.previewId || item.id,
+                url: item.url,
+                label: item.label || item.host || item.url,
+                host: item.host || '',
+                port: item.port || 0,
+            });
+        }
+        onPreviewsChange([...seen.values()]);
+    }, [assistant.items, onPreviewsChange]);
+
     const { branchTurn } = assistant;
     const branchFrom = useCallback(async (turnId) => {
         const answer = await branchTurn(turnId);
@@ -2435,6 +2457,7 @@ export default function AssistantConversation({
                             onRevert={assistant.revertTurn}
                             onBranch={onOpenConversation && !assistant.subagent ? branchFrom : null}
                             onOpenConversation={onOpenConversation}
+                            onOpenPreview={onOpenPreview}
                             onLayout={keepAtBottom}
                             groupTools={settings ? settings.groupToolCalls !== false : true}
                             botMode={botMode}

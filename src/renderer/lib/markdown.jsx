@@ -19,7 +19,9 @@
 import { memo } from 'react';
 import CopyButton from '../components/ui/CopyButton';
 import Chart, { ChartPending } from '../components/ui/Chart';
+import AppPreviewCard from '../components/assistant/AppPreviewCard';
 import { parseChart } from './chart-spec';
+import { parsePreviewFence } from './app-preview';
 
 const FENCE = /^```([\w+-]*)\s*$/;
 const HEADING = /^(#{1,4})\s+(.*)$/;
@@ -165,6 +167,20 @@ function ChartFence({ code, closed }) {
             </div>
         </div>
     );
+}
+
+/** A ```preview fence: a live app preview card for a local or Spaceyard URL. */
+function PreviewFence({ code, closed, onOpenPreview }) {
+    const parsed = parsePreviewFence(code);
+    if (parsed.preview) {
+        return (
+            <div className="[&:not(:first-child)]:mt-2.5">
+                <AppPreviewCard item={parsed.preview} onOpenPreview={onOpenPreview} />
+            </div>
+        );
+    }
+    if (!closed) return null;
+    return <CodeBlock code={code} language="preview" />;
 }
 
 /**
@@ -399,12 +415,14 @@ function parse(text) {
 }
 
 /** One block, drawn again only when what it holds has changed. */
-const Block = memo(function Block({ block, prefix }) {
+const Block = memo(function Block({ block, prefix, onOpenPreview = null }) {
     switch (block.kind) {
-        case 'code':
-            return block.language.toLowerCase() === 'chart'
-                ? <ChartFence code={block.code} closed={block.closed} />
-                : <CodeBlock code={block.code} language={block.language} />;
+        case 'code': {
+            const lang = block.language.toLowerCase();
+            if (lang === 'chart') return <ChartFence code={block.code} closed={block.closed} />;
+            if (lang === 'preview') return <PreviewFence code={block.code} closed={block.closed} onOpenPreview={onOpenPreview} />;
+            return <CodeBlock code={block.code} language={block.language} />;
+        }
         case 'table':
             return <Table header={block.header} rows={block.rows} align={block.align} />;
         case 'h':
@@ -420,9 +438,10 @@ const Block = memo(function Block({ block, prefix }) {
     }
 }, (previous, next) => previous.block.sig === next.block.sig
     && previous.block.kind === next.block.kind
-    && previous.prefix === next.prefix);
+    && previous.prefix === next.prefix
+    && previous.onOpenPreview === next.onOpenPreview);
 
-function Markdown({ text = '' }) {
+function Markdown({ text = '', onOpenPreview = null }) {
     const blocks = parse(text);
 
     // Sized for a side panel rather than a page: 13px at a generous line height
@@ -430,7 +449,7 @@ function Markdown({ text = '' }) {
     return (
         <div className="text-[13px] leading-[1.65] text-gray-700 dark:text-gray-200">
             {blocks.map((block, index) => (
-                <Block key={`${block.kind}${index}`} block={block} prefix={`b${index}`} />
+                <Block key={`${block.kind}${index}`} block={block} prefix={`b${index}`} onOpenPreview={onOpenPreview} />
             ))}
         </div>
     );

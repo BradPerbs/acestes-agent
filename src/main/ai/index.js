@@ -54,6 +54,7 @@ const startModel = require('./start-model');
 const ssh = require('../ssh');
 const localTerminal = require('../local-terminal');
 const liveMetrics = require('./live-metrics');
+const appPreview = require('./app-preview');
 
 /**
  * The assistant, from the app's point of view.
@@ -1172,6 +1173,7 @@ function emit(conversation, event) {
     }
 
     trackEdits(conversation, stamped);
+    trackAppPreviews(conversation, stamped);
 
     if (conversation.parentId && FORWARDED.has(stamped.type) && !stamped.via) {
         const parent = conversations.get(conversation.parentId);
@@ -2543,6 +2545,8 @@ function startRuntime(conversation, current, lender) {
             takeSteer: () => takeSteers(conversation),
             // Live charts in this conversation. See metricsApiFor.
             metrics: metricsApiFor(conversation),
+            // Live inline app previews in this conversation. See previewApiFor.
+            preview: previewApiFor(conversation),
             // The envelope, read fresh too: a folder granted or a container
             // switched on mid-run applies to the next call. So does Full
             // access, which lifts the folder fence (see sandbox.withApproval),
@@ -4084,6 +4088,17 @@ function noteSandbox(conversation, payload = {}) {
             const current = spaceyard.pruneExpiredPorts(sandboxPorts.get(uuid)).filter(p => p.port !== norm.port);
             current.push(norm);
             sandboxPorts.set(uuid, spaceyard.pruneExpiredPorts(current));
+            // Also show the newly exposed sandbox app inline in the chat.
+            if (norm.url) {
+                emitAppPreview(conversation, {
+                    url: norm.url,
+                    label: (() => {
+                        try { return new URL(norm.url).host; } catch { return `:${norm.port}`; }
+                    })(),
+                    port: norm.port,
+                    source: 'sandbox',
+                });
+            }
         }
     } else if (event === 'ports' && uuid && Array.isArray(payload.ports)) {
         const clean = spaceyard.pruneExpiredPorts(payload.ports.map(spaceyard.normalizePort).filter(Boolean));
@@ -4256,6 +4271,147 @@ function metricSnapshot(watchId) {
 /** The chart's stop button. */
 function stopMetric(watchId) {
     return { stopped: liveMetrics.stop(String(watchId || ''), 'Stopped by the user.') };
+}
+
+/* ------------------------------------------------------------------ *
+ * Inline live app previews in chat
+ *
+ * Emitted explicitly by `preview_app`, automatically when a Spaceyard
+ * port is exposed, or automatically at the end of a turn when a local
+ * dev server URL mentioned in tool output or the reply is live and
+ * serving HTML. Deduped per turn by normalised URL so the same app is
+ * never embedded twice for one turn.
+ * ------------------------------------------------------------------ */
+
+let previewSeq = 0;
+
+function ensurePreviewTurn(conversation) {
+    if (!conversation.previewTurn) {
+        conversation.previewTurn = { candidates: new Map(), emitted: new Set(), probing: false };
+    }
+    return conversation.previewTurn;
+}
+
+function emitAppPreview(conversation, { url, label = '', port = 0, source = 'tool' } = {}) {
+    if (!conversation) return null;
+    const normalized = appPreview.normalizePreviewUrl(url, { port, label });
+    if (normalized.error) return null;
+    const turn = ensurePreviewTurn(conversation);
+    if (turn.emitted.has(normalized.url)) return { duplicate: true, ...normalized };
+    turn.emitted.add(normalized.url);
+    previewSeq += 1;
+    const previewId = `pv-${Date.now().toString(36)}-${previewSeq}`;
+    emit(conversation, {
+        type: 'app-preview',
+        previewId,
+        url: normalized.url,
+        label: normalized.label,
+        host: normalized.host,
+        port: normalized.port,
+        local: normalized.local,
+        source,
+    });
+    return { previewId, ...normalized };
+}
+
+function trackAppPreviews(conversation, stamped) {
+    if (!conversation || !stamped || stamped.via || stamped.parentId) return;
+    if (stamped.type === 'user-message') {
+        conversation.previewTurn = { candidates: new Map(), emitted: new Set(), probing: false };
+        return;
+    }
+    if (stamped.type === 'app-preview') {
+        if (stamped.url) ensurePreviewTurn(conversation).emitted.add(stamped.url);
+        return;
+    }
+    if (stamped.type === 'tool-result' || stamped.type === 'assistant-text') {
+        const text = String(stamped.text || '');
+        if (!text || text.indexOf('http') === -1) return;
+        const found = appPreview.extractPreviewUrls(text);
+        if (found.length === 0) return;
+        const turn = ensurePreviewTurn(conversation);
+        for (const entry of found) {
+            // Re-insert so the most recently mentioned URL is probed first.
+            turn.candidates.delete(entry.url);
+            turn.candidates.set(entry.url, entry);
+        }
+        return;
+    }
+    if (stamped.type === 'result' && !stamped.isError) {
+        const turn = conversation.previewTurn;
+        if (!turn || turn.probing || turn.candidates.size === 0) return;
+        const unseen = [...turn.candidates.values()]
+            .filter(entry => !turn.emitted.has(entry.url))
+            .reverse()
+            .slice(0, 3);
+        if (unseen.length === 0) return;
+        turn.probing = true;
+        const conversationId = conversation.id;
+        void (async () => {
+            try {
+                for (const entry of unseen) {
+                    const probe = await appPreview.probePreviewUrl(entry.url, { timeoutMs: 1200, retries: 0 });
+                    if (!probe.ok || !probe.isHtml) continue;
+                    // Never auto-embed Acestes's own unpackaged dev window inside itself.
+                    if (probe.pageTitle === 'Acestes Agent') continue;
+                    const live = conversations.get(conversationId);
+                    if (!live || live.previewTurn !== turn) return;
+                    emitAppPreview(live, {
+                        url: entry.url,
+                        label: entry.label,
+                        port: entry.port,
+                        source: 'detected',
+                    });
+                    return;
+                }
+            } catch {
+                // Best effort; never break a finished turn.
+            } finally {
+                turn.probing = false;
+            }
+        })();
+    }
+}
+
+function previewApiFor(conversation) {
+    const id = conversation.id;
+    return {
+        show: async ({ url = '', port = 0, label = '' } = {}) => {
+            const owner = conversations.get(id);
+            if (!owner) return { error: 'This conversation is no longer open.' };
+            const normalized = appPreview.normalizePreviewUrl(url, { port, label });
+            if (normalized.error) return { error: normalized.error };
+
+            const probe = await appPreview.probePreviewUrl(normalized.url, {
+                timeoutMs: 1200,
+                retries: 2,
+                retryDelayMs: 450,
+            });
+            const emitted = emitAppPreview(owner, {
+                url: normalized.url,
+                label: normalized.label,
+                port: normalized.port,
+                source: 'tool',
+            });
+            if (!emitted) return { error: 'Could not create preview for that URL.' };
+
+            return {
+                shown: true,
+                url: emitted.url,
+                label: emitted.label,
+                reachable: Boolean(probe.ok),
+                ...(probe.statusCode ? { statusCode: probe.statusCode } : {}),
+                ...(probe.ok
+                    ? { note: 'The live interactive preview card is now displayed in the chat.' }
+                    : { note: `The preview card was added to the chat, but ${emitted.url} did not respond yet (${probe.error || 'not reachable'}). Verify the server is listening and the user can click Retry.` }),
+            };
+        },
+    };
+}
+
+/** Probe a local or Spaceyard preview URL from the main process for the renderer card. */
+function probePreview(url) {
+    return appPreview.probePreviewUrl(String(url || ''), { timeoutMs: 1500, retries: 0 });
 }
 
 // The desktop is held by one conversation while it works, and Esc stops that
@@ -4637,6 +4793,9 @@ function exportMarkdown(conversationId, { full = false, messagesOnly = false } =
                 break;
             case 'metric-ended':
                 lines.push(`_Live chart ${event.status || 'ended'}: ${event.reason || ''} ${event.stats?.samples ?? 0} samples._`, '');
+                break;
+            case 'app-preview':
+                lines.push(`> **App preview:** [${event.label || event.url}](${event.url})`, '');
                 break;
             default:
                 break;
@@ -6924,6 +7083,7 @@ module.exports = {
     preferLender,
     metricSnapshot,
     stopMetric,
+    probePreview,
     setNotifier,
     observe,
     setMessenger,

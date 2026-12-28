@@ -18,6 +18,7 @@ const fleetTools = require('./fleet-tools');
 const computerTools = require('./computer-tools');
 const spaceyardTools = require('./spaceyard-tools');
 const metricTools = require('./metric-tools');
+const previewTools = require('./preview-tools');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -1526,6 +1527,12 @@ const TOOLS = [
             return rule ? blockedMessage(rule) : '';
         },
     }),
+
+    /* -------------------------------------------------------------- *
+     * Live app previews embedded inline in the chat transcript.
+     * See preview-tools.js and app-preview.js.
+     * -------------------------------------------------------------- */
+    ...previewTools.build({ z, ok, fail }),
 ];
 
 const BY_NAME = new Map(TOOLS.map(tool => [tool.name, tool]));
@@ -1572,6 +1579,7 @@ const BUNDLE_OF = {
     disconnect_session: 'core',
     ask_user: 'core',
     tell_user: 'core',
+    preview_app: 'core',
     list_local_directory: 'core',
     read_local_file: 'core',
     search_local_files: 'core',

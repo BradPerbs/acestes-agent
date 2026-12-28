@@ -24,6 +24,9 @@ const THINKING = Object.freeze({ phase: 'thinking', tool: '' });
 /** tell_user, however the runtime prefixed our tools' names. */
 const TOLD = /(^|[_.:/])tell_user$/;
 
+/** preview_app, however the runtime prefixed our tools' names. */
+const PREVIEW_TOOL = /(^|[_.:/])preview_app$/;
+
 /**
  * A draft's thought without the narration that streamed into it: the last
  * copy of the note taken out, whatever real thinking came before kept.
@@ -319,9 +322,9 @@ function step(state, event, owned) {
             // row of the call that started it; the parent shows that row.
             if (event.parentId) break;
             // tell_user's words arrive a moment later as its message
-            // (`told`); a row saying it spoke would only repeat them. What
-            // streamed before the call still goes above it.
-            if (TOLD.test(String(event.name || ''))) {
+            // (`told`); preview_app's card arrives as `app-preview`. A tool
+            // row for either would only add noise above the output itself.
+            if (TOLD.test(String(event.name || '')) || PREVIEW_TOOL.test(String(event.name || ''))) {
                 if (draft.text.trim() || draft.thinking.trim()) {
                     edit().push({ kind: 'assistant', id: `a-${event.at}-pre`, text: draft.text, thinking: draft.thinking });
                 }
@@ -546,6 +549,27 @@ function step(state, event, owned) {
                     endedAt: event.at,
                 };
             }
+            break;
+        }
+
+        // An inline live preview of a running local or sandbox web app.
+        case 'app-preview': {
+            const previewId = String(event.previewId || `pv-${event.at}-${items.length}`);
+            const nextItem = {
+                kind: 'preview',
+                id: previewId,
+                previewId,
+                url: String(event.url || ''),
+                label: String(event.label || ''),
+                host: String(event.host || ''),
+                port: Number(event.port) || 0,
+                local: Boolean(event.local),
+                source: event.source || 'tool',
+                at: event.at,
+            };
+            const existing = lastIndexWhere(items, item => item.kind === 'preview' && item.previewId === previewId);
+            if (existing >= 0) edit()[existing] = nextItem;
+            else edit().push(nextItem);
             break;
         }
 

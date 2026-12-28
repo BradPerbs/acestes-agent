@@ -5,7 +5,7 @@
 // See shell-path.js.
 require('./shell-path').ensureShellPath();
 
-const { app, BrowserWindow, screen, shell } = require('electron');
+const { app, BrowserWindow, screen, session, shell } = require('electron');
 
 // Keep Chromium's GPU tile/Skia cache bounded on high-RAM machines and disable
 // unused browser subsystems before app.whenReady().
@@ -25,6 +25,7 @@ const failover = require('./failover');
 const channels = require('./channels');
 const fleet = require('./fleet');
 const cloud = require('./cloud');
+const appPreview = require('./ai/app-preview');
 
 /*
  * One copy of the app per user. Closing the window can leave the process up
@@ -247,6 +248,26 @@ app.whenReady().then(() => {
     // crash decides what the log keeps open to resume. Starts the watchdog
     // when failover is on.
     failover.init();
+
+    // Local dev servers (Django, Rails, Helmet, Next.js) often send
+    // X-Frame-Options or CSP frame-ancestors headers that block iframes.
+    // Strip those only for sub-frame loads from allowed local preview origins
+    // so live app previews in chat render cleanly without weakening anything else.
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+        if (details.resourceType === 'subFrame' && details.url) {
+            try {
+                const parsed = new URL(details.url);
+                if ((parsed.protocol === 'http:' || parsed.protocol === 'https:')
+                    && appPreview.isLocalPreviewHost(parsed.hostname)) {
+                    callback({ responseHeaders: appPreview.stripLocalFrameHeaders(details.responseHeaders) });
+                    return;
+                }
+            } catch {
+                // Malformed URL: leave headers untouched.
+            }
+        }
+        callback({ responseHeaders: details.responseHeaders });
+    });
 
     ipc.register(getWindow);
     createWindow();

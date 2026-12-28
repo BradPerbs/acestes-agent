@@ -743,6 +743,8 @@ contextBridge.exposeInMainWorld('api', {
         onMetric: (callback) => subscribe('ai-metric', callback),
         metricSnapshot: (watchId) => ipcRenderer.invoke('ai-metric-snapshot', watchId),
         stopMetric: (watchId) => ipcRenderer.invoke('ai-metric-stop', watchId),
+        // Inline live app previews: probe whether a local or Spaceyard server is up.
+        probePreview: (url) => ipcRenderer.invoke('ai-preview-probe', url),
 
         // Main asking the window to open or close a session, which only the
         // window can do because that means touching the tab tree.
