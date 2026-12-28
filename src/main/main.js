@@ -109,9 +109,10 @@ function createWindow() {
             ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 14 } }
             : { frame: false }),
         // What the frame shows before the renderer has painted anything. The
-        // window colour the app starts in (the Black palette, INITIAL_APP_COLORS
-        // in renderer/lib/app-colors.js), so the first frame is not a different dark.
-        backgroundColor: '#000000',
+        // window colour the app starts in (the matte charcoal Dark palette,
+        // INITIAL_APP_COLORS in renderer/lib/app-colors.js), so the first
+        // frame is not a different dark.
+        backgroundColor: '#131315',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,

@@ -39,11 +39,19 @@ const CSS_VARIABLES = {
 /**
  * The app's own colours, and what an untouched custom theme starts as.
  *
- * Tokyo Night, the same palette the terminal defaults to (see
- * hooks/useTerminalTheme.js), so the shell and what runs inside it are one
- * scheme out of the box. Keep in step with the `:root` block in input.css.
+ * Matte charcoal neutral ramp matching Acestes Cloud's dark mode. Keep in step
+ * with the `:root` block in input.css.
  */
 export const DEFAULT_APP_COLORS = {
+    base: '#131315',
+    raised: '#1c1c1e',
+    control: '#27272a',
+    hover: '#323236',
+    active: '#3f3f44',
+    muted: '#8e8e93',
+};
+
+const TOKYO_NIGHT_APP_COLORS = {
     base: '#16161e',
     raised: '#1a1b26',
     control: '#24283b',
@@ -59,14 +67,14 @@ export const DEFAULT_APP_COLORS = {
 const BLACK_APP_COLORS = { base: '#000000', raised: '#0a0a0a', control: '#141414', hover: '#1f1f1f', active: '#2a2a2a', muted: '#6e6e6e' };
 
 /**
- * What the app comes up in before anyone has chosen: the Custom theme wearing
- * the Black palette. Only a fallback for an empty store; a theme someone has
- * picked is kept. public/boot.js cannot import this and repeats both (the
- * theme, and black as the window colour), as does the frame's backgroundColor
- * in main; keep them in step.
+ * What the app comes up in before anyone has chosen: the matte charcoal Dark
+ * theme matching Acestes Cloud. Only a fallback for an empty store; a theme
+ * someone has picked is kept. public/boot.js cannot import this and repeats
+ * both (the theme, and #131315 as the window colour), as does the frame's
+ * backgroundColor in main; keep them in step.
  */
-export const INITIAL_THEME = 'custom';
-export const INITIAL_APP_COLORS = BLACK_APP_COLORS;
+export const INITIAL_THEME = 'dark';
+export const INITIAL_APP_COLORS = DEFAULT_APP_COLORS;
 
 /**
  * Palettes to start from. Each is the same six-step ramp as the default, so
@@ -74,7 +82,8 @@ export const INITIAL_APP_COLORS = BLACK_APP_COLORS;
  * to by hand.
  */
 export const APP_COLOR_PRESETS = [
-    { id: 'tokyo-night', label: 'Tokyo Night', colors: DEFAULT_APP_COLORS },
+    { id: 'cloud-matte', label: 'Cloud Matte', colors: DEFAULT_APP_COLORS },
+    { id: 'tokyo-night', label: 'Tokyo Night', colors: TOKYO_NIGHT_APP_COLORS },
     {
         id: 'claude',
         label: 'Claude',

@@ -8,18 +8,18 @@
    block is the palette the app falls back to rather than the only one it has.
    Keep it in step with DEFAULT_APP_COLORS in lib/app-colors.js. */
 :root {
-    --app-base: 22 22 30;
-    /* #16161e */
-    --app-raised: 26 27 38;
-    /* #1a1b26 */
-    --app-control: 36 40 59;
-    /* #24283b */
-    --app-hover: 47 51 77;
-    /* #2f334d */
-    --app-active: 59 66 97;
-    /* #3b4261 */
-    --app-muted: 86 95 137;
-    /* #565f89 */
+    --app-base: 19 19 21;
+    /* #131315 */
+    --app-raised: 28 28 30;
+    /* #1c1c1e */
+    --app-control: 39 39 42;
+    /* #27272a */
+    --app-hover: 50 50 54;
+    /* #323236 */
+    --app-active: 63 63 68;
+    /* #3f3f44 */
+    --app-muted: 142 142 147;
+    /* #8e8e93 */
 }
 
 /* Custom Reset/Utilities */

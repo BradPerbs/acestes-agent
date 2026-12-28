@@ -38,8 +38,8 @@ module.exports = {
                 // One elevation ramp for dark mode. Every surface sits on it,
                 // so saturation tracks lightness instead of drifting grey the
                 // way translucent white overlays do.
-                //   base #16161e  raised #1a1b26  control #24283b
-                //   hover #2f334d active #3b4261  muted text #565f89
+                //   base #131315  raised #1c1c1e  control #27272a
+                //   hover #323236 active #3f3f44  muted text #8e8e93
                 //
                 // Stated as variables rather than hexes so the ramp can be
                 // retinted at runtime: the app's colour settings rewrite the six

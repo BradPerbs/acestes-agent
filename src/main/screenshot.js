@@ -60,7 +60,7 @@ function openViewer(id, parent) {
         minHeight: MIN_HEIGHT,
         ...windowIcon(),
         frame: false,
-        backgroundColor: '#000000',
+        backgroundColor: '#131315',
         show: false,
         title: 'Screenshot',
         webPreferences: {

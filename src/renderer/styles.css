@@ -1015,6 +1015,11 @@ video {
   margin-bottom: 0.5rem;
 }
 
+.my-4 {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+
 .-ml-0\.5 {
   margin-left: -0.125rem;
 }
@@ -1311,6 +1316,10 @@ video {
   display: none;
 }
 
+.aspect-\[16\/10\] {
+  aspect-ratio: 16/10;
+}
+
 .\!h-7 {
   height: 1.75rem !important;
 }
@@ -1425,6 +1434,10 @@ video {
 
 .h-\[3px\] {
   height: 3px;
+}
+
+.h-\[min\(844px\2c calc\(100\%-2rem\)\)\] {
+  height: min(844px,calc(100% - 2rem));
 }
 
 .h-full {
@@ -1757,6 +1770,10 @@ video {
 
 .w-\[2px\] {
   width: 2px;
+}
+
+.w-\[390px\] {
+  width: 390px;
 }
 
 .w-\[3px\] {
@@ -3029,6 +3046,11 @@ video {
   background-color: rgb(13 14 20 / var(--tw-bg-opacity, 1));
 }
 
+.bg-\[\#eceef1\] {
+  --tw-bg-opacity: 1;
+  background-color: rgb(236 238 241 / var(--tw-bg-opacity, 1));
+}
+
 .bg-\[\#eceef2\] {
   --tw-bg-opacity: 1;
   background-color: rgb(236 238 242 / var(--tw-bg-opacity, 1));
@@ -3234,6 +3256,10 @@ video {
 
 .bg-emerald-500\/75 {
   background-color: rgb(16 185 129 / 0.75);
+}
+
+.bg-emerald-500\/90 {
+  background-color: rgb(16 185 129 / 0.9);
 }
 
 .bg-emerald-500\/\[0\.06\] {
@@ -4291,6 +4317,10 @@ video {
   line-height: 1.25;
 }
 
+.tracking-\[-0\.005em\] {
+  letter-spacing: -0.005em;
+}
+
 .tracking-\[-0\.015em\] {
   letter-spacing: -0.015em;
 }
@@ -4777,6 +4807,12 @@ video {
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
+.shadow-\[0_2px_12px_rgba\(0\2c 0\2c 0\2c 0\.04\)\] {
+  --tw-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  --tw-shadow-colored: 0 2px 12px var(--tw-shadow-color);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
 .shadow-\[0_2px_14px_rgba\(245\2c 158\2c 11\2c 0\.8\)\] {
   --tw-shadow: 0 2px 14px rgba(245,158,11,0.8);
   --tw-shadow-colored: 0 2px 14px var(--tw-shadow-color);
@@ -5142,18 +5178,18 @@ video {
    Keep it in step with DEFAULT_APP_COLORS in lib/app-colors.js. */
 
 :root {
-  --app-base: 22 22 30;
-  /* #16161e */
-  --app-raised: 26 27 38;
-  /* #1a1b26 */
-  --app-control: 36 40 59;
-  /* #24283b */
-  --app-hover: 47 51 77;
-  /* #2f334d */
-  --app-active: 59 66 97;
-  /* #3b4261 */
-  --app-muted: 86 95 137;
-  /* #565f89 */
+  --app-base: 19 19 21;
+  /* #131315 */
+  --app-raised: 28 28 30;
+  /* #1c1c1e */
+  --app-control: 39 39 42;
+  /* #27272a */
+  --app-hover: 50 50 54;
+  /* #323236 */
+  --app-active: 63 63 68;
+  /* #3f3f44 */
+  --app-muted: 142 142 147;
+  /* #8e8e93 */
 }
 
 /* Custom Reset/Utilities */
@@ -8712,6 +8748,10 @@ html.dark[data-ambience="vignette"] body::after {
   background-color: rgb(0 0 0 / 0.09);
 }
 
+.hover\:bg-black\/\[0\.12\]:hover {
+  background-color: rgb(0 0 0 / 0.12);
+}
+
 .hover\:bg-black\/\[0\.13\]:hover {
   background-color: rgb(0 0 0 / 0.13);
 }
@@ -9345,6 +9385,10 @@ html.dark[data-ambience="vignette"] body::after {
   opacity: 1;
 }
 
+.group\/preview:hover .group-hover\/preview\:opacity-100 {
+  opacity: 1;
+}
+
 .group\/row:hover .group-hover\/row\:opacity-100 {
   opacity: 1;
 }
@@ -9627,6 +9671,10 @@ html.dark[data-ambience="vignette"] body::after {
   border-color: rgb(255 255 255 / 0.08);
 }
 
+.dark\:border-white\/\[0\.09\]:is(.dark *) {
+  border-color: rgb(255 255 255 / 0.09);
+}
+
 .dark\:border-white\/\[0\.12\]:is(.dark *) {
   border-color: rgb(255 255 255 / 0.12);
 }
@@ -9637,6 +9685,31 @@ html.dark[data-ambience="vignette"] body::after {
 
 .dark\:border-white\/\[0\.1\]:is(.dark *) {
   border-color: rgb(255 255 255 / 0.1);
+}
+
+.dark\:bg-\[\#0f0f12\]:is(.dark *) {
+  --tw-bg-opacity: 1;
+  background-color: rgb(15 15 18 / var(--tw-bg-opacity, 1));
+}
+
+.dark\:bg-\[\#111113\]:is(.dark *) {
+  --tw-bg-opacity: 1;
+  background-color: rgb(17 17 19 / var(--tw-bg-opacity, 1));
+}
+
+.dark\:bg-\[\#131316\]:is(.dark *) {
+  --tw-bg-opacity: 1;
+  background-color: rgb(19 19 22 / var(--tw-bg-opacity, 1));
+}
+
+.dark\:bg-\[\#17171a\]:is(.dark *) {
+  --tw-bg-opacity: 1;
+  background-color: rgb(23 23 26 / var(--tw-bg-opacity, 1));
+}
+
+.dark\:bg-\[\#1c1c20\]:is(.dark *) {
+  --tw-bg-opacity: 1;
+  background-color: rgb(28 28 32 / var(--tw-bg-opacity, 1));
 }
 
 .dark\:bg-amber-400:is(.dark *) {
@@ -9965,6 +10038,10 @@ html.dark[data-ambience="vignette"] body::after {
   background-color: rgb(var(--app-raised) / 0.4);
 }
 
+.dark\:bg-surface-raised\/50:is(.dark *) {
+  background-color: rgb(var(--app-raised) / 0.5);
+}
+
 .dark\:bg-surface-raised\/60:is(.dark *) {
   background-color: rgb(var(--app-raised) / 0.6);
 }
@@ -10000,6 +10077,10 @@ html.dark[data-ambience="vignette"] body::after {
 
 .dark\:bg-white\/10:is(.dark *) {
   background-color: rgb(255 255 255 / 0.1);
+}
+
+.dark\:bg-white\/15:is(.dark *) {
+  background-color: rgb(255 255 255 / 0.15);
 }
 
 .dark\:bg-white\/25:is(.dark *) {
@@ -10060,6 +10141,10 @@ html.dark[data-ambience="vignette"] body::after {
 
 .dark\:bg-white\/\[0\.09\]:is(.dark *) {
   background-color: rgb(255 255 255 / 0.09);
+}
+
+.dark\:bg-white\/\[0\.14\]:is(.dark *) {
+  background-color: rgb(255 255 255 / 0.14);
 }
 
 .dark\:bg-white\/\[0\.1\]:is(.dark *) {
@@ -10419,6 +10504,12 @@ html.dark[data-ambience="vignette"] body::after {
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 
+.dark\:shadow-\[0_4px_20px_rgba\(0\2c 0\2c 0\2c 0\.32\)\]:is(.dark *) {
+  --tw-shadow: 0 4px 20px rgba(0,0,0,0.32);
+  --tw-shadow-colored: 0 4px 20px var(--tw-shadow-color);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
 .dark\:shadow-none:is(.dark *) {
   --tw-shadow: 0 0 #0000;
   --tw-shadow-colored: 0 0 #0000;
@@ -10756,6 +10847,10 @@ html.dark[data-ambience="vignette"] body::after {
 
 .dark\:hover\:bg-white\/\[0\.11\]:hover:is(.dark *) {
   background-color: rgb(255 255 255 / 0.11);
+}
+
+.dark\:hover\:bg-white\/\[0\.12\]:hover:is(.dark *) {
+  background-color: rgb(255 255 255 / 0.12);
 }
 
 .dark\:hover\:bg-white\/\[0\.13\]:hover:is(.dark *) {
@@ -11157,6 +11252,10 @@ html.dark[data-ambience="vignette"] body::after {
 
 .\[\&\:not\(\:first-child\)\]\:mt-2:not(:first-child) {
   margin-top: 0.5rem;
+}
+
+.\[\&\:not\(\:first-child\)\]\:mt-2\.5:not(:first-child) {
+  margin-top: 0.625rem;
 }
 
 .\[\&\:not\(\:first-child\)\]\:mt-3:not(:first-child) {

@@ -1347,6 +1347,17 @@ async function main() {
         for (const field of appColors.APP_COLOR_FIELDS) {
             assert.match(rolled[field.key], /^#[0-9a-f]{6}$/i, `random.${field.key}`);
         }
+        assert.strictEqual(appColors.INITIAL_THEME, 'dark');
+        assert.deepStrictEqual(appColors.DEFAULT_APP_COLORS, {
+            base: '#131315',
+            raised: '#1c1c1e',
+            control: '#27272a',
+            hover: '#323236',
+            active: '#3f3f44',
+            muted: '#8e8e93',
+        });
+        assert.deepStrictEqual(appColors.INITIAL_APP_COLORS, appColors.DEFAULT_APP_COLORS);
+        assert.strictEqual(appColors.matchPreset(appColors.DEFAULT_APP_COLORS), 'cloud-matte');
     });
 
     buddy.shutdown();

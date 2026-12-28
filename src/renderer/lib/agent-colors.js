@@ -52,7 +52,7 @@ const BY_ID = Object.fromEntries(AGENT_COLORS.map(color => [color.id, color]));
 
 /** What UI accent ink has to stand out against: the light page, and the dark one's base. */
 const LIGHT_GROUND = '#FFFFFF';
-const DARK_GROUND = '#16161E';
+const DARK_GROUND = '#131315';
 /** How much a line has to stand out from the ground to be seen, as a contrast ratio. */
 const SEEN = 3;
 
