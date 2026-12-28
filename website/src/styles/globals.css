@@ -186,21 +186,11 @@ body::after {
   transform: scale(var(--mock-scale, tan(atan2(100cqw, 433px))));
 }
 
-/* Smooth GPU-only hero entrance: copy stays painted at opacity 1 for instant
-   LCP, and the 3-platform composition glides up cleanly without flashing. */
+/* Smooth staggered GPU-only hero entrance */
 @keyframes hero-copy-settle {
   from {
-    transform: translate3d(0, 12px, 0);
-  }
-  to {
-    transform: none;
-  }
-}
-
-@keyframes hero-app-rise {
-  from {
-    opacity: 0.01;
-    transform: translate3d(0, 20px, 0);
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
@@ -208,16 +198,32 @@ body::after {
   }
 }
 
-.hero-copy-in {
-  animation: hero-copy-settle 560ms var(--ease-out-expo) both;
+@keyframes hero-app-rise {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 24px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
+.hero-copy-in > * {
+  animation: hero-copy-settle 620ms var(--ease-out-expo) both;
+}
+.hero-copy-in > :nth-child(1) { animation-delay: 20ms; }
+.hero-copy-in > :nth-child(2) { animation-delay: 80ms; }
+.hero-copy-in > :nth-child(3) { animation-delay: 140ms; }
+.hero-copy-in > :nth-child(4) { animation-delay: 200ms; }
+.hero-copy-in > :nth-child(5) { animation-delay: 260ms; }
+
 .hero-app-in {
-  animation: hero-app-rise 720ms var(--ease-out-expo) 60ms both;
+  animation: hero-app-rise 820ms var(--ease-out-expo) 180ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-copy-in,
+  .hero-copy-in > *,
   .hero-app-in {
     animation: none;
   }
@@ -230,69 +236,230 @@ body::after {
 }
 
 /* ------------------------------------------------------------------ */
-/* Matte surfaces & atmospheric studio lighting                       */
+/* Matte surfaces, overhead volumetric studio light & animations      */
 /* ------------------------------------------------------------------ */
 
 .matte-card {
+  --lit: 0;
+  --mx: 50%;
+  --my: 0%;
+  position: relative;
   background: var(--panel);
   border-radius: 28px;
   box-shadow: var(--card-shadow), var(--card-rim);
+  transition: transform 280ms var(--ease-out-expo), box-shadow 320ms ease;
+}
+
+.dark .matte-card {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, calc(0.068 + var(--lit) * 0.04)),
+    inset 0 1px 0 rgba(255, 252, 250, calc(0.11 + var(--lit) * 0.22)),
+    0 -1px 0 rgba(255, 252, 250, calc(var(--lit) * 0.22)),
+    0 -14px 48px -12px rgba(245, 244, 241, calc(var(--lit) * 0.14)),
+    0 24px 56px -20px rgba(0, 0, 0, 0.65);
+}
+
+/* Pointer-tracking subtle specular glass sheen on matte cards */
+.matte-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.055),
+    transparent 65%
+  );
+  transition: opacity 280ms ease;
+}
+
+.matte-card:hover::after {
+  opacity: 1;
 }
 
 .matte-card-interactive {
+  --lit: 0;
+  --mx: 50%;
+  --my: 0%;
+  position: relative;
   background: var(--panel);
   border-radius: 28px;
   box-shadow: var(--card-shadow), var(--card-rim);
-  transition: transform 240ms var(--ease-out-expo), box-shadow 240ms ease, background-color 200ms ease;
+  transition: transform 260ms var(--ease-out-expo), box-shadow 300ms ease, background-color 200ms ease;
+}
+
+.dark .matte-card-interactive {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, calc(0.068 + var(--lit) * 0.045)),
+    inset 0 1px 0 rgba(255, 252, 250, calc(0.11 + var(--lit) * 0.22)),
+    0 24px 56px -20px rgba(0, 0, 0, 0.65);
 }
 
 .matte-card-interactive:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
 
-/* Subtle overhead studio lamp beam on the open hero canvas */
-.hero-lamp {
+/* Fixed overhead volumetric studio light beam + drifting god-rays */
+.studio-lamp {
   pointer-events: none;
-  position: absolute;
-  top: -80px;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  overflow: hidden;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100svh;
   z-index: 0;
+  overflow: hidden;
+  contain: strict;
 }
 
-.hero-lamp::before {
-  content: "";
+.studio-pour {
   position: absolute;
-  top: -120px;
-  left: 50%;
-  width: min(1100px, 140vw);
-  height: 820px;
-  transform: translateX(-50%);
+  inset: 0;
+  transform-origin: 50% 0%;
+}
+
+.studio-cone,
+.studio-core,
+.studio-rays {
+  position: absolute;
+  inset: 0;
+}
+
+.studio-cone {
   background: radial-gradient(
-    ellipse 46% 62% at 50% 8%,
+    ellipse 52% 68% at 50% -4%,
     rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.24) 38%,
+    rgba(255, 255, 255, 0.26) 40%,
     transparent 74%
   );
-  filter: blur(28px);
+  filter: blur(26px);
 }
 
-.dark .hero-lamp::before {
+.dark .studio-cone {
   background:
     radial-gradient(
-      ellipse 34% 58% at 50% 0%,
+      ellipse 34% 64% at 50% -6%,
       rgba(245, 244, 241, 0.16) 0%,
-      rgba(220, 224, 232, 0.07) 36%,
-      transparent 72%
+      rgba(225, 224, 232, 0.075) 38%,
+      transparent 74%
     ),
     radial-gradient(
-      ellipse 54% 48% at 50% 12%,
-      rgba(255, 255, 255, 0.05) 0%,
-      transparent 70%
+      ellipse 56% 52% at 50% 8%,
+      rgba(167, 139, 250, 0.055) 0%,
+      transparent 72%
     );
-  filter: blur(36px);
+  filter: blur(34px);
+}
+
+.studio-core {
+  background: radial-gradient(
+    ellipse 20% 42% at 50% 0%,
+    rgba(255, 255, 255, 0.45) 0%,
+    transparent 70%
+  );
+  filter: blur(18px);
+}
+
+.dark .studio-core {
+  background: radial-gradient(
+    ellipse 18% 46% at 50% -4%,
+    rgba(255, 253, 250, 0.18) 0%,
+    rgba(245, 244, 241, 0.05) 48%,
+    transparent 74%
+  );
+  filter: blur(20px);
+}
+
+.studio-rays {
+  inset: -40px -10%;
+  transform-origin: 50% 0%;
+  opacity: 0.35;
+  background: conic-gradient(
+    from 164deg at 50% 0%,
+    transparent 0deg,
+    rgba(255, 255, 255, 0.05) 2.2deg,
+    transparent 4.6deg,
+    rgba(255, 255, 255, 0.032) 6.4deg,
+    transparent 8.2deg,
+    rgba(255, 255, 255, 0.065) 11deg,
+    transparent 13.6deg,
+    rgba(255, 255, 255, 0.028) 15.2deg,
+    transparent 17deg,
+    rgba(255, 255, 255, 0.058) 19.6deg,
+    transparent 22deg,
+    rgba(255, 255, 255, 0.038) 24.4deg,
+    transparent 26.6deg,
+    rgba(255, 255, 255, 0.054) 29.2deg,
+    transparent 32deg
+  );
+  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, rgba(0, 0, 0, 0.52) 55%, transparent 92%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, rgba(0, 0, 0, 0.52) 55%, transparent 92%);
+  animation: studio-ray-drift 16s ease-in-out infinite alternate;
+}
+
+.dark .studio-rays {
+  opacity: 0.95;
+}
+
+.studio-haze {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: min(840px, 110vw);
+  height: 380px;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04) 55%, transparent);
+}
+
+.dark .studio-haze {
+  background: radial-gradient(closest-side, rgba(245, 244, 241, 0.11), rgba(245, 244, 241, 0.035) 55%, transparent);
+}
+
+.studio-lip {
+  position: absolute;
+  top: -70px;
+  left: 50%;
+  width: min(520px, 85vw);
+  height: 170px;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.1) 44%, transparent 78%);
+}
+
+.dark .studio-lip {
+  background: radial-gradient(closest-side, rgba(255, 253, 250, 0.32), rgba(235, 232, 245, 0.12) 40%, transparent 74%);
+}
+
+.studio-slit {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: min(260px, 50vw);
+  height: 22px;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.55), transparent 80%);
+}
+
+.dark .studio-slit {
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.16) 50%, transparent);
+}
+
+.studio-dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes studio-ray-drift {
+  0% {
+    transform: translate3d(-1.5%, 0, 0) rotate(-1.6deg) scaleX(0.98);
+  }
+  50% {
+    transform: translate3d(0.8%, 0, 0) rotate(0.9deg) scaleX(1.03);
+  }
+  100% {
+    transform: translate3d(1.6%, 0, 0) rotate(1.7deg) scaleX(0.99);
+  }
 }
 
 /* Signature Acestes purple studio aura behind the closing download banner */
@@ -308,31 +475,136 @@ body::after {
 .dark .cta-aura {
   background: linear-gradient(180deg, #161124 0%, #100c1b 100%);
   box-shadow:
-    inset 0 0 0 1px rgba(167, 139, 250, 0.16),
-    inset 0 1px 0 rgba(216, 196, 255, 0.2),
+    inset 0 0 0 1px rgba(167, 139, 250, 0.18),
+    inset 0 1px 0 rgba(216, 196, 255, 0.24),
     0 28px 68px -22px rgba(0, 0, 0, 0.72);
 }
 
-.cta-aura::before {
-  content: "";
+.cta-orb {
   position: absolute;
-  inset: -40% -10%;
+  border-radius: 9999px;
   pointer-events: none;
-  background:
-    radial-gradient(42% 68% at 22% 54%, rgba(124, 58, 237, 0.24), transparent 72%),
-    radial-gradient(48% 74% at 52% 46%, rgba(167, 139, 250, 0.28), transparent 74%),
-    radial-gradient(40% 64% at 80% 56%, rgba(109, 40, 217, 0.2), transparent 72%);
-  filter: blur(48px);
-  opacity: 0.9;
+  filter: blur(64px);
+  will-change: transform, opacity;
 }
 
-.dark .cta-aura::before {
-  background:
-    radial-gradient(44% 70% at 22% 54%, rgba(124, 58, 237, 0.56), transparent 72%),
-    radial-gradient(50% 76% at 52% 46%, rgba(167, 139, 250, 0.36), transparent 74%),
-    radial-gradient(42% 68% at 80% 56%, rgba(91, 33, 182, 0.52), transparent 72%);
-  filter: blur(56px);
-  opacity: 0.95;
+.cta-orb-a {
+  width: 52%;
+  height: 120%;
+  left: -4%;
+  top: -12%;
+  background: radial-gradient(circle, rgba(124, 58, 237, 0.3), transparent 70%);
+  animation: aura-drift-a 14s ease-in-out infinite alternate;
+}
+
+.cta-orb-b {
+  width: 56%;
+  height: 130%;
+  left: 24%;
+  top: -18%;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.32), transparent 72%);
+  animation: aura-drift-b 18s ease-in-out infinite alternate;
+}
+
+.cta-orb-c {
+  width: 50%;
+  height: 120%;
+  right: -6%;
+  bottom: -16%;
+  background: radial-gradient(circle, rgba(109, 40, 217, 0.28), transparent 70%);
+  animation: aura-drift-c 16s ease-in-out infinite alternate;
+}
+
+.dark .cta-orb-a {
+  background: radial-gradient(circle, rgba(124, 58, 237, 0.62), transparent 68%);
+}
+
+.dark .cta-orb-b {
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.42), transparent 70%);
+}
+
+.dark .cta-orb-c {
+  background: radial-gradient(circle, rgba(91, 33, 182, 0.58), transparent 68%);
+}
+
+@keyframes aura-drift-a {
+  0% { transform: translate3d(-4%, -3%, 0) scale(0.96); opacity: 0.78; }
+  100% { transform: translate3d(8%, 6%, 0) scale(1.08); opacity: 1; }
+}
+
+@keyframes aura-drift-b {
+  0% { transform: translate3d(5%, 4%, 0) scale(1.04); opacity: 0.85; }
+  100% { transform: translate3d(-6%, -5%, 0) scale(0.94); opacity: 0.68; }
+}
+
+@keyframes aura-drift-c {
+  0% { transform: translate3d(4%, -4%, 0) scale(0.98); opacity: 0.76; }
+  100% { transform: translate3d(-7%, 5%, 0) scale(1.1); opacity: 0.98; }
+}
+
+/* Bento micro-animations */
+@keyframes live-ring {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+
+.live-dot {
+  animation: live-ring 2.4s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+}
+
+@keyframes mini-cursor-1 {
+  0%, 100% { transform: translate3d(18px, 14px, 0); }
+  35% { transform: translate3d(58px, 26px, 0); }
+  70% { transform: translate3d(34px, 42px, 0); }
+}
+
+@keyframes mini-cursor-2 {
+  0%, 100% { transform: translate3d(54px, 20px, 0); }
+  40% { transform: translate3d(20px, 38px, 0); }
+  75% { transform: translate3d(62px, 44px, 0); }
+}
+
+@keyframes mini-cursor-3 {
+  0%, 100% { transform: translate3d(26px, 36px, 0); }
+  45% { transform: translate3d(56px, 16px, 0); }
+  80% { transform: translate3d(40px, 44px, 0); }
+}
+
+.mini-cursor-1 { animation: mini-cursor-1 6.2s ease-in-out infinite; }
+.mini-cursor-2 { animation: mini-cursor-2 7.1s ease-in-out infinite; }
+.mini-cursor-3 { animation: mini-cursor-3 6.6s ease-in-out infinite; }
+
+@keyframes connector-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 1px transparent; transform: translateY(0); }
+  50% { box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.35), 0 8px 20px -10px rgba(124, 58, 237, 0.35); transform: translateY(-1.5px); }
+}
+
+.connector-tile-pulse {
+  animation: connector-pulse 4.8s ease-in-out infinite;
+}
+
+@keyframes stamp-pop {
+  0% { opacity: 0; transform: scale(0.75); }
+  60% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.stamp-pop {
+  animation: stamp-pop 340ms var(--ease-out-expo) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-rays,
+  .cta-orb,
+  .live-dot,
+  .mini-cursor-1,
+  .mini-cursor-2,
+  .mini-cursor-3,
+  .connector-tile-pulse,
+  .stamp-pop {
+    animation: none !important;
+  }
 }
 
 /* Floating matte dropdowns matching Acestes Cloud */

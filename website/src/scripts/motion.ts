@@ -129,7 +129,57 @@ async function initAstroMotion() {
   document.fonts?.ready?.then(() => ScrollTrigger.refresh());
 }
 
+/**
+ * Tactile overhead light-catching rim and pointer-tracking specular sheen
+ * on every .matte-card and .matte-card-interactive across the site.
+ */
+function initMatteCardLighting() {
+  if (document.documentElement.dataset.cardLightBound === "1") return;
+  document.documentElement.dataset.cardLightBound = "1";
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) return;
+
+  // Pointer-tracking subtle specular highlight inside cards
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      const card = (e.target as Element | null)?.closest?.<HTMLElement>(".matte-card, .matte-card-interactive");
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${(e.clientX - r.left).toFixed(1)}px`);
+      card.style.setProperty("--my", `${(e.clientY - r.top).toFixed(1)}px`);
+    },
+    { passive: true },
+  );
+
+  // Scroll-linked overhead lamp illumination on visible cards' top edges
+  let raf = 0;
+  const updateRim = () => {
+    raf = 0;
+    const vh = window.innerHeight || 900;
+    const cards = document.querySelectorAll<HTMLElement>(".matte-card, .matte-card-interactive");
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      const r = card.getBoundingClientRect();
+      if (r.bottom < -40 || r.top > vh + 40) continue;
+      // Peak illumination as the card's top edge glides through the upper-middle light zone
+      const norm = 1 - Math.min(1, Math.abs(r.top - vh * 0.24) / (vh * 0.56));
+      const lit = Math.max(0, norm * norm);
+      card.style.setProperty("--lit", lit.toFixed(3));
+    }
+  };
+
+  const schedule = () => {
+    if (!raf) raf = window.requestAnimationFrame(updateRim);
+  };
+
+  schedule();
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule, { passive: true });
+}
+
 function boot() {
+  initMatteCardLighting();
   if (document.querySelector("[data-reveal-group]")) {
     void initAstroMotion();
     return;

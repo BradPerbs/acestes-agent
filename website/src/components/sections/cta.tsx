@@ -20,6 +20,11 @@ export function Cta({ locale = "en" }: { locale?: SiteLocale }) {
     <section aria-labelledby="cta-title" className="relative py-12 sm:py-20">
       <Container>
         <div className="cta-aura relative overflow-hidden rounded-[32px] px-6 py-20 text-center sm:px-12 sm:py-28">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <i className="cta-orb cta-orb-a" />
+            <i className="cta-orb cta-orb-b" />
+            <i className="cta-orb cta-orb-c" />
+          </div>
           <Reveal className="relative z-10 flex flex-col items-center">
             <div data-r className="flex items-center">
               {crew.map((c, i) => (

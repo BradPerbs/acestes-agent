@@ -11,6 +11,7 @@ import {
 } from "@/lib/i18n";
 import SiteHeader from "@/components/SiteHeader.astro";
 import SiteFooter from "@/components/SiteFooter.astro";
+import StudioLamp from "@/components/StudioLamp.astro";
 
 interface Props {
   locale?: SiteLocale;
@@ -202,8 +203,9 @@ const structuredData = JSON.stringify({
     >
       {metaDefaults.skipToContent}
     </a>
+    <StudioLamp />
     <SiteHeader activePath={activePath} locale={locale} />
-    <div class="relative overflow-x-clip">
+    <div class="relative z-10 overflow-x-clip">
       <main id="main" class="pt-16 md:pt-[70px]">
         <slot />
       </main>

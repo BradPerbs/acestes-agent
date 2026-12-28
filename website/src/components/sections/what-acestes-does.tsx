@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   CheckmarkCircle02Icon,
   CloudIcon,
@@ -9,6 +9,7 @@ import {
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import type { BrandName } from "@/lib/brand-paths";
+import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
 import type { SiteLocale } from "@/lib/i18n";
 import { ChannelMark } from "../channel-mark";
 import { Section } from "../frame";
@@ -121,6 +122,45 @@ function MiniAppLogo({ slug }: { slug: ConnectorBadge["slug"] }) {
 export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
   const zh = locale === "zh";
   const [approved, setApproved] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (prefersReducedMotion() || !root.current) return;
+      const cards = gsap.utils.toArray<HTMLElement>("[data-bento-card]", root.current);
+      if (cards.length) {
+        gsap.fromTo(
+          cards,
+          { y: 22, opacity: 0.01 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.85,
+            ease: "expo.out",
+            stagger: 0.08,
+            clearProps: "transform,opacity",
+            scrollTrigger: { trigger: root.current, start: "top 84%", once: true },
+          },
+        );
+      }
+      const bars = gsap.utils.toArray<HTMLElement>("[data-plan-bar]", root.current);
+      if (bars.length) {
+        gsap.fromTo(
+          bars,
+          { scaleX: 0, transformOrigin: "left center" },
+          {
+            scaleX: 1,
+            duration: 1.05,
+            ease: "expo.out",
+            stagger: 0.09,
+            delay: 0.2,
+            scrollTrigger: { trigger: root.current, start: "top 80%", once: true },
+          },
+        );
+      }
+    },
+    { scope: root },
+  );
 
   const schedules = zh
     ? [
@@ -163,9 +203,9 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
       </div>
 
       {/* 6-card asymmetric borderless matte bento grid */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div ref={root} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Card 1 (7 cols): Bring your own subscriptions */}
-        <article className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-7">
+        <article data-bento-card className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-7">
           <div>
             <h3 className="text-[19px] font-medium tracking-[-0.015em] text-fg">
               {zh ? "直接用你已有的 AI 订阅" : "Bring your own AI plans"}
@@ -194,6 +234,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
                   <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-fg">{row.name}</span>
                   <div className="hidden w-20 overflow-hidden rounded-full bg-control sm:block">
                     <div
+                      data-plan-bar
                       className="h-1.5 rounded-full bg-fg/75"
                       style={{ width: `${row.pct}%` }}
                     />
@@ -206,7 +247,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
         </article>
 
         {/* Card 2 (5 cols): You only step in when it matters (interactive approval + secrets) */}
-        <article className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-5">
+        <article data-bento-card className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-5">
           <div>
             <h3 className="text-[19px] font-medium tracking-[-0.015em] text-fg">
               {zh ? "只在关键时刻请你拍板" : "You only see what needs you"}
@@ -241,7 +282,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
               <div className="mt-4 flex items-center justify-between gap-2">
                 {approved ? (
                   <>
-                    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-emerald-500">
+                    <span className="stamp-pop inline-flex items-center gap-1.5 text-[13px] font-medium text-emerald-500">
                       <Icon icon={CheckmarkCircle02Icon} size={15} strokeWidth={2} />
                       <span>{zh ? "已批准 · prod-1 返回 200 OK" : "Approved · prod-1 verified 200 OK"}</span>
                     </span>
@@ -281,7 +322,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
         </article>
 
         {/* Card 3 (6 cols): Works across all your computers (#devices anchor) */}
-        <article id="devices" className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-6">
+        <article data-bento-card id="devices" className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-6">
           <div>
             <h3 className="text-[19px] font-medium tracking-[-0.015em] text-fg">
               {zh ? "跨所有电脑协同工作" : "Works across all your computers"}
@@ -294,7 +335,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
           </div>
 
           <div className="mt-7 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            {machines.map((m) => (
+            {machines.map((m, idx) => (
               <div
                 key={m.name}
                 className="flex flex-col rounded-[18px] bg-bg/75 p-3 shadow-[inset_0_1px_0_var(--line)] dark:bg-[#131315]"
@@ -320,6 +361,23 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
                       <span className="block h-1 w-5/6 rounded-full bg-emerald-400/50" />
                     </div>
                   </div>
+                  {/* Miniature animated agent cursor */}
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-0 left-0 z-10 ${
+                      idx === 0 ? "mini-cursor-1" : idx === 1 ? "mini-cursor-2" : "mini-cursor-3"
+                    }`}
+                  >
+                    <svg width="9" height="12" viewBox="0 0 11 14" className="drop-shadow">
+                      <path
+                        d="M1 1l8.5 7.2H5.3L3 12.6z"
+                        fill="#fff"
+                        stroke="#111"
+                        strokeWidth="1"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
                 </div>
                 <div className="mt-2.5 flex items-center gap-1.5">
                   {m.cloud ? (
@@ -328,7 +386,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
                     <OSIcon os={m.os} size={13} className="shrink-0 text-muted" />
                   )}
                   <span className="truncate text-[13px] font-medium text-fg">{m.name}</span>
-                  <span className="ml-auto size-1.5 shrink-0 rounded-full bg-emerald-400" />
+                  <span className="live-dot ml-auto size-1.5 shrink-0 rounded-full bg-emerald-400" />
                 </div>
                 <p className="mt-0.5 truncate text-[12px] text-muted">{m.task}</p>
               </div>
@@ -337,7 +395,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
         </article>
 
         {/* Card 4 (6 cols): 180+ connectors and any MCP server */}
-        <article className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-6">
+        <article data-bento-card className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-6">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h3 className="text-[19px] font-medium tracking-[-0.015em] text-fg">
@@ -353,10 +411,11 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
 
           <div className="mt-7 rounded-[20px] bg-bg/75 p-4 shadow-[inset_0_1px_0_var(--line)] dark:bg-[#131315]">
             <div className="grid grid-cols-4 gap-2.5">
-              {CONNECTORS.map((c) => (
+              {CONNECTORS.map((c, i) => (
                 <div
                   key={c.slug}
-                  className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 shadow-xs ${c.bg}`}
+                  style={{ animationDelay: `${i * 0.6}s` }}
+                  className={`connector-tile-pulse flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 shadow-xs ${c.bg}`}
                 >
                   <MiniAppLogo slug={c.slug} />
                   <span className="text-[11.5px] font-medium text-muted">{c.name}</span>
@@ -375,7 +434,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
         </article>
 
         {/* Card 5 (7 cols): Message it from anywhere (#channels anchor) */}
-        <article id="channels" className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-7">
+        <article data-bento-card id="channels" className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-7">
           <div>
             <h3 className="text-[19px] font-medium tracking-[-0.015em] text-fg">
               {zh ? "走到哪都能直接派活" : "Message it from anywhere"}
@@ -419,7 +478,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
         </article>
 
         {/* Card 6 (5 cols): Schedules that run 24/7 */}
-        <article className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-5">
+        <article data-bento-card className="matte-card flex flex-col justify-between overflow-hidden p-6 sm:p-8 lg:col-span-5">
           <div>
             <h3 className="text-[19px] font-medium tracking-[-0.015em] text-fg">
               {zh ? "按你的时间表 7×24 运行" : "Schedules that run 24/7"}
@@ -442,7 +501,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
                     s.status === "done"
                       ? "bg-emerald-500"
                       : s.status === "live"
-                        ? "bg-sky-400"
+                        ? "live-dot bg-emerald-400"
                         : "bg-subtle/60"
                   }`}
                 />
