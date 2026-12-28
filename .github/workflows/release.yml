@@ -87,12 +87,12 @@ jobs:
           # built too. Squirrel updates a mac app from a zip and will not touch
           # a dmg, so the dmg is what a person downloads and the zip is what the
           # app downloads.
-          # Pin to macos-15 (Apple silicon) instead of macos-latest: macos-latest
-          # maps to macos-26-arm64, whose pool frequently cancels jobs after 15m
-          # without acquiring a runner. macos-15 ships Xcode 26 alongside its
-          # default Xcode, which the "Use Xcode 26 for the app icon" step picks.
+          # Use macos-15-intel while GitHub's macOS arm64 runner pool is
+          # saturated and cancelling jobs at 15m without acquiring a runner.
+          # Both architectures (x64 and arm64) cross-build cleanly here, and
+          # the "Use Xcode 26 for the app icon" step selects Xcode 26 when needed.
           - name: macos
-            os: macos-15
+            os: macos-15-intel
             args: --mac --x64 --arm64
           - name: linux-x64
             os: ubuntu-latest
