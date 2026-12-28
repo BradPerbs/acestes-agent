@@ -9,6 +9,7 @@ import {
   Sun03Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
+import "@/styles/theme-wave.css";
 import { BrandIcon, Icon } from "./icon";
 import { site } from "@/lib/site";
 import { CHROME_COPY, homeHref, type SiteLocale } from "@/lib/i18n";
@@ -256,10 +257,10 @@ const formattedStars =
         title={copy.themeAria}
         class="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-control hover:text-fg"
       >
-        <span class="hidden dark:inline-flex">
+        <span data-theme-icon class="hidden dark:inline-flex">
           <Icon icon={Sun03Icon} size={17} strokeWidth={1.7} />
         </span>
-        <span class="inline-flex dark:hidden">
+        <span data-theme-icon class="inline-flex dark:hidden">
           <Icon icon={Moon02Icon} size={17} strokeWidth={1.7} />
         </span>
       </button>
@@ -346,6 +347,8 @@ const formattedStars =
 </header>
 
 <script>
+  import { transitionTheme } from "@/lib/theme";
+
   const header = document.querySelector<HTMLElement>("[data-site-header]");
   let mobileOpen = false;
   const updateHeader = () => {
@@ -357,14 +360,9 @@ const formattedStars =
   window.addEventListener("scroll", updateHeader, { passive: true });
 
   const themeBtn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
-  themeBtn?.addEventListener("click", () => {
-    const root = document.documentElement;
-    const nextLight = root.classList.contains("dark");
-    root.classList.toggle("dark", !nextLight);
-    root.style.colorScheme = nextLight ? "light" : "dark";
-    try {
-      localStorage.setItem("theme", nextLight ? "light" : "dark");
-    } catch {}
+  themeBtn?.addEventListener("click", (e) => {
+    const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+    transitionTheme(next, themeBtn ?? e);
   });
 
   const langWrap = document.querySelector<HTMLElement>("[data-lang-wrap]");

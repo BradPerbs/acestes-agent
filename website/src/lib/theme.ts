@@ -5,6 +5,22 @@ export type ResolvedTheme = "dark" | "light";
 
 const STORAGE_KEY = "theme";
 const EVENT_NAME = "acestes-theme-change";
+const WAVE_DURATION_MS = 650;
+const WAVE_EASING = "cubic-bezier(0.32, 0.08, 0.2, 1)";
+
+export type ThemeOrigin =
+  | HTMLElement
+  | { x: number; y: number }
+  | { currentTarget?: EventTarget | null; clientX?: number; clientY?: number }
+  | null
+  | undefined;
+
+type ViewTransitionLike = {
+  ready: Promise<void>;
+  finished: Promise<void>;
+};
+
+let activeWaveId = 0;
 
 function getSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined") return "dark";

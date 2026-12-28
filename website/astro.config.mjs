@@ -1,7 +1,34 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
+
+/**
+ * Also emit `/sitemap.xml` alongside Astro's `/sitemap-index.xml` and `/sitemap-0.xml`
+ * so crawlers, Search Console, and direct checks on `https://tryacestes.com/sitemap.xml`
+ * receive the full `<urlset>` with 200 OK instead of a 404.
+ */
+function sitemapXmlAlias() {
+  return {
+    name: "acestes-sitemap-xml-alias",
+    hooks: {
+      "astro:build:done"({ dir }) {
+        const outDir = fileURLToPath(dir);
+        const primary = path.join(outDir, "sitemap-0.xml");
+        const fallback = path.join(outDir, "sitemap-index.xml");
+        const target = path.join(outDir, "sitemap.xml");
+        if (fs.existsSync(primary)) {
+          fs.copyFileSync(primary, target);
+        } else if (fs.existsSync(fallback)) {
+          fs.copyFileSync(fallback, target);
+        }
+      },
+    },
+  };
+}
 
 const REPO = "https://github.com/BradPerbs/acestes-agent";
 const REPO_API = "https://api.github.com/repos/BradPerbs/acestes-agent";
@@ -90,6 +117,7 @@ export default defineConfig({
         return item;
       },
     }),
+    sitemapXmlAlias(),
   ],
   vite: {
     plugins: [tailwindcss()],

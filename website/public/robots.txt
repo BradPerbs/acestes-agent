@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 
+Sitemap: https://tryacestes.com/sitemap.xml
 Sitemap: https://tryacestes.com/sitemap-index.xml

@@ -1,0 +1,51 @@
+/* Radial wave reveal when toggling light/dark mode via the View Transitions API */
+html.theme-wave::view-transition-old(root),
+html.theme-wave::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-wave::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.theme-wave::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Snapshot the target theme cleanly without per-element CSS transitions lagging behind */
+html.theme-wave *,
+html.theme-wave *::before,
+html.theme-wave *::after {
+  transition-duration: 0s !important;
+}
+
+@keyframes theme-icon-pop {
+  from {
+    transform: scale(0.7) rotate(-32deg);
+    opacity: 0.35;
+  }
+  to {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.theme-icon-pop {
+  animation: theme-icon-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Fallback radial wash for browsers without document.startViewTransition */
+.theme-wave-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  pointer-events: none;
+  will-change: clip-path, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-icon-pop {
+    animation: none;
+  }
+}
