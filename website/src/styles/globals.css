@@ -645,32 +645,6 @@ body::after {
   pointer-events: none;
 }
 
-/* Soft studio violet wallpaper backdrop for bento UI frames (Acestes signature purple) */
-.bento-wallpaper {
-  background:
-    radial-gradient(85% 95% at 15% 15%, rgba(196, 181, 253, 0.58) 0%, transparent 58%),
-    radial-gradient(75% 85% at 88% 22%, rgba(139, 92, 246, 0.52) 0%, transparent 56%),
-    radial-gradient(90% 95% at 75% 92%, rgba(91, 33, 182, 0.72) 0%, transparent 62%),
-    radial-gradient(70% 80% at 18% 88%, rgba(124, 58, 237, 0.56) 0%, transparent 60%),
-    linear-gradient(145deg, #271a42 0%, #161026 52%, #1d1233 100%);
-}
-
-.bento-wallpaper-2 {
-  background:
-    radial-gradient(80% 90% at 82% 14%, rgba(216, 180, 254, 0.55) 0%, transparent 56%),
-    radial-gradient(80% 90% at 18% 76%, rgba(124, 58, 237, 0.65) 0%, transparent 60%),
-    radial-gradient(75% 85% at 62% 52%, rgba(167, 139, 250, 0.34) 0%, transparent 58%),
-    linear-gradient(155deg, #1b132d 0%, #241740 50%, #120d20 100%);
-}
-
-.bento-wallpaper-3 {
-  background:
-    radial-gradient(85% 95% at 22% 85%, rgba(124, 58, 237, 0.68) 0%, transparent 60%),
-    radial-gradient(75% 85% at 85% 18%, rgba(196, 181, 253, 0.52) 0%, transparent 56%),
-    radial-gradient(70% 75% at 52% 42%, rgba(139, 92, 246, 0.38) 0%, transparent 60%),
-    linear-gradient(135deg, #1c1330 0%, #140f24 55%, #23153d 100%);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .studio-rays,
   .cta-orb,
