@@ -1,12 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { CHANNELS, ChannelsShowcase } from "@/components/channels-showcase";
+import { CHANNELS, ChannelsShowcase, ProviderGlyph } from "@/components/channels-showcase";
 import { Cta } from "@/components/sections/cta";
 import { site, siteUrl } from "@/lib/site";
 
-const title = "Messaging Channels | Telegram, Slack, Discord, Teams & WhatsApp | Acestes";
+const title = "Channels | Acestes";
 const description =
-  "Pair your Acestes AI bots with Telegram, Slack, Microsoft Teams, Discord, WhatsApp, Google Chat, Matrix, or any HTTP webhook. Ask from your phone, approve commands inline, and receive 24/7 scheduled alerts.";
+  "Connect your Acestes AI bots to Telegram, Slack, Microsoft Teams, Discord, WhatsApp, Google Chat, Matrix, or webhooks. Approve actions and get 24/7 alerts right in chat.";
 
 const guardrails = [
   {
@@ -50,20 +50,32 @@ const jsonLd = [
       <div class="flex flex-col items-center text-center">
         <p class="mb-6 inline-flex items-center gap-2 rounded-full bg-control px-4 py-1.5 text-[13px] font-medium text-fg">
           <span class="size-2 rounded-full bg-emerald-400"></span>
-          8 messaging channels · Desktop & Cloud
+          8 channels · Desktop & Cloud
         </p>
 
         <h1
-          class="max-w-[920px] font-display text-[44px] leading-[1.01] font-medium tracking-[-0.04em] text-balance sm:text-[64px] lg:text-[74px]"
+          class="max-w-[780px] font-display text-[44px] leading-[1.02] font-medium tracking-[-0.04em] text-balance sm:text-[64px] lg:text-[74px]"
         >
-          <span class="block text-fg">Message your bots from anywhere.</span>
-          <span class="block text-muted/85">Approve, ask, and get alerts in chat.</span>
+          <span class="block text-fg">Talk to your bots.</span>
+          <span class="block text-muted/85">From any chat app.</span>
         </h1>
 
-        <p class="mt-5 max-w-[680px] text-[17px] leading-relaxed text-balance text-muted sm:text-[19px]">
-          Pair Telegram, Slack, Microsoft Teams, Discord, WhatsApp, Google Chat, Matrix, or any HTTP webhook in under a
-          minute. Every thread syncs straight back to your bot's workspace.
+        <p class="mt-5 max-w-[580px] text-[17px] leading-relaxed text-balance text-muted sm:text-[18.5px]">
+          Connect Telegram, Slack, Teams, Discord, WhatsApp, Google Chat, Matrix, or webhooks in under a minute.
         </p>
+
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
+          {
+            CHANNELS.map((ch) => (
+              <span
+                title={ch.name}
+                class="grid size-10 place-items-center rounded-2xl bg-control/85 transition-colors hover:bg-control"
+              >
+                <ProviderGlyph id={ch.id} size={20} />
+              </span>
+            ))
+          }
+        </div>
 
         <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3">
           <a
@@ -102,10 +114,10 @@ const jsonLd = [
           data-r
           class="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] text-fg sm:text-[48px]"
         >
-          Every chat app your team already uses.
+          All 8 channels.
         </h2>
-        <p data-r class="mt-3 max-w-[600px] text-[16.5px] leading-relaxed text-muted">
-          Connect one bot to multiple channels at once, or dedicate a separate bot per room, customer line, or alert feed.
+        <p data-r class="mt-3 max-w-[540px] text-[16.5px] leading-relaxed text-muted">
+          Pair one bot with multiple apps at once, or dedicate a separate bot per room, customer line, or alert feed.
         </p>
       </div>
 
@@ -115,12 +127,17 @@ const jsonLd = [
             <article data-r class="matte-card flex flex-col justify-between gap-4 p-6">
               <div>
                 <div class="flex items-center justify-between gap-2">
+                  <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-control">
+                    <ProviderGlyph id={ch.id} size={22} />
+                  </span>
                   <span class="rounded-full bg-control px-2.5 py-0.5 text-[11.5px] font-medium text-muted">
                     {ch.badge}
                   </span>
+                </div>
+                <div class="mt-4 flex items-baseline justify-between gap-2">
+                  <h3 class="text-[17.5px] font-medium text-fg">{ch.name}</h3>
                   <span class="font-mono text-[11px] text-subtle">{ch.setup.split(" · ")[0]}</span>
                 </div>
-                <h3 class="mt-4 text-[17.5px] font-medium text-fg">{ch.name}</h3>
                 <p class="mt-2 text-[14px] leading-relaxed text-muted">{ch.summary}</p>
               </div>
               <p class="border-t border-line pt-3 text-[12px] text-subtle">{ch.surface}</p>
@@ -140,7 +157,7 @@ const jsonLd = [
           data-r
           class="font-display text-[34px] leading-[1.05] font-medium tracking-[-0.035em] text-fg sm:text-[44px]"
         >
-          Locked down before the first message.
+          Built-in guardrails.
         </h2>
       </div>
 

@@ -194,25 +194,31 @@ export function ProviderGlyph({ id, size = 18 }: { id: ChannelId; size?: number 
   }
   if (id === "google_chat") {
     return (
-      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 479.4 500" aria-hidden="true">
         <path
           fill="#00AC47"
-          d="M5.5 3h13A2.5 2.5 0 0 1 21 5.5v10a2.5 2.5 0 0 1-2.5 2.5H9.2L4.7 21.8a.6.6 0 0 1-1-.46V18H5.5A2.5 2.5 0 0 1 3 15.5v-10A2.5 2.5 0 0 1 5.5 3Z"
+          d="M108.8,269.7V107.2h-71C16.9,107.2,0,124.2,0,145.1V481c0,16.9,20.4,25.3,32.3,13.4l78.1-78.1h222.4c20.9,0,37.8-16.9,37.8-37.8v-71H146.7C125.8,307.5,108.8,290.6,108.8,269.7z"
         />
-        <path fill="#00832D" d="M8.5 7.5h7a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z" />
-        <path fill="#FFFFFF" d="M9.5 9.5h5v1.3h-5zm0 2.4h3.5v1.3H9.5z" />
+        <path
+          fill="#5BB974"
+          d="M441.6,0H146.7c-20.9,0-37.8,16.9-37.8,37.8v69.4h223.9c20.9,0,37.8,16.9,37.8,37.8v162.4h71c20.9,0,37.8-16.9,37.8-37.8V37.8C479.4,16.9,462.5,0,441.6,0z"
+        />
+        <path
+          fill="#00832D"
+          d="M332.8,107.2H108.8v162.4c0,20.9,16.9,37.8,37.8,37.8h223.9V145.1C370.6,124.2,353.7,107.2,332.8,107.2z"
+        />
       </svg>
     );
   }
   if (id === "teams") {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="17.5" cy="7.5" r="2.5" fill="#5059C9" />
-        <path fill="#5059C9" d="M21 11h-5a1 1 0 0 0-1 1v4.5a3.5 3.5 0 0 0 7 0V12a1 1 0 0 0-1-1Z" />
-        <circle cx="11.5" cy="6.5" r="3" fill="#7B83EB" />
-        <path fill="#7B83EB" d="M16 10.5H8.5A1.5 1.5 0 0 0 7 12v5.5a4.5 4.5 0 0 0 9 0V12a1.5 1.5 0 0 0-1.5-1.5Z" />
-        <rect x="2" y="7" width="10" height="10" rx="2" fill="#4B53BC" />
-        <path fill="#FFFFFF" d="M9.4 10.3H7.6V15H6.4v-4.7H4.6V9.2h4.8v1.1Z" />
+        <circle cx="19" cy="6.5" r="2.2" fill="#5059C9" />
+        <path fill="#5059C9" d="M16.2 9.8h4.5a1.5 1.5 0 0 1 1.5 1.5v4.3a3.2 3.2 0 0 1-3.2 3.2h-2.8V9.8z" />
+        <circle cx="13.5" cy="5.5" r="2.7" fill="#7B83EB" />
+        <path fill="#7B83EB" d="M9.5 9.4h7.2a1.6 1.6 0 0 1 1.6 1.6v5.2a4.6 4.6 0 0 1-4.6 4.6h-.6a4.6 4.6 0 0 1-4.6-4.6v-5.2a1.6 1.6 0 0 1 1-1.6z" />
+        <rect x="2" y="6.5" width="11" height="11" rx="1.8" fill="#4B53BC" />
+        <path fill="#FFFFFF" d="M4.8 9.4h5.4v1.35H8.25v4.85H6.75v-4.85H4.8V9.4z" />
       </svg>
     );
   }
