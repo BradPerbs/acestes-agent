@@ -63,10 +63,10 @@ const H = 760;
 /** The violet agent's ink on a dark theme (agentInk in lib/agent-colors.js). */
 const VIOLET = "#a375f2";
 
-// Black theme ramp (lib/app-colors.js)
-const RAISED = "#0a0a0a";
-const CONTROL = "#141414";
-const HOVER = "#1f1f1f";
+// Default dark theme ramp (DEFAULT_APP_COLORS in lib/app-colors.js)
+const RAISED = "#1c1c1e";
+const CONTROL = "#27272a";
+const HOVER = "#323236";
 
 /** The sidebar's list fading out at its foot (.sidebar-list-fade, at its full 72px). */
 const LIST_FADE =
@@ -265,7 +265,7 @@ function Diff() {
 /** ApprovalRequest.jsx's three answers. */
 function Choices() {
   const choice =
-    "flex min-h-9 w-full items-center gap-2.5 rounded-lg bg-[#141414]/60 px-2.5 py-2 text-left text-[12px] font-medium text-gray-200";
+    "flex min-h-9 w-full items-center gap-2.5 rounded-lg bg-[#27272a]/60 px-2.5 py-2 text-left text-[12px] font-medium text-gray-200";
   const glyph = "flex size-4 shrink-0 items-center justify-center text-neutral-500";
   return (
     <div className="space-y-1.5">
@@ -333,7 +333,7 @@ function ChatRow({ title, active, children }: { title: string; active?: boolean;
   return (
     <div
       className={`flex h-8 shrink-0 items-center gap-2 rounded-[10px] px-2.5 text-[13px] ${active ? "text-white" : "text-gray-400"}`}
-      style={active ? { background: "rgb(20 20 20 / 0.85)" } : undefined}
+      style={active ? { background: "rgb(39 39 42 / 0.85)" } : undefined}
     >
       <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">{title}</span>
       {children}
@@ -506,7 +506,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
           { autoAlpha: 1, x: () => target().x, y: () => target().y, duration: 1, ease: "power3.inOut" },
           "+=0.5",
         );
-        tl.to(allow, { backgroundColor: "#1f1f1f", duration: 0.15 }, "-=0.2");
+        tl.to(allow, { backgroundColor: "#323236", duration: 0.15 }, "-=0.2");
         tl.to(allow, { scale: 0.985, duration: 0.08 }, "+=0.25").to(allow, { scale: 1, duration: 0.15 });
         tl.to(pinned, { height: 0, duration: 0.4, ease: "power3.inOut" }, "+=0.1");
         tl.to(inner, { y: toBottom, duration: 0.4 }, ">");
@@ -607,7 +607,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
       </button>}
       <div
         ref={frame}
-        className={`mock-stage relative w-full overflow-hidden bg-black ${frameClassName ?? "rounded-[12px] shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"}`}
+        className={`mock-stage relative w-full overflow-hidden bg-[#131315] ${frameClassName ?? "rounded-[12px] shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"}`}
         // Sized by CSS rather than by `scale`, so the page below never moves
         // when the script measures the column: a shift there left every
         // scroll trigger further down measured against the old layout.
@@ -621,7 +621,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
         <div
           ref={root}
           aria-hidden="true"
-          className="mock-scale-1200 absolute top-0 left-0 flex origin-top-left flex-col gap-1.5 overflow-hidden bg-black p-1.5 font-[family-name:var(--font-app)] text-[14px] text-gray-100 antialiased select-none"
+          className="mock-scale-1200 absolute top-0 left-0 flex origin-top-left flex-col gap-1.5 overflow-hidden bg-[#131315] p-1.5 font-[family-name:var(--font-app)] text-[14px] text-gray-100 antialiased select-none"
           style={{ width: W, height: H }}
         >
           {/* ---------------- Title bar ---------------- */}
@@ -697,7 +697,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
               <div className="flex w-[46px] shrink-0 flex-col items-center border-r border-white/[0.08] pr-1.5">
                 <span
                   className="grid size-9 shrink-0 place-items-center rounded-xl"
-                  style={{ background: "rgb(20 20 20 / 0.8)" }}
+                  style={{ background: "rgb(39 39 42 / 0.8)" }}
                 >
                   <StillFace from={VIOLET} to="#C084FC" size={22} />
                 </span>
@@ -741,7 +741,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                   </span>
                   <span
                     className="grid size-8 place-items-center rounded-full text-gray-300"
-                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                    style={{ background: "rgb(39 39 42 / 0.8)" }}
                   >
                     <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
                   </span>
@@ -1011,7 +1011,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                 <div className="relative z-10 shrink-0 px-3 pt-1.5 pb-3">
                   <div
                     className="w-full rounded-[28px] p-1.5"
-                    style={{ background: "rgb(20 20 20 / 0.55)" }}
+                    style={{ background: "rgb(39 39 42 / 0.55)" }}
                   >
                     <div className="flex items-center gap-2 px-3 pt-1 pb-1.5 leading-5">
                       <span className="shrink-0 rounded-full bg-violet-500/10 px-2 py-0.5 text-[11px] leading-4 font-medium text-violet-300">
@@ -1041,13 +1041,13 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                       <div className="flex items-center gap-2 px-3 pt-1 pb-2.5">
                         <span
                           className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
-                          style={{ background: "rgb(31 31 31 / 0.75)" }}
+                          style={{ background: "rgb(50 50 54 / 0.75)" }}
                         >
                           <Icon icon={PlusSignIcon} size={18} strokeWidth={1.9} />
                         </span>
                         <span
                           className="flex h-9 shrink-0 items-center gap-1 rounded-full pr-2 pl-2.5 text-gray-300"
-                          style={{ background: "rgb(31 31 31 / 0.75)" }}
+                          style={{ background: "rgb(50 50 54 / 0.75)" }}
                         >
                           <Icon icon={Shield01Icon} size={15} strokeWidth={1.85} />
                           <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="opacity-65" />
@@ -1080,7 +1080,7 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                           </span>
                           <span
                             className="flex h-9 items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[12.5px] text-gray-200"
-                            style={{ background: "rgb(31 31 31 / 0.75)" }}
+                            style={{ background: "rgb(50 50 54 / 0.75)" }}
                           >
                             <BrandIcon name="claude" size={13} />
                             <span className="font-medium">Sonnet 5.6</span>
@@ -1090,14 +1090,14 @@ export function AppMock({ replay = true, frameClassName }: { replay?: boolean; f
                           </span>
                           <span
                             className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
-                            style={{ background: "rgb(31 31 31 / 0.75)" }}
+                            style={{ background: "rgb(50 50 54 / 0.75)" }}
                           >
                             <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
                           </span>
                           <span
                             data-idle
                             className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500"
-                            style={{ background: "rgb(31 31 31 / 0.7)" }}
+                            style={{ background: "rgb(50 50 54 / 0.7)" }}
                           >
                             <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
                           </span>

@@ -26,7 +26,7 @@ import { Icon } from "../icon";
 import { StillFace } from "../still-face";
 import { ButtonLink } from "../ui";
 
-const RAISED = "#0a0a0a";
+const RAISED = "#1c1c1e";
 
 type TaskStatus = "queued" | "running" | "blocked" | "done";
 
@@ -328,7 +328,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
       {/* Real Acestes Cloud shell (44px icon rail with Kanban active + unified #0a0a0a panel) */}
       <div>
         <div
-          className="mx-auto flex flex-col overflow-hidden rounded-[28px] bg-[#0e0e10] p-3 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),0_28px_72px_-20px_rgba(0,0,0,0.55)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),0_32px_84px_-18px_rgba(0,0,0,0.85)]"
+          className="mx-auto flex flex-col overflow-hidden rounded-[28px] bg-[#131315] p-3 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),0_28px_72px_-20px_rgba(0,0,0,0.55)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),0_32px_84px_-18px_rgba(0,0,0,0.85)]"
         >
           <div className="flex min-h-[540px] gap-3">
             {/* Left 44px icon rail matching CloudSidebar (KanbanIcon active) */}
@@ -339,7 +339,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                 </span>
                 <span
                   aria-label={isZh ? "任务" : "Tasks"}
-                  className="grid size-8 place-items-center rounded-xl bg-[#141414] text-white"
+                  className="grid size-8 place-items-center rounded-xl bg-[#27272a] text-white"
                 >
                   <Icon icon={KanbanIcon} size={17} strokeWidth={1.75} />
                 </span>
@@ -399,7 +399,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                     <button
                       type="button"
                       onClick={resetDemo}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#141414] px-2.5 py-0.5 text-[11px] text-neutral-300 transition-colors hover:bg-[#1f1f1f] hover:text-white"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#27272a] px-2.5 py-0.5 text-[11px] text-neutral-300 transition-colors hover:bg-[#323236] hover:text-white"
                     >
                       <Icon icon={RefreshIcon} size={11} strokeWidth={2} />
                       <span>{isZh ? "重置" : "Reset"}</span>
@@ -417,7 +417,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                       className={`rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors ${
                         botFilter === "all"
                           ? "bg-white text-black"
-                          : "bg-[#141414]/85 text-neutral-300 hover:bg-[#1f1f1f] hover:text-white"
+                          : "bg-[#27272a]/85 text-neutral-300 hover:bg-[#323236] hover:text-white"
                       }`}
                     >
                       {isZh ? "全部机器人" : "All bots"}
@@ -431,7 +431,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors ${
                           botFilter === b.id
                             ? "bg-white text-black"
-                            : "bg-[#141414]/85 text-neutral-300 hover:bg-[#1f1f1f] hover:text-white"
+                            : "bg-[#27272a]/85 text-neutral-300 hover:bg-[#323236] hover:text-white"
                         }`}
                       >
                         <StillFace shape={b.shape} from={b.from} to={b.to} size={13} />
@@ -444,7 +444,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                   <div
                     role="tablist"
                     aria-label={isZh ? "任务视图" : "Tasks view"}
-                    className="inline-flex items-center rounded-full bg-[#141414]/85 p-[3px] text-[12px]"
+                    className="inline-flex items-center rounded-full bg-[#27272a]/85 p-[3px] text-[12px]"
                   >
                     {(
                       [
@@ -465,7 +465,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                           aria-selected={active}
                           onClick={() => setView(tab.id)}
                           className={`rounded-full px-3 py-1 font-medium transition-colors ${
-                            active ? "bg-[#1f1f1f] text-white" : "text-neutral-400 hover:text-neutral-200"
+                            active ? "bg-[#323236] text-white" : "text-neutral-400 hover:text-neutral-200"
                           }`}
                         >
                           {tab.label}
@@ -485,7 +485,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                       return (
                         <div
                           key={col.id}
-                          className="flex flex-col overflow-hidden rounded-[22px] bg-[#141414]/75"
+                          className="flex flex-col overflow-hidden rounded-[22px] bg-[#27272a]/75"
                         >
                           <div className="flex items-center gap-2 border-b border-white/[0.05] px-3.5 py-3">
                             <span aria-hidden="true" className={`size-2 rounded-full ${col.dot}`} />
@@ -510,10 +510,10 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                                     onClick={() => setSelectedId(task.id)}
                                     className={`block w-full rounded-2xl p-3 text-left transition-colors ${
                                       isSelected
-                                        ? "bg-[#1f1f1f] ring-1 ring-white/[0.16]"
+                                        ? "bg-[#323236] ring-1 ring-white/[0.16]"
                                         : task.status === "blocked"
                                           ? "bg-amber-500/[0.09] hover:bg-amber-500/[0.14]"
-                                          : "bg-[#0a0a0a]/85 hover:bg-[#1f1f1f]/85"
+                                          : "bg-[#1c1c1e]/85 hover:bg-[#323236]/85"
                                     }`}
                                   >
                                     <p className="text-[13px] leading-snug font-medium text-gray-100">{task.title}</p>
@@ -570,7 +570,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                           type="button"
                           onClick={() => setSelectedId(task.id)}
                           className={`flex w-full flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors ${
-                            isSelected ? "bg-[#1f1f1f] ring-1 ring-white/[0.14]" : "bg-[#141414]/75 hover:bg-[#141414]"
+                            isSelected ? "bg-[#323236] ring-1 ring-white/[0.14]" : "bg-[#27272a]/75 hover:bg-[#27272a]"
                           }`}
                         >
                           <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${col.dot}`} />
@@ -594,10 +594,10 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
                     {recurringPreview.map((job) => (
                       <div
                         key={job.name}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#141414]/75 px-4 py-3"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#27272a]/75 px-4 py-3"
                       >
                         <div className="flex items-center gap-3">
-                          <span className="grid size-8 place-items-center rounded-xl bg-[#0a0a0a]/85 text-neutral-300">
+                          <span className="grid size-8 place-items-center rounded-xl bg-[#1c1c1e]/85 text-neutral-300">
                             <Icon icon={Calendar03Icon} size={14} strokeWidth={1.8} />
                           </span>
                           <div>
@@ -620,7 +620,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
 
               {/* Borderless matte inline TaskDrawer footer inside the #0a0a0a surface */}
               {view !== "recurring" && selected && (
-                <div className="mx-4 mb-4 flex flex-col justify-between gap-4 rounded-[20px] bg-[#141414]/75 px-4 py-3.5 sm:mx-5 sm:mb-5 lg:flex-row lg:items-center">
+                <div className="mx-4 mb-4 flex flex-col justify-between gap-4 rounded-[20px] bg-[#27272a]/75 px-4 py-3.5 sm:mx-5 sm:mb-5 lg:flex-row lg:items-center">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <StillFace shape={selected.bot.shape} from={selected.bot.from} to={selected.bot.to} size={18} />

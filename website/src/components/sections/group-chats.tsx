@@ -26,7 +26,7 @@ import { Icon } from "../icon";
 import { StillFace } from "../still-face";
 import { ButtonLink } from "../ui";
 
-const RAISED = "#0a0a0a";
+const RAISED = "#1c1c1e";
 
 type BotMember = {
   id: string;
@@ -318,7 +318,7 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
       {/* Real Acestes Cloud shell */}
       <div>
         <div
-          className="mx-auto flex flex-col overflow-hidden rounded-[28px] bg-[#0e0e10] p-3 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),0_28px_72px_-20px_rgba(0,0,0,0.55)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),0_32px_84px_-18px_rgba(0,0,0,0.85)]"
+          className="mx-auto flex flex-col overflow-hidden rounded-[28px] bg-[#131315] p-3 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),0_28px_72px_-20px_rgba(0,0,0,0.55)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),0_32px_84px_-18px_rgba(0,0,0,0.85)]"
         >
           <div className="flex min-h-[560px] flex-col gap-3 lg:flex-row">
             {/* Real Acestes Cloud Sidebar (left icon rail + Groups column on flat #000 ground) */}
@@ -384,8 +384,8 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
                         onClick={() => selectRoom(item.id)}
                         className={`flex w-full items-center gap-2.5 rounded-[12px] px-2 py-2 text-left transition-colors ${
                           active
-                            ? "bg-[#141414]/90 text-white"
-                            : "text-neutral-400 hover:bg-[#141414]/50 hover:text-neutral-200"
+                            ? "bg-[#27272a]/90 text-white"
+                            : "text-neutral-400 hover:bg-[#27272a]/50 hover:text-neutral-200"
                         }`}
                       >
                         <GroupAvatarStack members={item.members} size={32} />
@@ -445,8 +445,8 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
                       onClick={() => setFocusedBotId(selected ? null : m.id)}
                       className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium transition-colors ${
                         selected
-                          ? "bg-[#2a2a2a] text-white"
-                          : "bg-[#141414]/85 text-neutral-300 hover:bg-[#1f1f1f] hover:text-white"
+                          ? "bg-[#3f3f44] text-white"
+                          : "bg-[#27272a]/85 text-neutral-300 hover:bg-[#323236] hover:text-white"
                       }`}
                     >
                       <StillFace shape={m.shape} from={m.from} to={m.to} size={13} />
@@ -527,7 +527,7 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
               <div className="mx-auto w-full max-w-[600px] shrink-0 px-3 pt-1 pb-3">
                 <div
                   className="relative w-full rounded-[26px]"
-                  style={{ background: "rgb(20 20 20 / 0.85)" }}
+                  style={{ background: "rgb(39 39 42 / 0.85)" }}
                 >
                   <div className="min-h-[3rem] px-4 pt-3.5 pb-1.5 text-[14.5px] text-neutral-500">
                     {isZh
@@ -537,13 +537,13 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
                   <div className="flex items-center gap-2 px-3 pt-1 pb-2.5">
                     <span
                       className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
-                      style={{ background: "rgb(31 31 31 / 0.75)" }}
+                      style={{ background: "rgb(50 50 54 / 0.75)" }}
                     >
                       <Icon icon={PlusSignIcon} size={18} strokeWidth={1.9} />
                     </span>
                     <span
                       className="flex h-9 shrink-0 items-center gap-1 rounded-full pr-2 pl-2.5 text-gray-300"
-                      style={{ background: "rgb(31 31 31 / 0.75)" }}
+                      style={{ background: "rgb(50 50 54 / 0.75)" }}
                     >
                       <Icon icon={Shield01Icon} size={15} strokeWidth={1.85} />
                       <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="opacity-65" />
@@ -551,13 +551,13 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
                     <div className="ml-auto flex items-center gap-2">
                       <span
                         className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
-                        style={{ background: "rgb(31 31 31 / 0.75)" }}
+                        style={{ background: "rgb(50 50 54 / 0.75)" }}
                       >
                         <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
                       </span>
                       <span
                         className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500"
-                        style={{ background: "rgb(31 31 31 / 0.7)" }}
+                        style={{ background: "rgb(50 50 54 / 0.7)" }}
                       >
                         <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
                       </span>

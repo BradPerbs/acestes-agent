@@ -48,7 +48,7 @@ const PAD_X = 4; // room for side hardware buttons protruding beyond the rail
 const TOTAL_W = CHASSIS_W + PAD_X * 2;
 const TOTAL_H = CHASSIS_H;
 
-const RAISED = "#0a0a0a";
+const RAISED = "#1c1c1e";
 const MONO = "font-[family-name:var(--font-app-mono)]";
 const IOS_SANS = "font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Text','SF_Pro_Display',var(--font-sans)]";
 
@@ -233,7 +233,7 @@ export function CloudPhoneMock({
 
             {/* Real 393 x 852 Super Retina XDR OLED Display (52px concentric corners) */}
             <div
-              className="relative isolate flex h-[852px] w-[393px] flex-col overflow-hidden rounded-[52px] bg-black font-sans text-white"
+              className="relative isolate flex h-[852px] w-[393px] flex-col overflow-hidden rounded-[52px] bg-[#131315] font-sans text-white"
               style={{ clipPath: "inset(0 round 52px)", transform: "translateZ(0)" }}
             >
               {/* Sleek iPhone 18 Pro Dynamic Island with Face ID window & sapphire camera optics */}
@@ -268,7 +268,7 @@ export function CloudPhoneMock({
 
               {/* Authentic iOS Status Bar (54px tall, flush on pure black .app-ground) */}
               <div
-                className={`relative z-30 flex h-[54px] shrink-0 items-center justify-between bg-black px-[28px] pt-[6px] text-[15px] font-semibold tracking-[-0.02em] text-white ${IOS_SANS}`}
+                className={`relative z-30 flex h-[54px] shrink-0 items-center justify-between bg-[#131315] px-[28px] pt-[6px] text-[15px] font-semibold tracking-[-0.02em] text-white ${IOS_SANS}`}
               >
                 <span className="w-[74px] text-center tabular-nums">9:41</span>
 
@@ -325,7 +325,7 @@ export function CloudPhoneMock({
               </div>
 
               {/* REAL Acestes Cloud Mobile Viewport (clean matte .app-ground) */}
-              <div className="flex min-h-0 flex-1 flex-col gap-1.5 bg-black px-2 pt-0.5 pb-2">
+              <div className="flex min-h-0 flex-1 flex-col gap-1.5 bg-[#131315] px-2 pt-0.5 pb-2">
                 {/* Exact Real CloudTitleBar (mobile: sidebar + home circular buttons on left, matte account pill on right) */}
                 <header className="flex h-10 shrink-0 items-center justify-between px-0.5">
                   <div className="flex items-center gap-0.5">
@@ -340,7 +340,7 @@ export function CloudPhoneMock({
                   <div className="flex items-center gap-1.5">
                     <div
                       className="flex h-8 items-center rounded-full px-1.5 text-xs font-medium text-gray-100"
-                      style={{ background: "rgb(20 20 20 / 0.8)" }}
+                      style={{ background: "rgb(39 39 42 / 0.8)" }}
                     >
                       <span className="grid size-5 place-items-center rounded-full bg-white text-[10px] font-semibold text-black">
                         B
@@ -362,7 +362,7 @@ export function CloudPhoneMock({
                       className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[56px]"
                       style={{
                         background:
-                          "linear-gradient(to bottom, rgb(10 10 10 / 0.96) 0%, rgb(10 10 10 / 0.8) 55%, rgb(10 10 10 / 0) 100%)",
+                          "linear-gradient(to bottom, rgb(28 28 30 / 0.96) 0%, rgb(28 28 30 / 0.8) 55%, rgb(28 28 30 / 0) 100%)",
                       }}
                     />
 
@@ -386,8 +386,8 @@ export function CloudPhoneMock({
                         }}
                         className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors ${
                           dockOpen && dockTab === "preview"
-                            ? "bg-[#2a2a2a] text-white"
-                            : "bg-[#141414]/85 text-gray-200 hover:bg-[#1f1f1f] hover:text-white"
+                            ? "bg-[#3f3f44] text-white"
+                            : "bg-[#27272a]/85 text-gray-200 hover:bg-[#323236] hover:text-white"
                         }`}
                       >
                         <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -400,15 +400,15 @@ export function CloudPhoneMock({
                         onClick={() => setDockOpen((v) => !v)}
                         className={`inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors ${
                           dockOpen
-                            ? "bg-[#2a2a2a] text-white"
-                            : "bg-[#141414]/85 text-gray-200 hover:bg-[#1f1f1f] hover:text-white"
+                            ? "bg-[#3f3f44] text-white"
+                            : "bg-[#27272a]/85 text-gray-200 hover:bg-[#323236] hover:text-white"
                         }`}
                       >
                         <span className="size-1.5 rounded-full bg-emerald-500" />
                         <Icon icon={ComputerIcon} size={14} strokeWidth={1.85} />
                       </button>
 
-                      <span className="grid size-8 place-items-center rounded-full bg-[#141414]/85 text-gray-300">
+                      <span className="grid size-8 place-items-center rounded-full bg-[#27272a]/85 text-gray-300">
                         <Icon icon={MoreHorizontalIcon} size={16} strokeWidth={2} />
                       </span>
                     </div>
@@ -441,7 +441,7 @@ export function CloudPhoneMock({
                       <div className="w-full shrink-0 px-2.5 pt-1 pb-2.5">
                         <div
                           className="relative w-full rounded-[26px]"
-                          style={{ background: "rgb(20 20 20 / 0.85)" }}
+                          style={{ background: "rgb(39 39 42 / 0.85)" }}
                         >
                           <div className="min-h-[3rem] px-4 pt-3.5 pb-1.5 text-[14.5px] leading-relaxed text-neutral-500">
                             Message {bot.name}...
@@ -449,7 +449,7 @@ export function CloudPhoneMock({
                           <div className="flex items-center gap-1.5 px-3 pt-1 pb-2.5">
                             <span
                               className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
-                              style={{ background: "rgb(31 31 31 / 0.75)" }}
+                              style={{ background: "rgb(50 50 54 / 0.75)" }}
                             >
                               <Icon icon={PlusSignIcon} size={17} strokeWidth={1.9} />
                             </span>
@@ -457,7 +457,7 @@ export function CloudPhoneMock({
                               className={`flex h-9 shrink-0 items-center gap-1 rounded-full pr-2 pl-2.5 ${
                                 bot.mode.loud ? "bg-amber-500/15 text-amber-400" : "text-gray-300"
                               }`}
-                              style={bot.mode.loud ? undefined : { background: "rgb(31 31 31 / 0.75)" }}
+                              style={bot.mode.loud ? undefined : { background: "rgb(50 50 54 / 0.75)" }}
                             >
                               <Icon
                                 icon={
@@ -500,7 +500,7 @@ export function CloudPhoneMock({
                               </span>
                               <span
                                 className="flex h-9 max-w-[8.2rem] items-center gap-1.5 rounded-full pr-2 pl-2.5 text-[12px] text-gray-200"
-                                style={{ background: "rgb(31 31 31 / 0.75)" }}
+                                style={{ background: "rgb(50 50 54 / 0.75)" }}
                               >
                                 <BrandIcon name={bot.model.brand} size={13} className={`shrink-0 ${brandTint}`} />
                                 <span className="truncate font-medium text-gray-200">{bot.model.label}</span>
@@ -508,13 +508,13 @@ export function CloudPhoneMock({
                               </span>
                               <span
                                 className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
-                                style={{ background: "rgb(31 31 31 / 0.75)" }}
+                                style={{ background: "rgb(50 50 54 / 0.75)" }}
                               >
                                 <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
                               </span>
                               <span
                                 className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500"
-                                style={{ background: "rgb(31 31 31 / 0.7)" }}
+                                style={{ background: "rgb(50 50 54 / 0.7)" }}
                               >
                                 <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
                               </span>
@@ -538,13 +538,13 @@ export function CloudPhoneMock({
 
                   {/* Exact Real Mobile Bottom Sheet CloudSandboxWorkspace (when :5173 or Computer tapped) */}
                   {dockOpen && (
-                    <div className="flex h-[348px] shrink-0 flex-col rounded-t-3xl bg-[#141414] shadow-[0_-16px_48px_rgba(0,0,0,0.38)]">
+                    <div className="flex h-[348px] shrink-0 flex-col rounded-t-3xl bg-[#27272a] shadow-[0_-16px_48px_rgba(0,0,0,0.38)]">
                       {/* Swipe-down handle */}
                       <div className="flex h-6 shrink-0 items-center justify-center">
                         <span className="h-1 w-10 rounded-full bg-white/20" aria-hidden="true" />
                       </div>
                       <div className="flex h-11 shrink-0 items-center gap-2 px-3.5">
-                        <div className="inline-flex items-center rounded-full bg-[#0a0a0a]/80 p-0.5">
+                        <div className="inline-flex items-center rounded-full bg-[#1c1c1e]/80 p-0.5">
                           {(
                             [
                               { id: "desktop", label: "Computer", badge: 0 },
@@ -560,7 +560,7 @@ export function CloudPhoneMock({
                                 onClick={() => setDockTab(item.id)}
                                 className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] transition-colors ${
                                   active
-                                    ? "bg-[#1f1f1f] font-medium text-white"
+                                    ? "bg-[#323236] font-medium text-white"
                                     : "font-normal text-neutral-400 hover:text-white"
                                 }`}
                               >
@@ -574,7 +574,7 @@ export function CloudPhoneMock({
                           type="button"
                           aria-label="Hide computer drawer"
                           onClick={() => setDockOpen(false)}
-                          className="ml-auto grid size-8 place-items-center rounded-full text-neutral-400 transition-colors hover:bg-[#1f1f1f] hover:text-white"
+                          className="ml-auto grid size-8 place-items-center rounded-full text-neutral-400 transition-colors hover:bg-[#323236] hover:text-white"
                         >
                           <Icon icon={Cancel01Icon} size={15} strokeWidth={1.8} />
                         </button>
@@ -582,8 +582,8 @@ export function CloudPhoneMock({
 
                       <div className="min-h-0 flex-1 overflow-hidden px-3 pb-3">
                         {dockTab === "preview" && (
-                          <div className="flex h-full flex-col rounded-2xl bg-[#0a0a0a] p-3">
-                            <div className="flex items-center justify-between rounded-full bg-[#141414] px-3 py-1.5 text-[11px] text-neutral-300">
+                          <div className="flex h-full flex-col rounded-2xl bg-[#1c1c1e] p-3">
+                            <div className="flex items-center justify-between rounded-full bg-[#27272a] px-3 py-1.5 text-[11px] text-neutral-300">
                               <span className={`truncate ${MONO}`}>5173-app.tryacestes.dev</span>
                               <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
                                 200 OK
@@ -599,7 +599,7 @@ export function CloudPhoneMock({
                               {PREVIEW_SERVICES.map((svc) => (
                                 <div
                                   key={svc.name}
-                                  className="flex items-center justify-between rounded-xl bg-[#141414]/80 px-2.5 py-1.5 text-[11.5px]"
+                                  className="flex items-center justify-between rounded-xl bg-[#27272a]/80 px-2.5 py-1.5 text-[11.5px]"
                                 >
                                   <span className="flex items-center gap-2 text-neutral-200">
                                     <span className="size-1.5 rounded-full bg-emerald-400" />
@@ -617,7 +617,7 @@ export function CloudPhoneMock({
                               <div
                                 key={file.name}
                                 className={`flex items-center justify-between rounded-xl px-3 py-2 text-[12px] ${
-                                  file.active ? "bg-[#0a0a0a]/80 text-white" : "text-neutral-400"
+                                  file.active ? "bg-[#1c1c1e]/80 text-white" : "text-neutral-400"
                                 }`}
                               >
                                 <span className={MONO}>{file.name}</span>
@@ -627,7 +627,7 @@ export function CloudPhoneMock({
                           </div>
                         )}
                         {dockTab === "desktop" && (
-                          <div className="flex h-full flex-col justify-between rounded-2xl bg-[#0a0a0a] p-3">
+                          <div className="flex h-full flex-col justify-between rounded-2xl bg-[#1c1c1e] p-3">
                             <div className="flex items-center justify-between text-[11.5px] text-neutral-300">
                               <span className="flex items-center gap-1.5">
                                 <span className="size-2 rounded-full bg-emerald-400" />

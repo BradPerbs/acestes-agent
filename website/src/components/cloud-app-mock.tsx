@@ -52,9 +52,9 @@ import { StillFace } from "./still-face";
 const W = 1200;
 const H = 800;
 
-const RAISED = "#0a0a0a";
-const CONTROL = "#141414";
-const HOVER = "#1f1f1f";
+const RAISED = "#1c1c1e";
+const CONTROL = "#27272a";
+const HOVER = "#323236";
 const LIST_FADE =
   "linear-gradient(to bottom, #000 calc(100% - 56px), rgb(0 0 0 / 0.85) calc(100% - 36px), rgb(0 0 0 / 0.35) calc(100% - 16px), transparent)";
 const MONO = "font-[family-name:var(--font-app-mono)]";
@@ -541,11 +541,11 @@ function PreviewPane() {
     <div className="flex h-full flex-col">
       {/* Borderless port pills row */}
       <div className="flex shrink-0 items-center gap-1.5 px-3 py-1.5">
-        <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#1f1f1f] pr-2.5 pl-2.5 text-xs font-medium text-white tabular-nums">
+        <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#323236] pr-2.5 pl-2.5 text-xs font-medium text-white tabular-nums">
           <span className="size-1.5 rounded-full bg-emerald-500" />
           :5173
         </span>
-        <span className="inline-flex h-7 items-center gap-1 rounded-full bg-[#0a0a0a]/70 px-2.5 text-[11px] font-medium text-gray-300">
+        <span className="inline-flex h-7 items-center gap-1 rounded-full bg-[#1c1c1e]/70 px-2.5 text-[11px] font-medium text-gray-300">
           <Icon icon={PlusSignIcon} size={11} strokeWidth={2} />
           Port
         </span>
@@ -559,7 +559,7 @@ function PreviewPane() {
         <span className="grid size-7 shrink-0 place-items-center rounded-full text-gray-400">
           <Icon icon={RefreshIcon} size={13} strokeWidth={1.8} />
         </span>
-        <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-[#0a0a0a]/85 px-3 text-[11px] text-gray-300">
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-[#1c1c1e]/85 px-3 text-[11px] text-gray-300">
           <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
           <span className={`truncate ${MONO}`}>5173-app.tryacestes.dev</span>
         </div>
@@ -572,7 +572,7 @@ function PreviewPane() {
       </div>
 
       {/* Rendered live web app inside the inset Preview card */}
-      <div className="mx-2.5 mb-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-[#0a0a0a] p-3.5">
+      <div className="mx-2.5 mb-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-[#1c1c1e] p-3.5">
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-medium text-violet-300">Acestes API Status</p>
@@ -588,7 +588,7 @@ function PreviewPane() {
 
         <div className="mt-3.5 flex-1 space-y-2">
           {SERVICES.map((svc, idx) => (
-            <div key={svc.name} className="rounded-xl bg-[#141414]/80 px-3 py-2">
+            <div key={svc.name} className="rounded-xl bg-[#27272a]/80 px-3 py-2">
               <div className="flex items-center justify-between gap-2 text-[11.5px]">
                 <div className="flex items-center gap-2">
                   <span className="size-1.5 rounded-full bg-emerald-400" />
@@ -648,7 +648,7 @@ function FilesPane() {
           <div
             key={f.name}
             className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs ${
-              f.active ? "bg-[#0a0a0a]/80 text-white" : "text-neutral-300"
+              f.active ? "bg-[#1c1c1e]/80 text-white" : "text-neutral-300"
             }`}
           >
             <Icon
@@ -664,7 +664,7 @@ function FilesPane() {
       </div>
 
       {/* Inset borderless code viewer */}
-      <div className="mx-2.5 mb-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-[#0a0a0a]">
+      <div className="mx-2.5 mb-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-[#1c1c1e]">
         <div className="flex items-center justify-between px-3.5 pt-2.5 pb-1.5 text-[11px] text-neutral-400">
           <span className={MONO}>src/App.tsx</span>
           <span className="text-emerald-400">Saved</span>
@@ -723,13 +723,13 @@ function ComputerPane({ bot }: { bot: CloudBot }) {
           {bot.routines.map((routine) => (
             <div
               key={routine.name}
-              className="flex items-start gap-3 rounded-2xl bg-[#0a0a0a]/70 px-3 py-2.5"
+              className="flex items-start gap-3 rounded-2xl bg-[#1c1c1e]/70 px-3 py-2.5"
             >
               <span
                 className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full ${
                   routine.active
                     ? "bg-emerald-500/15 text-emerald-400"
-                    : "bg-[#1f1f1f] text-neutral-400"
+                    : "bg-[#323236] text-neutral-400"
                 }`}
               >
                 {routine.active ? (
@@ -806,7 +806,7 @@ export function CloudAppMock({
         style={{ aspectRatio: `${W} / ${H}` }}
       >
         <div
-          className="mock-scale-1200 absolute top-0 left-0 flex origin-top-left flex-col overflow-hidden rounded-[12px] bg-black font-sans text-white ring-1 ring-white/[0.16] antialiased select-none"
+          className="mock-scale-1200 absolute top-0 left-0 flex origin-top-left flex-col overflow-hidden rounded-[12px] bg-[#131315] font-sans text-white ring-1 ring-white/[0.16] antialiased select-none"
           style={{ width: W, height: H }}
         >
         {/* Authentic macOS Safari Window Chrome */}
@@ -814,7 +814,7 @@ export function CloudAppMock({
 
         {/* Real Acestes Cloud Viewport (clean matte .app-ground) */}
         <div
-          className="flex min-h-0 flex-1 flex-col gap-2 bg-black px-3 pt-1 pb-3"
+          className="flex min-h-0 flex-1 flex-col gap-2 bg-[#131315] px-3 pt-1 pb-3"
         >
           {/* Real CloudTitleBar (h-10): circular nav buttons on left, matte account pill on right */}
           <header className="flex h-10 shrink-0 items-center justify-between px-0.5">
@@ -833,7 +833,7 @@ export function CloudAppMock({
             <div className="flex items-center gap-1.5">
               <div
                 className="flex h-8 items-center gap-2 rounded-full pr-3 pl-1.5 text-xs font-medium text-gray-100"
-                style={{ background: "rgb(20 20 20 / 0.8)" }}
+                style={{ background: "rgb(39 39 42 / 0.8)" }}
               >
                 <span className="grid size-5 place-items-center rounded-full bg-white text-[10px] font-semibold text-black">
                   B
@@ -919,7 +919,7 @@ export function CloudAppMock({
                         type="button"
                         onClick={() => handleSelectBot(bot)}
                         className={`flex w-full items-center gap-2.5 rounded-[12px] px-2 py-2 text-left transition-colors ${
-                          active ? "bg-[#141414]/85 text-white" : "text-gray-400 hover:bg-[#141414]/50 hover:text-gray-200"
+                          active ? "bg-[#27272a]/85 text-white" : "text-gray-400 hover:bg-[#27272a]/50 hover:text-gray-200"
                         }`}
                       >
                         <span className="flex shrink-0 items-center justify-center">
@@ -988,8 +988,8 @@ export function CloudAppMock({
                     }}
                     className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                       sandboxOpen && tab === "preview"
-                        ? "bg-[#2a2a2a] text-white"
-                        : "bg-[#141414]/85 text-gray-200 hover:bg-[#1f1f1f] hover:text-white"
+                        ? "bg-[#3f3f44] text-white"
+                        : "bg-[#27272a]/85 text-gray-200 hover:bg-[#323236] hover:text-white"
                     }`}
                   >
                     <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -1001,15 +1001,15 @@ export function CloudAppMock({
                     onClick={() => setSandboxOpen((v) => !v)}
                     className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                       sandboxOpen
-                        ? "bg-[#2a2a2a] text-white"
-                        : "bg-[#141414]/85 text-gray-200 hover:bg-[#1f1f1f] hover:text-white"
+                        ? "bg-[#3f3f44] text-white"
+                        : "bg-[#27272a]/85 text-gray-200 hover:bg-[#323236] hover:text-white"
                     }`}
                   >
                     <span className="size-1.5 rounded-full bg-emerald-500" />
                     <span>Computer</span>
                   </button>
 
-                  <span className="grid size-8 place-items-center rounded-full bg-[#141414]/85 text-gray-300">
+                  <span className="grid size-8 place-items-center rounded-full bg-[#27272a]/85 text-gray-300">
                     <Icon icon={MoreHorizontalIcon} size={17} strokeWidth={2} />
                   </span>
                 </div>
@@ -1041,7 +1041,7 @@ export function CloudAppMock({
                 <div className="mx-auto w-full max-w-[560px] shrink-0 px-3 pt-1.5 pb-3">
                   <div
                     className="relative w-full rounded-[26px]"
-                    style={{ background: "rgb(20 20 20 / 0.85)" }}
+                    style={{ background: "rgb(39 39 42 / 0.85)" }}
                   >
                     <div className="min-h-[3.25rem] px-5 pt-4 pb-2 text-[15px] leading-relaxed text-neutral-500">
                       Message {activeBot.name}...
@@ -1049,7 +1049,7 @@ export function CloudAppMock({
                     <div className="flex items-center gap-2 px-3.5 pt-1 pb-3">
                       <span
                         className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
-                        style={{ background: "rgb(31 31 31 / 0.75)" }}
+                        style={{ background: "rgb(50 50 54 / 0.75)" }}
                       >
                         <Icon icon={PlusSignIcon} size={18} strokeWidth={1.9} />
                       </span>
@@ -1057,7 +1057,7 @@ export function CloudAppMock({
                         className={`flex h-9 shrink-0 items-center gap-1 rounded-full pr-2 pl-2.5 ${
                           activeBot.mode.loud ? "bg-amber-500/15 text-amber-400" : "text-gray-300"
                         }`}
-                        style={activeBot.mode.loud ? undefined : { background: "rgb(31 31 31 / 0.75)" }}
+                        style={activeBot.mode.loud ? undefined : { background: "rgb(50 50 54 / 0.75)" }}
                       >
                         <Icon
                           icon={
@@ -1092,7 +1092,7 @@ export function CloudAppMock({
                         </span>
                         <span
                           className="flex h-9 items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[12.5px] text-gray-200"
-                          style={{ background: "rgb(31 31 31 / 0.75)" }}
+                          style={{ background: "rgb(50 50 54 / 0.75)" }}
                         >
                           <BrandIcon
                             name={activeBot.model.brand}
@@ -1111,13 +1111,13 @@ export function CloudAppMock({
                         </span>
                         <span
                           className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
-                          style={{ background: "rgb(31 31 31 / 0.75)" }}
+                          style={{ background: "rgb(50 50 54 / 0.75)" }}
                         >
                           <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
                         </span>
                         <span
                           className="grid size-9 shrink-0 place-items-center rounded-full text-neutral-500"
-                          style={{ background: "rgb(31 31 31 / 0.7)" }}
+                          style={{ background: "rgb(50 50 54 / 0.7)" }}
                         >
                           <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
                         </span>
@@ -1143,14 +1143,14 @@ export function CloudAppMock({
                 <div className="w-[368px] shrink-0 p-2.5 pl-1.5">
                   <div
                     className="flex h-full flex-col overflow-hidden rounded-[22px]"
-                    style={{ background: "rgb(20 20 20 / 0.75)" }}
+                    style={{ background: "rgb(39 39 42 / 0.75)" }}
                   >
                     {/* Single minimal borderless header with pill tablist */}
                     <div className="flex h-12 shrink-0 items-center gap-1.5 px-3">
                       <div
                         role="tablist"
                         aria-label="Computer workspace views"
-                        className="inline-flex shrink-0 items-center rounded-full bg-[#0a0a0a]/80 p-0.5"
+                        className="inline-flex shrink-0 items-center rounded-full bg-[#1c1c1e]/80 p-0.5"
                       >
                         {(
                           [
@@ -1169,7 +1169,7 @@ export function CloudAppMock({
                               onClick={() => setTab(item.id)}
                               className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] transition-colors ${
                                 active
-                                  ? "bg-[#1f1f1f] font-medium text-white"
+                                  ? "bg-[#323236] font-medium text-white"
                                   : "font-normal text-neutral-400 hover:text-white"
                               }`}
                             >
@@ -1198,7 +1198,7 @@ export function CloudAppMock({
                           type="button"
                           aria-label="Hide computer drawer"
                           onClick={() => setSandboxOpen(false)}
-                          className="grid size-7 place-items-center rounded-full transition-colors hover:bg-[#1f1f1f] hover:text-white"
+                          className="grid size-7 place-items-center rounded-full transition-colors hover:bg-[#323236] hover:text-white"
                         >
                           <Icon icon={Cancel01Icon} size={14} strokeWidth={1.8} />
                         </button>
