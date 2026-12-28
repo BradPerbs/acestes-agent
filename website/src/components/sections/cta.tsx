@@ -6,8 +6,8 @@ import type { SiteLocale } from "@/lib/i18n";
 import { CipherField } from "../cipher-field";
 import { DownloadButton } from "../download-button";
 import { Container } from "../frame";
+import { LiveFace } from "../live-face";
 import { Reveal } from "../reveal";
-import { StillFace } from "../still-face";
 import { ButtonLink } from "../ui";
 
 const crew: { from: string; to: string; shape: ShapeId }[] = [
@@ -44,19 +44,18 @@ export function Cta({ locale = "en" }: { locale?: SiteLocale }) {
 
           <Reveal className="relative z-10 flex flex-col items-center">
             <div ref={clearRef} className="flex flex-col items-center">
-              <div data-r className="flex items-center">
+              <div data-r className="flex items-center justify-center gap-2.5 sm:gap-4">
                 {crew.map((c, i) => (
-                  <span
+                  <LiveFace
                     key={c.from}
-                    className="-ml-2.5 grid size-10 place-items-center rounded-full bg-panel ring-2 ring-bg first:ml-0"
-                    style={{ zIndex: crew.length - i }}
-                  >
-                    <StillFace shape={c.shape} from={c.from} to={c.to} size={24} />
-                  </span>
+                    shape={c.shape}
+                    finish="satin"
+                    from={c.from}
+                    to={c.to}
+                    size={54}
+                    delay={i * 0.08}
+                  />
                 ))}
-                <span className="-ml-2.5 grid h-10 place-items-center rounded-full bg-panel px-3.5 text-[12.5px] font-medium text-muted ring-2 ring-bg">
-                  {zh ? "+ 你的" : "+ yours"}
-                </span>
               </div>
 
               <h2
