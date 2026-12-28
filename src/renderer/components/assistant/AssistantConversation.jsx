@@ -1014,18 +1014,6 @@ export default function AssistantConversation({
         [agentLook],
     );
 
-    // `preventScroll` because the card is mounted at its full width inside a
-    // column that is still only a rail wide, and clipped to it. Focusing the
-    // composer without it makes the browser scroll the clip box sideways to
-    // bring the field into view, and the panel arrives already shoved off its
-    // own left edge.
-    //
-    // On arrival, and again each time this tab comes to the front: a tab
-    // brought forward is one about to be typed into.
-    useEffect(() => {
-        if (active) inputRef.current?.focus({ preventScroll: true });
-    }, [active]);
-
     // A draft carried in from the composer this one replaced (octopus mode,
     // changing agent): the box grown to fit it, the caret after it.
     useLayoutEffect(() => {
@@ -1083,6 +1071,35 @@ export default function AssistantConversation({
     // A tab launched from Home with a first message skips it so nothing flashes
     // before that message is sent.
     const startView = home || (empty && !launch && !assistant.subagent);
+
+    // `preventScroll` because the card is mounted at its full width inside a
+    // column that is still only a rail wide, and clipped to it. Focusing the
+    // composer without it makes the browser scroll the clip box sideways to
+    // bring the field into view, and the panel arrives already shoved off its
+    // own left edge.
+    //
+    // On arrival, each time this tab comes to the front, and whenever the
+    // start screen swaps to/from the transcript layout (which mounts a fresh
+    // textarea): a tab brought forward is one about to be typed into.
+    const findOpenRef = useRef(findOpen);
+    findOpenRef.current = findOpen;
+    useEffect(() => {
+        if (!active || findOpenRef.current) return undefined;
+        const focusField = () => {
+            const field = inputRef.current;
+            if (!field || document.activeElement === field) return;
+            field.focus({ preventScroll: true });
+        };
+        focusField();
+        const frame = requestAnimationFrame(() => {
+            if (findOpenRef.current) return;
+            const el = document.activeElement;
+            const inEditable = el && el !== document.body
+                && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+            if (!inEditable) focusField();
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [active, startView]);
 
     // Find going to a match says the same, before it moves the view; see
     // ConversationFind. Coming back down to the bottom takes hold again, as

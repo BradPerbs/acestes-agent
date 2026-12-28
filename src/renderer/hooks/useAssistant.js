@@ -190,7 +190,7 @@ export default function useAssistant({
     // `{ parentId, parentTitle }` when this is a subagent's transcript, read
     // only, opened from the conversation that started it. Null otherwise.
     const [subagent, setSubagent] = useState(null);
-    const [starting, setStarting] = useState(true);
+    const [starting, setStarting] = useState(() => Boolean(given));
     const [suspended, setSuspended] = useState(false);
     const [hasMoreHistory, setHasMoreHistory] = useState(false);
     const [loadingOlder, setLoadingOlder] = useState(false);
