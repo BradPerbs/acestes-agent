@@ -41,7 +41,8 @@ const formattedStars =
 
 <header
   data-site-header
-  class="sticky top-0 z-50 bg-bg/75 backdrop-blur-xl transition-[background-color,box-shadow] duration-200"
+  data-scrolled="false"
+  class="fixed inset-x-0 top-0 z-50 bg-transparent transition-[background-color,box-shadow] duration-200 data-[scrolled=true]:bg-bg/85 data-[scrolled=true]:shadow-[inset_0_-1px_0_var(--line)] data-[scrolled=true]:backdrop-blur-xl"
 >
   <div
     class="relative mx-auto flex h-16 w-[calc(100%-1.5rem)] max-w-[1280px] items-center justify-between gap-2 sm:w-[calc(100%-3rem)] sm:gap-4 md:h-[70px]"
@@ -346,10 +347,11 @@ const formattedStars =
 
 <script>
   const header = document.querySelector<HTMLElement>("[data-site-header]");
+  let mobileOpen = false;
   const updateHeader = () => {
     if (!header) return;
-    const scrolled = window.scrollY > 12;
-    header.style.boxShadow = scrolled ? "inset 0 -1px 0 var(--line)" : "none";
+    const active = window.scrollY > 12 || mobileOpen;
+    header.setAttribute("data-scrolled", active ? "true" : "false");
   };
   updateHeader();
   window.addEventListener("scroll", updateHeader, { passive: true });
@@ -395,7 +397,9 @@ const formattedStars =
   const closeIcon = menuBtn?.querySelector("[data-menu-close-icon]");
   const setMenuOpen = (open: boolean) => {
     if (!menuBtn || !mobileNav) return;
+    mobileOpen = open;
     mobileNav.hidden = !open;
+    updateHeader();
     menuBtn.setAttribute("aria-expanded", String(open));
     menuBtn.setAttribute(
       "aria-label",

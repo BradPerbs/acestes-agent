@@ -125,6 +125,24 @@ body {
   background-color: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
+  position: relative;
+}
+
+/* Fine tactile matte film grain across the background */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.25 0 0 0 -0.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.dark body::after {
+  opacity: 0.065;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.35 0 0 0 -0.42'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 ::selection {
@@ -236,7 +254,10 @@ body {
 .hero-lamp {
   pointer-events: none;
   position: absolute;
-  inset: 0;
+  top: -80px;
+  right: 0;
+  bottom: 0;
+  left: 0;
   overflow: hidden;
   z-index: 0;
 }
@@ -247,7 +268,7 @@ body {
   top: -120px;
   left: 50%;
   width: min(1100px, 140vw);
-  height: 760px;
+  height: 820px;
   transform: translateX(-50%);
   background: radial-gradient(
     ellipse 46% 62% at 50% 8%,
@@ -274,10 +295,22 @@ body {
   filter: blur(36px);
 }
 
-/* Soft studio aura behind the closing download banner */
+/* Signature Acestes purple studio aura behind the closing download banner */
 .cta-aura {
   position: relative;
   overflow: hidden;
+  background: linear-gradient(180deg, #faf8ff 0%, #f1ebff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 48px -20px rgba(109, 40, 217, 0.18);
+}
+
+.dark .cta-aura {
+  background: linear-gradient(180deg, #161124 0%, #100c1b 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(167, 139, 250, 0.16),
+    inset 0 1px 0 rgba(216, 196, 255, 0.2),
+    0 28px 68px -22px rgba(0, 0, 0, 0.72);
 }
 
 .cta-aura::before {
@@ -286,20 +319,20 @@ body {
   inset: -40% -10%;
   pointer-events: none;
   background:
-    radial-gradient(36% 52% at 24% 54%, rgba(236, 132, 174, 0.22), transparent 72%),
-    radial-gradient(38% 58% at 52% 48%, rgba(164, 178, 224, 0.2), transparent 74%),
-    radial-gradient(36% 54% at 78% 52%, rgba(92, 206, 176, 0.22), transparent 72%);
+    radial-gradient(42% 68% at 22% 54%, rgba(124, 58, 237, 0.24), transparent 72%),
+    radial-gradient(48% 74% at 52% 46%, rgba(167, 139, 250, 0.28), transparent 74%),
+    radial-gradient(40% 64% at 80% 56%, rgba(109, 40, 217, 0.2), transparent 72%);
   filter: blur(48px);
-  opacity: 0.75;
+  opacity: 0.9;
 }
 
 .dark .cta-aura::before {
   background:
-    radial-gradient(34% 54% at 22% 52%, rgba(226, 114, 166, 0.34), transparent 70%),
-    radial-gradient(38% 60% at 50% 50%, rgba(180, 186, 212, 0.18), transparent 72%),
-    radial-gradient(34% 56% at 78% 52%, rgba(82, 208, 176, 0.3), transparent 70%);
+    radial-gradient(44% 70% at 22% 54%, rgba(124, 58, 237, 0.56), transparent 72%),
+    radial-gradient(50% 76% at 52% 46%, rgba(167, 139, 250, 0.36), transparent 74%),
+    radial-gradient(42% 68% at 80% 56%, rgba(91, 33, 182, 0.52), transparent 72%);
   filter: blur(56px);
-  opacity: 0.85;
+  opacity: 0.95;
 }
 
 /* Floating matte dropdowns matching Acestes Cloud */
