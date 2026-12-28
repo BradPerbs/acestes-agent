@@ -513,22 +513,30 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
         </article>
 
         {/* ================================================================ */}
-        {/* Card 3 (5 cols, #channels) — Real AgentChannelsSection.tsx       */}
+        {/* Card 3 (5 cols, #channels) - Real AgentChannelsSection.tsx       */}
         {/* ================================================================ */}
         <article
           data-bento-card
           id="channels"
           className="matte-card flex flex-col justify-between overflow-hidden lg:col-span-5"
         >
-          <div className="p-7 pb-5 sm:p-8 sm:pb-6">
-            <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
-              {zh ? "走到哪都能直接派活" : "Message it from anywhere"}
-            </h3>
-            <p className="mt-1.5 max-w-[40ch] text-[14.5px] leading-[1.55] text-muted">
-              {zh
-                ? "一键接入 Telegram、Slack、Discord 与 Matrix，在手机或聊天软件里直接给机器人派活。"
-                : "Pair Telegram, Slack, Discord or Matrix in seconds so your bots answer and ask for approval wherever you chat."}
-            </p>
+          <div className="flex items-start justify-between gap-4 p-7 pb-5 sm:p-8 sm:pb-6">
+            <div>
+              <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
+                {zh ? "走到哪都能直接派活" : "Message it from anywhere"}
+              </h3>
+              <p className="mt-1.5 max-w-[38ch] text-[14.5px] leading-[1.55] text-muted">
+                {zh
+                  ? "一键接入 Telegram、Slack、Discord、Teams、WhatsApp 与 Matrix，在聊天软件里直接派活。"
+                  : "Pair Telegram, Slack, Discord, Teams or WhatsApp in seconds so your bots answer and ask for approval wherever you chat."}
+              </p>
+            </div>
+            <a
+              href="/channels"
+              className="hidden shrink-0 rounded-full bg-control px-3.5 py-1.5 text-[12.5px] font-medium text-fg transition-colors hover:bg-control-hover sm:inline-flex"
+            >
+              {zh ? "全部渠道 →" : "All channels →"}
+            </a>
           </div>
 
           <div className="px-5 pb-6 sm:px-7 sm:pb-7">

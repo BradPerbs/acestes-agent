@@ -1,0 +1,162 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { CHANNELS, ChannelsShowcase } from "@/components/channels-showcase";
+import { Cta } from "@/components/sections/cta";
+import { site, siteUrl } from "@/lib/site";
+
+const title = "Messaging Channels | Telegram, Slack, Discord, Teams & WhatsApp | Acestes";
+const description =
+  "Pair your Acestes AI bots with Telegram, Slack, Microsoft Teams, Discord, WhatsApp, Google Chat, Matrix, or any HTTP webhook. Ask from your phone, approve commands inline, and receive 24/7 scheduled alerts.";
+
+const guardrails = [
+  {
+    num: "01",
+    title: "Encrypted per-bot tokens",
+    body: "Bot tokens and signing secrets are encrypted at rest with AES-256-GCM and scoped to a single bot. Pause or rotate any channel in one click.",
+  },
+  {
+    num: "02",
+    title: "Expiring /pair allowlist",
+    body: "Unpaired chats are silently ignored. Generate a short-lived 6-digit /pair code in Acestes and send it from your own account to lock down inbound access.",
+  },
+  {
+    num: "03",
+    title: "Inline approvals & job alerts",
+    body: "Sensitive server or file changes still pause and send you an approval card right inside chat. Toggle scheduled job notifications per channel anytime.",
+  },
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Channels", item: `${siteUrl}/channels` },
+    ],
+  },
+  {
+    "@type": "WebPage",
+    name: title,
+    description,
+    url: `${siteUrl}/channels`,
+  },
+];
+---
+
+<BaseLayout title={title} description={description} canonicalPath="/channels" activePath="/channels" jsonLd={jsonLd}>
+  <!-- Hero -->
+  <section class="relative overflow-x-clip pt-12 pb-10 sm:pt-20 sm:pb-14">
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="flex flex-col items-center text-center">
+        <p class="mb-6 inline-flex items-center gap-2 rounded-full bg-control px-4 py-1.5 text-[13px] font-medium text-fg">
+          <span class="size-2 rounded-full bg-emerald-400"></span>
+          8 messaging channels · Desktop & Cloud
+        </p>
+
+        <h1
+          class="max-w-[920px] font-display text-[44px] leading-[1.01] font-medium tracking-[-0.04em] text-balance sm:text-[64px] lg:text-[74px]"
+        >
+          <span class="block text-fg">Message your bots from anywhere.</span>
+          <span class="block text-muted/85">Approve, ask, and get alerts in chat.</span>
+        </h1>
+
+        <p class="mt-5 max-w-[680px] text-[17px] leading-relaxed text-balance text-muted sm:text-[19px]">
+          Pair Telegram, Slack, Microsoft Teams, Discord, WhatsApp, Google Chat, Matrix, or any HTTP webhook in under a
+          minute. Every thread syncs straight back to your bot's workspace.
+        </p>
+
+        <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href={site.cloud}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-press
+            class="inline-flex h-[50px] items-center gap-2 rounded-full bg-fg px-7 text-[15.5px] font-medium text-bg transition-colors hover:bg-fg/88"
+          >
+            <span>Start 7-day Cloud trial</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a
+            href="/#download"
+            data-hover
+            data-press
+            class="inline-flex h-[50px] items-center gap-2 rounded-full bg-control px-6 text-[15.5px] font-medium text-fg transition-colors hover:bg-control-hover"
+          >
+            <span>Download Free Desktop</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="relative z-10 mt-12 sm:mt-14">
+        <ChannelsShowcase client:load />
+      </div>
+    </div>
+  </section>
+
+  <!-- All 8 supported channels -->
+  <section aria-labelledby="all-channels-title" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="mb-10 sm:mb-12">
+        <h2
+          id="all-channels-title"
+          data-r
+          class="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] text-fg sm:text-[48px]"
+        >
+          Every chat app your team already uses.
+        </h2>
+        <p data-r class="mt-3 max-w-[600px] text-[16.5px] leading-relaxed text-muted">
+          Connect one bot to multiple channels at once, or dedicate a separate bot per room, customer line, or alert feed.
+        </p>
+      </div>
+
+      <div data-reveal-group class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {
+          CHANNELS.map((ch) => (
+            <article data-r class="matte-card flex flex-col justify-between gap-4 p-6">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="rounded-full bg-control px-2.5 py-0.5 text-[11.5px] font-medium text-muted">
+                    {ch.badge}
+                  </span>
+                  <span class="font-mono text-[11px] text-subtle">{ch.setup.split(" · ")[0]}</span>
+                </div>
+                <h3 class="mt-4 text-[17.5px] font-medium text-fg">{ch.name}</h3>
+                <p class="mt-2 text-[14px] leading-relaxed text-muted">{ch.summary}</p>
+              </div>
+              <p class="border-t border-line pt-3 text-[12px] text-subtle">{ch.surface}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Pairing & security -->
+  <section aria-labelledby="channels-security-title" class="relative py-8 sm:py-16">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="mb-10 sm:mb-12">
+        <h2
+          id="channels-security-title"
+          data-r
+          class="font-display text-[34px] leading-[1.05] font-medium tracking-[-0.035em] text-fg sm:text-[44px]"
+        >
+          Locked down before the first message.
+        </h2>
+      </div>
+
+      <div data-reveal-group class="grid gap-4 md:grid-cols-3">
+        {
+          guardrails.map((item) => (
+            <article data-r class="matte-card flex flex-col gap-3 p-6 sm:p-8">
+              <span class="font-mono text-[12px] text-subtle">{item.num}</span>
+              <h3 class="text-[18px] font-medium text-fg">{item.title}</h3>
+              <p class="text-[14.5px] leading-relaxed text-muted">{item.body}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <Cta client:visible />
+</BaseLayout>
