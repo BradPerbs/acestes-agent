@@ -597,6 +597,54 @@ body::after {
   animation: stamp-pop 340ms var(--ease-out-expo) both;
 }
 
+/* Flowing SVG signal pulses and minimal orbital sweep for bento graphics */
+@keyframes signal-flow {
+  0% { stroke-dashoffset: 160; opacity: 0; }
+  14% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+.signal-pulse {
+  stroke-dasharray: 28 132;
+  stroke-dashoffset: 160;
+  animation: signal-flow 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes orbit-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.orbit-sweep {
+  transform-origin: center;
+  animation: orbit-sweep 14s linear infinite;
+}
+
+@keyframes soft-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -3px, 0); }
+}
+
+.soft-float {
+  animation: soft-float 5.2s ease-in-out infinite;
+}
+
+@keyframes vault-sheen {
+  0% { transform: translateX(-120%); }
+  60%, 100% { transform: translateX(220%); }
+}
+
+.vault-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(167, 139, 250, 0.16), transparent);
+  animation: vault-sheen 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .studio-rays,
   .cta-orb,
@@ -605,7 +653,11 @@ body::after {
   .mini-cursor-2,
   .mini-cursor-3,
   .connector-tile-pulse,
-  .stamp-pop {
+  .stamp-pop,
+  .signal-pulse,
+  .orbit-sweep,
+  .soft-float,
+  .vault-sheen::after {
     animation: none !important;
   }
 }
