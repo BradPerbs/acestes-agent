@@ -412,18 +412,21 @@ function Card({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolea
 export function PlanCards({
   className = "",
   locale = "en",
+  immediate = false,
 }: {
   className?: string;
   locale?: SiteLocale;
+  immediate?: boolean;
 }) {
   const zh = locale === "zh";
   const plans = zh ? PLANS_ZH : PLANS;
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const root = useRef<HTMLDivElement>(null);
+  const didMount = useRef(false);
 
   useGSAP(
     () => {
-      if (prefersReducedMotion()) return;
+      if (prefersReducedMotion() || immediate) return;
       gsap.from(["[data-pp-switch]", "[data-plan]"], {
         y: 24,
         autoAlpha: 0,
@@ -438,6 +441,10 @@ export function PlanCards({
 
   useGSAP(
     () => {
+      if (!didMount.current) {
+        didMount.current = true;
+        return;
+      }
       if (prefersReducedMotion()) return;
       gsap.fromTo("[data-price]", { y: 6, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.35, ease: "power2.out" });
     },
@@ -459,31 +466,37 @@ export function PlanCards({
 }
 
 export function PricingPlans() {
-  const root = useRef<HTMLDivElement>(null);
-
-  useGSAP(
-    () => {
-      if (prefersReducedMotion()) return;
-      gsap.from("[data-pp-fade]", { y: 14, autoAlpha: 0, duration: 0.7, ease: "power3.out", stagger: 0.08 });
-    },
-    { scope: root },
-  );
-
   return (
-    <div ref={root} className="px-4 pt-16 pb-12 sm:px-8 sm:pt-24 sm:pb-16">
-      <div className="text-center">
-        <h1
-          data-pp-fade
-          className="font-display text-[44px] leading-[1.02] font-medium tracking-[-0.04em] text-balance sm:text-[68px]"
-        >
-          Plans and pricing
-        </h1>
-        <p data-pp-fade className="mx-auto mt-5 max-w-[600px] text-[17px] leading-relaxed text-muted">
-          Free and open source on your computer. Or start a 7-day free trial in the cloud, with GPT 6.3 Astra, Opus 5.6,
-          Sonnet 5.6, Gemini Neon and Gemini Helium included.
-        </p>
+    <div className="pt-8 pb-12 sm:pt-12 sm:pb-16">
+      <div className="pricing-hero-card mx-auto max-w-[1240px]">
+        <div className="relative z-10 px-7 pt-10 pb-9 sm:px-14 sm:pt-14 sm:pb-12">
+          <p className="text-[13px] font-medium text-white/75">Pricing</p>
+          <h1 className="mt-4 max-w-[680px] font-display text-[42px] leading-[1.03] font-medium tracking-[-0.04em] text-balance sm:text-[60px]">
+            <span className="block text-white">Personal AI bots,</span>
+            <span className="block text-white/65">priced like software.</span>
+          </h1>
+          <p className="mt-5 max-w-[490px] text-[16px] leading-relaxed text-white/82 sm:text-[17.5px]">
+            <strong className="font-semibold text-white">Start free, no card.</strong> Cloud Pro starts with a 7-day
+            free trial, a 24/7 cloud computer, and frontier models included.
+          </p>
+        </div>
+
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.1] bg-black/30 px-7 py-4 text-[13.5px] backdrop-blur-xs sm:px-14">
+          <p className="text-white/75">
+            Free forever on your desktop with your own AI plans, or Cloud from{" "}
+            <strong className="font-semibold text-white">$20</strong> a month.
+          </p>
+          <a
+            href="/cloud"
+            className="inline-flex items-center gap-1.5 font-medium text-white/90 transition-colors hover:text-white"
+          >
+            <span>See what Acestes Cloud includes</span>
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
       </div>
-      <PlanCards className="mt-12" />
+
+      <PlanCards immediate className="mt-10" />
     </div>
   );
 }
