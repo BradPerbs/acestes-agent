@@ -38,7 +38,7 @@ export function AlternativeDetail({
 
   return (
     <article className="relative">
-      <Container className="border-x border-line bg-bg">
+      <Container>
         {/* Hero: Breadcrumb, BIG unboxed logos at the top, headline, actions */}
         <div className="border-b border-line px-5 pt-8 pb-12 sm:px-10 sm:pt-10 sm:pb-16 lg:px-12">
           <div className="flex flex-wrap items-center justify-between gap-3 text-[13.5px] text-muted">

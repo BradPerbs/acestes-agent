@@ -33,7 +33,7 @@ export function ThemeSwitch() {
     <div
       role="radiogroup"
       aria-label="Theme"
-      className="inline-flex items-center gap-0.5 rounded-full border border-line p-0.5"
+      className="inline-flex items-center gap-0.5 rounded-full bg-control p-0.5"
     >
       {options.map((o) => {
         const active = mounted && theme === o.value;
@@ -47,10 +47,10 @@ export function ThemeSwitch() {
             title={o.label}
             onClick={() => setTheme(o.value)}
             className={`grid size-7 place-items-center rounded-full transition-colors ${
-              active ? "bg-panel-2 text-fg" : "text-subtle hover:text-fg"
+              active ? "bg-panel text-fg shadow-sm" : "text-subtle hover:text-fg"
             }`}
           >
-            <Icon icon={o.icon} size={15} />
+            <Icon icon={o.icon} size={14} />
           </button>
         );
       })}

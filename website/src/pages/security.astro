@@ -1,18 +1,17 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import Gap from "@/components/Gap.astro";
 import { Security as SecurityDemo } from "@/components/sections/security";
 import { site, siteUrl } from "@/lib/site";
 
 const title = "Security & Guardrails | Acestes Agent";
 const description =
-  "Approval cards you control, one-way encrypted secrets, hard-blocked commands, folder fences, local LLMs, and Spaceyard sandbox isolation.";
+  "Approval cards you control, one-way encrypted secrets, hard-blocked commands, folder fences, local LLMs, and isolated cloud computer execution.";
 
 const layers = [
   { num: "01", title: "Approval cards", body: "You choose what needs your OK. Those changes show the exact diff first." },
   { num: "02", title: "One-way secrets", body: "Models only see {{secret:name}}, never passwords or keys." },
   { num: "03", title: "Blocked commands", body: "Patterns like rm -rf are rejected outright with no override." },
-  { num: "04", title: "Folder & VM fences", body: "Strict local folder grants, containers, or Spaceyard VMs." },
+  { num: "04", title: "Folder & computer fences", body: "Strict local folder grants, containers, or isolated cloud computers." },
   { num: "05", title: "Safe computer use", body: "Per-app consent, pauses on mouse move, stops on Esc." },
   { num: "06", title: "Local-only models", body: "Run Ollama, LM Studio, or vLLM so data stays on your LAN." },
 ];
@@ -35,24 +34,25 @@ const jsonLd = [
 ---
 
 <BaseLayout title={title} description={description} canonicalPath="/security" activePath="/security" jsonLd={jsonLd}>
-  <section class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg px-5 py-14 sm:w-[calc(100%-3rem)] sm:px-10 sm:py-20">
+  <section class="relative overflow-x-clip pt-12 pb-10 sm:pt-20 sm:pb-14">
+    <div aria-hidden="true" class="hero-lamp"></div>
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
       <div data-reveal-group class="max-w-[740px]">
-        <p data-r class="text-[14.5px] font-medium text-accent">Security</p>
+        <p data-r class="text-[14px] font-medium text-muted">Security</p>
         <h1
           data-r
-          class="mt-4 font-display text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance sm:text-[54px]"
+          class="mt-4 font-display text-[44px] leading-[1.02] font-medium tracking-[-0.04em] text-balance text-fg sm:text-[62px]"
         >
           Safe by construction.
         </h1>
-        <p data-r class="mt-5 max-w-[580px] text-[17px] leading-relaxed text-muted">
+        <p data-r class="mt-5 max-w-[580px] text-[17px] leading-relaxed text-muted sm:text-[18.5px]">
           Your exact permissions, visible terminals, one-way encrypted secrets, and hard guardrails enforced in code.
         </p>
-        <div data-r class="mt-8 flex flex-wrap gap-3.5">
+        <div data-r class="mt-8 flex flex-wrap gap-3">
           <a
             href="/#download"
             data-press
-            class="inline-flex h-11 items-center rounded-full bg-accent-strong px-6 text-[14.5px] font-medium text-white transition-colors hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
+            class="inline-flex h-11 items-center rounded-full bg-fg px-6 text-[14.5px] font-medium text-bg transition-colors hover:bg-fg/88"
           >
             Download Free
           </a>
@@ -61,7 +61,7 @@ const jsonLd = [
             target="_blank"
             rel="noopener noreferrer"
             data-hover
-            class="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-[14.5px] font-medium text-fg transition-colors hover:bg-panel-2"
+            class="inline-flex h-11 items-center gap-2 rounded-full bg-control px-5 text-[14.5px] font-medium text-fg transition-colors hover:bg-control-hover"
           >
             Inspect on GitHub <span data-nudge="x" aria-hidden="true">↗</span>
           </a>
@@ -70,15 +70,13 @@ const jsonLd = [
     </div>
   </section>
 
-  <Gap />
-
-  <section aria-label="Guardrails" class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
-      <div data-reveal-group class="grid gap-px bg-line md:grid-cols-2 lg:grid-cols-3">
+  <section aria-label="Guardrails" class="relative py-8 sm:py-12">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {
           layers.map((layer) => (
-            <article data-r class="flex flex-col gap-3 bg-bg px-5 py-8 sm:px-9">
-              <span class="font-mono text-[11.5px] text-accent">{layer.num}</span>
+            <article data-r class="matte-card flex flex-col gap-3 p-6 sm:p-8">
+              <span class="font-mono text-[12px] text-subtle">{layer.num}</span>
               <h2 class="text-[18px] font-medium text-fg">{layer.title}</h2>
               <p class="text-[14.5px] leading-relaxed text-muted">{layer.body}</p>
             </article>
@@ -88,9 +86,5 @@ const jsonLd = [
     </div>
   </section>
 
-  <Gap />
-
   <SecurityDemo client:visible />
-
-  <Gap />
 </BaseLayout>

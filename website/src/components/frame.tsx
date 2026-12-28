@@ -1,10 +1,9 @@
 import type { ElementType, ReactNode } from "react";
 
 /**
- * The page is drawn as one long blueprint: a centred column with solid side
- * rails, sections stacked inside it, and "gaps" between them where the rails
- * go dashed and a small rounded square marks each place two lines cross.
- * The gutters outside the rails carry the body's dot texture.
+ * Open borderless layout primitives aligned with Acestes Cloud's matte canvas.
+ * Content breathes freely inside a centered max-width column with no side rails,
+ * dashed grid cages, or corner boxes.
  */
 
 export function Container({
@@ -17,7 +16,7 @@ export function Container({
   as?: ElementType;
 }) {
   return (
-    <Tag className={`relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] sm:w-[calc(100%-3rem)] ${className}`}>
+    <Tag className={`relative mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)] ${className}`}>
       {children}
     </Tag>
   );
@@ -35,82 +34,29 @@ export function Section({
   label?: string;
 }) {
   return (
-    <section id={id} aria-label={label} className="relative">
-      <Container className={`border-x border-line bg-bg ${className}`}>{children}</Container>
+    <section id={id} aria-label={label} className="relative py-12 sm:py-20">
+      <Container className={className}>{children}</Container>
     </section>
   );
 }
 
 export function Corner({ className = "" }: { className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`absolute z-10 size-[17px] rounded-[5px] border border-line bg-bg ${className}`}
-    />
-  );
+  return <span aria-hidden="true" className={`hidden ${className}`} />;
 }
 
-/**
- * Squares centred on the four places a gap band's lines cross the rails.
- * Rails and lines both sit on the box's outer pixel rows and columns, so a
- * 17px square 8px out on every side is dead centre and meets each line flush.
- */
 export function Corners() {
-  return (
-    <>
-      <Corner className="-top-[8px] -left-[8px]" />
-      <Corner className="-top-[8px] -right-[8px]" />
-      <Corner className="-bottom-[8px] -left-[8px]" />
-      <Corner className="-right-[8px] -bottom-[8px]" />
-    </>
-  );
+  return null;
 }
 
 export function Gap({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const h = size === "sm" ? "h-12 sm:h-16" : size === "lg" ? "h-20 sm:h-32" : "h-16 sm:h-[100px]";
-  return (
-    <div aria-hidden="true" className={`relative ${h}`}>
-      {/* Dashed across the gutters; the frame below draws them solid over its width. */}
-      <span className="dash-x absolute inset-x-0 top-0 h-px" />
-      <span className="dash-x absolute inset-x-0 bottom-0 h-px" />
-      <Container className="h-full border-y border-line bg-bg">
-        <span className="dash-y absolute inset-y-0 left-0 w-px" />
-        <span className="dash-y absolute inset-y-0 right-0 w-px" />
-        <Corners />
-      </Container>
-    </div>
-  );
+  const h = size === "sm" ? "h-6 sm:h-10" : size === "lg" ? "h-16 sm:h-24" : "h-10 sm:h-16";
+  return <div aria-hidden="true" className={h} />;
 }
 
-/** A dashed callout with accent corner marks. */
 export function Callout({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`bracket ${className}`}>
-      <span aria-hidden="true" className="bracket-c" />
-      <span aria-hidden="true" className="bracket-c" />
-      <span aria-hidden="true" className="bracket-c" />
-      <span aria-hidden="true" className="bracket-c" />
-      {children}
-    </div>
-  );
+  return <div className={`matte-card ${className}`}>{children}</div>;
 }
 
-/**
- * Two dotted strips running down the outside of the rails, each closed off
- * by a dashed line. Sits behind the page's sections; hidden on phones, where
- * the gutters are too narrow to carry it.
- */
 export function Strips() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden sm:block">
-      <div className="relative mx-auto h-full w-[calc(100%-3rem)] max-w-[1440px]">
-        <div className="dot-strip absolute inset-y-0 right-full w-24">
-          <span className="dash-y absolute inset-y-0 left-0 w-px" />
-        </div>
-        <div className="dot-strip absolute inset-y-0 left-full w-24">
-          <span className="dash-y absolute inset-y-0 right-0 w-px" />
-        </div>
-      </div>
-    </div>
-  );
+  return null;
 }

@@ -148,7 +148,7 @@ export function AiMark({ ai, size = 18, className = "" }: { ai: Ai; size?: numbe
 
 function Check() {
   return (
-    <span className="mt-[3px] shrink-0 text-accent">
+    <span className="mt-[3px] shrink-0 text-fg/80">
       <Icon icon={Tick02Icon} size={15} strokeWidth={2.2} />
     </span>
   );
@@ -195,7 +195,7 @@ function BillingSwitch({
       <div
         role="radiogroup"
         aria-label={zh ? "计费周期" : "Billing cycle"}
-        className="relative inline-flex rounded-full border border-line bg-panel p-1"
+        className="relative inline-flex rounded-full bg-control p-1"
       >
         <span
           aria-hidden="true"
@@ -224,7 +224,7 @@ function BillingSwitch({
               {c === "yearly" ? (
                 <span
                   className={`rounded-full px-2 py-0.5 text-[12px] font-medium transition-colors duration-300 ${
-                    active ? "bg-bg/15 text-bg" : "bg-accent/15 text-accent"
+                    active ? "bg-bg/15 text-bg" : "bg-fg/10 text-fg/80"
                   }`}
                 >
                   {zh ? "赠送 2 个月" : "2 months free"}
@@ -259,8 +259,8 @@ function Cta({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolean
       data-press
       className={`${base} ${
         plan.featured
-          ? "bg-accent-strong text-white hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
-          : "border border-line text-fg hover:border-fg/35 hover:bg-panel-2"
+          ? "bg-fg text-bg hover:bg-fg/88"
+          : "bg-control text-fg hover:bg-control-hover"
       }`}
     >
       {plan.trialDays
@@ -287,18 +287,16 @@ function Card({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolea
   return (
     <article
       data-plan
-      className={`relative flex flex-col rounded-2xl border p-6 sm:p-7 ${
-        plan.featured
-          ? "border-accent/55 bg-panel/70 shadow-[0_30px_80px_-40px_color-mix(in_oklab,var(--accent)_55%,transparent)]"
-          : "border-line bg-panel/30"
+      className={`matte-card relative flex flex-col p-6 sm:p-7 ${
+        plan.featured ? "ring-1 ring-fg/25" : ""
       }`}
     >
       <div className="flex h-7 items-center justify-between gap-3">
         <h2 className="text-[24px] leading-none font-medium tracking-[-0.02em]">{plan.name}</h2>
         {plan.badge ? (
           <span
-            className={`rounded-full px-2.5 py-1 text-[12.5px] font-medium ${
-              plan.featured ? "bg-accent/15 text-accent" : "bg-fg/[0.06] text-muted"
+            className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${
+              plan.featured ? "bg-fg text-bg" : "bg-control text-muted"
             }`}
           >
             {plan.badge}
@@ -347,7 +345,7 @@ function Card({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolea
       </div>
 
       {/* The AI */}
-      <div className="mt-6 rounded-xl border border-line bg-bg/60 p-4">
+      <div className="mt-6 rounded-2xl bg-bg/70 p-4 dark:bg-[#131315]">
         {plan.creditUsd ? (
           <>
             <Label>{zh ? "每月包含" : "Included every month"}</Label>
@@ -361,7 +359,7 @@ function Card({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolea
               {INCLUDED_MODELS.map((m) => (
                 <span
                   key={m.name}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel/70 px-2.5 py-1 text-[12px] font-medium text-fg/90"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-panel px-2.5 py-1 text-[12px] font-medium text-fg/90 dark:bg-[#1c1c1e]"
                 >
                   <AiMark ai={m.id} size={13} />
                   <span>{m.name}</span>
@@ -388,7 +386,7 @@ function Card({ plan, cycle, zh }: { plan: Plan; cycle: BillingCycle; zh: boolea
       </div>
 
       {/* The computer */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-line px-4 py-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-bg/70 px-4 py-3 dark:bg-[#131315]">
         <span className="flex items-center gap-2 text-[14px] whitespace-nowrap">
           <Icon icon={plan.creditUsd ? CloudIcon : ComputerIcon} size={16} strokeWidth={1.8} className="text-muted" />
           {plan.creditUsd ? (zh ? "云电脑" : "Cloud computer") : zh ? "你自己的电脑" : "Your own computer"}
@@ -579,11 +577,11 @@ export function ComparePlans() {
                 <th
                   key={c.name}
                   scope="col"
-                  className={`w-[21%] px-4 pb-5 align-bottom ${c.featured ? "rounded-t-xl bg-accent/[0.07] pt-5" : ""}`}
+                  className={`w-[21%] px-4 pb-5 align-bottom ${c.featured ? "rounded-t-2xl bg-panel pt-5" : ""}`}
                 >
                   <span className="block text-[16px] font-medium">{c.name}</span>
                   {c.trialDays ? (
-                    <span className="mt-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 text-[11.5px] font-medium text-accent">
+                    <span className="mt-1 inline-block rounded-full bg-fg px-2 py-0.5 text-[11.5px] font-medium text-bg">
                       {c.trialDays}-day free trial
                     </span>
                   ) : null}
@@ -607,7 +605,7 @@ export function ComparePlans() {
                   {g.title}
                 </th>
                 {cols.map((c) => (
-                  <td key={c.name} className={c.featured ? "bg-accent/[0.07]" : ""} />
+                  <td key={c.name} className={c.featured ? "bg-panel" : ""} />
                 ))}
               </tr>
               {g.rows.map(([label, ...vals]) => (
@@ -616,7 +614,7 @@ export function ComparePlans() {
                     {label}
                   </th>
                   {vals.map((v, i) => (
-                    <td key={cols[i].name} className={`px-4 py-4 ${cols[i].featured ? "bg-accent/[0.07]" : ""}`}>
+                    <td key={cols[i].name} className={`px-4 py-4 ${cols[i].featured ? "bg-panel" : ""}`}>
                       <Value v={v} />
                     </td>
                   ))}

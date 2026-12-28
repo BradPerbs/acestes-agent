@@ -5,16 +5,16 @@ import { Icon } from "./icon";
 type Variant = "solid" | "accent" | "outline" | "ghost";
 
 const variants: Record<Variant, string> = {
-  solid: "bg-fg text-bg hover:bg-fg/85",
-  accent: "bg-accent-strong text-accent-fg hover:bg-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.18)]",
-  outline: "border border-line text-fg hover:border-fg/30 hover:bg-panel-2",
+  solid: "bg-fg text-bg hover:bg-fg/88",
+  accent: "bg-fg text-bg hover:bg-fg/88",
+  outline: "bg-control text-fg hover:bg-control-hover",
   ghost: "text-muted hover:text-fg",
 };
 
 export const buttonClass = (variant: Variant = "solid", size: "sm" | "md" | "lg" = "md") =>
   [
-    "group/btn inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium tracking-[-0.01em] transition-[background-color,border-color,color] duration-200",
-    size === "sm" ? "h-9 px-4 text-sm" : size === "lg" ? "h-12 px-6 text-[17px]" : "h-11 px-5 text-[15px]",
+    "group/btn inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium tracking-[-0.01em] transition-[background-color,color] duration-200",
+    size === "sm" ? "h-9 px-4 text-sm" : size === "lg" ? "h-12 px-6 text-[16px]" : "h-11 px-5 text-[14.5px]",
     variants[variant],
   ].join(" ");
 
@@ -47,17 +47,16 @@ export function ButtonLink({
   );
 }
 
-/** Small mono label, the "// community" kind, lowercase like the section headers. */
+/** Quiet sentence-case section label (no monospace slashes or all-caps). */
 export function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <p className={`font-mono text-[12.5px] text-subtle ${className}`}>
-      <span className="mr-2 text-subtle/70">{"//"}</span>
-      {children}
-    </p>
-  );
+  return <p className={`text-[13.5px] font-medium text-muted ${className}`}>{children}</p>;
 }
 
-/** Bracketed mono tag, e.g. [ Input ]. */
+/** Subtle matte tag chip. */
 export function Bracket({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <span className={`font-mono text-[11px] tracking-wide text-subtle ${className}`}>[ {children} ]</span>;
+  return (
+    <span className={`inline-flex items-center rounded-full bg-control px-2.5 py-0.5 text-[12px] font-medium text-muted ${className}`}>
+      {children}
+    </span>
+  );
 }

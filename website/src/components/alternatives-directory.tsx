@@ -72,7 +72,7 @@ export function AlternativesDirectory() {
 
   return (
     <section aria-labelledby="alternatives-title" className="relative">
-      <Container className="border-x border-line bg-bg">
+      <Container>
         {/* Breadcrumb + Hero */}
         <div className="border-b border-line px-5 pt-10 pb-12 sm:px-10 sm:pt-12 sm:pb-16 lg:px-12">
           <div className="flex flex-wrap items-center justify-between gap-3 text-[13.5px] text-muted">

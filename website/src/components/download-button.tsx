@@ -111,8 +111,8 @@ export function DownloadButton({
   const pill = lg ? "h-[52px] gap-3 px-7 text-[16px]" : "h-11 gap-2.5 px-5 text-[15px]";
   const skin =
     tone === "light"
-      ? "bg-white text-[#0d0818] hover:bg-white/90"
-      : "bg-accent-strong text-white hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]";
+      ? "bg-[#f5f4f1] text-[#111113] hover:bg-white"
+      : "bg-fg text-bg hover:bg-fg/88";
   const quiet = tone === "light" ? "text-white/70 hover:text-white" : "text-muted hover:text-fg";
 
   const menuNode =
@@ -124,7 +124,7 @@ export function DownloadButton({
         role="menu"
         aria-label="Other downloads"
         style={{ ...pos, width: MENU_W }}
-        className="fixed z-[60] rounded-xl border border-line bg-bg p-1 text-[13.5px] leading-none text-fg shadow-xl"
+        className="matte-menu fixed z-[60] p-1.5 text-[13.5px] leading-none text-fg"
       >
         {builds.map((b) => (
           <a
@@ -132,7 +132,7 @@ export function DownloadButton({
             role="menuitem"
             href={downloadUrl(b.file)}
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors outline-none hover:bg-panel-2 focus-visible:bg-panel-2"
+            className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 transition-colors outline-none hover:bg-control focus-visible:bg-control"
           >
             <OSIcon os={b.os} size={14} className="shrink-0 text-muted" />
             <span>
@@ -146,7 +146,7 @@ export function DownloadButton({
           href={site.releases}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1 block rounded-md px-2.5 py-2 text-[12px] text-subtle transition-colors outline-none hover:text-fg focus-visible:text-fg"
+          className="mt-1 block rounded-xl px-3 py-2 text-[12px] text-subtle transition-colors outline-none hover:bg-control hover:text-fg focus-visible:text-fg"
         >
           All releases ↗
         </a>
@@ -155,10 +155,10 @@ export function DownloadButton({
     );
 
   if (split) {
-    const seg = tone === "light" ? "hover:bg-black/[0.06]" : "hover:bg-white/10";
-    const rule = tone === "light" ? "bg-black/15" : "bg-white/25";
+    const seg = tone === "light" ? "hover:bg-black/[0.06]" : "hover:bg-bg/10";
+    const rule = tone === "light" ? "bg-black/15" : "bg-bg/20";
     const base =
-      tone === "light" ? "bg-white text-[#0d0818]" : "bg-accent-strong text-white";
+      tone === "light" ? "bg-[#f5f4f1] text-[#111113]" : "bg-fg text-bg";
     return (
       <div
         ref={anchor}

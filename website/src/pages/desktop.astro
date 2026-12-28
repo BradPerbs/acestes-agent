@@ -1,6 +1,5 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import Gap from "@/components/Gap.astro";
 import { DownloadButton } from "@/components/download-button";
 import { Desktop as DesktopShowcase } from "@/components/sections/desktop";
 import { Runtimes } from "@/components/sections/runtimes";
@@ -31,23 +30,23 @@ const jsonLd = [
 ---
 
 <BaseLayout title={title} description={description} canonicalPath="/desktop" activePath="/desktop" jsonLd={jsonLd}>
-  <section class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg px-5 py-14 sm:w-[calc(100%-3rem)] sm:px-10 sm:py-20">
-      <div data-reveal-group class="max-w-[720px]">
-        <span data-r class="inline-block rounded-full border border-line bg-panel px-3 py-1 font-mono text-[11.5px] text-fg">
+  <section class="relative overflow-x-clip pt-12 pb-10 sm:pt-20 sm:pb-16">
+    <div aria-hidden="true" class="hero-lamp"></div>
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="max-w-[760px]">
+        <span data-r class="inline-block rounded-full bg-control px-3.5 py-1 text-[13px] font-medium text-muted">
           v{site.version} · Free forever · Fair-code
         </span>
 
         <h1
           data-r
-          class="mt-5 font-display text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance sm:text-[54px]"
+          class="mt-6 font-display text-[44px] leading-[1.02] font-medium tracking-[-0.04em] text-balance sm:text-[62px]"
         >
-          Acestes Desktop.
-          <br />
-          <span class="text-muted">Full local control, on your own models.</span>
+          <span class="block text-fg">Acestes Desktop.</span>
+          <span class="block text-muted/85">Full local control, on your own models.</span>
         </h1>
 
-        <p data-r class="mt-5 max-w-[580px] text-[17px] leading-relaxed text-muted">
+        <p data-r class="mt-5 max-w-[600px] text-[17px] leading-relaxed text-muted sm:text-[18.5px]">
           Multi-bot group chats with @mentions and handoffs, a shared Tasks board, SSH terminals, local code diffs,
           real-screen computer use, push-to-talk voice, and multi-PC sync.
         </p>
@@ -59,17 +58,13 @@ const jsonLd = [
     </div>
   </section>
 
-  <Gap />
-
   <DesktopShowcase client:visible />
-  <Gap />
   <Runtimes client:visible />
-  <Gap />
 
-  <section id="builds" aria-labelledby="builds-title" class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
-      <div class="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 py-8 sm:px-10">
-        <h2 id="builds-title" class="font-display text-[28px] font-medium tracking-[-0.025em] sm:text-[32px]">
+  <section id="builds" aria-labelledby="builds-title" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <h2 id="builds-title" class="font-display text-[32px] font-medium tracking-[-0.03em] text-fg sm:text-[42px]">
           Download v{site.version}
         </h2>
         <a
@@ -81,32 +76,33 @@ const jsonLd = [
           GitHub Releases ↗
         </a>
       </div>
-      <ul class="divide-y divide-line">
-        {
-          builds.map((b) => (
-            <li>
-              <a
-                href={downloadUrl(b.file)}
-                data-hover
-                class="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-panel sm:px-10"
-              >
-                <span class="text-[15px]">
-                  <strong class="font-medium text-fg">{b.system}</strong>{" "}
-                  <span class="text-muted">· {b.detail}</span>
-                </span>
-                <span class="flex items-center gap-4">
-                  <span class="hidden font-mono text-[12px] text-subtle sm:inline">{b.file}</span>
-                  <span data-nudge="y" class="font-mono text-[13px] text-accent">
-                    Download ↓
+
+      <div class="matte-card overflow-hidden p-2">
+        <ul class="divide-y divide-line">
+          {
+            builds.map((b) => (
+              <li>
+                <a
+                  href={downloadUrl(b.file)}
+                  data-hover
+                  class="flex items-center justify-between gap-4 rounded-2xl px-5 py-4 transition-colors hover:bg-control/60 sm:px-7"
+                >
+                  <span class="text-[15px]">
+                    <strong class="font-medium text-fg">{b.system}</strong>{" "}
+                    <span class="text-muted">· {b.detail}</span>
                   </span>
-                </span>
-              </a>
-            </li>
-          ))
-        }
-      </ul>
+                  <span class="flex items-center gap-4">
+                    <span class="hidden font-mono text-[12px] text-subtle sm:inline">{b.file}</span>
+                    <span data-nudge="y" class="text-[13.5px] font-medium text-fg">
+                      Download ↓
+                    </span>
+                  </span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
     </div>
   </section>
-
-  <Gap />
 </BaseLayout>

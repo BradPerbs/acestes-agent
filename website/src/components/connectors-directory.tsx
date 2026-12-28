@@ -209,7 +209,7 @@ export function ConnectorsDirectory() {
 
   return (
     <section aria-labelledby="connectors-title" className="relative">
-      <Container className="border-x border-line bg-bg">
+      <Container>
         {/* Minimal header + search */}
         <div className="border-b border-line px-5 pt-10 pb-8 sm:px-10 sm:pt-12 sm:pb-10 lg:px-12">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">

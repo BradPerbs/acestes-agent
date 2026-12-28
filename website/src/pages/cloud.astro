@@ -1,6 +1,5 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import Gap from "@/components/Gap.astro";
 import { CloudAppMock } from "@/components/cloud-app-mock";
 import { PlanCards } from "@/components/pricing-page";
 import { site, siteUrl } from "@/lib/site";
@@ -12,8 +11,8 @@ const description =
 const cloudFeatures = [
   {
     tag: "Cloud computer",
-    title: "A Spaceyard VM of your own",
-    body: "One persistent cloud computer that wakes when you chat, plus extra Linux and Windows sandboxes when you need them.",
+    title: "A persistent computer of your own",
+    body: "One persistent cloud computer that wakes when you chat, plus extra Linux and Windows computers when you need them.",
   },
   {
     tag: "Live workspace",
@@ -79,91 +78,82 @@ const jsonLd = [
 
 <BaseLayout title={title} description={description} canonicalPath="/cloud" activePath="/cloud" jsonLd={jsonLd}>
   <!-- Hero with embedded interactive Cloud Panel screen -->
-  <section class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg p-2 sm:w-[calc(100%-3rem)] sm:p-3">
-      <div class="@container relative isolate overflow-hidden rounded-[20px] bg-[#07050d] text-white">
-        <div
-          aria-hidden="true"
-          class="absolute inset-0 -z-10"
-          style="background: radial-gradient(90% 55% at 50% 100%, #5b21b6 0%, #2a1360 30%, #120a26 58%, #07050d 85%)"
-        ></div>
+  <section class="relative overflow-x-clip pt-10 pb-12 sm:pt-16 sm:pb-16">
+    <div aria-hidden="true" class="hero-lamp"></div>
 
-        <div class="relative flex flex-col items-center px-5 pt-12 text-center sm:px-10 sm:pt-16">
-          <p class="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1 text-[13.5px] font-medium text-white/85">
-            <span class="size-2 rounded-full bg-emerald-400"></span>
-            Acestes Cloud · 7-day free trial
-          </p>
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="flex flex-col items-center text-center">
+        <p class="mb-6 inline-flex items-center gap-2 rounded-full bg-control px-4 py-1.5 text-[13px] font-medium text-fg">
+          <span class="size-2 rounded-full bg-emerald-400"></span>
+          Acestes Cloud · 7-day free trial
+        </p>
 
-          <h1
-            class="max-w-[960px] font-display text-[40px] leading-[1.03] font-medium tracking-[-0.035em] text-balance min-[400px]:text-[44px] sm:text-[56px] lg:text-[66px]"
+        <h1
+          class="max-w-[960px] font-display text-[44px] leading-[1.01] font-medium tracking-[-0.04em] text-balance sm:text-[64px] lg:text-[78px]"
+        >
+          <span class="block text-fg">Your bots in the cloud.</span>
+          <span class="block text-muted/85">Always on, from any browser.</span>
+        </h1>
+
+        <p class="mt-5 max-w-[720px] text-[17px] leading-relaxed text-balance text-muted sm:text-[19px]">
+          Zero install and no API keys to set up. Every account comes with its own cloud computer, bundled AI models,
+          live previews and 24/7 Telegram bots.
+        </p>
+
+        <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href={site.cloud}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-press
+            class="inline-flex h-[50px] items-center gap-2 rounded-full bg-fg px-7 text-[15.5px] font-medium text-bg transition-colors hover:bg-fg/88"
           >
-            <span class="block">Your bots in the cloud.</span>
-            <span class="block text-[#d8c4ff]">Always on, from any browser.</span>
-          </h1>
-
-          <p class="mt-5 max-w-[740px] text-[17px] leading-relaxed text-balance text-white/70 sm:text-[19px]">
-            Zero install and no API keys to set up. Every account comes with its own cloud computer, bundled AI models,
-            live previews and 24/7 Telegram bots.
-          </p>
-
-          <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3.5">
-            <a
-              href={site.cloud}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-press
-              class="inline-flex h-[52px] items-center gap-2 rounded-full bg-white px-7 text-[15.5px] font-medium text-black transition-colors hover:bg-white/90"
-            >
-              <span>Start 7-day free trial</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-            <a
-              href="#cloud-plans"
-              data-hover
-              data-press
-              class="inline-flex h-[52px] items-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-6 text-[15.5px] font-medium text-white backdrop-blur-md transition-colors hover:border-white/40 hover:bg-white/[0.12]"
-            >
-              <span>See plans</span>
-            </a>
-          </div>
+            <span>Start 7-day free trial</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a
+            href="#cloud-plans"
+            data-hover
+            data-press
+            class="inline-flex h-[50px] items-center gap-2 rounded-full bg-control px-6 text-[15.5px] font-medium text-fg transition-colors hover:bg-control-hover"
+          >
+            <span>See plans</span>
+          </a>
         </div>
+      </div>
 
-        <div class="relative z-10 mx-auto mt-10 w-full max-w-[1240px] px-3 pb-8 sm:mt-11 sm:px-10 sm:pb-12">
-          <CloudAppMock
-            client:load
-            frameClassName="shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_60px_160px_-40px_rgb(0_0_0/0.9),0_0_120px_-20px_rgb(124_58_237/0.45)]"
-          />
-        </div>
+      <div class="relative z-10 mx-auto mt-12 w-full max-w-[1200px] sm:mt-14">
+        <CloudAppMock
+          client:load
+          frameClassName="shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_32px_90px_-20px_rgb(0_0_0/0.65)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.12),0_36px_96px_-18px_rgb(0_0_0/0.88)]"
+        />
       </div>
     </div>
   </section>
 
-  <Gap />
-
   <!-- Features -->
-  <section aria-labelledby="cloud-features-title" class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
-      <div data-reveal-group class="border-b border-line px-5 py-10 sm:px-10 sm:py-12">
-        <p data-r class="text-[14.5px] font-medium text-accent">Built in</p>
+  <section aria-labelledby="cloud-features-title" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="mb-10 sm:mb-12">
         <h2
           id="cloud-features-title"
           data-r
-          class="mt-2 font-display text-[30px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[40px]"
+          class="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] text-fg sm:text-[48px]"
         >
           Everything ready out of the box.
         </h2>
       </div>
 
-      <div data-reveal-group class="grid gap-px bg-line md:grid-cols-2 lg:grid-cols-3">
+      <div data-reveal-group class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {
           cloudFeatures.map((item) => (
-            <article data-r class="flex flex-col gap-4 bg-bg px-5 py-8 sm:px-9 sm:py-10">
-              <span class="w-fit rounded-full border border-line bg-panel px-3 py-0.5 text-[12.5px] font-medium text-muted">
+            <article data-r class="matte-card flex flex-col gap-4 p-6 sm:p-8">
+              <span class="w-fit rounded-full bg-control px-3 py-0.5 text-[12px] font-medium text-muted">
                 {item.tag}
               </span>
               <div>
                 <h3 class="text-[18px] font-medium text-fg">{item.title}</h3>
-                <p class="mt-1.5 text-[14.5px] leading-relaxed text-muted">{item.body}</p>
+                <p class="mt-2 text-[14.5px] leading-relaxed text-muted">{item.body}</p>
               </div>
             </article>
           ))
@@ -172,59 +162,52 @@ const jsonLd = [
     </div>
   </section>
 
-  <Gap />
-
   <!-- Plans -->
-  <section id="cloud-plans" aria-labelledby="cloud-plans-title" class="relative scroll-mt-20">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
-      <div data-reveal-group class="border-b border-line px-5 py-10 sm:px-10 sm:py-12">
-        <p data-r class="text-[14.5px] font-medium text-accent">Plans</p>
+  <section id="cloud-plans" aria-labelledby="cloud-plans-title" class="relative scroll-mt-20 py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="mb-10 text-center sm:mb-12">
         <h2
           id="cloud-plans-title"
           data-r
-          class="mt-2 font-display text-[30px] leading-[1.08] font-medium tracking-[-0.03em] sm:text-[40px]"
+          class="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] text-fg sm:text-[48px]"
         >
           Free on desktop. Ready in the cloud.
         </h2>
       </div>
 
-      <div class="px-4 py-10 sm:px-8 sm:py-14">
-        <PlanCards client:visible />
+      <PlanCards client:visible />
 
-        <div class="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-          <a
-            href="/pricing"
-            data-hover
-            data-press
-            class="inline-flex h-11 items-center gap-2 rounded-full border border-line px-6 text-[14.5px] font-medium text-fg transition-colors hover:border-fg/35 hover:bg-panel-2"
-          >
-            <span>Compare all plans</span>
-            <span data-nudge="x" aria-hidden="true">→</span>
-          </a>
-          <a
-            href={site.cloud}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-[14px] text-muted hover:text-fg"
-          >
-            Go straight to cloud.tryacestes.com ↗
-          </a>
-        </div>
+      <div class="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+        <a
+          href="/pricing"
+          data-hover
+          data-press
+          class="inline-flex h-11 items-center gap-2 rounded-full bg-control px-6 text-[14.5px] font-medium text-fg transition-colors hover:bg-control-hover"
+        >
+          <span>Compare all plans</span>
+          <span data-nudge="x" aria-hidden="true">→</span>
+        </a>
+        <a
+          href={site.cloud}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-[14px] text-muted transition-colors hover:text-fg"
+        >
+          Go straight to cloud.tryacestes.com ↗
+        </a>
       </div>
     </div>
   </section>
 
-  <Gap />
-
   <!-- Desktop vs Cloud comparison -->
-  <section aria-labelledby="compare-editions-title" class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
-      <div class="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 py-8 sm:px-10">
+  <section aria-labelledby="compare-editions-title" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 id="compare-editions-title" class="font-display text-[26px] font-medium tracking-[-0.025em] sm:text-[32px]">
+          <h2 id="compare-editions-title" class="font-display text-[32px] font-medium tracking-[-0.03em] text-fg sm:text-[42px]">
             Desktop vs. Cloud
           </h2>
-          <p class="mt-1.5 text-[15px] text-muted">
+          <p class="mt-2 text-[15.5px] text-muted">
             Use either one on its own, or sign in to Cloud inside Desktop so both share your bots and plan.
           </p>
         </div>
@@ -233,28 +216,28 @@ const jsonLd = [
           target="_blank"
           rel="noopener noreferrer"
           data-press
-          class="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent-strong px-5 text-[14px] font-medium text-white transition-colors hover:bg-[color-mix(in_oklab,var(--accent-strong)_88%,white)]"
+          class="inline-flex h-10 items-center gap-1.5 rounded-full bg-fg px-5 text-[14px] font-medium text-bg transition-colors hover:bg-fg/88"
         >
           Open Acestes Cloud <span aria-hidden="true">↗</span>
         </a>
       </div>
 
-      <div class="overflow-x-auto">
+      <div class="matte-card overflow-x-auto p-2 sm:p-4">
         <table class="w-full min-w-[560px] border-collapse text-left text-[14.5px]">
           <thead>
-            <tr class="border-b border-line bg-panel/60">
-              <th class="px-5 py-3.5 text-[13.5px] font-medium text-muted sm:px-10">Feature</th>
-              <th class="px-5 py-3.5 font-medium text-fg sm:px-8">Desktop (Free)</th>
-              <th class="px-5 py-3.5 font-medium text-accent sm:px-8">Acestes Cloud</th>
+            <tr class="border-b border-line">
+              <th class="px-5 py-4 text-[13px] font-medium text-muted">Feature</th>
+              <th class="px-5 py-4 font-medium text-fg">Desktop (Free)</th>
+              <th class="px-5 py-4 font-medium text-fg">Acestes Cloud</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
             {
               compareRows.map((row) => (
-                <tr class="transition-colors hover:bg-panel/40">
-                  <td class="px-5 py-3.5 font-medium text-fg sm:px-10">{row.feature}</td>
-                  <td class="px-5 py-3.5 text-muted sm:px-8">{row.desktop}</td>
-                  <td class="px-5 py-3.5 text-fg sm:px-8">{row.cloud}</td>
+                <tr class="transition-colors hover:bg-control/40">
+                  <td class="px-5 py-4 font-medium text-fg">{row.feature}</td>
+                  <td class="px-5 py-4 text-muted">{row.desktop}</td>
+                  <td class="px-5 py-4 text-fg">{row.cloud}</td>
                 </tr>
               ))
             }
@@ -263,6 +246,4 @@ const jsonLd = [
       </div>
     </div>
   </section>
-
-  <Gap />
 </BaseLayout>

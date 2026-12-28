@@ -39,25 +39,28 @@ const formattedStars =
     : String(starsCount);
 ---
 
-<header class="sticky top-0 z-50 border-b border-line bg-bg/95">
+<header
+  data-site-header
+  class="sticky top-0 z-50 bg-bg/75 backdrop-blur-xl transition-[background-color,box-shadow] duration-200"
+>
   <div
-    class="relative mx-auto flex h-16 w-[calc(100%-1.5rem)] max-w-[1392px] items-center justify-between gap-4 sm:w-[calc(100%-3rem)] md:h-[76px]"
+    class="relative mx-auto flex h-16 w-[calc(100%-1.5rem)] max-w-[1280px] items-center justify-between gap-2 sm:w-[calc(100%-3rem)] sm:gap-4 md:h-[70px]"
   >
     <a href={homeHref(locale)} aria-label={copy.homeAria} class="flex items-center gap-2.5 rounded-lg">
       <span
         aria-hidden="true"
         class="inline-block shrink-0 mask-brand"
-        style="mask-image: url(/brand/mark.png); -webkit-mask-image: url(/brand/mark.png); height: 28px; aspect-ratio: 352 / 406;"
+        style="mask-image: url(/brand/mark.png); -webkit-mask-image: url(/brand/mark.png); height: 24px; aspect-ratio: 352 / 406;"
       ></span>
       <span
         aria-hidden="true"
-        class="inline-block shrink-0 translate-y-[1px] mask-brand"
-        style="mask-image: url(/brand/wordmark.png); -webkit-mask-image: url(/brand/wordmark.png); height: 21px; aspect-ratio: 1320 / 344;"
+        class="inline-block shrink-0 translate-y-[0.5px] mask-brand"
+        style="mask-image: url(/brand/wordmark.png); -webkit-mask-image: url(/brand/wordmark.png); height: 19px; aspect-ratio: 1320 / 344;"
       ></span>
     </a>
 
     <nav aria-label={copy.navAria} class="hidden items-center lg:flex">
-      <ul class="flex items-center gap-1">
+      <ul class="flex items-center gap-0.5">
         {
           links.map((l) => {
             const isActive = activePath === l.href;
@@ -66,8 +69,8 @@ const formattedStars =
                 <a
                   href={l.href}
                   aria-current={isActive ? "page" : undefined}
-                  class={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[15px] whitespace-nowrap transition-colors ${
-                    isActive ? "bg-panel-2 font-medium text-fg" : "text-muted hover:text-fg"
+                  class={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[14px] font-medium whitespace-nowrap transition-colors ${
+                    isActive ? "bg-control text-fg" : "text-muted hover:bg-control/60 hover:text-fg"
                   }`}
                 >
                   {l.label}
@@ -79,21 +82,21 @@ const formattedStars =
       </ul>
     </nav>
 
-    <div class="flex items-center gap-1.5">
+    <div class="flex shrink-0 items-center gap-1 sm:gap-1.5">
       <a
         href={site.repo}
         target="_blank"
         rel="noopener noreferrer"
         data-gh-stars-link
         title={copy.starsTitle(starsCount.toLocaleString())}
-        class="group hidden h-9 items-center gap-2 rounded-full border border-line px-3 text-[13.5px] font-medium text-muted transition-colors hover:border-fg/25 hover:bg-panel-2 hover:text-fg sm:inline-flex"
+        class="group hidden h-9 items-center gap-1.5 rounded-full bg-control/70 px-3 text-[13px] font-medium text-muted transition-colors hover:bg-control hover:text-fg sm:inline-flex"
       >
-        <BrandIcon name="github" size={16} className="shrink-0 text-fg" />
+        <BrandIcon name="github" size={15} className="shrink-0 text-fg" />
         <span class="sr-only">{copy.githubSr}</span>
         <span class="inline-flex items-center gap-1 tabular-nums">
           <Icon
             icon={StarIcon}
-            size={13}
+            size={12.5}
             strokeWidth={2}
             className="shrink-0 text-subtle transition-colors group-hover:text-amber-500 dark:group-hover:text-amber-400"
           />
@@ -102,7 +105,7 @@ const formattedStars =
         </span>
       </a>
 
-      {/* SEO-friendly Language switcher dropdown with crisp inline SVG flags */}
+      {/* Language switcher dropdown */}
       <div class="relative" data-lang-wrap>
         <button
           type="button"
@@ -111,7 +114,7 @@ const formattedStars =
           aria-haspopup="menu"
           aria-expanded="false"
           aria-controls="site-lang-menu"
-          class="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-2.5 text-[13px] font-medium text-muted transition-colors hover:border-fg/25 hover:bg-panel-2 hover:text-fg"
+          class="inline-flex h-9 items-center gap-1.5 rounded-full bg-control/70 px-2.5 text-[13px] font-medium text-muted transition-colors hover:bg-control hover:text-fg"
         >
           {
             locale === "zh" ? (
@@ -171,7 +174,7 @@ const formattedStars =
           role="menu"
           aria-label={copy.langAria}
           hidden
-          class="absolute right-0 mt-2 w-44 rounded-xl border border-line bg-bg p-1 shadow-xl"
+          class="matte-menu absolute right-0 mt-2 w-44 p-1.5"
         >
           <a
             href="/"
@@ -179,8 +182,8 @@ const formattedStars =
             lang="en"
             role="menuitem"
             data-lang-option="en"
-            class={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] whitespace-nowrap transition-colors ${
-              locale === "en" ? "bg-panel-2 font-medium text-fg" : "text-muted hover:bg-panel hover:text-fg"
+            class={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] whitespace-nowrap transition-colors ${
+              locale === "en" ? "bg-control font-medium text-fg" : "text-muted hover:bg-control/70 hover:text-fg"
             }`}
           >
             <svg viewBox="0 0 24 16" aria-hidden="true" class="h-[13px] w-[19px] shrink-0 rounded-[2.5px] ring-1 ring-black/15 dark:ring-white/15">
@@ -217,7 +220,7 @@ const formattedStars =
               </g>
             </svg>
             <span class="flex-1">English</span>
-            {locale === "en" && <Icon icon={Tick02Icon} size={14} strokeWidth={2.2} className="shrink-0 text-accent" />}
+            {locale === "en" && <Icon icon={Tick02Icon} size={14} strokeWidth={2.2} className="shrink-0 text-fg" />}
           </a>
           <a
             href="/zh"
@@ -225,8 +228,8 @@ const formattedStars =
             lang="zh-Hans"
             role="menuitem"
             data-lang-option="zh"
-            class={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] whitespace-nowrap transition-colors ${
-              locale === "zh" ? "bg-panel-2 font-medium text-fg" : "text-muted hover:bg-panel hover:text-fg"
+            class={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] whitespace-nowrap transition-colors ${
+              locale === "zh" ? "bg-control font-medium text-fg" : "text-muted hover:bg-control/70 hover:text-fg"
             }`}
           >
             <svg viewBox="0 0 24 16" aria-hidden="true" class="h-[13px] w-[19px] shrink-0 rounded-[2.5px] ring-1 ring-black/15 dark:ring-white/15">
@@ -240,7 +243,7 @@ const formattedStars =
               </g>
             </svg>
             <span class="flex-1">简体中文</span>
-            {locale === "zh" && <Icon icon={Tick02Icon} size={14} strokeWidth={2.2} className="shrink-0 text-accent" />}
+            {locale === "zh" && <Icon icon={Tick02Icon} size={14} strokeWidth={2.2} className="shrink-0 text-fg" />}
           </a>
         </div>
       </div>
@@ -250,40 +253,33 @@ const formattedStars =
         data-theme-toggle
         aria-label={copy.themeAria}
         title={copy.themeAria}
-        class="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-panel-2 hover:text-fg"
+        class="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-control hover:text-fg"
       >
         <span class="hidden dark:inline-flex">
-          <Icon icon={Sun03Icon} size={18} strokeWidth={1.7} />
+          <Icon icon={Sun03Icon} size={17} strokeWidth={1.7} />
         </span>
         <span class="inline-flex dark:hidden">
-          <Icon icon={Moon02Icon} size={18} strokeWidth={1.7} />
+          <Icon icon={Moon02Icon} size={17} strokeWidth={1.7} />
         </span>
       </button>
 
-      {/* Paired dual-action capsule: Acestes Cloud + Download */}
-      <div class="ml-1 inline-flex h-10 items-center rounded-full border border-line bg-panel/80 p-1 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]">
+      {/* Borderless matte capsule: Cloud + Download */}
+      <div class="inline-flex h-9 items-center gap-1 rounded-full bg-control p-0.5 sm:ml-0.5">
         <a
           href={site.cloud}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={copy.openCloudAria}
           data-press
-          class="group/cloud inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-fg/85 transition-colors hover:bg-accent/15 hover:text-fg sm:px-3"
+          class="hidden h-8 items-center gap-1.5 rounded-full px-3 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-fg/85 transition-colors hover:bg-control-hover hover:text-fg sm:inline-flex"
         >
-          <Icon
-            icon={CloudIcon}
-            size={15}
-            strokeWidth={1.9}
-            className="shrink-0 text-accent transition-transform duration-200 group-hover/cloud:scale-105"
-          />
-          <span class="hidden sm:inline">
-            <span class="hidden xl:inline">Acestes </span>Cloud
-          </span>
+          <Icon icon={CloudIcon} size={14.5} strokeWidth={1.9} className="shrink-0 text-muted" />
+          <span>Cloud</span>
         </a>
         <a
           href={homeHref(locale, "#download")}
           data-press
-          class="inline-flex h-8 items-center justify-center rounded-full bg-fg px-3.5 text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-bg transition-colors hover:bg-fg/85"
+          class="inline-flex h-8 items-center justify-center rounded-full bg-fg px-3 text-[13px] font-medium tracking-[-0.01em] whitespace-nowrap text-bg transition-colors hover:bg-fg/88 sm:px-3.5 sm:text-[13.5px]"
         >
           {copy.download}
         </a>
@@ -297,7 +293,7 @@ const formattedStars =
         aria-label={copy.openMenuAria}
         aria-expanded="false"
         aria-controls="mobile-nav"
-        class="grid size-9 place-items-center rounded-full text-fg transition-colors hover:bg-panel-2 lg:hidden"
+        class="grid size-9 place-items-center rounded-full text-fg transition-colors hover:bg-control lg:hidden"
       >
         <span data-menu-open-icon class="inline-flex">
           <Icon icon={Menu01Icon} size={20} />
@@ -311,22 +307,24 @@ const formattedStars =
         id="mobile-nav"
         data-mobile-nav
         hidden
-        class="fixed inset-x-0 top-16 z-50 overflow-hidden border-b border-line bg-bg/95 backdrop-blur-md md:top-[76px] lg:hidden"
+        class="fixed inset-x-0 top-16 z-50 overflow-hidden bg-bg/98 backdrop-blur-xl md:top-[70px] lg:hidden"
       >
-        <nav aria-label={copy.mobileNavAria} class="mx-auto w-[calc(100%-1.5rem)] py-2 sm:w-[calc(100%-3rem)]">
-          {
-            links.map((l) => (
-              <a
-                href={l.href}
-                data-mobile-nav-link
-                class="flex items-center justify-between border-b border-line py-3.5 text-[17px] last:border-0"
-              >
-                <span>{l.label}</span>
-                <span class="font-mono text-[11px] text-subtle">→</span>
-              </a>
-            ))
-          }
-          <div class="my-3 flex flex-col gap-2">
+        <nav aria-label={copy.mobileNavAria} class="mx-auto w-[calc(100%-2rem)] py-4 sm:w-[calc(100%-3rem)]">
+          <div class="flex flex-col gap-1">
+            {
+              links.map((l) => (
+                <a
+                  href={l.href}
+                  data-mobile-nav-link
+                  class="flex items-center justify-between rounded-2xl px-4 py-3 text-[16px] font-medium text-fg transition-colors hover:bg-control"
+                >
+                  <span>{l.label}</span>
+                  <span class="text-[13px] text-subtle">→</span>
+                </a>
+              ))
+            }
+          </div>
+          <div class="mt-4 flex flex-col gap-2">
             <a href={homeHref(locale, "#download")} data-mobile-nav-link class={`${buttonClass("solid", "md")} w-full`}>
               {copy.downloadFreeDesktop}
             </a>
@@ -347,6 +345,15 @@ const formattedStars =
 </header>
 
 <script>
+  const header = document.querySelector<HTMLElement>("[data-site-header]");
+  const updateHeader = () => {
+    if (!header) return;
+    const scrolled = window.scrollY > 12;
+    header.style.boxShadow = scrolled ? "inset 0 -1px 0 var(--line)" : "none";
+  };
+  updateHeader();
+  window.addEventListener("scroll", updateHeader, { passive: true });
+
   const themeBtn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
   themeBtn?.addEventListener("click", () => {
     const root = document.documentElement;

@@ -28,10 +28,10 @@ function Chip({ r }: { r: Runtime }) {
   return (
     <div
       title={`${r.name} · ${r.by}`}
-      className="flex items-center gap-2.5 px-6 text-muted transition-colors duration-300 hover:text-fg sm:px-8"
+      className="mx-2 flex items-center gap-2.5 rounded-full bg-panel px-5 py-2.5 text-muted shadow-[inset_0_0_0_1px_var(--line)] transition-colors duration-200 hover:text-fg"
     >
-      {r.brand ? <BrandIcon name={r.brand} size={19} /> : <Icon icon={PiIcon} size={19} strokeWidth={1.8} />}
-      <span className="text-[17px] font-medium tracking-[-0.01em] whitespace-nowrap sm:text-[18px]">{r.name}</span>
+      {r.brand ? <BrandIcon name={r.brand} size={18} /> : <Icon icon={PiIcon} size={18} strokeWidth={1.8} />}
+      <span className="text-[15.5px] font-medium tracking-[-0.01em] whitespace-nowrap">{r.name}</span>
     </div>
   );
 }
@@ -59,7 +59,7 @@ export function Runtimes({ locale = "en" }: { locale?: SiteLocale }) {
           </li>
         ))}
       </ul>
-      <div aria-hidden="true" className="flex flex-col gap-7 border-t border-line py-10">
+      <div aria-hidden="true" className="flex flex-col gap-4 py-4">
         <Marquee speed={100}>
           {first.map((r) => (
             <Chip key={r.name} r={r} />

@@ -1,29 +1,24 @@
 import type { SiteLocale } from "@/lib/i18n";
 import { Section } from "./frame";
-import { SectionHeader } from "./section-header";
 import { VoiceMock } from "./voice-mock";
 
 export function ScreenAndVoice({ locale = "en" }: { locale?: SiteLocale }) {
   const zh = locale === "zh";
   return (
     <Section id="computer-use" label={zh ? "像你一样使用桌面应用" : "Uses your apps"}>
-      <SectionHeader
-        eyebrow={zh ? "你的应用" : "your apps"}
-        title={zh ? "像你一样操作桌面软件。" : "Uses your apps like you do."}
-        sub={
-          zh
-            ? "能在任意软件里点击、输入和填表，只要你一动鼠标就会立刻让出控制。"
-            : "It clicks, types and fills in forms in any app, and stops the moment you touch the mouse."
-        }
-        className="border-b border-line"
-      />
+      <div className="mb-10 max-w-[820px] sm:mb-12">
+        <h2 className="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] sm:text-[48px]">
+          <span className="block text-fg">{zh ? "像你一样操作桌面软件。" : "Uses your apps like you do."}</span>
+          <span className="block text-muted">
+            {zh
+              ? "按住说话或直接派发任务，一动鼠标立刻让出控制。"
+              : "Clicks, types and fills forms on screen, and pauses the moment you move the mouse."}
+          </span>
+        </h2>
+      </div>
 
-      <div className="relative overflow-hidden px-3 py-10 sm:px-8 sm:py-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 [background-image:radial-gradient(var(--dot)_1px,transparent_1.4px)] [mask-image:linear-gradient(to_bottom,transparent,#000_70%)] [background-size:16px_16px]"
-        />
-        <div className="relative mx-auto max-w-[1120px]">
+      <div className="matte-card overflow-hidden p-3 sm:p-6">
+        <div className="relative mx-auto max-w-[1160px]">
           <VoiceMock />
         </div>
       </div>

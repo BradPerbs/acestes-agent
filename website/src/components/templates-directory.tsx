@@ -87,7 +87,7 @@ export function TemplatesDirectory() {
 
   return (
     <section aria-labelledby="templates-title" className="relative">
-      <Container className="border-x border-line bg-bg">
+      <Container>
         {/* Breadcrumb + intro */}
         <div className="border-b border-line px-5 pt-10 pb-12 sm:px-10 sm:pt-12 sm:pb-16 lg:px-12">
           <nav aria-label="Breadcrumb" className="text-[13.5px] text-muted">

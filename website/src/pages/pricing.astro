@@ -1,6 +1,5 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import Gap from "@/components/Gap.astro";
 import { ComparePlans, PricingPlans } from "@/components/pricing-page";
 import { site, siteUrl } from "@/lib/site";
 
@@ -57,27 +56,24 @@ const jsonLd = [
 ---
 
 <BaseLayout title={title} description={description} canonicalPath="/pricing" activePath="/pricing" jsonLd={jsonLd}>
-  <section aria-label="Plans" class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
+  <section aria-label="Plans" class="relative overflow-x-clip">
+    <div aria-hidden="true" class="hero-lamp"></div>
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
       <PricingPlans client:load />
     </div>
   </section>
 
-  <Gap />
-
-  <section aria-label="Compare plans" class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
+  <section aria-label="Compare plans" class="relative py-8 sm:py-12">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
       <ComparePlans />
     </div>
   </section>
 
-  <Gap />
-
-  <section aria-labelledby="pricing-faq" class="relative">
-    <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
-      <div class="grid gap-10 px-4 py-14 sm:px-10 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+  <section aria-labelledby="pricing-faq" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
         <div>
-          <h2 id="pricing-faq" class="font-display text-[32px] leading-none font-medium tracking-[-0.03em] sm:text-[40px]">
+          <h2 id="pricing-faq" class="font-display text-[36px] leading-none font-medium tracking-[-0.035em] text-fg sm:text-[44px]">
             Questions
           </h2>
           <p class="mt-4 text-[15px] text-muted">
@@ -88,7 +84,7 @@ const jsonLd = [
           {
             faqs.map((f) => (
               <div class="grid gap-2 py-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-8">
-                <dt class="text-[16px] font-medium">{f.q}</dt>
+                <dt class="text-[16px] font-medium text-fg">{f.q}</dt>
                 <dd class="text-[15px] leading-relaxed text-muted">{f.a}</dd>
               </div>
             ))
@@ -97,6 +93,4 @@ const jsonLd = [
       </div>
     </div>
   </section>
-
-  <Gap />
 </BaseLayout>

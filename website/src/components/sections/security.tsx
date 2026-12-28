@@ -290,10 +290,10 @@ export function Security({ locale = "en" }: { locale?: SiteLocale }) {
 
   return (
     <Section id="security" label={isZh ? "定时例行任务" : "Routines"}>
-      {/* Editorial left-aligned opener, matching Roles above */}
-      <div className="flex flex-col justify-between gap-6 border-b border-line px-5 py-12 sm:px-10 sm:py-16 lg:flex-row lg:items-end lg:px-12">
-        <div className="max-w-[960px]">
-          <h2 className="font-display text-[32px] leading-[1.06] font-medium tracking-[-0.03em] sm:text-[42px]">
+      {/* Editorial left-aligned opener */}
+      <div className="mb-10 flex flex-col justify-between gap-6 sm:mb-12 lg:flex-row lg:items-end">
+        <div className="max-w-[880px]">
+          <h2 className="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] sm:text-[48px]">
             <span className="block text-fg">{isZh ? "按你的时间表自动开工。" : "Works on your schedule."}</span>
             <span className="block text-muted">
               {isZh ? "设好一次例行任务，醒来直接看结果。" : "Set a routine once. Wake up to finished work."}
@@ -308,15 +308,15 @@ export function Security({ locale = "en" }: { locale?: SiteLocale }) {
         </div>
       </div>
 
-      {/* Minimal 2-column split: vertical day timeline on left, clean run output on right */}
+      {/* Unified borderless matte split: vertical day timeline on left, clean run output on right */}
       <div
         ref={panelRef}
         onMouseEnter={() => setPausedLoop(true)}
         onMouseLeave={() => setPausedLoop(false)}
-        className="grid lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:divide-x lg:divide-line"
+        className="matte-card grid overflow-hidden lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]"
       >
         {/* Left: Minimal vertical timeline */}
-        <div className="flex flex-col border-b border-line px-5 py-6 sm:px-10 sm:py-8 lg:border-b-0 lg:px-12">
+        <div className="flex flex-col border-b border-line px-5 py-6 sm:px-8 sm:py-8 lg:border-r lg:border-b-0">
           {routines.map((item, idx) => {
             const active = idx === activeIndex;
             const passed = idx < activeIndex;
@@ -407,7 +407,7 @@ export function Security({ locale = "en" }: { locale?: SiteLocale }) {
         </div>
 
         {/* Right: Clean output preview for selected routine */}
-        <div className="flex flex-col justify-between bg-panel/25 px-5 py-8 sm:px-10 sm:py-10 lg:px-12">
+        <div className="flex flex-col justify-between bg-bg/45 px-5 py-8 sm:px-10 sm:py-10">
           <div key={current.id} className="animate-[fadeIn_240ms_ease-out]">
             {/* Bot + status meta */}
             <div className="flex items-center justify-between gap-4">
@@ -463,11 +463,11 @@ export function Security({ locale = "en" }: { locale?: SiteLocale }) {
         </div>
       </div>
 
-      {/* Quiet 3-column typographic strip (no boxed icons) */}
-      <div className="grid divide-y divide-line border-t border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      {/* Quiet 3-column matte cards */}
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {highlights.map((item) => (
-          <div key={item.title} className="px-5 py-7 sm:px-8 sm:py-8 lg:px-10">
-            <h3 className="text-[15.5px] font-medium tracking-[-0.01em] text-fg">{item.title}</h3>
+          <div key={item.title} className="matte-card px-6 py-6">
+            <h3 className="text-[16px] font-medium tracking-[-0.01em] text-fg">{item.title}</h3>
             <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{item.line}</p>
           </div>
         ))}

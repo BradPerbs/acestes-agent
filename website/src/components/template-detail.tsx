@@ -34,7 +34,7 @@ export function TemplateDetail({
 
   return (
     <article className="relative">
-      <Container className="border-x border-line bg-bg">
+      <Container>
         {/* Breadcrumb */}
         <div className="px-5 pt-8 sm:px-10 sm:pt-10 lg:px-12">
           <nav aria-label="Breadcrumb" className="text-[13.5px] text-muted">

@@ -18,13 +18,13 @@ const ext = (file: string) => file.slice(file.lastIndexOf("."));
 <div
   data-hero-dl-wrap
   data-dl-template={copy.downloadForOs}
-  class="inline-flex h-[52px] items-stretch overflow-hidden rounded-full bg-white text-[16px] font-medium tracking-[-0.01em] text-[#0d0818]"
+  class="inline-flex h-[50px] items-stretch overflow-hidden rounded-full bg-fg text-[15.5px] font-medium tracking-[-0.01em] text-bg"
 >
   <a
     href={site.latest}
     data-hero-dl-link
     data-press
-    class="inline-flex items-center gap-3 pr-5 pl-7 transition-colors duration-200 hover:bg-black/[0.06]"
+    class="inline-flex items-center gap-2.5 pr-4 pl-6 transition-colors duration-200 hover:bg-bg/10"
   >
     <span data-dl-icon-default class="inline-flex">
       <Icon icon={Download04Icon} size={18} strokeWidth={1.8} className="-ml-0.5" />
@@ -40,7 +40,7 @@ const ext = (file: string) => file.slice(file.lastIndexOf("."));
     </span>
     <span data-hero-dl-label class="whitespace-nowrap">{copy.downloadDefault}</span>
   </a>
-  <span aria-hidden="true" class="my-3 w-px shrink-0 bg-black/15"></span>
+  <span aria-hidden="true" class="my-3 w-px shrink-0 bg-bg/20"></span>
   <button
     type="button"
     data-hero-dl-toggle
@@ -48,7 +48,7 @@ const ext = (file: string) => file.slice(file.lastIndexOf("."));
     aria-haspopup="menu"
     aria-expanded="false"
     aria-controls="hero-dl-menu"
-    class="grid place-items-center pr-5 pl-4 transition-colors duration-200 hover:bg-black/[0.06]"
+    class="grid place-items-center pr-4 pl-3.5 transition-colors duration-200 hover:bg-bg/10"
   >
     <span data-hero-dl-chevron class="inline-flex transition-transform duration-200">
       <Icon icon={ArrowDown01Icon} size={16} strokeWidth={2.2} />
@@ -63,14 +63,14 @@ const ext = (file: string) => file.slice(file.lastIndexOf("."));
   aria-label={copy.otherDownloads}
   hidden
   style="width: 272px;"
-  class="fixed z-[60] rounded-xl border border-line bg-bg p-1 text-left text-[13.5px] leading-none text-fg shadow-xl"
+  class="matte-menu fixed z-[60] p-1.5 text-left text-[13.5px] leading-none text-fg"
 >
   {
     builds.map((b) => (
       <a
         role="menuitem"
         href={downloadUrl(b.file)}
-        class="flex items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors outline-none hover:bg-panel-2 focus-visible:bg-panel-2"
+        class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 transition-colors outline-none hover:bg-control focus-visible:bg-control"
       >
         <OSIcon os={b.os} size={14} className="shrink-0 text-muted" />
         <span>
@@ -85,7 +85,7 @@ const ext = (file: string) => file.slice(file.lastIndexOf("."));
     href={site.releases}
     target="_blank"
     rel="noopener noreferrer"
-    class="mt-1 block rounded-md px-2.5 py-2 text-[12px] text-subtle transition-colors outline-none hover:text-fg focus-visible:text-fg"
+    class="mt-1 block rounded-xl px-3 py-2 text-[12px] text-subtle transition-colors outline-none hover:bg-control hover:text-fg focus-visible:text-fg"
   >
     {copy.allReleases}
   </a>

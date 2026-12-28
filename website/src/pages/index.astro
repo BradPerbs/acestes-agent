@@ -1,18 +1,14 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import Gap from "@/components/Gap.astro";
 import Hero from "@/components/sections/Hero.astro";
-import { Roles } from "@/components/sections/roles";
+import { WhatAcestesDoes } from "@/components/sections/what-acestes-does";
 import { GroupChats } from "@/components/sections/group-chats";
 import { TasksBoard } from "@/components/sections/tasks-board";
-import { Security } from "@/components/sections/security";
 import { ScreenAndVoice } from "@/components/ScreenAndVoice";
-import { Devices } from "@/components/sections/devices";
-import { Channels } from "@/components/sections/channels";
-import { Runtimes } from "@/components/sections/runtimes";
+import { Roles } from "@/components/sections/roles";
 import { Pricing } from "@/components/sections/pricing";
-import { Faq } from "@/components/sections/faq";
 import { Cta } from "@/components/sections/cta";
+import { Faq } from "@/components/sections/faq";
 import { faqItems } from "@/lib/faq-data";
 import { HOME_ALTERNATES, SEO_META } from "@/lib/i18n";
 import { site, siteUrl } from "@/lib/site";
@@ -68,27 +64,12 @@ const jsonLd = [
   jsonLd={jsonLd}
 >
   <Hero />
-  <Gap />
-  <div class="cv-auto"><Roles client:visible={{ rootMargin: "50px" }} /></div>
-  <Gap />
+  <div class="cv-auto"><WhatAcestesDoes client:visible={{ rootMargin: "100px" }} /></div>
   <div class="cv-auto"><GroupChats client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
   <div class="cv-auto"><TasksBoard client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
-  <div class="cv-auto"><Security client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
   <div class="cv-auto"><ScreenAndVoice client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
-  <div class="cv-auto"><Devices client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
-  <div class="cv-auto"><Channels client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
-  <div class="cv-auto"><Runtimes client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
+  <div class="cv-auto"><Roles client:visible={{ rootMargin: "150px" }} /></div>
   <div class="cv-auto"><Pricing client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
-  <div class="cv-auto"><Faq client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
   <div class="cv-auto"><Cta client:visible={{ rootMargin: "150px" }} /></div>
-  <Gap />
+  <div class="cv-auto"><Faq client:visible={{ rootMargin: "150px" }} /></div>
 </BaseLayout>

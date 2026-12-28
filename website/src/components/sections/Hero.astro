@@ -1,9 +1,10 @@
 ---
-import { CloudIcon } from "@hugeicons/core-free-icons";
+import { CloudIcon, ComputerIcon, LockPasswordIcon, Shield01Icon } from "@hugeicons/core-free-icons";
 import { AppMock } from "@/components/app-mock";
 import { CloudAppMock } from "@/components/cloud-app-mock";
 import HeroDownload from "@/components/HeroDownload.astro";
 import { BrandIcon, Icon } from "@/components/icon";
+import { OSIcon } from "@/components/os-icons";
 import { site } from "@/lib/site";
 import { HERO_COPY, type SiteLocale } from "@/lib/i18n";
 import type { BrandName } from "@/lib/brand-paths";
@@ -14,122 +15,156 @@ interface Props {
 
 const { locale = "en" } = Astro.props;
 const copy = HERO_COPY[locale];
+const zh = locale === "zh";
 
 const MODELS: { name: string; brand: BrandName; tint: string }[] = [
-  { name: "Grok", brand: "grok", tint: "text-white" },
+  { name: "Grok", brand: "grok", tint: "text-fg" },
   { name: "Claude", brand: "claude", tint: "text-[#d97757]" },
-  { name: "Codex", brand: "openai", tint: "text-white" },
-  { name: "Gemini", brand: "gemini", tint: "text-[#7aa7ff]" },
+  { name: "Codex", brand: "openai", tint: "text-fg" },
+  { name: "Gemini", brand: "gemini", tint: "text-[#5b8cff] dark:text-[#7aa7ff]" },
 ];
+
+const TRUST_ITEMS = zh
+  ? [
+      { icon: Shield01Icon, label: "开源透明" },
+      { icon: LockPasswordIcon, label: "单向加密密钥" },
+      { icon: ComputerIcon, label: "本地或云端运行" },
+    ]
+  : [
+      { icon: Shield01Icon, label: "Open source" },
+      { icon: LockPasswordIcon, label: "Encrypted secrets" },
+      { icon: ComputerIcon, label: "Local or Cloud" },
+    ];
 ---
 
-<section id="top" aria-labelledby="hero-title" class="relative">
-  <div class="mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg p-2 sm:w-[calc(100%-3rem)] sm:p-3">
+<section id="top" aria-labelledby="hero-title" class="relative overflow-x-clip pt-10 pb-8 sm:pt-16 sm:pb-14">
+  {/* Subtle overhead studio lamp beam */}
+  <div aria-hidden="true" class="hero-lamp"></div>
+
+  <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1320px] sm:w-[calc(100%-3rem)]">
     <div
-      data-panel
-      class="relative isolate overflow-hidden rounded-[20px] bg-[#07050d] text-white"
+      data-hero-copy
+      style="contain: layout style;"
+      class="hero-copy-in flex flex-col items-center text-center"
     >
-      <div
-        aria-hidden="true"
-        class="absolute inset-0 -z-10"
-        style="background: radial-gradient(90% 55% at 50% 100%, #5b21b6 0%, #2a1360 30%, #120a26 58%, #07050d 85%);"
-      />
-      <div data-hero-scene-host aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10"></div>
-
-      <div
-        data-hero-copy
-        style="contain: layout style;"
-        class="hero-copy-in relative flex flex-col items-center px-5 pt-12 text-center sm:px-10 sm:pt-16"
+      {/* Platform availability pill */}
+      <a
+        href="/cloud"
+        class="mb-7 inline-flex max-w-full flex-nowrap items-center justify-center gap-1.5 rounded-full bg-control px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-control-hover hover:text-fg sm:gap-2 sm:px-4 sm:text-[13px]"
       >
-        <h1
-          id="hero-title"
-          data-hero-title
-          class="max-w-[1000px] font-display text-[40px] leading-[1.03] font-medium tracking-[-0.035em] [font-kerning:none] min-[400px]:text-[44px] sm:text-[56px] lg:text-[70px]"
+        <span class="inline-flex items-center gap-1 text-fg sm:gap-1.5">
+          <OSIcon os="windows" size={12.5} />
+          <span>Windows</span>
+        </span>
+        <span aria-hidden="true" class="text-subtle">·</span>
+        <span class="inline-flex items-center gap-1 text-fg sm:gap-1.5">
+          <OSIcon os="mac" size={12.5} />
+          <span>macOS</span>
+        </span>
+        <span aria-hidden="true" class="text-subtle">·</span>
+        <span class="inline-flex items-center gap-1 text-fg sm:gap-1.5">
+          <OSIcon os="linux" size={12.5} />
+          <span>Linux</span>
+        </span>
+        <span aria-hidden="true" class="text-subtle">·</span>
+        <span class="inline-flex items-center gap-1 text-fg sm:gap-1.5">
+          <Icon icon={CloudIcon} size={13} strokeWidth={2} />
+          <span>{zh ? "云端版" : "Cloud"}</span>
+        </span>
+        <span aria-hidden="true" class="ml-0.5 hidden text-subtle sm:inline">→</span>
+      </a>
+
+      {/* Monumental two-tone display headline */}
+      <h1
+        id="hero-title"
+        data-hero-title
+        class="max-w-[1040px] font-display text-[44px] leading-[1.01] font-medium tracking-[-0.04em] [font-kerning:none] min-[400px]:text-[50px] sm:text-[68px] lg:text-[84px]"
+      >
+        <span data-title-line class="block text-fg sm:whitespace-nowrap">
+          {copy.titleLine1}
+        </span>
+        <span data-title-line class="block text-balance text-muted/85">
+          {copy.titleLine2}
+        </span>
+      </h1>
+
+      {/* Plain-language subtitle with inline real brand icons */}
+      <p class="mt-6 max-w-[760px] text-[17px] leading-[1.6] text-balance text-muted sm:text-[19.5px]">
+        {copy.subPrefix}
+        {
+          MODELS.map((m, i) => (
+            <>
+              <span class="font-medium whitespace-nowrap text-fg">
+                <BrandIcon name={m.brand} size={17} className={`mr-1.5 inline-block -translate-y-px align-middle ${m.tint}`} />
+                {m.name}
+              </span>
+              {i < MODELS.length - 1 ? (zh ? "、" : ", ") : " "}
+            </>
+          ))
+        }
+        {copy.subSuffix}
+      </p>
+
+      {/* Paired monochrome CTAs */}
+      <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3">
+        <HeroDownload locale={locale} />
+        <a
+          href="/cloud"
+          data-hover
+          data-press
+          class="inline-flex h-[50px] items-center gap-2.5 rounded-full bg-control px-6 text-[15.5px] font-medium text-fg transition-colors hover:bg-control-hover"
         >
-          <span class="mb-5 block font-sans text-[15px] font-medium tracking-normal text-white/75 sm:text-[16px]">
-            {copy.eyebrow}
+          <Icon icon={CloudIcon} size={17} strokeWidth={1.8} className="text-muted" />
+          <span>{copy.cloudCta}</span>
+          <span class="rounded-full bg-fg/10 px-2.5 py-0.5 text-[12px] font-medium text-fg/85">
+            {copy.cloudTrialBadge}
           </span>
-          <span data-title-line class="block sm:whitespace-nowrap">
-            {copy.titleLine1}
-          </span>
-          <span data-title-line class="block text-balance text-[#d8c4ff]">
-            {copy.titleLine2}
-          </span>
-        </h1>
+        </a>
+      </div>
 
-        <p class="mt-5 max-w-[860px] text-[17px] leading-relaxed text-balance text-white/75 sm:text-[19px]">
-          {copy.subPrefix}
-          {MODELS.map((m, i) => (<><span class="font-medium whitespace-nowrap text-white"><BrandIcon name={m.brand} size={17} className={`mr-1.5 inline-block -translate-y-px align-middle ${m.tint}`} />{m.name}</span>{i < MODELS.length - 1 ? (locale === "zh" ? "、" : ", ") : " "}</>))}{copy.subSuffix}
-        </p>
-
-        <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3.5">
-          <HeroDownload locale={locale} />
-          <a
-            href="/cloud"
-            data-hover
-            data-press
-            class="inline-flex h-[52px] items-center gap-2.5 rounded-full border border-white/25 bg-white/[0.06] px-5 text-[15.5px] font-medium text-white transition-colors hover:border-white/40 hover:bg-white/[0.12] sm:px-6"
-          >
-            <Icon icon={CloudIcon} size={18} strokeWidth={1.8} />
-            <span>{copy.cloudCta}</span>
-            <span class="rounded-full bg-[#d8c4ff]/15 px-2.5 py-0.5 text-[12px] font-medium text-[#d8c4ff]">
-              {copy.cloudTrialBadge}
+      {/* Quiet 3-item trust strip */}
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px] text-subtle">
+        {
+          TRUST_ITEMS.map((item) => (
+            <span class="inline-flex items-center gap-1.5">
+              <Icon icon={item.icon} size={14} strokeWidth={1.8} className="shrink-0 text-subtle" />
+              <span>{item.label}</span>
             </span>
-          </a>
-        </div>
+          ))
+        }
+        <span class="hidden font-mono text-[12px] text-subtle/80 sm:inline">v{site.version}</span>
       </div>
+    </div>
 
-      <div data-hero-app style="contain: layout style;" class="hero-app-in relative z-10 mx-auto mt-10 w-full max-w-[1320px] px-3 sm:mt-11 sm:px-8">
-        {/* Unified responsive composition: Desktop App alone on mobile, 3-platform composition on md+ */}
-        <div class="relative md:pb-[3%] lg:pb-[2.5%]">
-          {/* Layer 1 (Back dead-center, md+ only): Acestes Cloud in macOS Safari + synced iPhone right */}
-          <div data-cloud-hero-slot class="mx-auto hidden w-[78%] md:block">
-            <CloudAppMock
-              wrapperClassName="static"
-              frameClassName="shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_28px_64px_-20px_rgb(0_0_0/0.88)]"
-              phoneClassName="pointer-events-auto absolute right-0 bottom-[5%] z-30 w-[18.5%] lg:w-[18%]"
-            />
-          </div>
-
-          {/* Layer 2 (Full width on mobile, Front left on md+): Native Acestes Desktop App */}
-          <div class="relative z-20 w-full md:pointer-events-auto md:absolute md:bottom-[5%] md:left-0 md:w-[49%] lg:w-[47.5%]">
-            <AppMock
-              replay={false}
-              frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.18),0_24px_56px_-14px_rgb(0_0_0/0.92)]"
-            />
-          </div>
+    {/* Floating 3-platform Acestes Cloud + Desktop + Mobile showcase */}
+    <div
+      data-hero-app
+      style="contain: layout style;"
+      class="hero-app-in relative z-10 mx-auto mt-12 w-full max-w-[1280px] sm:mt-16"
+    >
+      <div class="relative md:pb-[3%] lg:pb-[2.5%]">
+        {/* Layer 1 (Back dead-center, md+ only): Acestes Cloud in macOS Safari + synced iPhone right */}
+        <div data-cloud-hero-slot class="mx-auto hidden w-[79%] md:block">
+          <CloudAppMock
+            wrapperClassName="static"
+            frameClassName="shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_32px_90px_-20px_rgb(0_0_0/0.65)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.12),0_36px_96px_-18px_rgb(0_0_0/0.88)]"
+            phoneClassName="pointer-events-auto absolute right-0 bottom-[5%] z-30 w-[18.5%] lg:w-[18%]"
+          />
         </div>
-      </div>
 
-      <div class="relative flex items-end justify-between gap-4 px-5 pt-8 pb-4 font-mono text-[11.5px] tracking-wide text-white/70 sm:px-7 sm:pt-10 sm:pb-5 sm:text-[12px]">
-        <p>
-          v{site.version} · {copy.statusSuffix}
-        </p>
+        {/* Layer 2 (Full width on mobile, Front left on md+): Native Acestes Desktop App */}
+        <div class="relative z-20 w-full md:pointer-events-auto md:absolute md:bottom-[5%] md:left-0 md:w-[49%] lg:w-[47.5%]">
+          <AppMock
+            replay={false}
+            frameClassName="rounded-[14px] shadow-[0_0_0_1px_rgb(255_255_255/0.12),0_28px_72px_-16px_rgb(0_0_0/0.6)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.15),0_30px_80px_-14px_rgb(0_0_0/0.92)]"
+          />
+        </div>
       </div>
     </div>
   </div>
 </section>
 
 <script>
-  const host = document.querySelector<HTMLElement>("[data-hero-scene-host]");
-  if (host) {
-    let booted = false;
-    const events = ["pointermove", "pointerdown", "keydown", "touchstart", "scroll"] as const;
-    const boot = () => {
-      if (booted) return;
-      booted = true;
-      events.forEach((ev) => window.removeEventListener(ev, boot));
-      void Promise.all([
-        import("react"),
-        import("react-dom/client"),
-        import("@/components/hero-scene"),
-      ]).then(([React, ReactDOM, { HeroScene }]) => {
-        ReactDOM.createRoot(host).render(React.createElement(HeroScene, { className: "absolute inset-0" }));
-      });
-    };
-    events.forEach((ev) => window.addEventListener(ev, boot, { passive: true }));
-  }
-
   const cloudSlot = document.querySelector<HTMLElement>("[data-cloud-hero-slot]");
   if (cloudSlot) {
     let hydrated = false;
@@ -146,7 +181,8 @@ const MODELS: { name: string; brand: BrandName; tint: string }[] = [
         ReactDOM.createRoot(cloudSlot).render(
           React.createElement(CloudAppMock, {
             wrapperClassName: "static",
-            frameClassName: "shadow-[0_0_0_1px_rgb(255_255_255/0.14),0_28px_64px_-20px_rgb(0_0_0/0.88)]",
+            frameClassName:
+              "shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_32px_90px_-20px_rgb(0_0_0/0.65)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.12),0_36px_96px_-18px_rgb(0_0_0/0.88)]",
             phoneClassName: "pointer-events-auto absolute right-0 bottom-[5%] z-30 w-[18.5%] lg:w-[18%]",
           }),
         );

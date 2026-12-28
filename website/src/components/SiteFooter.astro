@@ -1,7 +1,6 @@
 ---
 import { site } from "@/lib/site";
 import { CHROME_COPY, homeHref, type SiteLocale } from "@/lib/i18n";
-import { DotWave } from "./dot-wave";
 import { BrandIcon } from "./icon";
 import { ThemeSwitch } from "./theme-toggle";
 
@@ -11,75 +10,128 @@ interface Props {
 
 const { locale = "en" } = Astro.props;
 const copy = CHROME_COPY[locale];
+const zh = locale === "zh";
 
-const links = [
-  { label: copy.footerLinks.desktop, href: "/desktop" },
-  { label: copy.footerLinks.cloud, href: "/cloud" },
-  { label: copy.footerLinks.connectors, href: "/connectors" },
-  { label: copy.footerLinks.templates, href: "/templates" },
-  { label: copy.footerLinks.security, href: "/security" },
-  { label: copy.footerLinks.pricing, href: "/pricing" },
-  { label: copy.footerLinks.alternatives, href: "/alternatives" },
-  { label: copy.footerLinks.faq, href: homeHref(locale, "#faq") },
-  { label: copy.footerLinks.vsDots, href: "/dots-alternative" },
-  { label: copy.footerLinks.vsMuse, href: "/muse-alternative" },
-  { label: copy.footerLinks.vsGrok, href: "/grok-bot-alternative" },
-  { label: copy.footerLinks.vsOpenClaw, href: "/openclaw-alternative" },
-  { label: copy.footerLinks.releases, href: site.releases, external: true },
-  { label: copy.footerLinks.github, href: site.repo, external: true },
-  { label: copy.footerLinks.devices, href: homeHref(locale, "#devices") },
-  { label: copy.footerLinks.channels, href: homeHref(locale, "#channels") },
+const columns: { title: string; links: { label: string; href: string; external?: boolean }[] }[] = [
+  {
+    title: zh ? "产品" : "Product",
+    links: [
+      { label: copy.footerLinks.desktop, href: "/desktop" },
+      { label: copy.footerLinks.cloud, href: "/cloud" },
+      { label: copy.footerLinks.pricing, href: "/pricing" },
+      { label: copy.footerLinks.devices, href: homeHref(locale, "#devices") },
+      { label: copy.footerLinks.channels, href: homeHref(locale, "#channels") },
+    ],
+  },
+  {
+    title: zh ? "资源" : "Resources",
+    links: [
+      { label: copy.footerLinks.connectors, href: "/connectors" },
+      { label: copy.footerLinks.templates, href: "/templates" },
+      { label: copy.footerLinks.security, href: "/security" },
+      { label: copy.footerLinks.faq, href: homeHref(locale, "#faq") },
+      { label: copy.footerLinks.releases, href: site.releases, external: true },
+    ],
+  },
+  {
+    title: zh ? "对比" : "Compare",
+    links: [
+      { label: copy.footerLinks.alternatives, href: "/alternatives" },
+      { label: copy.footerLinks.vsDots, href: "/dots-alternative" },
+      { label: copy.footerLinks.vsMuse, href: "/muse-alternative" },
+      { label: copy.footerLinks.vsGrok, href: "/grok-bot-alternative" },
+      { label: copy.footerLinks.vsOpenClaw, href: "/openclaw-alternative" },
+    ],
+  },
 ];
 
 const year = new Date().getFullYear();
 ---
 
-<footer aria-label={copy.footerAria} class="relative">
-  <div class="relative mx-auto w-[calc(100%-1.5rem)] max-w-[1440px] border-x border-line bg-bg sm:w-[calc(100%-3rem)]">
-    <div class="grid border-b border-line lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-      <nav aria-label={copy.footerNavAria} class="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
-        {
-          links.map((l) => (
-            <a
-              href={l.href}
-              target={l.external ? "_blank" : undefined}
-              rel={l.external ? "noopener noreferrer" : undefined}
-              class="flex min-h-[68px] items-center bg-bg px-5 text-[14.5px] text-muted transition-colors hover:bg-panel hover:text-fg"
-            >
-              {l.label}
-              {l.external && <span class="ml-1.5 text-[11px] text-subtle">↗</span>}
-            </a>
-          ))
-        }
-      </nav>
-
-      <div class="relative h-[220px] overflow-hidden border-t border-line bg-bg lg:h-auto lg:border-t-0 lg:border-l">
-        <DotWave client:visible className="absolute inset-0" />
-        <div
-          aria-hidden="true"
-          class="absolute inset-0"
-          style="background: radial-gradient(ellipse 46% 34% at 50% 50%, var(--bg) 42%, transparent 100%)"
-        >
-        </div>
-        <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
+<footer
+  aria-label={copy.footerAria}
+  class="relative mt-16 bg-bg-deep pt-14 pb-10 shadow-[inset_0_1px_0_var(--line)] sm:mt-24 sm:pt-16"
+>
+  <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+    <div class="grid gap-12 lg:grid-cols-[minmax(0,1.25fr)_repeat(3,minmax(0,1fr))]">
+      {/* Brand column */}
+      <div class="flex flex-col items-start">
+        <a href={homeHref(locale)} aria-label={copy.homeAria} class="flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            class="inline-block mask-brand"
-            style="mask-image: url(/brand/wordmark.png); -webkit-mask-image: url(/brand/wordmark.png); height: 46px; aspect-ratio: 1320 / 344;"
+            class="inline-block shrink-0 mask-brand"
+            style="mask-image: url(/brand/mark.png); -webkit-mask-image: url(/brand/mark.png); height: 22px; aspect-ratio: 352 / 406;"
           ></span>
-          <p class="font-mono text-[11.5px] text-muted">{copy.footerTagline}</p>
+          <span
+            aria-hidden="true"
+            class="inline-block shrink-0 mask-brand"
+            style="mask-image: url(/brand/wordmark.png); -webkit-mask-image: url(/brand/wordmark.png); height: 18px; aspect-ratio: 1320 / 344;"
+          ></span>
+        </a>
+        <p class="mt-4 max-w-[300px] text-[14px] leading-relaxed text-muted">
+          {
+            zh
+              ? "你的专属 AI 机器人，在本地桌面或 Acestes Cloud 上 7×24 为你工作。"
+              : "Personal AI bots on your desktop or in Acestes Cloud. Always working on your servers, apps and tools."
+          }
+        </p>
+
+        <div class="mt-6 flex items-center gap-2">
+          <a
+            href={site.repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={copy.footerLinks.github}
+            class="grid size-9 place-items-center rounded-full bg-control text-muted transition-colors hover:bg-control-hover hover:text-fg"
+          >
+            <BrandIcon name="github" size={16} />
+          </a>
+          <a
+            href={site.x}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={copy.followX}
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-control px-3.5 text-[13px] font-medium text-muted transition-colors hover:bg-control-hover hover:text-fg"
+          >
+            <BrandIcon name="x" size={13} className="shrink-0" />
+            <span>@acestesAI</span>
+          </a>
         </div>
       </div>
+
+      {/* Link columns */}
+      {
+        columns.map((col) => (
+          <nav aria-label={col.title}>
+            <p class="text-[13px] font-medium text-fg">{col.title}</p>
+            <ul class="mt-4 space-y-2.5">
+              {col.links.map((l) => (
+                <li>
+                  <a
+                    href={l.href}
+                    target={l.external ? "_blank" : undefined}
+                    rel={l.external ? "noopener noreferrer" : undefined}
+                    class="inline-flex items-center gap-1 text-[14px] text-muted transition-colors hover:text-fg"
+                  >
+                    <span>{l.label}</span>
+                    {l.external && <span class="text-[11px] text-subtle">↗</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))
+      }
     </div>
 
-    <div class="flex flex-col items-center justify-between gap-4 px-6 py-6 text-[13px] text-muted sm:flex-row">
-      <p>
+    <div class="mt-14 flex flex-col items-center justify-between gap-4 border-t border-line pt-7 text-[13px] text-muted sm:flex-row">
+      <p class="text-center sm:text-left">
         {copy.copyright(year)}{" "}
         <a
           href={site.license}
           target="_blank"
           rel="noopener noreferrer"
-          class="underline decoration-line underline-offset-4 hover:text-fg hover:decoration-fg"
+          class="transition-colors hover:text-fg"
         >
           {copy.license}
         </a>
@@ -88,18 +140,19 @@ const year = new Date().getFullYear();
           href={site.issues}
           target="_blank"
           rel="noopener noreferrer"
-          class="underline decoration-line underline-offset-4 hover:text-fg hover:decoration-fg"
+          class="transition-colors hover:text-fg"
         >
           {copy.reportIssue}
         </a>
       </p>
-      <div class="flex items-center gap-3">
+
+      <div class="flex flex-wrap items-center justify-center gap-4">
         <span class="inline-flex items-center gap-1.5 text-[12.5px]">
           <a
             href="/"
             hreflang="en"
             lang="en"
-            class={locale === "en" ? "font-medium text-fg" : "text-muted hover:text-fg"}
+            class={locale === "en" ? "font-medium text-fg" : "text-muted transition-colors hover:text-fg"}
           >
             English
           </a>
@@ -108,7 +161,7 @@ const year = new Date().getFullYear();
             href="/zh"
             hreflang="zh-Hans"
             lang="zh-Hans"
-            class={locale === "zh" ? "font-medium text-fg" : "text-muted hover:text-fg"}
+            class={locale === "zh" ? "font-medium text-fg" : "text-muted transition-colors hover:text-fg"}
           >
             简体中文
           </a>
@@ -117,19 +170,9 @@ const year = new Date().getFullYear();
           href={site.latest}
           target="_blank"
           rel="noopener noreferrer"
-          class="hidden items-center gap-1.5 font-mono text-[12px] hover:text-fg sm:flex"
+          class="font-mono text-[12px] text-subtle transition-colors hover:text-fg"
         >
           v{site.version}
-        </a>
-        <a
-          href={site.x}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={copy.followX}
-          class="inline-flex h-[34px] items-center gap-1.5 rounded-full border border-line px-3 text-[13px] text-muted transition-colors hover:border-fg/25 hover:bg-panel-2 hover:text-fg"
-        >
-          <BrandIcon name="x" size={13} className="shrink-0" />
-          <span>@acestesAI</span>
         </a>
         <ThemeSwitch client:visible />
       </div>

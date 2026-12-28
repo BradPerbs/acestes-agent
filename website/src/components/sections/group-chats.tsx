@@ -294,9 +294,9 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
 
   return (
     <Section id="groups" label={isZh ? "多机器人群聊" : "Multi-bot group chats"}>
-      <div className="flex flex-col justify-between gap-6 border-b border-line px-5 py-12 sm:px-10 sm:py-16 lg:flex-row lg:items-end lg:px-12">
-        <div className="max-w-[960px]">
-          <h2 className="font-display text-[32px] leading-[1.06] font-medium tracking-[-0.03em] sm:text-[42px]">
+      <div className="mb-10 flex flex-col justify-between gap-6 sm:mb-12 lg:flex-row lg:items-end">
+        <div className="max-w-[880px]">
+          <h2 className="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] sm:text-[48px]">
             <span className="block text-fg">
               {isZh ? "把你的机器人放进同一个群聊。" : "Put your bots in one room."}
             </span>
@@ -316,9 +316,9 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
       </div>
 
       {/* Real Acestes Cloud shell */}
-      <div className="px-3 py-8 sm:px-8 sm:py-12 lg:px-12">
+      <div>
         <div
-          className="mx-auto flex max-w-[1140px] flex-col overflow-hidden rounded-[20px] bg-black p-3 text-white ring-1 ring-black/10 dark:ring-white/[0.1]"
+          className="mx-auto flex flex-col overflow-hidden rounded-[28px] bg-[#0e0e10] p-3 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),0_28px_72px_-20px_rgba(0,0,0,0.55)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),0_32px_84px_-18px_rgba(0,0,0,0.85)]"
         >
           <div className="flex min-h-[560px] flex-col gap-3 lg:flex-row">
             {/* Real Acestes Cloud Sidebar (left icon rail + Groups column on flat #000 ground) */}
@@ -476,7 +476,7 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
                           )}
                           <div className="max-w-[85%] rounded-2xl rounded-br-md bg-white px-3.5 py-2 text-[13px] leading-relaxed text-black">
                             {msg.mention && (
-                              <span className="mr-1.5 inline-block rounded-md bg-violet-600 px-1.5 py-0.5 text-[11.5px] font-medium text-white">
+                              <span className="mr-1.5 inline-block rounded-md bg-black/12 px-1.5 py-0.5 text-[11.5px] font-semibold text-black">
                                 {msg.mention}
                               </span>
                             )}
@@ -508,7 +508,7 @@ export function GroupChats({ locale = "en" }: { locale?: SiteLocale }) {
                         <div className="max-w-[90%] rounded-[20px] rounded-bl-md bg-white/[0.055] px-3.5 py-2.5 text-[13px] leading-[1.6] text-gray-200">
                           {msg.text}
                           {msg.handoff && (
-                            <span className="ml-1.5 inline-block rounded-md bg-violet-500/20 px-1.5 py-0.5 text-[11.5px] font-medium text-violet-300">
+                            <span className="ml-1.5 inline-block rounded-md bg-white/[0.12] px-1.5 py-0.5 text-[11.5px] font-medium text-white">
                               {msg.handoff}
                             </span>
                           )}
