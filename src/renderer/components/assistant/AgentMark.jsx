@@ -114,6 +114,7 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
     const hoveredRef = useRef(false);
     const clickIndexRef = useRef(0);
     const wakeRef = useRef(null);
+    const [fallback, setFallback] = useState(false);
     const canvasSize = size * GROW;
     const pixels = Math.max(12, Math.round(canvasSize * ratio));
 
@@ -210,7 +211,7 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
         };
 
         const paint = (blinkL, blinkR, spinYaw = 0) => {
-            drawFace(node, {
+            const ok = drawFace(node, {
                 shape,
                 finish,
                 yaw: yaw + spinYaw,
@@ -229,6 +230,8 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
                 line: colour,
                 size,
             });
+            if (!ok && alive) setFallback(true);
+            return ok;
         };
 
         const tick = (now) => {
@@ -449,12 +452,18 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
                 ctx.clearRect(0, 0, node.width, node.height);
                 ctx.drawImage(img, 0, 0, node.width, node.height);
             };
+            img.onerror = () => {
+                if (!alive || frame) return;
+                paint(0, 0, 0);
+            };
             img.src = cachedRest;
         } else {
-            paint(0, 0, 0);
-            if (!mono) {
-                // Warm the resting snapshot once so future launches skip WebGL2.
-                faceSnapshot({ shape, finish, ...palette, mono: false, size, pixels });
+            const drew = paint(0, 0, 0);
+            if (drew && !mono) {
+                // Warm the resting snapshot once so future launches skip WebGL2,
+                // and fall back to the SVG mark if WebGL2 produced a blank frame.
+                const snap = faceSnapshot({ shape, finish, ...palette, mono: false, size, pixels });
+                if (!snap && alive) setFallback(true);
             }
         }
 
@@ -504,6 +513,14 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
         }
         : {};
 
+    if (fallback) {
+        return (
+            <span ref={wrapper} {...wrapperProps}>
+                <FallbackFace shape={shape} finish={finish} {...palette} mono={mono} />
+            </span>
+        );
+    }
+
     return (
         <span ref={wrapper} {...wrapperProps} {...interactiveProps}>
             <canvas
@@ -523,6 +540,7 @@ function LiveMark({ size, shape, finish, palette, mono, ratio, tint, active = tr
 }
 
 function StillMark({ size, shape, finish, palette, mono, pixels, wrapperProps }) {
+    const key = `${shape}|${finish}|${palette.from}|${palette.to}|${palette.deep || ''}|${palette.eye || ''}|${mono ? 1 : 0}|${size}|${pixels}`;
     const cached = cachedFaceSnapshot({
         shape,
         finish,
@@ -531,9 +549,11 @@ function StillMark({ size, shape, finish, palette, mono, pixels, wrapperProps })
         size,
         pixels,
     });
-    const [url, setUrl] = useState(cached);
+    const [generated, setGenerated] = useState(() => (cached ? { key, url: cached } : null));
+    const [imgBroken, setImgBroken] = useState(false);
 
     useEffect(() => {
+        setImgBroken(false);
         const hit = cachedFaceSnapshot({
             shape,
             finish,
@@ -543,7 +563,7 @@ function StillMark({ size, shape, finish, palette, mono, pixels, wrapperProps })
             pixels,
         });
         if (hit) {
-            setUrl(hit);
+            setGenerated({ key, url: hit });
             return undefined;
         }
         // Defer first-ever WebGL2 snapshot generation past React's paint so
@@ -559,7 +579,7 @@ function StillMark({ size, shape, finish, palette, mono, pixels, wrapperProps })
                 size,
                 pixels,
             });
-            if (!cancelled && rendered) setUrl(rendered);
+            if (!cancelled && rendered) setGenerated({ key, url: rendered });
         };
         const timer = typeof requestIdleCallback === 'function'
             ? requestIdleCallback(generate, { timeout: 200 })
@@ -569,15 +589,19 @@ function StillMark({ size, shape, finish, palette, mono, pixels, wrapperProps })
             if (typeof cancelIdleCallback === 'function') cancelIdleCallback(timer);
             else clearTimeout(timer);
         };
-    }, [shape, finish, palette.from, palette.to, palette.deep, palette.eye, mono, size, pixels]);
+    }, [key, shape, finish, palette.from, palette.to, palette.deep, palette.eye, mono, size, pixels]);
 
-    const resolvedUrl = cached || url;
+    const resolvedUrl = !imgBroken ? (cached || (generated?.key === key ? generated.url : null)) : null;
 
     if (mono) {
         const mask = resolvedUrl ? { WebkitMaskImage: `url(${resolvedUrl})`, maskImage: `url(${resolvedUrl})` } : undefined;
         return (
             <span {...wrapperProps}>
-                {resolvedUrl && <span className="agent-mark-layer agent-mark-lines" style={mask} />}
+                {resolvedUrl ? (
+                    <span className="agent-mark-layer agent-mark-lines" style={mask} />
+                ) : (
+                    <FallbackFace shape={shape} finish={finish} {...palette} mono />
+                )}
             </span>
         );
     }
@@ -590,6 +614,7 @@ function StillMark({ size, shape, finish, palette, mono, pixels, wrapperProps })
                     alt=""
                     draggable={false}
                     className="agent-mark-img"
+                    onError={() => setImgBroken(true)}
                 />
             ) : (
                 <FallbackFace shape={shape} finish={finish} {...palette} mono={mono} />

@@ -429,7 +429,7 @@ void main() {
     vec3 N = normalize(rot * nL);
     vec3 V = -rd;
     vec3 R = reflect(-V, N);
-    float NdotV = max(dot(N, V), 0.0);
+    float NdotV = clamp(dot(N, V), 0.0, 1.0);
     float ao = calcAO(pL, nL);
 
     // Evaluate crisp flush inlaid facial mask on the core body (never on halo ring)
@@ -635,7 +635,14 @@ function createContext() {
         preserveDrawingBuffer: false,
         depth: false,
     });
-    if (!gl) return null;
+    if (!gl || gl.isContextLost()) return null;
+
+    canvas.addEventListener('webglcontextlost', (event) => {
+        event.preventDefault();
+        if (shared && shared.canvas === canvas) {
+            shared = undefined;
+        }
+    });
 
     const prog = compile(gl, VERT_SRC, FRAG_SRC);
     const vao = gl.createVertexArray();
@@ -660,12 +667,15 @@ function createContext() {
 
 let shared;
 let releaseTimer = 0;
+let createFailedAt = 0;
 const RELEASE_IDLE_MS = 10_000;
-const STORAGE_KEY = 'face.snapshots.v1';
+const RETRY_FAILED_MS = 15_000;
+const LEGACY_STORAGE_KEY = 'face.snapshots.v1';
+const STORAGE_KEY = 'face.snapshots.v2';
 const MAX_STORED_SNAPSHOTS = 24;
 
 function canUseWebgl2() {
-    if (shared === null) return false;
+    if (shared === null && Date.now() - createFailedAt < RETRY_FAILED_MS) return false;
     return typeof WebGL2RenderingContext !== 'undefined';
 }
 
@@ -701,17 +711,48 @@ function touchContext() {
     }, RELEASE_IDLE_MS);
 }
 
+function dropShared() {
+    if (releaseTimer) {
+        clearTimeout(releaseTimer);
+        releaseTimer = 0;
+    }
+    shared = undefined;
+}
+
 function getShared() {
+    if (shared && shared.gl.isContextLost()) {
+        dropShared();
+    }
+    if (shared === null && Date.now() - createFailedAt >= RETRY_FAILED_MS) {
+        shared = undefined;
+    }
     if (shared === undefined) {
         try {
             shared = createContext();
+            if (!shared) createFailedAt = Date.now();
         } catch (error) {
             console.warn('3D face renderer unavailable:', error);
             shared = null;
+            createFailedAt = Date.now();
         }
     }
     if (shared) touchContext();
     return shared;
+}
+
+function hasVisiblePixels(canvas) {
+    try {
+        if (!canvas || canvas.width <= 0 || canvas.height <= 0) return false;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return false;
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        for (let i = 3; i < data.length; i += 4) {
+            if (data[i] > 16) return true;
+        }
+        return false;
+    } catch {
+        return false;
+    }
 }
 
 export function whenFaceReady() {
@@ -750,7 +791,7 @@ export function drawFace(out, {
     supersample = null,
 } = {}) {
     const s = getShared();
-    if (!s || !out || out.width <= 0 || out.height <= 0) return false;
+    if (!s || s.gl.isContextLost() || !out || out.width <= 0 || out.height <= 0) return false;
     const { gl, prog, vao, u } = s;
 
     const scale = supersample ?? (out.width >= 64 ? 1.25 : 1.5);
@@ -796,8 +837,13 @@ export function drawFace(out, {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);
     gl.disable(gl.SCISSOR_TEST);
+    if (gl.isContextLost()) {
+        dropShared();
+        return false;
+    }
 
     const ctx = out.getContext('2d');
+    if (!ctx) return false;
     ctx.clearRect(0, 0, out.width, out.height);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -811,16 +857,27 @@ let scratch = null;
 let storageLoaded = false;
 let persistTimer = 0;
 
+function isValidSnapshotUrl(value) {
+    return typeof value === 'string' && value.startsWith('data:image/png;base64,') && value.length > 100;
+}
+
 function loadStoredSnapshots() {
     if (storageLoaded) return;
     storageLoaded = true;
+    try {
+        // Purge legacy v1 cache that could hold blank transparent PNGs captured
+        // while the shared WebGL2 context was lost or evicted.
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+        // Ignore storage errors.
+    }
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const entries = JSON.parse(raw);
         if (!Array.isArray(entries)) return;
         for (const entry of entries) {
-            if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string') {
+            if (Array.isArray(entry) && typeof entry[0] === 'string' && isValidSnapshotUrl(entry[1])) {
                 snapshots.set(entry[0], entry[1]);
             }
         }
@@ -885,9 +942,12 @@ export function faceSnapshot({
     let url = snapshots.get(key);
     if (url) return url;
     if (!getShared()) return null;
-    if (!scratch) scratch = document.createElement('canvas');
+    if (!scratch) {
+        scratch = document.createElement('canvas');
+        scratch.getContext('2d', { willReadFrequently: true });
+    }
     scratch.width = scratch.height = px;
-    drawFace(scratch, {
+    const drawOpts = {
         shape,
         finish,
         from,
@@ -898,8 +958,18 @@ export function faceSnapshot({
         line: '#ffffff',
         size,
         supersample: 2,
-    });
+    };
+    let ok = drawFace(scratch, drawOpts) && hasVisiblePixels(scratch);
+    if (!ok) {
+        // Recover once from a silently wedged or evicted WebGL2 context.
+        dropShared();
+        if (getShared()) {
+            ok = drawFace(scratch, drawOpts) && hasVisiblePixels(scratch);
+        }
+    }
+    if (!ok) return null;
     url = scratch.toDataURL('image/png');
+    if (!isValidSnapshotUrl(url)) return null;
     if (snapshots.size >= MAX_CACHE) {
         const oldest = snapshots.keys().next().value;
         snapshots.delete(oldest);
