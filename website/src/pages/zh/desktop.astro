@@ -1,0 +1,117 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { DownloadButton } from "@/components/download-button";
+import { Desktop as DesktopShowcase } from "@/components/sections/desktop";
+import { Runtimes } from "@/components/sections/runtimes";
+import { HERO_COPY } from "@/lib/i18n";
+import { builds, downloadUrl, site, siteUrl } from "@/lib/site";
+
+const title = "Acestes 桌面端 | 免费开源 AI 智能体应用（Windows、macOS、Linux）";
+const description =
+  "免费下载 Acestes 桌面端，支持 Windows、macOS 与 Linux。直接运行 Claude Code、Codex、Grok、Gemini、Cursor 或本地 Ollama，自带多机器人群聊、共享任务看板、SSH 终端与真实屏幕操控。";
+
+const buildDetails = HERO_COPY.zh.buildDetails;
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/zh` },
+      { "@type": "ListItem", position: 2, name: "Acestes 桌面端", item: `${siteUrl}/zh/desktop` },
+    ],
+  },
+  {
+    "@type": "SoftwareApplication",
+    name: "Acestes 桌面端",
+    inLanguage: "zh-Hans",
+    operatingSystem: "Windows, macOS, Linux",
+    applicationCategory: "DeveloperApplication",
+    softwareVersion: site.version,
+    downloadUrl: site.latest,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  },
+];
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath="/zh/desktop"
+  activePath="/zh/desktop"
+  jsonLd={jsonLd}
+>
+  <section class="relative overflow-x-clip pt-12 pb-10 sm:pt-20 sm:pb-16">
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="max-w-[760px]">
+        <span data-r class="inline-block rounded-full bg-control px-3.5 py-1 text-[13px] font-medium text-muted">
+          v{site.version} · 永久免费 · Fair-code 开源协议
+        </span>
+
+        <h1
+          data-r
+          class="mt-6 font-display text-[44px] leading-[1.02] font-medium tracking-[-0.04em] text-balance sm:text-[62px]"
+        >
+          <span class="block text-fg">Acestes 桌面端。</span>
+          <span class="block text-muted/85">本地完全掌控，直连你自己的模型。</span>
+        </h1>
+
+        <p data-r class="mt-5 max-w-[600px] text-[17px] leading-relaxed text-muted sm:text-[18.5px]">
+          支持多机器人群聊与 @提及交接、共享任务看板、SSH 终端、本地代码对比、真实桌面屏幕操控、按键语音输入以及多台电脑同步。
+        </p>
+
+        <div data-r class="mt-8">
+          <DownloadButton client:load other={true} locale="zh" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <DesktopShowcase locale="zh" client:visible />
+  <Runtimes locale="zh" client:visible />
+
+  <section id="builds" aria-labelledby="builds-title" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <h2 id="builds-title" class="font-display text-[32px] font-medium tracking-[-0.03em] text-fg sm:text-[42px]">
+          下载 v{site.version}
+        </h2>
+        <a
+          href={site.releases}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-[14px] text-muted underline decoration-line underline-offset-4 hover:text-fg"
+        >
+          GitHub 发行版 ↗
+        </a>
+      </div>
+
+      <div class="matte-card overflow-hidden p-2">
+        <ul class="divide-y divide-line">
+          {
+            builds.map((b) => (
+              <li>
+                <a
+                  href={downloadUrl(b.file)}
+                  data-hover
+                  class="flex items-center justify-between gap-4 rounded-2xl px-5 py-4 transition-colors hover:bg-control/60 sm:px-7"
+                >
+                  <span class="text-[15px]">
+                    <strong class="font-medium text-fg">{b.system}</strong>{" "}
+                    <span class="text-muted">· {buildDetails[b.detail] ?? b.detail}</span>
+                  </span>
+                  <span class="flex items-center gap-4">
+                    <span class="hidden font-mono text-[12px] text-subtle sm:inline">{b.file}</span>
+                    <span data-nudge="y" class="text-[13.5px] font-medium text-fg">
+                      下载 ↓
+                    </span>
+                  </span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

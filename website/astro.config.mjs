@@ -101,20 +101,26 @@ export default defineConfig({
     react(),
     sitemap({
       serialize(item) {
-        const homeEn = `${siteUrl}/`;
-        const homeZh = `${siteUrl}/zh`;
-        if (item.url === homeEn || item.url === homeZh) {
-          return {
-            ...item,
-            links: [
-              { lang: "en", url: homeEn },
-              { lang: "zh-Hans", url: homeZh },
-              { lang: "zh-CN", url: homeZh },
-              { lang: "x-default", url: homeEn },
-            ],
-          };
+        const u = new URL(item.url);
+        let pathname = u.pathname;
+        if (pathname.length > 1 && pathname.endsWith("/")) {
+          pathname = pathname.slice(0, -1);
         }
-        return item;
+        if (pathname === "/404") return item;
+        const enPath =
+          pathname === "/zh" ? "/" : pathname.startsWith("/zh/") ? pathname.slice(3) : pathname;
+        const zhPath = enPath === "/" ? "/zh" : `/zh${enPath}`;
+        const enUrl = enPath === "/" ? `${siteUrl}/` : `${siteUrl}${enPath}`;
+        const zhUrl = `${siteUrl}${zhPath}`;
+        return {
+          ...item,
+          links: [
+            { lang: "en", url: enUrl },
+            { lang: "zh-Hans", url: zhUrl },
+            { lang: "zh-CN", url: zhUrl },
+            { lang: "x-default", url: enUrl },
+          ],
+        };
       },
     }),
     sitemapXmlAlias(),

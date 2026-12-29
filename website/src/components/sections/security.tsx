@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ShapeId } from "@/lib/face/renderer";
-import type { SiteLocale } from "@/lib/i18n";
+import { localePath, type SiteLocale } from "@/lib/i18n";
 import { Section } from "../frame";
 import { StillFace } from "../still-face";
 import { ButtonLink } from "../ui";
@@ -302,7 +302,7 @@ export function Security({ locale = "en" }: { locale?: SiteLocale }) {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <ButtonLink href="/connectors" variant="outline" size="md" arrow>
+          <ButtonLink href={localePath(locale, "/connectors")} variant="outline" size="md" arrow>
             {isZh ? "浏览连接器" : "Browse connectors"}
           </ButtonLink>
         </div>

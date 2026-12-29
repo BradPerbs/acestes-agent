@@ -11,6 +11,7 @@ import {
   type AlternativeCategory,
   type AlternativeItem,
 } from "@/lib/alternatives-data";
+import { localePath, type SiteLocale } from "@/lib/i18n";
 import { site } from "@/lib/site";
 import { CompetitorMark } from "./alternative-mark";
 import { HubPriceChart } from "./alternative-widgets";
@@ -20,10 +21,11 @@ import { Icon } from "./icon";
 import { StillFace } from "./still-face";
 import { ButtonLink } from "./ui";
 
-function ComparisonCell({ item }: { item: AlternativeItem }) {
+function ComparisonCell({ item, locale = "en" }: { item: AlternativeItem; locale?: SiteLocale }) {
+  const zh = locale === "zh";
   return (
     <a
-      href={alternativeHref(item.slug)}
+      href={localePath(locale, alternativeHref(item.slug))}
       className="group/alt flex h-full flex-col bg-bg px-5 py-7 transition-colors hover:bg-panel/60 sm:px-8 sm:py-8"
     >
       <div className="flex items-center justify-between gap-3">
@@ -32,7 +34,9 @@ function ComparisonCell({ item }: { item: AlternativeItem }) {
       </div>
 
       <div className="mt-5 flex items-center gap-1.5">
-        <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">Acestes vs {item.name}</h3>
+        <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
+          {zh ? `Acestes 对比 ${item.name}` : `Acestes vs ${item.name}`}
+        </h3>
         <Icon
           icon={ArrowRight01Icon}
           size={15}
@@ -45,13 +49,14 @@ function ComparisonCell({ item }: { item: AlternativeItem }) {
 
       <div className="mt-5 flex items-center justify-between gap-3 pt-2 text-[13px]">
         <span className="font-medium text-fg/85">{item.priceCompare.competitorPriceLabel}</span>
-        <span className="font-medium text-accent">Compare →</span>
+        <span className="font-medium text-accent">{zh ? "查看对比 →" : "Compare →"}</span>
       </div>
     </a>
   );
 }
 
-export function AlternativesDirectory() {
+export function AlternativesDirectory({ locale = "en" }: { locale?: SiteLocale }) {
+  const zh = locale === "zh";
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<AlternativeCategory | "All">("All");
 
@@ -76,21 +81,23 @@ export function AlternativesDirectory() {
         {/* Breadcrumb + Hero */}
         <div className="border-b border-line px-5 pt-10 pb-12 sm:px-10 sm:pt-12 sm:pb-16 lg:px-12">
           <div className="flex flex-wrap items-center justify-between gap-3 text-[13.5px] text-muted">
-            <nav aria-label="Breadcrumb">
+            <nav aria-label={zh ? "面包屑导航" : "Breadcrumb"}>
               <ol className="flex items-center gap-2">
                 <li>
-                  <a href="/" className="transition-colors hover:text-fg">
-                    Home
+                  <a href={localePath(locale, "/")} className="transition-colors hover:text-fg">
+                    {zh ? "首页" : "Home"}
                   </a>
                 </li>
                 <li aria-hidden="true" className="text-subtle">
                   /
                 </li>
-                <li className="text-fg">Alternatives</li>
+                <li className="text-fg">{zh ? "产品对比" : "Alternatives"}</li>
               </ol>
             </nav>
             <span className="text-[13px] text-subtle">
-              Updated {ALTERNATIVES_UPDATED} · {alternatives.length} comparisons
+              {zh
+                ? `更新于 ${ALTERNATIVES_UPDATED} · 共 ${alternatives.length} 篇对比`
+                : `Updated ${ALTERNATIVES_UPDATED} · ${alternatives.length} comparisons`}
             </span>
           </div>
 
@@ -98,45 +105,52 @@ export function AlternativesDirectory() {
             id="alternatives-title"
             className="mt-7 max-w-[1000px] font-display text-[40px] leading-[1.03] font-medium tracking-[-0.04em] sm:text-[56px]"
           >
-            <span className="block text-fg">Acestes vs other AI agents.</span>
-            <span className="block text-muted">Real prices, features and trade-offs side by side.</span>
+            <span className="block text-fg">
+              {zh ? "Acestes 与其他 AI 智能体对比。" : "Acestes vs other AI agents."}
+            </span>
+            <span className="block text-muted">
+              {zh ? "真实价格、功能与取舍一目了然。" : "Real prices, features and trade-offs side by side."}
+            </span>
           </h1>
 
           <p className="mt-5 max-w-[680px] text-[16.5px] leading-relaxed text-muted">
-            Every page compares public pricing, models, local computer use and cloud hosting, and says plainly when the
-            other tool fits better.
+            {zh
+              ? "每一页都基于公开定价、支持模型、本地电脑操控与云端托管逐项对照，并坦诚说明什么情况下另一款工具更适合你。"
+              : "Every page compares public pricing, models, local computer use and cloud hosting, and says plainly when the other tool fits better."}
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <DownloadButton size="md" other={false} />
+            <DownloadButton size="md" other={false} locale={locale} />
             <ButtonLink href={site.cloud} external variant="outline" size="md">
-              Open Acestes Cloud ↗
+              {zh ? "打开 Acestes Cloud ↗" : "Open Acestes Cloud ↗"}
             </ButtonLink>
             <a
               href="#compare-matrix"
               className="inline-flex h-11 items-center px-3 text-[14.5px] font-medium text-muted transition-colors hover:text-fg"
             >
-              Jump to full table ↓
+              {zh ? "跳到完整对比表 ↓" : "Jump to full table ↓"}
             </a>
           </div>
         </div>
 
         {/* Visual Price Bar Chart right under the hero */}
-        <HubPriceChart />
+        <HubPriceChart locale={locale} />
 
         {/* Filter + Hairline blueprint grid (zero rounded card clutter) */}
         <div id="all-alternatives" className="border-b border-line">
           <div className="border-b border-line px-5 py-10 sm:px-10 sm:py-12 lg:px-12">
             <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
               <div>
-                <p className="text-[13.5px] font-medium text-accent">All {alternatives.length} guides</p>
+                <p className="text-[13.5px] font-medium text-accent">
+                  {zh ? `全部 ${alternatives.length} 篇对比指南` : `All ${alternatives.length} guides`}
+                </p>
                 <h2 className="mt-1 font-display text-[28px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[34px]">
-                  Pick a comparison
+                  {zh ? "选择一个对比对象" : "Pick a comparison"}
                 </h2>
               </div>
 
               <label className="relative block w-full md:w-[300px]">
-                <span className="sr-only">Search alternatives</span>
+                <span className="sr-only">{zh ? "搜索对比产品" : "Search alternatives"}</span>
                 <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-subtle">
                   <Icon icon={Search01Icon} size={16} strokeWidth={1.8} />
                 </span>
@@ -144,13 +158,13 @@ export function AlternativesDirectory() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search Dots, Muse, OpenClaw..."
+                  placeholder={zh ? "搜索 Dots、Muse、OpenClaw..." : "Search Dots, Muse, OpenClaw..."}
                   className="h-11 w-full rounded-full border border-line bg-panel pr-4 pl-10 text-[14.5px] text-fg placeholder:text-subtle transition-colors focus:border-fg/35 focus:outline-none"
                 />
               </label>
             </div>
 
-            <div role="tablist" aria-label="Filter by category" className="mt-6 flex flex-wrap items-center gap-2">
+            <div role="tablist" aria-label={zh ? "按分类筛选" : "Filter by category"} className="mt-6 flex flex-wrap items-center gap-2">
               {(["All", ...ALTERNATIVE_CATEGORIES] as const).map((cat) => {
                 const active = category === cat;
                 const count =
@@ -168,7 +182,7 @@ export function AlternativesDirectory() {
                         : "border border-line bg-bg text-muted hover:border-fg/25 hover:text-fg"
                     }`}
                   >
-                    <span>{cat}</span>
+                    <span>{cat === "All" && zh ? "全部" : cat}</span>
                     <span className={`text-[12px] ${active ? "text-bg/70" : "text-subtle"}`}>{count}</span>
                   </button>
                 );
@@ -178,7 +192,9 @@ export function AlternativesDirectory() {
 
           {filtered.length === 0 ? (
             <div className="px-6 py-16 text-center">
-              <p className="text-[15px] text-muted">No comparisons match &ldquo;{query}&rdquo;.</p>
+              <p className="text-[15px] text-muted">
+                {zh ? `没有找到匹配 “${query}” 的对比。` : <>No comparisons match &ldquo;{query}&rdquo;.</>}
+              </p>
               <button
                 type="button"
                 onClick={() => {
@@ -187,13 +203,13 @@ export function AlternativesDirectory() {
                 }}
                 className="mt-4 inline-flex h-9 items-center rounded-full border border-line px-4 text-[13.5px] font-medium text-fg transition-colors hover:bg-panel-2"
               >
-                Show all {alternatives.length} comparisons
+                {zh ? `显示全部 ${alternatives.length} 篇对比` : `Show all ${alternatives.length} comparisons`}
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((item) => (
-                <ComparisonCell key={item.slug} item={item} />
+                <ComparisonCell key={item.slug} item={item} locale={locale} />
               ))}
             </div>
           )}
@@ -203,16 +219,16 @@ export function AlternativesDirectory() {
         <div id="compare-matrix" className="scroll-mt-20 px-5 py-12 sm:px-10 sm:py-16 lg:px-12">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-[13.5px] font-medium text-subtle">Reference table</p>
+              <p className="text-[13.5px] font-medium text-subtle">{zh ? "参数总览表" : "Reference table"}</p>
               <h2 className="mt-1 font-display text-[28px] leading-[1.1] font-medium tracking-[-0.025em] sm:text-[34px]">
-                All {alternatives.length} agents at a glance
+                {zh ? `全部 ${alternatives.length} 款智能体一览` : `All ${alternatives.length} agents at a glance`}
               </h2>
             </div>
             <a
-              href="/pricing"
+              href={localePath(locale, "/pricing")}
               className="text-[14.5px] font-medium text-muted underline decoration-line underline-offset-4 transition-colors hover:text-fg hover:decoration-fg"
             >
-              See Acestes pricing
+              {zh ? "查看 Acestes 定价" : "See Acestes pricing"}
             </a>
           </div>
 
@@ -221,25 +237,25 @@ export function AlternativesDirectory() {
               <thead>
                 <tr className="border-b border-fg/20">
                   <th scope="col" className="py-3.5 pr-4 font-medium text-subtle">
-                    Product
+                    {zh ? "产品" : "Product"}
                   </th>
                   <th scope="col" className="px-4 py-3.5 font-medium text-subtle">
-                    License
+                    {zh ? "许可协议" : "License"}
                   </th>
                   <th scope="col" className="px-4 py-3.5 font-medium text-subtle">
-                    Runs locally
+                    {zh ? "本地运行" : "Runs locally"}
                   </th>
                   <th scope="col" className="px-4 py-3.5 font-medium text-subtle">
-                    Bring your own AI
+                    {zh ? "自带模型" : "Bring your own AI"}
                   </th>
                   <th scope="col" className="px-4 py-3.5 font-medium text-subtle">
-                    Starting price
+                    {zh ? "起步价" : "Starting price"}
                   </th>
                   <th scope="col" className="px-4 py-3.5 font-medium text-subtle">
-                    Computer use
+                    {zh ? "电脑操作" : "Computer use"}
                   </th>
                   <th scope="col" className="py-3.5 pl-4 text-right font-medium text-subtle">
-                    Guide
+                    {zh ? "详情" : "Guide"}
                   </th>
                 </tr>
               </thead>
@@ -257,8 +273,8 @@ export function AlternativesDirectory() {
                   <td className="px-4 py-4 font-medium text-fg">{ACESTES_MATRIX.startingPrice}</td>
                   <td className="px-4 py-4 text-fg">{ACESTES_MATRIX.computerUse}</td>
                   <td className="py-4 pr-3 pl-4 text-right">
-                    <a href="/pricing" className="font-medium text-accent hover:underline">
-                      Plans →
+                    <a href={localePath(locale, "/pricing")} className="font-medium text-accent hover:underline">
+                      {zh ? "套餐 →" : "Plans →"}
                     </a>
                   </td>
                 </tr>
@@ -267,7 +283,7 @@ export function AlternativesDirectory() {
                   <tr key={item.slug} className="transition-colors hover:bg-panel/40">
                     <th scope="row" className="py-4 pr-4 pl-3 font-medium text-fg">
                       <a
-                        href={alternativeHref(item.slug)}
+                        href={localePath(locale, alternativeHref(item.slug))}
                         className="inline-flex items-center gap-2.5 transition-colors hover:text-accent"
                       >
                         <CompetitorMark item={item} size="sm" />
@@ -281,10 +297,10 @@ export function AlternativesDirectory() {
                     <td className="px-4 py-4 text-muted">{item.matrix.computerUse}</td>
                     <td className="py-4 pr-3 pl-4 text-right whitespace-nowrap">
                       <a
-                        href={alternativeHref(item.slug)}
+                        href={localePath(locale, alternativeHref(item.slug))}
                         className="font-medium text-muted transition-colors hover:text-fg"
                       >
-                        Compare →
+                        {zh ? "对比 →" : "Compare →"}
                       </a>
                     </td>
                   </tr>

@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import type { ShapeId } from "@/lib/face/renderer";
-import type { SiteLocale } from "@/lib/i18n";
+import { localePath, type SiteLocale } from "@/lib/i18n";
 import { CipherField } from "../cipher-field";
 import { DownloadButton } from "../download-button";
 import { Container } from "../frame";
@@ -74,7 +74,7 @@ export function Cta({ locale = "en" }: { locale?: SiteLocale }) {
 
               <div data-r className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <DownloadButton other={false} locale={locale} />
-                <ButtonLink href="/cloud" variant="outline" size="lg">
+                <ButtonLink href={localePath(locale, "/cloud")} variant="outline" size="lg">
                   {zh ? "7 天免费试用云端版" : "Start 7-day Cloud trial"}
                 </ButtonLink>
               </div>

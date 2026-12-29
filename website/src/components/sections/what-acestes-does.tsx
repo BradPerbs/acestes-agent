@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowRight01Icon, CloudIcon, LockPasswordIcon, RefreshIcon } from "@hugeicons/core-free-icons";
 import type { BrandName } from "@/lib/brand-paths";
-import type { SiteLocale } from "@/lib/i18n";
+import { localePath, type SiteLocale } from "@/lib/i18n";
 import { ChannelMark } from "../channel-mark";
 import { Section } from "../frame";
 import { BrandIcon, Icon } from "../icon";
@@ -351,7 +351,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
                 {zh ? "走到哪都能直接派活" : "Message it from anywhere"}
               </h3>
               <a
-                href="/channels"
+                href={localePath(locale, "/channels")}
                 className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-muted transition-colors hover:text-fg"
               >
                 <span>{zh ? "全部渠道" : "Channels"}</span>
@@ -473,7 +473,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
                   return (
                     <a
                       key={idx}
-                      href="/connectors"
+                      href={localePath(locale, "/connectors")}
                       aria-label={zh ? "查看全部 180+ 连接器与 MCP" : "View all 180+ connectors and MCP"}
                       className={`${baseCell} bg-fg/[0.05] transition-colors hover:bg-fg/[0.09]`}
                     >
@@ -502,7 +502,7 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
                 {zh ? "180+ 连接器与任意 MCP 服务" : "180+ connectors and any MCP server"}
               </h3>
               <a
-                href="/connectors"
+                href={localePath(locale, "/connectors")}
                 className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-muted transition-colors hover:text-fg"
               >
                 <span>{zh ? "浏览全部" : "Browse all"}</span>

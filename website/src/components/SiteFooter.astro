@@ -1,34 +1,38 @@
 ---
 import { site } from "@/lib/site";
-import { CHROME_COPY, homeHref, type SiteLocale } from "@/lib/i18n";
+import { CHROME_COPY, homeHref, localePath, stripLocalePrefix, type SiteLocale } from "@/lib/i18n";
 import { BrandIcon } from "./icon";
 import { ThemeSwitch } from "./theme-toggle";
 
 interface Props {
+  canonicalPath?: string;
   locale?: SiteLocale;
 }
 
-const { locale = "en" } = Astro.props;
+const { canonicalPath = "/", locale = "en" } = Astro.props;
 const copy = CHROME_COPY[locale];
 const zh = locale === "zh";
+const basePath = canonicalPath === "/404" ? "/" : stripLocalePrefix(canonicalPath);
+const enSwitchHref = localePath("en", basePath);
+const zhSwitchHref = localePath("zh", basePath);
 
 const columns: { title: string; links: { label: string; href: string; external?: boolean }[] }[] = [
   {
     title: zh ? "产品" : "Product",
     links: [
-      { label: copy.footerLinks.desktop, href: "/desktop" },
-      { label: copy.footerLinks.cloud, href: "/cloud" },
-      { label: copy.footerLinks.pricing, href: "/pricing" },
+      { label: copy.footerLinks.desktop, href: localePath(locale, "/desktop") },
+      { label: copy.footerLinks.cloud, href: localePath(locale, "/cloud") },
+      { label: copy.footerLinks.pricing, href: localePath(locale, "/pricing") },
       { label: copy.footerLinks.devices, href: homeHref(locale, "#devices") },
-      { label: copy.footerLinks.channels, href: "/channels" },
+      { label: copy.footerLinks.channels, href: localePath(locale, "/channels") },
     ],
   },
   {
     title: zh ? "资源" : "Resources",
     links: [
-      { label: copy.footerLinks.connectors, href: "/connectors" },
-      { label: copy.footerLinks.templates, href: "/templates" },
-      { label: copy.footerLinks.security, href: "/security" },
+      { label: copy.footerLinks.connectors, href: localePath(locale, "/connectors") },
+      { label: copy.footerLinks.templates, href: localePath(locale, "/templates") },
+      { label: copy.footerLinks.security, href: localePath(locale, "/security") },
       { label: copy.footerLinks.faq, href: homeHref(locale, "#faq") },
       { label: copy.footerLinks.releases, href: site.releases, external: true },
     ],
@@ -36,11 +40,11 @@ const columns: { title: string; links: { label: string; href: string; external?:
   {
     title: zh ? "对比" : "Compare",
     links: [
-      { label: copy.footerLinks.alternatives, href: "/alternatives" },
-      { label: copy.footerLinks.vsDots, href: "/dots-alternative" },
-      { label: copy.footerLinks.vsMuse, href: "/muse-alternative" },
-      { label: copy.footerLinks.vsGrok, href: "/grok-bot-alternative" },
-      { label: copy.footerLinks.vsOpenClaw, href: "/openclaw-alternative" },
+      { label: copy.footerLinks.alternatives, href: localePath(locale, "/alternatives") },
+      { label: copy.footerLinks.vsDots, href: localePath(locale, "/dots-alternative") },
+      { label: copy.footerLinks.vsMuse, href: localePath(locale, "/muse-alternative") },
+      { label: copy.footerLinks.vsGrok, href: localePath(locale, "/grok-bot-alternative") },
+      { label: copy.footerLinks.vsOpenClaw, href: localePath(locale, "/openclaw-alternative") },
     ],
   },
 ];
@@ -156,18 +160,20 @@ const year = new Date().getFullYear();
       <div class="flex flex-wrap items-center justify-center gap-4">
         <span class="inline-flex items-center gap-1.5 text-[12.5px]">
           <a
-            href="/"
+            href={enSwitchHref}
             hreflang="en"
             lang="en"
+            data-lang-option="en"
             class={locale === "en" ? "font-medium text-fg" : "text-muted transition-colors hover:text-fg"}
           >
             English
           </a>
           <span aria-hidden="true" class="text-subtle">·</span>
           <a
-            href="/zh"
+            href={zhSwitchHref}
             hreflang="zh-Hans"
             lang="zh-Hans"
+            data-lang-option="zh"
             class={locale === "zh" ? "font-medium text-fg" : "text-muted transition-colors hover:text-fg"}
           >
             简体中文

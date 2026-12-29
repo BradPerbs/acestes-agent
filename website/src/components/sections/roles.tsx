@@ -1,6 +1,6 @@
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { botTemplates, FACE_SCALE, TEMPLATE_TOOLS } from "@/lib/bot-templates";
-import { ROLES_ZH, type SiteLocale } from "@/lib/i18n";
+import { localePath, ROLES_ZH, type SiteLocale } from "@/lib/i18n";
 import { Section } from "../frame";
 import { Icon } from "../icon";
 import { LiveFace } from "../live-face";
@@ -26,7 +26,7 @@ export function Roles({ locale = "en" }: { locale?: SiteLocale }) {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <ButtonLink href="/templates" variant="outline" size="md" arrow>
+          <ButtonLink href={localePath(locale, "/templates")} variant="outline" size="md" arrow>
             {zh ? ROLES_ZH.cta : "View templates"}
           </ButtonLink>
         </div>
@@ -42,7 +42,7 @@ export function Roles({ locale = "en" }: { locale?: SiteLocale }) {
           return (
             <a
               key={t.slug}
-              href={`/templates/${t.slug}`}
+              href={localePath(locale, `/templates/${t.slug}`)}
               className="matte-card-interactive group/r flex items-center gap-5 p-5 sm:gap-6 sm:p-6"
             >
               <div className="relative grid size-[96px] shrink-0 place-items-center sm:size-[112px]">

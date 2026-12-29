@@ -2,7 +2,9 @@
 import "@/styles/globals.css";
 import { site, siteUrl } from "@/lib/site";
 import {
+  alternatesForPath,
   htmlLangFor,
+  localePath,
   ogAlternateLocalesFor,
   ogLocaleFor,
   SEO_META,
@@ -46,14 +48,21 @@ const ogAlt = ogAltProp ?? metaDefaults.ogAlt;
 const keywords = keywordsProp ?? metaDefaults.keywords;
 const htmlLang = htmlLangFor(locale);
 const ogLocale = ogLocaleFor(locale);
-const ogAlternateLocales = alternates.length > 0 ? ogAlternateLocalesFor(locale) : [];
+const resolvedAlternatesInput =
+  alternates.length > 0
+    ? alternates
+    : canonicalPath !== "/404"
+      ? alternatesForPath(canonicalPath)
+      : [];
+const zhRedirectPath = locale === "en" && canonicalPath !== "/404" ? localePath("zh", canonicalPath) : "";
+const ogAlternateLocales = resolvedAlternatesInput.length > 0 ? ogAlternateLocalesFor(locale) : [];
 
 const toAbsUrl = (p: string) =>
   new URL(p, siteUrl).toString().replace(/\/$/, p === "/" ? "/" : "");
 
 const canonicalUrl = toAbsUrl(canonicalPath);
 const ogImageUrl = new URL(ogImage, siteUrl).toString();
-const resolvedAlternates = alternates.map((alt) => ({
+const resolvedAlternates = resolvedAlternatesInput.map((alt) => ({
   hreflang: alt.hreflang,
   href: toAbsUrl(alt.href),
 }));
@@ -179,9 +188,23 @@ const structuredData = JSON.stringify({
     <!-- Structured data -->
     <script type="application/ld+json" set:html={structuredData} />
 
-    <!-- Zero-flash theme & GSAP reveal gate before first paint -->
-    <script is:inline>
+    <!-- Zero-flash theme, language preference & GSAP reveal gate before first paint -->
+    <script is:inline define:vars={{ zhRedirectPath }}>
       (function () {
+        if (zhRedirectPath) {
+          try {
+            if (localStorage.getItem("site.language") === "zh") {
+              var nav =
+                window.performance &&
+                window.performance.getEntriesByType &&
+                window.performance.getEntriesByType("navigation")[0];
+              if (!nav || nav.type !== "back_forward") {
+                window.location.replace(zhRedirectPath + window.location.search + window.location.hash);
+                return;
+              }
+            }
+          } catch (e) {}
+        }
         var root = document.documentElement;
         root.classList.add("js");
         try {
@@ -204,13 +227,13 @@ const structuredData = JSON.stringify({
     >
       {metaDefaults.skipToContent}
     </a>
-    <SiteHeader activePath={activePath} locale={locale} />
+    <SiteHeader activePath={activePath} canonicalPath={canonicalPath} locale={locale} />
     <div class="relative z-10 overflow-x-clip">
       <StudioLamp />
       <main id="main" class="relative z-10 pt-16 md:pt-[70px]">
         <slot />
       </main>
-      <div class="cv-auto relative z-10"><SiteFooter locale={locale} /></div>
+      <div class="cv-auto relative z-10"><SiteFooter canonicalPath={canonicalPath} locale={locale} /></div>
     </div>
     <script src="../scripts/motion.ts"></script>
   </body>

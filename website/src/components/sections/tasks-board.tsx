@@ -20,7 +20,7 @@ import {
   SlidersHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import type { ShapeId } from "@/lib/face/renderer";
-import type { SiteLocale } from "@/lib/i18n";
+import { localePath, type SiteLocale } from "@/lib/i18n";
 import { Section } from "../frame";
 import { Icon } from "../icon";
 import { StillFace } from "../still-face";
@@ -319,7 +319,7 @@ export function TasksBoard({ locale = "en" }: { locale?: SiteLocale }) {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <ButtonLink href="/desktop" variant="outline" size="md" arrow>
+          <ButtonLink href={localePath(locale, "/desktop")} variant="outline" size="md" arrow>
             {isZh ? "了解桌面端" : "Explore Desktop"}
           </ButtonLink>
         </div>

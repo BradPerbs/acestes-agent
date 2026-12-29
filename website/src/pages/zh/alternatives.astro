@@ -1,0 +1,59 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { AlternativesDirectory } from "@/components/alternatives-directory";
+import { Cta } from "@/components/sections/cta";
+import { alternativeHref, alternatives } from "@/lib/alternatives-data";
+import { localePath } from "@/lib/i18n";
+import { siteUrl } from "@/lib/site";
+
+const title = "Acestes 产品对比与替代方案：Dots、Muse、Grok Bot、Manus 等 | Acestes";
+const description =
+  "将 Acestes 与 OpenAI Dots、Meta Muse、Grok Bot、Claude Duet、Claude Cowork、Manus、OpenClaw、Hermes Agent、Rakazo、Devin 等主流 AI 智能体逐项横向对比。";
+
+const keywords = [
+  "Acestes 对比",
+  "OpenAI Dots 替代方案",
+  "Meta Muse 替代方案",
+  "开源 Grok Bot 替代方案",
+  "Manus 替代方案",
+  "OpenClaw 替代方案",
+  "AI 智能体对比",
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/zh` },
+      { "@type": "ListItem", position: 2, name: "产品对比", item: `${siteUrl}/zh/alternatives` },
+    ],
+  },
+  {
+    "@type": "ItemList",
+    name: "Acestes AI 智能体对比",
+    itemListElement: alternatives.map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: `Acestes 对比 ${item.name}`,
+      url: `${siteUrl}${localePath("zh", alternativeHref(item.slug))}`,
+      description: item.cardSummary,
+    })),
+  },
+];
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath="/zh/alternatives"
+  activePath="/zh/alternatives"
+  keywords={keywords}
+  jsonLd={jsonLd}
+>
+  <AlternativesDirectory locale="zh" client:load />
+  <Gap />
+  <Cta locale="zh" client:visible />
+  <Gap />
+</BaseLayout>

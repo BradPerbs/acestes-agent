@@ -7,6 +7,7 @@ import {
   RefreshIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
+import type { SiteLocale } from "@/lib/i18n";
 import { ChannelMark } from "./channel-mark";
 import { Icon } from "./icon";
 import { StillFace } from "./still-face";
@@ -252,7 +253,8 @@ function MiniToggle({ checked, onChange, label }: { checked: boolean; onChange: 
   );
 }
 
-export function ChannelsShowcase() {
+export function ChannelsShowcase({ locale = "en" }: { locale?: SiteLocale }) {
+  const zh = locale === "zh";
   const [selectedId, setSelectedId] = useState<ChannelId>("telegram");
   const [liveMap, setLiveMap] = useState<Record<ChannelId, boolean>>({
     telegram: true,
@@ -298,11 +300,13 @@ export function ChannelsShowcase() {
         <div className="flex flex-col rounded-[22px] bg-[#f4f5f7] p-3 dark:bg-[#131315] lg:col-span-5">
           <div className="flex items-center justify-between px-2 pt-1 pb-2.5">
             <div>
-              <p className="text-[13px] font-semibold text-fg">Agent channels</p>
-              <p className="text-[11.5px] text-subtle">Select any channel to inspect pairing and live approval</p>
+              <p className="text-[13px] font-semibold text-fg">{zh ? "机器人消息渠道" : "Agent channels"}</p>
+              <p className="text-[11.5px] text-subtle">
+                {zh ? "点击任意渠道查看配对方式与聊天内审批" : "Select any channel to inspect pairing and live approval"}
+              </p>
             </div>
             <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-muted tabular-nums dark:bg-[#1c1c1e]">
-              {liveCount} live
+              {zh ? `${liveCount} 个在线` : `${liveCount} live`}
             </span>
           </div>
 
@@ -337,7 +341,7 @@ export function ChannelsShowcase() {
                             isLive ? "bg-emerald-500" : "bg-black/20 dark:bg-white/20"
                           }`}
                         />
-                        {isLive ? "Live" : "Ready"}
+                        {isLive ? (zh ? "已连接" : "Live") : zh ? "就绪" : "Ready"}
                       </span>
                     </span>
                     <span className="block truncate text-[11px] text-subtle">{ch.setup}</span>
@@ -370,19 +374,19 @@ export function ChannelsShowcase() {
 
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2 text-[12px] text-muted">
-                <span>Active</span>
+                <span>{zh ? "启用" : "Active"}</span>
                 <MiniToggle
                   checked={liveMap[active.id]}
                   onChange={() => setLiveMap((prev) => ({ ...prev, [active.id]: !prev[active.id] }))}
-                  label={`Toggle ${active.name} active`}
+                  label={zh ? `切换 ${active.name} 启用状态` : `Toggle ${active.name} active`}
                 />
               </div>
               <div className="hidden items-center gap-2 text-[12px] text-muted sm:flex">
-                <span>Job alerts</span>
+                <span>{zh ? "任务通知" : "Job alerts"}</span>
                 <MiniToggle
                   checked={jobAlerts[active.id]}
                   onChange={() => setJobAlerts((prev) => ({ ...prev, [active.id]: !prev[active.id] }))}
-                  label={`Toggle ${active.name} job alerts`}
+                  label={zh ? `切换 ${active.name} 任务通知` : `Toggle ${active.name} job alerts`}
                 />
               </div>
             </div>
@@ -405,7 +409,7 @@ export function ChannelsShowcase() {
                 strokeWidth={2}
                 className={copiedId === active.id ? "text-emerald-500" : "text-muted"}
               />
-              <span>{copiedId === active.id ? "Copied" : "Copy"}</span>
+              <span>{copiedId === active.id ? (zh ? "已复制" : "Copied") : zh ? "复制" : "Copy"}</span>
             </button>
           </div>
 
@@ -419,7 +423,7 @@ export function ChannelsShowcase() {
               </div>
               <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
-                Paired & encrypted
+                {zh ? "已配对并加密" : "Paired & encrypted"}
               </span>
             </div>
 
@@ -441,7 +445,9 @@ export function ChannelsShowcase() {
                   <div className="overflow-hidden rounded-xl border border-black/[0.08] bg-[#f8f9fb] dark:border-[#323236] dark:bg-[#131315]">
                     <div className="flex h-8 items-center gap-2 border-b border-black/[0.06] px-3 dark:border-[#27272a]">
                       <span className="size-1.5 shrink-0 rounded-full bg-amber-500" />
-                      <span className="text-[11.5px] font-semibold text-fg">Approval requested</span>
+                      <span className="text-[11.5px] font-semibold text-fg">
+                        {zh ? "请求审批" : "Approval requested"}
+                      </span>
                       <span className="truncate text-[11px] text-subtle">{active.host}</span>
                     </div>
                     <div className="space-y-2 p-2.5">
@@ -455,7 +461,7 @@ export function ChannelsShowcase() {
                           className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-fg px-3 text-[12px] font-medium text-bg transition-opacity hover:opacity-90"
                         >
                           <Icon icon={Tick02Icon} size={13} strokeWidth={2.4} />
-                          <span>Approve</span>
+                          <span>{zh ? "批准" : "Approve"}</span>
                         </button>
                         <button
                           type="button"
@@ -463,7 +469,7 @@ export function ChannelsShowcase() {
                           className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-black/[0.06] px-3 text-[12px] font-medium text-fg transition-colors hover:bg-black/[0.1] dark:bg-[#27272a] dark:hover:bg-[#323236]"
                         >
                           <Icon icon={Cancel01Icon} size={13} strokeWidth={2.2} />
-                          <span>Decline</span>
+                          <span>{zh ? "拒绝" : "Decline"}</span>
                         </button>
                       </div>
                     </div>
@@ -477,7 +483,13 @@ export function ChannelsShowcase() {
                         }`}
                       />
                       <span className="shrink-0 text-[11.5px] font-medium text-fg">
-                        {approval === "approved" ? "Approved in chat" : "Declined in chat"}
+                        {approval === "approved"
+                          ? zh
+                            ? "已在聊天中批准"
+                            : "Approved in chat"
+                          : zh
+                            ? "已在聊天中拒绝"
+                            : "Declined in chat"}
                       </span>
                       <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-subtle">
                         {active.command}
@@ -488,13 +500,15 @@ export function ChannelsShowcase() {
                         className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-fg hover:opacity-75"
                       >
                         <Icon icon={RefreshIcon} size={11} strokeWidth={2} />
-                        <span>Replay</span>
+                        <span>{zh ? "重放" : "Replay"}</span>
                       </button>
                     </div>
                     <div className="rounded-2xl rounded-bl-md bg-[#f4f5f7] px-3.5 py-2.5 text-[13px] leading-relaxed text-fg dark:bg-[#27272a]/70">
                       {approval === "approved"
                         ? active.botResult
-                        : `Understood. Stopped without running any changes on ${active.host}.`}
+                        : zh
+                          ? `收到，已停止执行，未对 ${active.host} 做任何改动。`
+                          : `Understood. Stopped without running any changes on ${active.host}.`}
                     </div>
                   </div>
                 )}
@@ -502,8 +516,12 @@ export function ChannelsShowcase() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 text-[11.5px] text-subtle dark:border-white/[0.07]">
-              <span>Tokens encrypted with AES-256-GCM and bound to one bot.</span>
-              <span>Send /status anytime</span>
+              <span>
+                {zh
+                  ? "令牌采用 AES-256-GCM 加密保存，并仅绑定单个机器人。"
+                  : "Tokens encrypted with AES-256-GCM and bound to one bot."}
+              </span>
+              <span>{zh ? "随时发送 /status 查询" : "Send /status anytime"}</span>
             </div>
           </div>
         </div>

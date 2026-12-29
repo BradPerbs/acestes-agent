@@ -1,5 +1,5 @@
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
-import type { SiteLocale } from "@/lib/i18n";
+import { localePath, type SiteLocale } from "@/lib/i18n";
 import { site } from "@/lib/site";
 import { Section } from "../frame";
 import { Icon } from "../icon";
@@ -25,7 +25,7 @@ export function Pricing({ locale = "en" }: { locale?: SiteLocale }) {
 
         <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <a
-            href="/pricing"
+            href={localePath(locale, "/pricing")}
             data-hover
             data-press
             className="inline-flex h-11 items-center gap-2 rounded-full bg-control px-6 text-[14.5px] font-medium text-fg transition-colors hover:bg-control-hover"

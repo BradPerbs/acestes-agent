@@ -6,7 +6,7 @@ import HeroDownload from "@/components/HeroDownload.astro";
 import { BrandIcon, Icon } from "@/components/icon";
 import { OSIcon } from "@/components/os-icons";
 import { site } from "@/lib/site";
-import { HERO_COPY, type SiteLocale } from "@/lib/i18n";
+import { HERO_COPY, localePath, type SiteLocale } from "@/lib/i18n";
 import type { BrandName } from "@/lib/brand-paths";
 
 interface Props {
@@ -46,7 +46,7 @@ const TRUST_ITEMS = zh
     >
       {/* Platform availability pill */}
       <a
-        href="/cloud"
+        href={localePath(locale, "/cloud")}
         class="mb-7 inline-flex max-w-full flex-nowrap items-center justify-center gap-1.5 rounded-full bg-control px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-control-hover hover:text-fg sm:gap-2 sm:px-4 sm:text-[13px]"
       >
         <span class="inline-flex items-center gap-1 text-fg sm:gap-1.5">
@@ -106,7 +106,7 @@ const TRUST_ITEMS = zh
       <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3">
         <HeroDownload locale={locale} />
         <a
-          href="/cloud"
+          href={localePath(locale, "/cloud")}
           data-hover
           data-press
           class="inline-flex h-[50px] items-center gap-2.5 rounded-full bg-control px-6 text-[15.5px] font-medium text-fg transition-colors hover:bg-control-hover"

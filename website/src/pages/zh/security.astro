@@ -1,0 +1,97 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { Security as SecurityDemo } from "@/components/sections/security";
+import { site, siteUrl } from "@/lib/site";
+
+const title = "安全与防护机制 | Acestes Agent";
+const description =
+  "可控的审批卡片、单向加密密钥、硬拦截危险命令、目录权限围栏、本地大模型以及隔离云电脑执行。";
+
+const layers = [
+  { num: "01", title: "审批卡片", body: "哪些操作需要你拍板完全由你设定，敏感改动执行前会先展示完整 diff。" },
+  { num: "02", title: "单向加密密钥", body: "模型只能看到 {{secret:name}} 占位符，永远接触不到真实密码和密钥。" },
+  { num: "03", title: "危险命令硬拦截", body: "类似 rm -rf 的规则会在执行前直接拒绝，没有任何绕过开关。" },
+  { num: "04", title: "目录与环境围栏", body: "严格限制本地授权文件夹、容器环境，或在独立隔离的云电脑中执行。" },
+  { num: "05", title: "安全桌面操控", body: "按应用逐一授权，移动鼠标即暂停，按下 Esc 立即停止。" },
+  { num: "06", title: "纯本地模型", body: "支持 Ollama、LM Studio 或 vLLM，让所有敏感数据始终留在局域网内。" },
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/zh` },
+      { "@type": "ListItem", position: 2, name: "安全", item: `${siteUrl}/zh/security` },
+    ],
+  },
+  {
+    "@type": "WebPage",
+    inLanguage: "zh-Hans",
+    name: title,
+    description,
+    url: `${siteUrl}/zh/security`,
+  },
+];
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath="/zh/security"
+  activePath="/zh/security"
+  jsonLd={jsonLd}
+>
+  <section class="relative overflow-x-clip pt-12 pb-10 sm:pt-20 sm:pb-14">
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="max-w-[740px]">
+        <p data-r class="text-[14px] font-medium text-muted">安全防护</p>
+        <h1
+          data-r
+          class="mt-4 font-display text-[44px] leading-[1.02] font-medium tracking-[-0.04em] text-balance text-fg sm:text-[62px]"
+        >
+          从架构底层确保安全。
+        </h1>
+        <p data-r class="mt-5 max-w-[580px] text-[17px] leading-relaxed text-muted sm:text-[18.5px]">
+          沿用你本人的精确权限、全程可见的终端输出、单向加密的凭据管理，以及由代码强制执行的硬边界。
+        </p>
+        <div data-r class="mt-8 flex flex-wrap gap-3">
+          <a
+            href="/zh#download"
+            data-press
+            class="inline-flex h-11 items-center rounded-full bg-fg px-6 text-[14.5px] font-medium text-bg transition-colors hover:bg-fg/88"
+          >
+            免费下载
+          </a>
+          <a
+            href={site.repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-hover
+            class="inline-flex h-11 items-center gap-2 rounded-full bg-control px-5 text-[14.5px] font-medium text-fg transition-colors hover:bg-control-hover"
+          >
+            在 GitHub 审查源码 <span data-nudge="x" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="安全护栏" class="relative py-8 sm:py-12">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {
+          layers.map((layer) => (
+            <article data-r class="matte-card flex flex-col gap-3 p-6 sm:p-8">
+              <span class="font-mono text-[12px] text-subtle">{layer.num}</span>
+              <h2 class="text-[18px] font-medium text-fg">{layer.title}</h2>
+              <p class="text-[14.5px] leading-relaxed text-muted">{layer.body}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <SecurityDemo locale="zh" client:visible />
+</BaseLayout>

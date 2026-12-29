@@ -1,0 +1,254 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { CloudAppMock } from "@/components/cloud-app-mock";
+import { PlanCards } from "@/components/pricing-page";
+import { site, siteUrl } from "@/lib/site";
+
+const title = "Acestes Cloud 云端版 | 任意浏览器即开即用的专属 AI 机器人";
+const description =
+  "零配置在浏览器中运行 Acestes。Pro 套餐提供 7 天免费试用，自带持久云电脑、实时预览、内置前沿 AI 模型与 7×24 在线机器人。";
+
+const cloudFeatures = [
+  {
+    tag: "专属云电脑",
+    title: "一台随时待命的云端电脑",
+    body: "自带一台常驻云电脑，发消息即唤醒，还可根据需要增购额外的 Linux 与 Windows 云电脑。",
+  },
+  {
+    tag: "实时工作台",
+    title: "预览、文件与桌面同屏呈现",
+    body: "在对话旁边实时观看机器人操作桌面、浏览并编辑它的文件，或直接打开实时 HTTPS 应用预览。",
+  },
+  {
+    tag: "内置模型额度",
+    title: "告别繁琐的 API 密钥配置",
+    body: "GPT 6.3 Astra、Opus 5.6、Sonnet 5.6、Gemini Neon 与 Gemini Helium 全部内置在月度额度中，可按需自由混用。",
+  },
+  {
+    tag: "全天候在线",
+    title: "离开电脑依然 7×24 运转",
+    body: "即使合上笔记本或关闭浏览器，你的定时任务和 Telegram 等消息机器人也会持续在线干活。",
+  },
+  {
+    tag: "桌面端同步",
+    title: "与 Acestes 桌面端无缝联动",
+    body: "在桌面端登录 Acestes Cloud 账号，即可同步你的机器人配置，并共享同一份月度模型额度。",
+  },
+  {
+    tag: "默认隐私保护",
+    title: "加密密钥与独立记忆",
+    body: "密码与令牌全程加密且不会暴露给模型提示词，同时每个机器人都拥有独立持久记忆。",
+  },
+];
+
+const compareRows = [
+  { feature: "运行方式", desktop: "Windows、macOS、Linux 本地安装", cloud: "任意浏览器访问 cloud.tryacestes.com" },
+  { feature: "AI 模型", desktop: "自带账号，或登录云端共享额度", cloud: "直接内置前沿 AI 模型额度" },
+  { feature: "群聊与任务看板", desktop: "多机器人群聊、@提及、看板管理", cloud: "云端同步群聊、共享看板与后台执行" },
+  { feature: "云电脑", desktop: "可选加购云电脑", cloud: "自带持久云电脑 + 可按需扩容" },
+  { feature: "7×24 机器人与定时任务", desktop: "电脑开机期间运行", cloud: "全年无休 7×24 在线" },
+  { feature: "应用实时预览", desktop: "本机端口预览", cloud: "聊天旁一键打开 HTTPS 实时预览" },
+  { feature: "价格", desktop: "永久 $0 免费", cloud: "7 天免费试用，之后 $20 / 月起" },
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/zh` },
+      { "@type": "ListItem", position: 2, name: "Acestes Cloud 云端版", item: `${siteUrl}/zh/cloud` },
+    ],
+  },
+  {
+    "@type": "WebApplication",
+    name: "Acestes Cloud",
+    inLanguage: "zh-Hans",
+    url: site.cloud,
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Any browser",
+    description,
+    offers: {
+      "@type": "Offer",
+      price: "20",
+      priceCurrency: "USD",
+      description: "Acestes Cloud Pro 提供 7 天免费试用，之后 $20/月，包含专属云电脑与内置前沿 AI 模型额度。",
+    },
+  },
+];
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath="/zh/cloud"
+  activePath="/zh/cloud"
+  jsonLd={jsonLd}
+>
+  <!-- Hero with embedded interactive Cloud Panel screen -->
+  <section class="relative overflow-x-clip pt-10 pb-12 sm:pt-16 sm:pb-16">
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="flex flex-col items-center text-center">
+        <p class="mb-6 inline-flex items-center gap-2 rounded-full bg-control px-4 py-1.5 text-[13px] font-medium text-fg">
+          <span class="size-2 rounded-full bg-emerald-400"></span>
+          Acestes Cloud · 7 天免费试用
+        </p>
+
+        <h1
+          class="max-w-[960px] font-display text-[44px] leading-[1.01] font-medium tracking-[-0.04em] text-balance sm:text-[64px] lg:text-[78px]"
+        >
+          <span class="block text-fg">你的云端 AI 机器人。</span>
+          <span class="block text-muted/85">全天候在线，任意浏览器即开即用。</span>
+        </h1>
+
+        <p class="mt-5 max-w-[720px] text-[17px] leading-relaxed text-balance text-muted sm:text-[19px]">
+          无需安装软件，也无需折腾 API 密钥。每个账号都自带专属云电脑、内置前沿 AI 模型、实时应用预览和 7×24 Telegram 机器人。
+        </p>
+
+        <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href={site.cloud}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-press
+            class="inline-flex h-[50px] items-center gap-2 rounded-full bg-fg px-7 text-[15.5px] font-medium text-bg transition-colors hover:bg-fg/88"
+          >
+            <span>开始 7 天免费试用</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a
+            href="#cloud-plans"
+            data-hover
+            data-press
+            class="inline-flex h-[50px] items-center gap-2 rounded-full bg-control px-6 text-[15.5px] font-medium text-fg transition-colors hover:bg-control-hover"
+          >
+            <span>查看套餐</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="relative z-10 mx-auto mt-12 w-full max-w-[1200px] sm:mt-14">
+        <CloudAppMock
+          client:load
+          frameClassName="shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_32px_90px_-20px_rgb(0_0_0/0.65)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.12),0_36px_96px_-18px_rgb(0_0_0/0.88)]"
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section aria-labelledby="cloud-features-title" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="mb-10 sm:mb-12">
+        <h2
+          id="cloud-features-title"
+          data-r
+          class="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] text-fg sm:text-[48px]"
+        >
+          开箱即用，一切就绪。
+        </h2>
+      </div>
+
+      <div data-reveal-group class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {
+          cloudFeatures.map((item) => (
+            <article data-r class="matte-card flex flex-col gap-4 p-6 sm:p-8">
+              <span class="w-fit rounded-full bg-control px-3 py-0.5 text-[12px] font-medium text-muted">
+                {item.tag}
+              </span>
+              <div>
+                <h3 class="text-[18px] font-medium text-fg">{item.title}</h3>
+                <p class="mt-2 text-[14.5px] leading-relaxed text-muted">{item.body}</p>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Plans -->
+  <section id="cloud-plans" aria-labelledby="cloud-plans-title" class="relative scroll-mt-20 py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="mb-10 text-center sm:mb-12">
+        <h2
+          id="cloud-plans-title"
+          data-r
+          class="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] text-fg sm:text-[48px]"
+        >
+          桌面端免费，云端随时开工。
+        </h2>
+      </div>
+
+      <PlanCards locale="zh" client:visible />
+
+      <div class="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+        <a
+          href="/zh/pricing"
+          data-hover
+          data-press
+          class="inline-flex h-11 items-center gap-2 rounded-full bg-control px-6 text-[14.5px] font-medium text-fg transition-colors hover:bg-control-hover"
+        >
+          <span>对比全部套餐</span>
+          <span data-nudge="x" aria-hidden="true">→</span>
+        </a>
+        <a
+          href={site.cloud}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-[14px] text-muted transition-colors hover:text-fg"
+        >
+          直接前往 cloud.tryacestes.com ↗
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Desktop vs Cloud comparison -->
+  <section aria-labelledby="compare-editions-title" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 id="compare-editions-title" class="font-display text-[32px] font-medium tracking-[-0.03em] text-fg sm:text-[42px]">
+            桌面端 vs. 云端版
+          </h2>
+          <p class="mt-2 text-[15.5px] text-muted">
+            两者既可单独使用，也可以在桌面端登录云端账号，同步机器人与模型额度。
+          </p>
+        </div>
+        <a
+          href={site.cloud}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-press
+          class="inline-flex h-10 items-center gap-1.5 rounded-full bg-fg px-5 text-[14px] font-medium text-bg transition-colors hover:bg-fg/88"
+        >
+          打开 Acestes Cloud <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+
+      <div class="matte-card overflow-x-auto p-2 sm:p-4">
+        <table class="w-full min-w-[560px] border-collapse text-left text-[14.5px]">
+          <thead>
+            <tr class="border-b border-line">
+              <th class="px-5 py-4 text-[13px] font-medium text-muted">功能维度</th>
+              <th class="px-5 py-4 font-medium text-fg">桌面端（免费）</th>
+              <th class="px-5 py-4 font-medium text-fg">Acestes Cloud 云端版</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            {
+              compareRows.map((row) => (
+                <tr class="transition-colors hover:bg-control/40">
+                  <td class="px-5 py-4 font-medium text-fg">{row.feature}</td>
+                  <td class="px-5 py-4 text-muted">{row.desktop}</td>
+                  <td class="px-5 py-4 text-fg">{row.cloud}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

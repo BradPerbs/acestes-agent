@@ -5,7 +5,7 @@ import { CloudIcon, ComputerIcon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { brandPaths } from "@/lib/brand-paths";
 import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
 import { downloadUrl, osLabel, primaryBuild, site } from "@/lib/site";
-import type { SiteLocale } from "@/lib/i18n";
+import { localePath, type SiteLocale } from "@/lib/i18n";
 import { useOS } from "@/lib/use-client-info";
 import { BrandIcon, Icon } from "./icon";
 
@@ -475,37 +475,55 @@ export function PlanCards({
   );
 }
 
-export function PricingPlans() {
+export function PricingPlans({ locale = "en" }: { locale?: SiteLocale }) {
+  const zh = locale === "zh";
   return (
     <div className="pt-8 pb-12 sm:pt-12 sm:pb-16">
       <div className="pricing-hero-card mx-auto max-w-[1240px]">
         <div className="relative z-10 px-7 pt-10 pb-9 sm:px-14 sm:pt-14 sm:pb-12">
-          <p className="text-[13px] font-medium text-white/75">Pricing</p>
+          <p className="text-[13px] font-medium text-white/75">{zh ? "定价" : "Pricing"}</p>
           <h1 className="mt-4 max-w-[700px] font-display text-[42px] leading-[1.03] font-medium tracking-[-0.04em] text-balance sm:text-[60px]">
-            <span className="block text-white">An always-on operator,</span>
-            <span className="block text-white/65">priced like software.</span>
+            <span className="block text-white">{zh ? "全天候在线的 AI 操作员，" : "An always-on operator,"}</span>
+            <span className="block text-white/65">{zh ? "按普通软件定价。" : "priced like software."}</span>
           </h1>
           <p className="mt-5 max-w-[520px] text-[16px] leading-relaxed text-white/82 sm:text-[17.5px]">
-            <strong className="font-semibold text-white">Start free, no card.</strong> Run unlimited bots on your own
-            machine with zero markup, or add a 24/7 cloud computer and $50/mo of frontier AI.
+            {zh ? (
+              <>
+                <strong className="font-semibold text-white">免费开始，无需绑卡。</strong>
+                在自己的电脑上无限运行机器人且零加价，或升级云端版获得 7×24 云电脑和每月 $50 前沿 AI 额度。
+              </>
+            ) : (
+              <>
+                <strong className="font-semibold text-white">Start free, no card.</strong> Run unlimited bots on your own
+                machine with zero markup, or add a 24/7 cloud computer and $50/mo of frontier AI.
+              </>
+            )}
           </p>
         </div>
 
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.1] bg-black/30 px-7 py-4 text-[13.5px] backdrop-blur-xs sm:px-14">
           <p className="text-white/75">
-            A full-time assistant or junior ops hire runs about <strong className="font-semibold text-white">$5,000</strong> a month.
+            {zh ? (
+              <>
+                雇一位全职助理或初级运维每月大约需要 <strong className="font-semibold text-white">$5,000</strong>。
+              </>
+            ) : (
+              <>
+                A full-time assistant or junior ops hire runs about <strong className="font-semibold text-white">$5,000</strong> a month.
+              </>
+            )}
           </p>
           <a
-            href="/#features"
+            href={localePath(locale, "/#features")}
             className="inline-flex items-center gap-1.5 font-medium text-white/90 transition-colors hover:text-white"
           >
-            <span>See what Acestes does</span>
+            <span>{zh ? "看看 Acestes 能做什么" : "See what Acestes does"}</span>
             <span aria-hidden="true">→</span>
           </a>
         </div>
       </div>
 
-      <PlanCards immediate className="mt-10" />
+      <PlanCards locale={locale} immediate className="mt-10" />
     </div>
   );
 }
@@ -516,7 +534,7 @@ export function PricingPlans() {
 
 type Cell = boolean | ReactNode;
 
-function Credit({ amount }: { amount: number }) {
+function Credit({ amount, zh = false }: { amount: number; zh?: boolean }) {
   return (
     <div className="space-y-1.5">
       <span className="inline-flex items-center gap-1.5 font-medium text-fg tabular-nums">
@@ -528,7 +546,9 @@ function Credit({ amount }: { amount: number }) {
         </span>
       </span>
       <span className="block text-[12px] text-subtle">
-        GPT 6.3 Astra, Opus 5.6, Sonnet 5.6, Gemini Neon or Gemini Helium (mix &amp; match)
+        {zh
+          ? "GPT 6.3 Astra、Opus 5.6、Sonnet 5.6、Gemini Neon 或 Gemini Helium（自由混用）"
+          : "GPT 6.3 Astra, Opus 5.6, Sonnet 5.6, Gemini Neon or Gemini Helium (mix & match)"}
       </span>
     </div>
   );
@@ -561,25 +581,55 @@ const GROUPS: { title: string; rows: [string, Cell, Cell, Cell][] }[] = [
   },
 ];
 
-function Value({ v }: { v: Cell }) {
+const GROUPS_ZH: { title: string; rows: [string, Cell, Cell, Cell][] }[] = [
+  {
+    title: "AI 模型",
+    rows: [
+      ["使用你自己的 AI 账号", true, true, true],
+      ["每月内置前沿 AI 额度", false, <Credit amount={50} zh />, <Credit amount={250} zh />],
+    ],
+  },
+  {
+    title: "运行环境",
+    rows: [
+      ["在你自己的电脑上运行", true, true, true],
+      ["专属云电脑", false, "2 核，4 GB 内存", "2 核，4 GB 内存"],
+      ["电脑关机后继续运行", false, true, true],
+      ["任意浏览器打开使用", false, true, true],
+    ],
+  },
+  {
+    title: "核心能力",
+    rows: [
+      ["操作服务器、桌面应用与其他电脑", true, true, true],
+      ["Telegram、Discord、Slack 与 Matrix", true, true, true],
+      ["GitHub 公开源码", true, true, true],
+    ],
+  },
+];
+
+function Value({ v, zh = false }: { v: Cell; zh?: boolean }) {
   if (v === true)
     return (
       <span className="text-fg">
         <Icon icon={Tick02Icon} size={16} strokeWidth={2} />
-        <span className="sr-only">Included</span>
+        <span className="sr-only">{zh ? "包含" : "Included"}</span>
       </span>
     );
   if (v === false)
     return (
       <span className="block h-px w-3 bg-subtle/60">
-        <span className="sr-only">Not included</span>
+        <span className="sr-only">{zh ? "不包含" : "Not included"}</span>
       </span>
     );
   return <span className="text-[14px] text-fg">{v}</span>;
 }
 
-export function ComparePlans() {
-  const cols = PLANS.map((p) => ({
+export function ComparePlans({ locale = "en" }: { locale?: SiteLocale }) {
+  const zh = locale === "zh";
+  const planList = zh ? PLANS_ZH : PLANS;
+  const groups = zh ? GROUPS_ZH : GROUPS;
+  const cols = planList.map((p) => ({
     name: p.name,
     priceMonthly: p.priceMonthly,
     priceYearly: p.priceYearly,
@@ -588,7 +638,9 @@ export function ComparePlans() {
   }));
   return (
     <div className="px-4 py-14 sm:px-10 sm:py-20">
-      <h2 className="font-display text-[32px] leading-none font-medium tracking-[-0.03em] sm:text-[40px]">Compare plans</h2>
+      <h2 className="font-display text-[32px] leading-none font-medium tracking-[-0.03em] sm:text-[40px]">
+        {zh ? "套餐对比" : "Compare plans"}
+      </h2>
 
       <div className="mt-10 overflow-x-auto">
         <table className="w-full min-w-[640px] table-fixed border-collapse text-left">
@@ -604,23 +656,25 @@ export function ComparePlans() {
                   <span className="block text-[16px] font-medium">{c.name}</span>
                   {c.trialDays ? (
                     <span className="mt-1 inline-block rounded-full bg-fg px-2 py-0.5 text-[11.5px] font-medium text-bg">
-                      {c.trialDays}-day free trial
+                      {zh ? `${c.trialDays} 天免费试用` : `${c.trialDays}-day free trial`}
                     </span>
                   ) : null}
                   <span className="mt-1 block text-[14px] font-normal text-muted tabular-nums">
                     {formatDollars(c.priceMonthly)}
-                    {c.priceMonthly === 0 ? "" : "/month"}
+                    {c.priceMonthly === 0 ? "" : zh ? "/月" : "/month"}
                   </span>
                   {c.priceYearly ? (
                     <span className="mt-0.5 block text-[12px] font-normal text-subtle tabular-nums">
-                      or {formatDollars(c.priceYearly)}/year (2 months free)
+                      {zh
+                        ? `或 ${formatDollars(c.priceYearly)}/年（省 2 个月）`
+                        : `or ${formatDollars(c.priceYearly)}/year (2 months free)`}
                     </span>
                   ) : null}
                 </th>
               ))}
             </tr>
           </thead>
-          {GROUPS.map((g) => (
+          {groups.map((g) => (
             <tbody key={g.title}>
               <tr>
                 <th colSpan={1} scope="colgroup" className="pt-9 pb-3 text-[13px] font-medium text-subtle">
@@ -637,7 +691,7 @@ export function ComparePlans() {
                   </th>
                   {vals.map((v, i) => (
                     <td key={cols[i].name} className={`px-4 py-4 ${cols[i].featured ? "bg-panel" : ""}`}>
-                      <Value v={v} />
+                      <Value v={v} zh={zh} />
                     </td>
                   ))}
                 </tr>

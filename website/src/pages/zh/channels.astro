@@ -1,0 +1,187 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { CHANNELS, ChannelsShowcase, ProviderGlyph } from "@/components/channels-showcase";
+import { Cta } from "@/components/sections/cta";
+import { site, siteUrl } from "@/lib/site";
+
+const title = "消息渠道 | Acestes";
+const description =
+  "将 Acestes AI 机器人接入 Telegram、Slack、Microsoft Teams、Discord、WhatsApp、Google Chat、Matrix 或 Webhook，在聊天里直接审批操作并接收 7×24 告警。";
+
+const guardrails = [
+  {
+    num: "01",
+    title: "按机器人隔离的加密令牌",
+    body: "机器人令牌与签名密钥均使用 AES-256-GCM 静态加密，并严格限定在单个机器人内。随时一键暂停或轮换任意渠道。",
+  },
+  {
+    num: "02",
+    title: "限时 /pair 配对白名单",
+    body: "未配对的对话会被静默忽略。在 Acestes 中生成 6 位短期 /pair 配对码并用你自己的账号发送，即可锁死入站访问。",
+  },
+  {
+    num: "03",
+    title: "聊天内审批与定时告警",
+    body: "涉及服务器或文件的敏感变更仍会暂停，并在聊天里直接发出审批卡片；每个渠道都可独立开关定时任务通知。",
+  },
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/zh` },
+      { "@type": "ListItem", position: 2, name: "消息渠道", item: `${siteUrl}/zh/channels` },
+    ],
+  },
+  {
+    "@type": "WebPage",
+    inLanguage: "zh-Hans",
+    name: title,
+    description,
+    url: `${siteUrl}/zh/channels`,
+  },
+];
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath="/zh/channels"
+  activePath="/zh/channels"
+  jsonLd={jsonLd}
+>
+  <!-- Hero -->
+  <section class="relative overflow-x-clip pt-12 pb-10 sm:pt-20 sm:pb-14">
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="flex flex-col items-center text-center">
+        <p class="mb-6 inline-flex items-center gap-2 rounded-full bg-control px-4 py-1.5 text-[13px] font-medium text-fg">
+          <span class="size-2 rounded-full bg-emerald-400"></span>
+          8 大消息渠道 · 桌面端与云端版通用
+        </p>
+
+        <h1
+          class="max-w-[780px] font-display text-[44px] leading-[1.02] font-medium tracking-[-0.04em] text-balance sm:text-[64px] lg:text-[74px]"
+        >
+          <span class="block text-fg">随时给机器人发消息。</span>
+          <span class="block text-muted/85">就在你每天用的聊天软件里。</span>
+        </h1>
+
+        <p class="mt-5 max-w-[580px] text-[17px] leading-relaxed text-balance text-muted sm:text-[18.5px]">
+          不到一分钟即可接入 Telegram、Slack、Teams、Discord、WhatsApp、Google Chat、Matrix 或自定义 Webhook。
+        </p>
+
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
+          {
+            CHANNELS.map((ch) => (
+              <span
+                title={ch.name}
+                class="grid size-10 place-items-center rounded-2xl bg-control/85 transition-colors hover:bg-control"
+              >
+                <ProviderGlyph id={ch.id} size={20} />
+              </span>
+            ))
+          }
+        </div>
+
+        <div class="relative z-20 mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href={site.cloud}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-press
+            class="inline-flex h-[50px] items-center gap-2 rounded-full bg-fg px-7 text-[15.5px] font-medium text-bg transition-colors hover:bg-fg/88"
+          >
+            <span>开始 7 天云端免费试用</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a
+            href="/zh#download"
+            data-hover
+            data-press
+            class="inline-flex h-[50px] items-center gap-2 rounded-full bg-control px-6 text-[15.5px] font-medium text-fg transition-colors hover:bg-control-hover"
+          >
+            <span>免费下载桌面端</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="relative z-10 mt-12 sm:mt-14">
+        <ChannelsShowcase locale="zh" client:load />
+      </div>
+    </div>
+  </section>
+
+  <!-- All 8 supported channels -->
+  <section aria-labelledby="all-channels-title" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="mb-10 sm:mb-12">
+        <h2
+          id="all-channels-title"
+          data-r
+          class="font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] text-fg sm:text-[48px]"
+        >
+          全部 8 个渠道。
+        </h2>
+        <p data-r class="mt-3 max-w-[540px] text-[16.5px] leading-relaxed text-muted">
+          可以为同一个机器人同时绑定多个聊天软件，也可以按群组、客服线或告警通道分别指派专属机器人。
+        </p>
+      </div>
+
+      <div data-reveal-group class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {
+          CHANNELS.map((ch) => (
+            <article data-r class="matte-card flex flex-col justify-between gap-4 p-6">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-control">
+                    <ProviderGlyph id={ch.id} size={22} />
+                  </span>
+                  <span class="rounded-full bg-control px-2.5 py-0.5 text-[11.5px] font-medium text-muted">
+                    {ch.badge}
+                  </span>
+                </div>
+                <div class="mt-4 flex items-baseline justify-between gap-2">
+                  <h3 class="text-[17.5px] font-medium text-fg">{ch.name}</h3>
+                  <span class="font-mono text-[11px] text-subtle">{ch.setup.split(" · ")[0]}</span>
+                </div>
+                <p class="mt-2 text-[14px] leading-relaxed text-muted">{ch.summary}</p>
+              </div>
+              <p class="border-t border-line pt-3 text-[12px] text-subtle">{ch.surface}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Pairing & security -->
+  <section aria-labelledby="channels-security-title" class="relative py-8 sm:py-16">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div data-reveal-group class="mb-10 sm:mb-12">
+        <h2
+          id="channels-security-title"
+          data-r
+          class="font-display text-[34px] leading-[1.05] font-medium tracking-[-0.035em] text-fg sm:text-[44px]"
+        >
+          内置安全护栏。
+        </h2>
+      </div>
+
+      <div data-reveal-group class="grid gap-4 md:grid-cols-3">
+        {
+          guardrails.map((item) => (
+            <article data-r class="matte-card flex flex-col gap-3 p-6 sm:p-8">
+              <span class="font-mono text-[12px] text-subtle">{item.num}</span>
+              <h3 class="text-[18px] font-medium text-fg">{item.title}</h3>
+              <p class="text-[14.5px] leading-relaxed text-muted">{item.body}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <Cta locale="zh" client:visible />
+</BaseLayout>

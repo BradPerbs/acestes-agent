@@ -12,25 +12,30 @@ import {
 import "@/styles/theme-wave.css";
 import { BrandIcon, Icon } from "./icon";
 import { site } from "@/lib/site";
-import { CHROME_COPY, homeHref, type SiteLocale } from "@/lib/i18n";
+import { CHROME_COPY, homeHref, localePath, stripLocalePrefix, type SiteLocale } from "@/lib/i18n";
 import { buttonClass } from "./ui";
 
 interface Props {
   activePath?: string;
+  canonicalPath?: string;
   locale?: SiteLocale;
 }
 
-const { activePath = "/", locale = "en" } = Astro.props;
+const { activePath = "/", canonicalPath = activePath, locale = "en" } = Astro.props;
 const copy = CHROME_COPY[locale];
+const basePath = canonicalPath === "/404" ? "/" : stripLocalePrefix(canonicalPath);
+const enSwitchHref = localePath("en", basePath);
+const zhSwitchHref = localePath("zh", basePath);
+const normalizedActive = stripLocalePrefix(activePath);
 
 const links = [
-  { href: "/desktop", label: copy.nav.desktop },
-  { href: "/cloud", label: copy.nav.cloud },
-  { href: "/connectors", label: copy.nav.connectors },
-  { href: "/templates", label: copy.nav.templates },
-  { href: "/security", label: copy.nav.security },
-  { href: "/pricing", label: copy.nav.pricing },
-  { href: homeHref(locale, "#faq"), label: copy.nav.faq },
+  { href: localePath(locale, "/desktop"), match: "/desktop", label: copy.nav.desktop },
+  { href: localePath(locale, "/cloud"), match: "/cloud", label: copy.nav.cloud },
+  { href: localePath(locale, "/connectors"), match: "/connectors", label: copy.nav.connectors },
+  { href: localePath(locale, "/templates"), match: "/templates", label: copy.nav.templates },
+  { href: localePath(locale, "/security"), match: "/security", label: copy.nav.security },
+  { href: localePath(locale, "/pricing"), match: "/pricing", label: copy.nav.pricing },
+  { href: homeHref(locale, "#faq"), match: "#faq", label: copy.nav.faq },
 ];
 
 const starsCount = site.stars ?? 0;
@@ -65,7 +70,7 @@ const formattedStars =
       <ul class="flex items-center gap-0.5">
         {
           links.map((l) => {
-            const isActive = activePath === l.href;
+            const isActive = normalizedActive === l.match;
             return (
               <li>
                 <a
@@ -179,7 +184,7 @@ const formattedStars =
           class="matte-menu absolute right-0 mt-2 w-44 p-1.5"
         >
           <a
-            href="/"
+            href={enSwitchHref}
             hreflang="en"
             lang="en"
             role="menuitem"
@@ -225,7 +230,7 @@ const formattedStars =
             {locale === "en" && <Icon icon={Tick02Icon} size={14} strokeWidth={2.2} className="shrink-0 text-fg" />}
           </a>
           <a
-            href="/zh"
+            href={zhSwitchHref}
             hreflang="zh-Hans"
             lang="zh-Hans"
             role="menuitem"
@@ -374,7 +379,7 @@ const formattedStars =
     langBtn.setAttribute("aria-expanded", String(open));
   };
   langBtn?.addEventListener("click", () => setLangOpen(langMenu?.hidden ?? false));
-  langMenu?.querySelectorAll<HTMLAnchorElement>("[data-lang-option]").forEach((a) => {
+  document.querySelectorAll<HTMLAnchorElement>("[data-lang-option]").forEach((a) => {
     a.addEventListener("click", () => {
       try {
         const chosen = a.getAttribute("data-lang-option");

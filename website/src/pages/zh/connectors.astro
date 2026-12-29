@@ -1,0 +1,48 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { ConnectorsDirectory } from "@/components/connectors-directory";
+import { Cta } from "@/components/sections/cta";
+import { CONNECTOR_STATS, FLAGSHIP_CONNECTORS } from "@/lib/connectors-data";
+import { siteUrl } from "@/lib/site";
+
+const title = `${CONNECTOR_STATS.total.toLocaleString()}+ 连接器 | Acestes`;
+const description =
+  `将 Acestes 一键连接到 ${CONNECTOR_STATS.total.toLocaleString()}+ 款常用应用，包括 Gmail、Slack、Notion、Linear、Stripe、Salesforce、HubSpot、Jira 与 Cloudflare，支持 ${CONNECTOR_STATS.oauth.toLocaleString()}+ 个一键登录连接器。`;
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/zh` },
+      { "@type": "ListItem", position: 2, name: "连接器", item: `${siteUrl}/zh/connectors` },
+    ],
+  },
+  {
+    "@type": "ItemList",
+    name: "Acestes 连接器目录",
+    numberOfItems: CONNECTOR_STATS.total,
+    itemListElement: FLAGSHIP_CONNECTORS.slice(0, 48).map((c, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: c.name,
+      description: c.description,
+      url: c.homepage || `${siteUrl}/zh/connectors`,
+    })),
+  },
+];
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath="/zh/connectors"
+  activePath="/zh/connectors"
+  jsonLd={jsonLd}
+>
+  <ConnectorsDirectory locale="zh" client:load />
+  <Gap />
+  <Cta locale="zh" client:visible />
+  <Gap />
+</BaseLayout>

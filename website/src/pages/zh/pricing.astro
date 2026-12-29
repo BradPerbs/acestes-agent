@@ -1,0 +1,104 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { ComparePlans, PricingPlans } from "@/components/pricing-page";
+import { site, siteUrl } from "@/lib/site";
+
+const title = "定价 | Acestes 开源 AI 智能体与 Grok 机器人";
+const description =
+  "Acestes 桌面端永久免费开源。云端 Pro 提供 7 天免费试用，之后每月 $20 或 $100，包含专属云电脑与内置前沿 AI 模型额度。";
+
+const faqs = [
+  {
+    q: "桌面应用真的完全免费吗？",
+    a: "是的。全部功能开放、无用量限制，源码托管在 GitHub 上，只需使用你自己的 AI 账号即可。",
+  },
+  {
+    q: "Acestes Cloud 云端版有免费试用吗？",
+    a: "有的。Pro 套餐提供 7 天免费试用，可以先体验专属云电脑和内置 AI 模型额度，随时取消。",
+  },
+  {
+    q: "必须订阅云端套餐才能用吗？",
+    a: "完全不必。云端套餐适合需要电脑关机后仍 7×24 在线、且不想自己配置模型密钥的场景。",
+  },
+  {
+    q: "专属云电脑的配置是什么？",
+    a: "一台独立的云端电脑，配备 2 核 CPU 与 4 GB 内存，让 Acestes 全天候在后台为你工作。",
+  },
+  {
+    q: "内置包含哪些 AI 模型？",
+    a: "包含 GPT 6.3 Astra、Opus 5.6、Sonnet 5.6、Gemini Neon 与 Gemini Helium。Pro 每月含 $50 额度，Max 每月含 $250 额度，可自由切换混用。",
+  },
+];
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/zh` },
+      { "@type": "ListItem", position: 2, name: "定价", item: `${siteUrl}/zh/pricing` },
+    ],
+  },
+  {
+    "@type": "WebPage",
+    inLanguage: "zh-Hans",
+    name: title,
+    description,
+    url: `${siteUrl}/zh/pricing`,
+  },
+  {
+    "@type": "FAQPage",
+    inLanguage: "zh-Hans",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath="/zh/pricing"
+  activePath="/zh/pricing"
+  jsonLd={jsonLd}
+>
+  <section aria-label="套餐定价" class="relative overflow-x-clip">
+    <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <PricingPlans locale="zh" client:load />
+    </div>
+  </section>
+
+  <section aria-label="套餐对比" class="relative py-8 sm:py-12">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <ComparePlans locale="zh" />
+    </div>
+  </section>
+
+  <section aria-labelledby="pricing-faq" class="relative py-12 sm:py-20">
+    <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+      <div class="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
+        <div>
+          <h2 id="pricing-faq" class="font-display text-[36px] leading-none font-medium tracking-[-0.035em] text-fg sm:text-[44px]">
+            常见问题
+          </h2>
+          <p class="mt-4 text-[15px] text-muted">
+            还有其他疑问？<a href={site.issues} class="text-fg underline decoration-line underline-offset-4 hover:decoration-fg">前往 GitHub 提问</a>。
+          </p>
+        </div>
+        <dl class="divide-y divide-line border-y border-line">
+          {
+            faqs.map((f) => (
+              <div class="grid gap-2 py-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-8">
+                <dt class="text-[16px] font-medium text-fg">{f.q}</dt>
+                <dd class="text-[15px] leading-relaxed text-muted">{f.a}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

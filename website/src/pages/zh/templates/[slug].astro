@@ -1,0 +1,52 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import { TemplateDetail } from "@/components/template-detail";
+import { botTemplates, getRelatedTemplates, type BotTemplate } from "@/lib/bot-templates";
+import { ROLES_ZH } from "@/lib/i18n";
+import { siteUrl } from "@/lib/site";
+
+export function getStaticPaths() {
+  return botTemplates.map((template) => ({
+    params: { slug: template.slug },
+    props: { template },
+  }));
+}
+
+interface Props {
+  template: BotTemplate;
+}
+
+const { template } = Astro.props;
+const related = getRelatedTemplates(template.slug, 3);
+const zhItem = ROLES_ZH.templates[template.slug];
+const displayTitle = zhItem?.title ?? template.title;
+const displaySummary = zhItem?.summary ?? template.summary;
+
+const title = `${displayTitle} 机器人模板 | Acestes`;
+const description = displaySummary;
+const canonicalPath = `/zh/templates/${template.slug}`;
+
+const jsonLd = [
+  {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "首页", item: `${siteUrl}/zh` },
+      { "@type": "ListItem", position: 2, name: "模板", item: `${siteUrl}/zh/templates` },
+      { "@type": "ListItem", position: 3, name: displayTitle, item: `${siteUrl}${canonicalPath}` },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  activePath="/zh/templates"
+  jsonLd={jsonLd}
+>
+  <TemplateDetail locale="zh" client:load template={template} related={related} />
+  <Gap />
+</BaseLayout>

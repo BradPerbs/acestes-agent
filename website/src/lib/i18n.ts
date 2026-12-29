@@ -26,6 +26,46 @@ export function ogAlternateLocalesFor(locale: SiteLocale): string[] {
   return locale === "zh" ? ["en_US"] : ["zh_CN"];
 }
 
+export function stripLocalePrefix(path: string): string {
+  const hashIdx = path.indexOf("#");
+  const rawPath = hashIdx >= 0 ? path.slice(0, hashIdx) : path;
+  const hash = hashIdx >= 0 ? path.slice(hashIdx) : "";
+  const normalized = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
+  let base = normalized;
+  if (base === "/zh" || base === "/zh/") {
+    base = "/";
+  } else if (base.startsWith("/zh/")) {
+    base = base.slice(3);
+  }
+  if (base.length > 1 && base.endsWith("/")) {
+    base = base.slice(0, -1);
+  }
+  return `${base}${hash}`;
+}
+
+export function localePath(locale: SiteLocale, path: string): string {
+  if (!path || /^(https?:|mailto:|tel:)/.test(path)) return path;
+  if (path.startsWith("#")) return homeHref(locale, path);
+  const enFull = stripLocalePrefix(path);
+  if (locale !== "zh") return enFull;
+  const hashIdx = enFull.indexOf("#");
+  const base = hashIdx >= 0 ? enFull.slice(0, hashIdx) : enFull;
+  const hash = hashIdx >= 0 ? enFull.slice(hashIdx) : "";
+  if (base === "/") return `/zh${hash}`;
+  return `/zh${base}${hash}`;
+}
+
+export function alternatesForPath(path: string): HreflangAlternate[] {
+  const enPath = stripLocalePrefix(path).split("#")[0] || "/";
+  const zhPath = localePath("zh", enPath);
+  return [
+    { hreflang: "en", href: enPath },
+    { hreflang: "zh-Hans", href: zhPath },
+    { hreflang: "zh-CN", href: zhPath },
+    { hreflang: "x-default", href: enPath },
+  ];
+}
+
 export function homeHref(locale: SiteLocale, hash = ""): string {
   const base = locale === "zh" ? "/zh" : "/";
   if (!hash) return base;
