@@ -47,13 +47,13 @@ const PLANS: Plan[] = [
     name: "Free",
     priceMonthly: 0,
     per: "/ forever",
-    blurb: "The open source app, on your own computer.",
+    blurb: "Unlimited bots on your own machine, with the AI plans you already pay for.",
     badge: "Open source",
     points: [
-      "Every feature, no limits",
-      "Works on your servers and apps",
-      "Message it from Telegram, Discord, Slack or Matrix",
-      "Source code on GitHub",
+      "Every feature unlocked, zero token markup",
+      "Controls your browser, desktop apps, and SSH servers",
+      "Message from Telegram, Slack, Discord, or Matrix",
+      "Open source on GitHub, runs locally",
     ],
   },
   {
@@ -62,12 +62,17 @@ const PLANS: Plan[] = [
     priceMonthly: 20,
     priceYearly: 200,
     per: "/ month",
-    blurb: "Its own computer in the cloud, with AI included.",
+    blurb: "A 24/7 cloud computer with $50/mo of frontier AI already wired in.",
     badge: "7-day free trial",
     featured: true,
     trialDays: 7,
     creditUsd: 50,
-    points: ["Everything in Free", "Works while your computer is off", "Use it from any browser", "Bots online 24/7"],
+    points: [
+      "Everything in Free",
+      "Runs 24/7 while your laptop is closed",
+      "Live desktop, file editor, and HTTPS previews in any browser",
+      "All 8 channels: Telegram, Slack, Teams, WhatsApp & webhooks",
+    ],
   },
   {
     id: "max",
@@ -75,9 +80,14 @@ const PLANS: Plan[] = [
     priceMonthly: 100,
     priceYearly: 1000,
     per: "/ month",
-    blurb: "For running it all day, with five times the AI.",
+    blurb: "Heavy all-day automation with $250/mo of frontier AI included.",
     creditUsd: 250,
-    points: ["Everything in Pro", "Five times the AI each month", "Works while your computer is off", "Bots online 24/7"],
+    points: [
+      "Everything in Pro",
+      "5x monthly AI allowance ($250 across all included models)",
+      "Built for parallel bots, group chats, and non-stop schedules",
+      "Runs 24/7 from any browser or phone",
+    ],
   },
 ];
 
@@ -471,26 +481,25 @@ export function PricingPlans() {
       <div className="pricing-hero-card mx-auto max-w-[1240px]">
         <div className="relative z-10 px-7 pt-10 pb-9 sm:px-14 sm:pt-14 sm:pb-12">
           <p className="text-[13px] font-medium text-white/75">Pricing</p>
-          <h1 className="mt-4 max-w-[680px] font-display text-[42px] leading-[1.03] font-medium tracking-[-0.04em] text-balance sm:text-[60px]">
-            <span className="block text-white">Personal AI bots,</span>
+          <h1 className="mt-4 max-w-[700px] font-display text-[42px] leading-[1.03] font-medium tracking-[-0.04em] text-balance sm:text-[60px]">
+            <span className="block text-white">An always-on operator,</span>
             <span className="block text-white/65">priced like software.</span>
           </h1>
-          <p className="mt-5 max-w-[490px] text-[16px] leading-relaxed text-white/82 sm:text-[17.5px]">
-            <strong className="font-semibold text-white">Start free, no card.</strong> Cloud Pro starts with a 7-day
-            free trial, a 24/7 cloud computer, and frontier models included.
+          <p className="mt-5 max-w-[520px] text-[16px] leading-relaxed text-white/82 sm:text-[17.5px]">
+            <strong className="font-semibold text-white">Start free, no card.</strong> Run unlimited bots on your own
+            machine with zero markup, or add a 24/7 cloud computer and $50/mo of frontier AI.
           </p>
         </div>
 
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.1] bg-black/30 px-7 py-4 text-[13.5px] backdrop-blur-xs sm:px-14">
           <p className="text-white/75">
-            Free forever on your desktop with your own AI plans, or Cloud from{" "}
-            <strong className="font-semibold text-white">$20</strong> a month.
+            A full-time assistant or junior ops hire runs about <strong className="font-semibold text-white">$5,000</strong> a month.
           </p>
           <a
-            href="/cloud"
+            href="/#features"
             className="inline-flex items-center gap-1.5 font-medium text-white/90 transition-colors hover:text-white"
           >
-            <span>See what Acestes Cloud includes</span>
+            <span>See what Acestes does</span>
             <span aria-hidden="true">→</span>
           </a>
         </div>
