@@ -108,11 +108,13 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
   const [category, setCategory] = useState<string>("all");
   const [visibleCount, setVisibleCount] = useState(INITIAL_BATCH);
   const [selected, setSelected] = useState<WebsiteConnector | null>(null);
+  const [showVeil, setShowVeil] = useState(false);
   const [catFade, setCatFade] = useState<{ left: boolean; right: boolean }>({
     left: false,
     right: true,
   });
   const searchRef = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const catScrollRef = useRef<HTMLDivElement>(null);
 
@@ -234,6 +236,35 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [hasMore, visibleCount, filtered.length]);
+
+  useEffect(() => {
+    let rafId = 0;
+    const measure = () => {
+      rafId = 0;
+      const el = gridRef.current;
+      if (!el || visibleItems.length === 0) {
+        setShowVeil(false);
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const next = rect.top < vh && rect.bottom > vh + 16;
+      setShowVeil((prev) => (prev === next ? prev : next));
+    };
+    const schedule = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(measure);
+    };
+
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [visibleItems.length, query, category]);
 
   const catMaskClass =
     catFade.left && catFade.right
@@ -367,7 +398,7 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
         {/* Minimal borderless directory grid */}
         <div id="all-connectors" className="pt-2 pb-10 sm:pt-3 sm:pb-12">
           {visibleItems.length > 0 ? (
-            <div className="relative">
+            <div ref={gridRef} className="relative">
               <div className="-mx-3 grid grid-cols-1 gap-x-2 gap-y-1 sm:-mx-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {visibleItems.map((connector, index) => (
                   <ConnectorCard
@@ -384,10 +415,6 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
               </div>
 
               <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
-              <div
-                aria-hidden="true"
-                className={`web-connectors-veil ${hasMore ? "opacity-100" : "opacity-0"}`}
-              />
             </div>
           ) : (
             <div className="rounded-2xl bg-panel/50 px-6 py-16 text-center">
@@ -408,6 +435,16 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
           )}
         </div>
       </Container>
+
+      {/* Progressive bottom blur + scrim veil anchored to viewport edge while grid extends below fold */}
+      <div
+        aria-hidden="true"
+        className={`web-connectors-veil ${showVeil ? "opacity-100" : "opacity-0"}`}
+      >
+        <div className="web-connectors-veil-blur web-connectors-veil-blur-1" />
+        <div className="web-connectors-veil-blur web-connectors-veil-blur-2" />
+        <div className="web-connectors-veil-scrim" />
+      </div>
 
       {/* Minimal detail modal */}
       {selected && (
