@@ -647,7 +647,7 @@ const CURATED = [
         description: 'Read channel discussions and post updates to Microsoft Teams.',
         homepage: 'https://learn.microsoft.com/microsoftteams/',
         transport: 'http',
-        url: 'https://waystation.ai/teams/mcp',
+        url: 'https://teams.mintmcp.com/mcp',
         fields: [
             { key: 'Authorization', label: 'Access token', kind: 'header', required: true, secret: true, prefix: 'Bearer ', placeholder: 'Token' },
         ],
