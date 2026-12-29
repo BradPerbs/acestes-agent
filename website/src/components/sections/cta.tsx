@@ -26,14 +26,14 @@ export function Cta({ locale = "en" }: { locale?: SiteLocale }) {
     <section aria-labelledby="cta-title" className="relative py-12 sm:py-20">
       <Container>
         <div className="cta-cipher relative overflow-hidden rounded-[32px] px-6 py-20 text-center sm:px-12 sm:py-28">
-          {/* Subtle violet ambient glows matching Acestes Cloud's login hero panel */}
+          {/* Rich violet ambient glows matching Acestes Cloud's login hero panel */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-[44%] left-1/2 h-[380px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-500/[0.08] blur-[110px] dark:bg-violet-500/[0.11]"
+            className="pointer-events-none absolute top-[42%] left-1/2 h-[360px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-600/[0.10] blur-[95px] dark:bg-violet-600/[0.22]"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 left-1/2 h-[240px] w-[82%] -translate-x-1/2 rounded-full bg-violet-600/[0.08] blur-[90px] dark:bg-violet-500/[0.13]"
+            className="pointer-events-none absolute -bottom-24 left-1/2 h-[240px] w-[86%] -translate-x-1/2 rounded-full bg-violet-700/[0.10] blur-[75px] dark:bg-violet-700/[0.30]"
           />
 
           {/* Living ASCII/hex cipher skyline adapted from AuthCipherField */}

@@ -113,7 +113,7 @@ export function CipherField({ clearRef, className = "" }: CipherFieldProps) {
       const centre = width / 2;
       const invHalf = 1 / Math.max(1, centre);
       const baseInk = ink || getComputedStyle(canvas).color;
-      const accentInk = isDark ? "#a78bfa" : "#7c3aed";
+      const accentInk = isDark ? "#9d6bff" : "#6d28d9";
       const hoverOn = smoothPointer.strength > 0.008;
       const px = smoothPointer.x;
       const py = smoothPointer.y;
@@ -201,7 +201,7 @@ export function CipherField({ clearRef, className = "" }: CipherFieldProps) {
               glyph,
               x,
               y,
-              alpha: Math.min(0.9, 0.36 + 0.46 * density + boost * 0.45),
+              alpha: Math.min(0.95, 0.44 + 0.48 * density + boost * 0.45),
             });
           } else {
             ctx.globalAlpha = Math.min(0.68, 0.18 + 0.44 * density + boost * 0.22);
