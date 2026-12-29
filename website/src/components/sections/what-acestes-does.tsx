@@ -2,14 +2,10 @@
 
 import { useRef, useState } from "react";
 import {
-  Calendar03Icon,
   Cancel01Icon,
-  Clock01Icon,
   CloudIcon,
-  File01Icon,
-  Folder01Icon,
+  LockPasswordIcon,
   RefreshIcon,
-  Search01Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import type { BrandName } from "@/lib/brand-paths";
@@ -23,87 +19,48 @@ import { StillFace } from "../still-face";
 
 /*
  * "What Acestes does": 6-card alternating asymmetric bento grid (7/5, 5/7, 7/5)
- * built directly from Acestes Desktop & Acestes Cloud's real borderless matte
- * components: UsagePanel, ApprovalRequest, AgentChannelsSection,
- * CloudSandboxWorkspace + DevicesSection, McpLibrary, and JobsPanel.
+ * with minimal, monochrome-first graphics that communicate each capability at a glance.
  */
 
-type UsageAccount = {
+type PlanMeter = {
   brand: BrandName;
   tint: string;
-  provider: string;
-  account: string;
-  shortPct: number;
-  shortReset: string;
-  weekPct: number;
-  weekReset: string;
-  tone?: "ok" | "warn";
-};
-
-const USAGE_ACCOUNTS: UsageAccount[] = [
-  {
-    brand: "claude",
-    tint: "text-[#d97757]",
-    provider: "Claude Code",
-    account: "brad@tryacestes.com",
-    shortPct: 24,
-    shortReset: "3h 12m",
-    weekPct: 48,
-    weekReset: "Thu 14:00",
-  },
-  {
-    brand: "openai",
-    tint: "text-fg",
-    provider: "Codex",
-    account: "Machine login",
-    shortPct: 16,
-    shortReset: "4h 05m",
-    weekPct: 31,
-    weekReset: "Mon 09:00",
-  },
-  {
-    brand: "gemini",
-    tint: "text-[#5b8cff] dark:text-[#7aa7ff]",
-    provider: "Antigravity",
-    account: "brad@tryacestes.com",
-    shortPct: 11,
-    shortReset: "4h 40m",
-    weekPct: 22,
-    weekReset: "Sun 20:00",
-  },
-  {
-    brand: "grok",
-    tint: "text-fg",
-    provider: "SuperGrok",
-    account: "API + Plan",
-    shortPct: 78,
-    shortReset: "1h 18m",
-    weekPct: 64,
-    weekReset: "Fri 18:00",
-    tone: "warn",
-  },
-];
-
-type ConnectorItem = {
-  id: "gmail" | "slack" | "notion" | "linear" | "github" | "stripe" | "supabase" | "cloudflare" | "postgres";
   name: string;
-  category: string;
-  categoryZh: string;
+  pct: number;
+  warn?: boolean;
 };
 
-const CONNECTORS: ConnectorItem[] = [
-  { id: "gmail", name: "Gmail", category: "Communication", categoryZh: "通讯" },
-  { id: "slack", name: "Slack", category: "Communication", categoryZh: "通讯" },
-  { id: "notion", name: "Notion", category: "Productivity", categoryZh: "效率" },
-  { id: "linear", name: "Linear", category: "Developer", categoryZh: "开发" },
-  { id: "github", name: "GitHub", category: "Developer", categoryZh: "开发" },
-  { id: "stripe", name: "Stripe", category: "Finance", categoryZh: "财务" },
-  { id: "supabase", name: "Supabase", category: "Database", categoryZh: "数据库" },
-  { id: "cloudflare", name: "Cloudflare", category: "Infra", categoryZh: "基础设施" },
-  { id: "postgres", name: "PostgreSQL", category: "Database", categoryZh: "数据库" },
+const PLAN_METERS: PlanMeter[] = [
+  { brand: "claude", tint: "text-[#d97757]", name: "Claude", pct: 24 },
+  { brand: "openai", tint: "text-fg", name: "Codex", pct: 16 },
+  { brand: "gemini", tint: "text-[#5b8cff] dark:text-[#7aa7ff]", name: "Gemini", pct: 11 },
+  { brand: "grok", tint: "text-fg", name: "Grok", pct: 78, warn: true },
 ];
 
-function ConnectorLogo({ id, size = 18 }: { id: ConnectorItem["id"]; size?: number }) {
+type ConnectorId =
+  | "gmail"
+  | "slack"
+  | "notion"
+  | "linear"
+  | "github"
+  | "stripe"
+  | "supabase"
+  | "cloudflare"
+  | "postgres";
+
+const CONNECTORS: { id: ConnectorId; name: string }[] = [
+  { id: "gmail", name: "Gmail" },
+  { id: "slack", name: "Slack" },
+  { id: "notion", name: "Notion" },
+  { id: "linear", name: "Linear" },
+  { id: "github", name: "GitHub" },
+  { id: "stripe", name: "Stripe" },
+  { id: "supabase", name: "Supabase" },
+  { id: "cloudflare", name: "Cloudflare" },
+  { id: "postgres", name: "PostgreSQL" },
+];
+
+function ConnectorLogo({ id, size = 20 }: { id: ConnectorId; size?: number }) {
   if (id === "gmail") {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -155,54 +112,32 @@ function ConnectorLogo({ id, size = 18 }: { id: ConnectorItem["id"]; size?: numb
   };
   const entry = map[id];
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill={entry?.fill || "currentColor"} className={entry?.fill ? undefined : "text-fg"} aria-hidden="true">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={entry?.fill || "currentColor"}
+      className={entry?.fill ? undefined : "text-fg"}
+      aria-hidden="true"
+    >
       <path d={entry?.d} />
     </svg>
   );
 }
 
-/** Exact Acestes Settings Toggle switch (settings/ui/Toggle.jsx). */
-function MiniToggle({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onChange}
-      className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full transition-colors duration-200 ${
-        checked ? "bg-fg" : "bg-black/15 dark:bg-white/15"
-      }`}
-    >
-      <span
-        className={`inline-block size-[14px] rounded-full transition-transform duration-200 ${
-          checked ? "translate-x-[19px] bg-bg" : "translate-x-[3px] bg-white dark:bg-neutral-300"
-        }`}
-      />
-    </button>
-  );
-}
+const CHANNEL_NODES = [
+  { id: "telegram" as const, name: "Telegram" },
+  { id: "slack" as const, name: "Slack" },
+  { id: "discord" as const, name: "Discord" },
+  { id: "matrix" as const, name: "Matrix" },
+];
+
+const HOUR_TICKS = Array.from({ length: 25 }, (_, i) => i);
 
 export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
   const zh = locale === "zh";
   const root = useRef<HTMLDivElement>(null);
-
-  // Real interactive state for each curated Acestes UI preview
   const [approvalState, setApprovalState] = useState<"waiting" | "approved" | "declined">("waiting");
-  const [computerTab, setComputerTab] = useState<"desktop" | "files" | "fleet">("desktop");
-  const [addedConnectors, setAddedConnectors] = useState<string[]>(["gmail", "slack", "github", "supabase"]);
-  const [connectorQuery, setConnectorQuery] = useState("");
-  const [enabledChannels, setEnabledChannels] = useState<Record<string, boolean>>({
-    telegram: true,
-    slack: true,
-    discord: true,
-    matrix: false,
-  });
-  const [enabledJobs, setEnabledJobs] = useState<Record<string, boolean>>({
-    morning: true,
-    certs: true,
-    backup: true,
-  });
 
   useGSAP(
     () => {
@@ -227,64 +162,10 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
     { scope: root },
   );
 
-  const toggleConnector = (id: string) => {
-    setAddedConnectors((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-
-  const channels = [
-    {
-      id: "telegram" as const,
-      name: "Telegram",
-      desc: zh ? "手机与桌面端即时 Webhook 对话" : "Instant webhook delivery on phone & desktop",
-    },
-    {
-      id: "slack" as const,
-      name: "Slack",
-      desc: zh ? "一键配置频道 @提及与私信回复" : "1-click App Manifest for DMs & mentions",
-    },
-    {
-      id: "discord" as const,
-      name: "Discord",
-      desc: zh ? "斜杠命令 /ask 与私信自动配对" : "Slash commands (/ask, /status) in DMs & servers",
-    },
-    {
-      id: "matrix" as const,
-      name: "Matrix",
-      desc: zh ? "支持 Element 与自托管 Homeserver" : "Works with Element or self-hosted Synapse",
-    },
-  ];
-
-  const fleetDevices = [
-    { os: "mac" as const, name: "MacBook Pro", reach: "Tailscale · 12 ms", items: "214 synced", online: true },
-    { os: "windows" as const, name: "Workstation PC", reach: zh ? "局域网 · 2 ms" : "Same network · 2 ms", items: "214 synced", online: true },
-    { os: "linux" as const, name: zh ? "云电脑 (2 核 · 4 GB)" : "Cloud computer (2c · 4 GB)", reach: "cloud.tryacestes.com", items: zh ? "24/7 在线" : "Online 24/7", online: true },
-  ];
-
-  const jobs = [
-    {
-      id: "morning",
-      name: zh ? "每日早报" : "Morning briefing",
-      schedule: zh ? "每天 08:00 · 下次 明天 08:00" : "Every day at 08:00 · Next Tomorrow 08:00",
-      bot: { name: "Chief", shape: "halo" as const, from: "#D97706", to: "#FBBF24" },
-      model: "Opus 5.6",
-      dots: ["ok", "ok", "ok", "ok", "ok"],
-    },
-    {
-      id: "certs",
-      name: zh ? "TLS 证书与磁盘巡检" : "Cert & disk watch",
-      schedule: zh ? "每 6 小时 · 上次正常 2 小时前" : "Every 6 hours · Last ok 2h ago",
-      bot: { name: "Palinurus", shape: "hex" as const, from: "#0284C7", to: "#38BDF8" },
-      model: "GPT 6.3",
-      dots: ["ok", "ok", "ok", "ok", "ok"],
-    },
-    {
-      id: "backup",
-      name: zh ? "夜间数据库恢复演练" : "Nightly DB restore check",
-      schedule: zh ? "每天 02:30 · 14 GB 校验通过" : "Every day at 02:30 · Verified 14 GB",
-      bot: { name: "Backups", shape: "pebble" as const, from: "#7C3AED", to: "#C084FC" },
-      model: "Gemini Neon",
-      dots: ["ok", "ok", "warn", "ok", "ok"],
-    },
+  const schedules = [
+    { time: "02:30", name: zh ? "数据库恢复校验" : "DB restore check" },
+    { time: "08:00", name: zh ? "每日早报" : "Morning briefing" },
+    { time: zh ? "每 6h" : "6h", name: zh ? "TLS 证书巡检" : "Cert & disk watch" },
   ];
 
   return (
@@ -300,16 +181,16 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
         </p>
       </div>
 
-      {/* Alternating asymmetric bento grid (7/5, 5/7, 7/5) built from real curated Acestes UI */}
+      {/* Alternating asymmetric bento grid (7/5, 5/7, 7/5) */}
       <div ref={root} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* ================================================================ */}
-        {/* Card 1 (7 cols) — Real UsagePanel.jsx (Connected AI accounts)    */}
+        {/* Card 1 (7 cols) - Minimal AI plan quota meters                   */}
         {/* ================================================================ */}
         <article
           data-bento-card
           className="matte-card flex flex-col justify-between overflow-hidden lg:col-span-7"
         >
-          <div className="p-7 pb-5 sm:p-8 sm:pb-6">
+          <div className="p-7 pb-4 sm:p-8 sm:pb-5">
             <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
               {zh ? "自带你已有的 AI 订阅与配额面板" : "Bring your own AI plans, all in one place"}
             </h3>
@@ -320,89 +201,49 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
             </p>
           </div>
 
-          <div className="px-5 pb-6 sm:px-7 sm:pb-7">
-            <div className="rounded-[20px] bg-[#f4f5f7] p-4 dark:bg-[#131315] sm:p-5">
-              {/* Real UsagePanel.jsx column header */}
-              <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-x-4 border-b border-black/[0.06] pb-2.5 text-[11px] font-medium text-muted dark:border-white/[0.07] sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem] sm:gap-x-6">
-                <span>{zh ? "账号" : "Account"}</span>
-                <span>{zh ? "5 小时" : "5-hour"}</span>
-                <span>{zh ? "本周" : "Weekly"}</span>
-              </div>
-
-              {/* Real UsagePanel.jsx AccountRow rows */}
-              <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-                {USAGE_ACCOUNTS.map((row) => {
-                  const warn = row.tone === "warn";
-                  return (
-                    <div
-                      key={row.provider}
-                      className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-x-4 py-3 sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem] sm:gap-x-6"
+          <div className="px-7 pt-2 pb-7 sm:px-8 sm:pt-3 sm:pb-8">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {PLAN_METERS.map((plan) => (
+                <div
+                  key={plan.name}
+                  className="flex flex-col justify-between rounded-2xl bg-fg/[0.03] px-4 py-4 ring-1 ring-inset ring-black/[0.05] transition-colors duration-200 hover:bg-fg/[0.055] dark:ring-white/[0.06]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <BrandIcon name={plan.brand} size={18} className={plan.tint} />
+                    <span
+                      className={`font-mono text-[12px] font-medium tabular-nums ${
+                        plan.warn ? "text-amber-600 dark:text-amber-400" : "text-subtle"
+                      }`}
                     >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white dark:bg-[#1c1c1e]">
-                          <BrandIcon name={row.brand} size={14} className={row.tint} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-[13px] font-medium text-fg">{row.provider}</p>
-                          <p className="truncate text-[11px] text-subtle">{row.account}</p>
-                        </div>
-                      </div>
+                      {plan.pct}%
+                    </span>
+                  </div>
 
-                      {/* 5-hour WindowCell */}
-                      <div className="min-w-0">
-                        <div className="flex items-baseline justify-between gap-1.5">
-                          <span
-                            className={`text-[12.5px] font-semibold tabular-nums ${
-                              warn ? "text-amber-600 dark:text-amber-400" : "text-fg"
-                            }`}
-                          >
-                            {row.shortPct}%
-                          </span>
-                          <span className="hidden truncate text-[10px] text-subtle tabular-nums sm:inline">
-                            {row.shortReset}
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.08]">
-                          <div
-                            className={`h-full rounded-full ${
-                              warn ? "bg-amber-500" : "bg-gray-800/80 dark:bg-white/75"
-                            }`}
-                            style={{ width: `${row.shortPct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Weekly WindowCell */}
-                      <div className="min-w-0">
-                        <div className="flex items-baseline justify-between gap-1.5">
-                          <span className="text-[12.5px] font-semibold text-fg tabular-nums">{row.weekPct}%</span>
-                          <span className="hidden truncate text-[10px] text-subtle tabular-nums sm:inline">
-                            {row.weekReset}
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.08]">
-                          <div
-                            className="h-full rounded-full bg-gray-800/80 dark:bg-white/75"
-                            style={{ width: `${row.weekPct}%` }}
-                          />
-                        </div>
-                      </div>
+                  <div className="mt-8">
+                    <span className="block text-[13px] font-medium text-fg">{plan.name}</span>
+                    <div className="mt-2 h-[2.5px] overflow-hidden rounded-full bg-fg/[0.08]">
+                      <div
+                        className={`h-full rounded-full ${
+                          plan.warn ? "bg-amber-500" : "bg-fg/75"
+                        }`}
+                        style={{ width: `${plan.pct}%` }}
+                      />
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </article>
 
         {/* ================================================================ */}
-        {/* Card 2 (5 cols) — Real ApprovalRequest.jsx (Exact approval card) */}
+        {/* Card 2 (5 cols) - Minimal single-command approval gate           */}
         {/* ================================================================ */}
         <article
           data-bento-card
           className="matte-card flex flex-col justify-between overflow-hidden lg:col-span-5"
         >
-          <div className="p-7 pb-5 sm:p-8 sm:pb-6">
+          <div className="p-7 pb-4 sm:p-8 sm:pb-5">
             <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
               {zh ? "敏感操作先确认，密钥永不明文" : "Approval cards before changes run"}
             </h3>
@@ -413,99 +254,72 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
             </p>
           </div>
 
-          <div className="flex flex-1 flex-col justify-end px-5 pb-6 sm:px-7 sm:pb-7">
-            <div className="space-y-2.5 rounded-[20px] bg-[#f4f5f7] p-4 dark:bg-[#131315]">
-              {/* Real settled ApprovalRequest row from the previous read-only step */}
-              <div className="flex h-9 items-center gap-2 rounded-lg bg-white px-3 dark:bg-[#1c1c1e]">
-                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                <span className="shrink-0 text-[11.5px] font-medium text-fg">
-                  {zh ? "已允许" : "Allowed"}
+          <div className="flex flex-1 flex-col justify-end px-7 pt-2 pb-7 sm:px-8 sm:pt-3 sm:pb-8">
+            <div className="flex min-h-[126px] flex-col justify-between rounded-2xl bg-fg/[0.03] p-4 ring-1 ring-inset ring-black/[0.05] dark:ring-white/[0.06]">
+              <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                <span className="inline-flex items-center gap-2 font-mono text-subtle">
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      approvalState === "waiting"
+                        ? "bg-amber-500"
+                        : approvalState === "approved"
+                          ? "bg-emerald-500"
+                          : "bg-subtle"
+                    }`}
+                  />
+                  <span>prod-1</span>
                 </span>
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-subtle">
-                  read_file /etc/nginx/sites-enabled/app.conf
+                <Icon icon={LockPasswordIcon} size={13} strokeWidth={1.8} className="text-subtle" />
+              </div>
+
+              <div className="my-3 truncate rounded-xl bg-fg/[0.04] px-3 py-2 font-mono text-[12px] text-fg">
+                <span>deploy --key </span>
+                <span className="rounded bg-emerald-500/12 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-400">
+                  {"{{secret:stripe}}"}
                 </span>
               </div>
 
-              {approvalState !== "waiting" ? (
-                /* Real ApprovalRequest.jsx settled collapsed row */
-                <div className="space-y-3">
-                  <div className="flex h-9 items-center gap-2 rounded-lg bg-white px-3 dark:bg-white/[0.045]">
-                    <span
-                      className={`size-1.5 shrink-0 rounded-full ${
-                        approvalState === "approved" ? "bg-emerald-500" : "bg-neutral-500"
-                      }`}
-                    />
-                    <span className="shrink-0 text-[11.5px] font-medium text-fg">
-                      {approvalState === "approved"
-                        ? zh ? "已允许" : "Allowed"
-                        : zh ? "已拒绝" : "Declined"}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-subtle">
-                      systemctl reload nginx && curl -sf https://api.tryacestes.com/health
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between px-1 text-[12px] text-subtle">
-                    <span>
-                      {approvalState === "approved"
-                        ? zh ? "已在 prod-1 执行完成 · 200 OK" : "Executed on prod-1 · 200 OK"
-                        : zh ? "已停止，未修改 prod-1" : "Stopped without touching prod-1"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setApprovalState("waiting")}
-                      className="inline-flex items-center gap-1 font-medium text-fg hover:opacity-75"
-                    >
-                      <Icon icon={RefreshIcon} size={11} strokeWidth={2} />
-                      <span>{zh ? "重置" : "Reset"}</span>
-                    </button>
-                  </div>
+              {approvalState === "waiting" ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setApprovalState("approved")}
+                    className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full bg-fg px-3.5 text-[12.5px] font-medium text-bg transition-opacity hover:opacity-85"
+                  >
+                    <Icon icon={Tick02Icon} size={13} strokeWidth={2.2} />
+                    <span>{zh ? "允许" : "Allow"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setApprovalState("declined")}
+                    className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full bg-fg/[0.06] px-3.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-fg/[0.1] hover:text-fg"
+                  >
+                    <Icon icon={Cancel01Icon} size={13} strokeWidth={2} />
+                    <span>{zh ? "拒绝" : "Decline"}</span>
+                  </button>
                 </div>
               ) : (
-                /* Exact ApprovalRequest.jsx CARD + CARD_HEAD + CHOICE rows */
-                <div className="overflow-hidden rounded-xl border border-black/[0.08] bg-white shadow-xs dark:border-[#27272a] dark:bg-[#1c1c1e]">
-                  <div className="flex h-8 items-center gap-2 border-b border-black/[0.06] px-3 dark:border-[#27272a]">
-                    <span className="size-1.5 shrink-0 rounded-full bg-amber-500" />
-                    <span className="text-[11.5px] font-semibold text-fg">
-                      {zh ? "运行命令" : "Run command"}
-                    </span>
-                    <span className="truncate text-[11px] text-subtle">prod-1 · ubuntu</span>
-                  </div>
-
-                  <div className="space-y-2 p-2.5">
-                    <div className="rounded-lg bg-black/[0.04] px-2.5 py-2 font-mono text-[11px] leading-[1.6] text-fg dark:bg-black/35 dark:text-gray-200">
-                      <div>
-                        export STRIPE_KEY=<span className="text-emerald-600 dark:text-emerald-400">{"{{secret:stripe_prod}}"}</span>
-                      </div>
-                      <div>systemctl reload nginx &amp;&amp; curl -sf /health</div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => setApprovalState("approved")}
-                        className="flex min-h-9 w-full items-center gap-2.5 rounded-lg bg-black/[0.045] px-2.5 py-2 text-left text-[12px] font-medium text-fg transition-colors hover:bg-black/[0.09] dark:bg-[#27272a]/70 dark:hover:bg-[#323236]"
-                      >
-                        <Icon icon={Tick02Icon} size={14} strokeWidth={2.2} className="shrink-0 text-emerald-500" />
-                        <span>{zh ? "允许执行" : "Allow"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setApprovalState("approved")}
-                        className="flex min-h-9 w-full items-center gap-2.5 rounded-lg bg-black/[0.045] px-2.5 py-2 text-left text-[12px] font-medium text-fg transition-colors hover:bg-black/[0.09] dark:bg-[#27272a]/70 dark:hover:bg-[#323236]"
-                      >
-                        <Icon icon={Tick02Icon} size={14} strokeWidth={2.2} className="shrink-0 text-subtle" />
-                        <span>{zh ? "本会话内允许" : "Allow for this session"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setApprovalState("declined")}
-                        className="flex min-h-9 w-full items-center gap-2.5 rounded-lg bg-black/[0.045] px-2.5 py-2 text-left text-[12px] font-medium text-muted transition-colors hover:bg-black/[0.09] hover:text-fg dark:bg-[#27272a]/70 dark:hover:bg-[#323236]"
-                      >
-                        <Icon icon={Cancel01Icon} size={14} strokeWidth={2.2} className="shrink-0 text-subtle" />
-                        <span>{zh ? "拒绝" : "Decline"}</span>
-                      </button>
-                    </div>
-                  </div>
+                <div className="flex h-8 items-center justify-between px-1 text-[12.5px]">
+                  <span
+                    className={
+                      approvalState === "approved"
+                        ? "font-medium text-emerald-600 dark:text-emerald-400"
+                        : "text-subtle"
+                    }
+                  >
+                    {approvalState === "approved"
+                      ? zh ? "已放行 · 200 OK" : "Allowed · 200 OK"
+                      : zh ? "已拒绝" : "Declined"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setApprovalState("waiting")}
+                    aria-label={zh ? "重置示例" : "Reset preview"}
+                    className="inline-flex items-center gap-1 text-[12px] text-subtle transition-colors hover:text-fg"
+                  >
+                    <Icon icon={RefreshIcon} size={12} strokeWidth={2} />
+                    <span>{zh ? "重置" : "Reset"}</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -513,14 +327,14 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
         </article>
 
         {/* ================================================================ */}
-        {/* Card 3 (5 cols, #channels) - Real AgentChannelsSection.tsx       */}
+        {/* Card 3 (5 cols, #channels) - Minimal channel convergence hub     */}
         {/* ================================================================ */}
         <article
           data-bento-card
           id="channels"
           className="matte-card flex flex-col justify-between overflow-hidden lg:col-span-5"
         >
-          <div className="flex items-start justify-between gap-4 p-7 pb-5 sm:p-8 sm:pb-6">
+          <div className="flex items-start justify-between gap-4 p-7 pb-4 sm:p-8 sm:pb-5">
             <div>
               <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
                 {zh ? "走到哪都能直接派活" : "Message it from anywhere"}
@@ -539,57 +353,68 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
             </a>
           </div>
 
-          <div className="px-5 pb-6 sm:px-7 sm:pb-7">
-            <div className="space-y-2 rounded-[20px] bg-[#f4f5f7] p-3 dark:bg-[#131315]">
-              <div className="flex items-center justify-between px-1.5 pt-0.5 pb-1 text-[11.5px]">
-                <span className="font-medium text-fg">{zh ? "已配置频道" : "Connected channels"}</span>
-                <span className="text-subtle tabular-nums">
-                  {Object.values(enabledChannels).filter(Boolean).length} {zh ? "个在线" : "active"}
-                </span>
-              </div>
-              {channels.map((ch) => {
-                const on = Boolean(enabledChannels[ch.id]);
-                return (
-                  <div
+          <div className="flex flex-1 flex-col items-center justify-center px-7 pt-2 pb-7 sm:px-8 sm:pt-3 sm:pb-8">
+            <div className="flex w-full max-w-[296px] flex-col items-center">
+              {/* 4 channel marks aligned to exact SVG path endpoints */}
+              <div className="grid w-full grid-cols-4 place-items-center">
+                {CHANNEL_NODES.map((ch) => (
+                  <span
                     key={ch.id}
-                    className="flex items-center gap-3 rounded-[16px] bg-white px-3.5 py-3 transition-colors dark:bg-[#1c1c1e]"
+                    title={ch.name}
+                    className="grid size-11 place-items-center rounded-2xl bg-fg/[0.035] ring-1 ring-inset ring-black/[0.06] transition-transform duration-200 hover:-translate-y-0.5 dark:ring-white/[0.07]"
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-black/[0.04] dark:bg-[#27272a]/80">
-                      <ChannelMark name={ch.id} tone="color" size={18} className="text-fg" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[13px] font-semibold text-fg">{ch.name}</span>
-                        {on && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                            <span className="size-1.5 rounded-full bg-emerald-500" />
-                            <span>{zh ? "已连接" : "Connected"}</span>
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 truncate text-[11.5px] text-muted">{ch.desc}</p>
-                    </div>
-                    <MiniToggle
-                      checked={on}
-                      onChange={() => setEnabledChannels((p) => ({ ...p, [ch.id]: !p[ch.id] }))}
-                      label={ch.name}
-                    />
-                  </div>
-                );
-              })}
+                    <ChannelMark name={ch.id} tone="color" size={18} className="text-fg" />
+                  </span>
+                ))}
+              </div>
+
+              {/* Clean converging hairline vectors */}
+              <svg
+                viewBox="0 0 296 52"
+                className="h-[52px] w-full text-fg"
+                fill="none"
+                aria-hidden="true"
+              >
+                {[37, 111, 185, 259].map((x, i) => {
+                  const d = `M ${x} 0 C ${x} 28, 148 24, 148 52`;
+                  return (
+                    <g key={x}>
+                      <path d={d} stroke="currentColor" strokeOpacity="0.14" strokeWidth="1.25" />
+                      <path
+                        d={d}
+                        stroke="currentColor"
+                        strokeOpacity="0.55"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        className="signal-pulse"
+                        style={{ animationDelay: `${i * 0.85}s` }}
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+
+              {/* Centered Acestes bot hub */}
+              <div className="relative grid size-12 place-items-center rounded-2xl bg-fg/[0.05] ring-1 ring-inset ring-black/[0.08] dark:ring-white/[0.1]">
+                <StillFace shape="squircle" from="#0284C7" to="#38BDF8" size={26} />
+                <span
+                  aria-hidden="true"
+                  className="live-dot absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-emerald-500 ring-2 ring-panel"
+                />
+              </div>
             </div>
           </div>
         </article>
 
         {/* ================================================================ */}
-        {/* Card 4 (7 cols, #devices) — Real CloudSandboxWorkspace + Fleet   */}
+        {/* Card 4 (7 cols, #devices) - Minimal local + cloud topology       */}
         {/* ================================================================ */}
         <article
           data-bento-card
           id="devices"
           className="matte-card flex flex-col justify-between overflow-hidden lg:col-span-7"
         >
-          <div className="p-7 pb-5 sm:p-8 sm:pb-6">
+          <div className="p-7 pb-4 sm:p-8 sm:pb-5">
             <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
               {zh ? "你的所有电脑，本地与云端一体" : "Your computers, local and in the cloud"}
             </h3>
@@ -600,124 +425,93 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
             </p>
           </div>
 
-          <div className="px-5 pb-6 sm:px-7 sm:pb-7">
-            {/* Exact CloudSandboxWorkspace inset borderless matte drawer */}
-            <div className="overflow-hidden rounded-[20px] bg-[#f4f5f7] p-3 dark:bg-[#131315]">
-              {/* Real segmented pill header: Computer | Files | Fleet */}
-              <div className="mb-3 flex items-center justify-between gap-2 px-0.5">
-                <div className="inline-flex items-center rounded-full bg-black/[0.06] p-0.5 dark:bg-[#1c1c1e]">
-                  {(
-                    [
-                      { id: "desktop", label: zh ? "云电脑" : "Computer" },
-                      { id: "files", label: zh ? "文件" : "Files" },
-                      { id: "fleet", label: zh ? "设备机队" : "Fleet" },
-                    ] as const
-                  ).map((t) => {
-                    const active = computerTab === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setComputerTab(t.id)}
-                        className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
-                          active
-                            ? "bg-white text-fg shadow-xs dark:bg-[#27272a] dark:text-white"
-                            : "text-muted hover:text-fg"
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    );
-                  })}
+          <div className="flex flex-1 items-center px-7 pt-2 pb-7 sm:px-8 sm:pt-3 sm:pb-8">
+            <div className="relative w-full">
+              {/* Subtle horizontal sync bridge aligned to the vertical center of the 3 screen frames */}
+              <svg
+                viewBox="0 0 600 10"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-x-10 top-[46px] h-[10px] w-[calc(100%-5rem)] text-fg"
+                fill="none"
+                aria-hidden="true"
+              >
+                <line x1="0" y1="5" x2="600" y2="5" stroke="currentColor" strokeOpacity="0.18" strokeWidth="1.25" />
+                <line
+                  x1="0"
+                  y1="5"
+                  x2="600"
+                  y2="5"
+                  stroke="currentColor"
+                  strokeOpacity="0.65"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  className="signal-pulse"
+                />
+              </svg>
+
+              <div className="relative z-10 grid w-full grid-cols-3 gap-3 sm:gap-4">
+              {/* Local Mac */}
+              <div className="rounded-2xl bg-panel p-3 ring-1 ring-inset ring-black/[0.06] transition-transform duration-200 hover:-translate-y-0.5 dark:ring-white/[0.08] sm:p-3.5">
+                <div className="flex flex-col items-center">
+                  <div className="grid h-[64px] w-full place-items-center rounded-xl bg-fg/[0.035] ring-1 ring-inset ring-black/[0.05] dark:ring-white/[0.06]">
+                    <OSIcon os="mac" size={18} className="text-fg/80" />
+                  </div>
+                  <div aria-hidden="true" className="mt-1 h-[3px] w-10 rounded-full bg-fg/[0.14]" />
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted">
-                  <span className="size-1.5 rounded-full bg-emerald-500" />
-                  <span>{zh ? "实时同步" : "Live stream"}</span>
-                </span>
+                <div className="mt-3 flex items-center justify-between gap-1">
+                  <span className="truncate text-[12.5px] font-medium text-fg">Mac</span>
+                  <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                </div>
               </div>
 
-              {computerTab === "desktop" && (
-                <div className="relative h-[264px] overflow-hidden rounded-[14px] bg-[#1c1c1e] sm:h-[282px]">
-                  <img
-                    src="/cloud-win11-desktop.jpg"
-                    alt="Acestes Cloud live computer workspace"
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              )}
-
-              {computerTab === "files" && (
-                <div className="flex h-[264px] flex-col divide-y divide-black/[0.05] overflow-hidden rounded-[14px] bg-white p-1.5 dark:divide-white/[0.06] dark:bg-[#1c1c1e] sm:h-[282px]">
-                  {[
-                    { dir: true, name: "src/components", meta: "14 files" },
-                    { dir: false, name: "src/App.tsx", meta: "3.4 KB · edited 2m ago" },
-                    { dir: false, name: "src/endpoints.ts", meta: "1.1 KB · edited 4m ago" },
-                    { dir: false, name: "docker-compose.yml", meta: "1.8 KB · edited 12m ago" },
-                    { dir: false, name: "package.json", meta: "612 B" },
-                  ].map((f) => (
-                    <div key={f.name} className="flex items-center gap-2.5 px-3 py-2.5 text-[12.5px]">
-                      <Icon
-                        icon={f.dir ? Folder01Icon : File01Icon}
-                        size={15}
-                        strokeWidth={1.8}
-                        className={f.dir ? "shrink-0 text-amber-500" : "shrink-0 text-subtle"}
-                      />
-                      <span className="min-w-0 flex-1 truncate font-medium text-fg">{f.name}</span>
-                      <span className="shrink-0 text-[11px] text-subtle tabular-nums">{f.meta}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {computerTab === "fleet" && (
-                <div className="flex h-[264px] flex-col justify-between gap-2 sm:h-[282px]">
-                  <div className="space-y-2">
-                    {fleetDevices.map((d) => (
-                      <div
-                        key={d.name}
-                        className="flex items-center gap-3 rounded-[14px] bg-white px-3.5 py-3 dark:bg-[#1c1c1e]"
-                      >
-                        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-black/[0.04] dark:bg-[#27272a]">
-                          {d.name.includes("Cloud") || d.name.includes("云") ? (
-                            <Icon icon={CloudIcon} size={15} strokeWidth={1.8} className="text-fg" />
-                          ) : (
-                            <OSIcon os={d.os} size={14} className="text-fg" />
-                          )}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-[13px] font-medium text-fg">{d.name}</span>
-                            <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                          </div>
-                          <p className="text-[11.5px] text-subtle">{d.reach}</p>
-                        </div>
-                        <span className="shrink-0 rounded-md bg-black/[0.045] px-2 py-0.5 text-[11px] font-medium text-muted dark:bg-white/[0.07]">
-                          {d.items}
-                        </span>
-                      </div>
-                    ))}
+              {/* Local Windows */}
+              <div className="rounded-2xl bg-panel p-3 ring-1 ring-inset ring-black/[0.06] transition-transform duration-200 hover:-translate-y-0.5 dark:ring-white/[0.08] sm:p-3.5">
+                <div className="flex flex-col items-center">
+                  <div className="grid h-[64px] w-full place-items-center rounded-xl bg-fg/[0.035] ring-1 ring-inset ring-black/[0.05] dark:ring-white/[0.06]">
+                    <OSIcon os="windows" size={16} className="text-fg/80" />
                   </div>
-                  <p className="px-1 text-[11.5px] text-subtle">
-                    {zh
-                      ? "所有设备共享同一套配置与记忆，零端口转发。"
-                      : "Shared skills, inventory and approvals across every paired computer."}
-                  </p>
+                  <div aria-hidden="true" className="mt-1 h-[3px] w-6 rounded-full bg-fg/[0.14]" />
                 </div>
-              )}
+                <div className="mt-3 flex items-center justify-between gap-1">
+                  <span className="truncate text-[12.5px] font-medium text-fg">Windows</span>
+                  <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                </div>
+              </div>
+
+              {/* Always-on Cloud computer */}
+              <div className="rounded-2xl bg-panel p-3 ring-1 ring-inset ring-black/[0.08] transition-transform duration-200 hover:-translate-y-0.5 dark:ring-white/[0.12] sm:p-3.5">
+                <div className="flex flex-col items-center">
+                  <div className="relative grid h-[64px] w-full place-items-center rounded-xl bg-fg/[0.055] ring-1 ring-inset ring-black/[0.06] dark:ring-white/[0.08]">
+                    <Icon icon={CloudIcon} size={20} strokeWidth={1.7} className="text-fg" />
+                    <span
+                      aria-hidden="true"
+                      className="live-dot absolute top-2.5 right-2.5 size-1.5 rounded-full bg-emerald-500"
+                    />
+                  </div>
+                  <div aria-hidden="true" className="mt-1 h-[3px] w-8 rounded-full bg-emerald-500/35" />
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-1">
+                  <span className="truncate text-[12.5px] font-medium text-fg">
+                    {zh ? "云电脑" : "Cloud"}
+                  </span>
+                  <span className="font-mono text-[10.5px] text-emerald-600 dark:text-emerald-400">
+                    24/7
+                  </span>
+                </div>
+              </div>
+            </div>
             </div>
           </div>
         </article>
 
         {/* ================================================================ */}
-        {/* Card 5 (7 cols) — Real McpLibrary.jsx (PopularCard catalog)      */}
+        {/* Card 5 (7 cols) - Minimal 2x5 connector icon field               */}
         {/* ================================================================ */}
         <article
           data-bento-card
           className="matte-card flex flex-col justify-between overflow-hidden lg:col-span-7"
         >
-          <div className="flex items-start justify-between gap-4 p-7 pb-5 sm:p-8 sm:pb-6">
+          <div className="flex items-start justify-between gap-4 p-7 pb-4 sm:p-8 sm:pb-5">
             <div>
               <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
                 {zh ? "180+ 连接器与任意 MCP 服务" : "180+ connectors and any MCP server"}
@@ -736,145 +530,97 @@ export function WhatAcestesDoes({ locale = "en" }: { locale?: SiteLocale }) {
             </a>
           </div>
 
-          <div className="px-5 pb-6 sm:px-7 sm:pb-7">
-            <div className="rounded-[20px] bg-[#f4f5f7] p-3.5 dark:bg-[#131315] sm:p-4">
-              {/* Real McpLibrary.jsx search input bar */}
-              <div className="mb-3 flex items-center gap-2 rounded-xl bg-white px-3 py-2 dark:bg-[#1c1c1e]">
-                <Icon icon={Search01Icon} size={14} strokeWidth={1.8} className="shrink-0 text-subtle" />
-                <input
-                  type="text"
-                  value={connectorQuery}
-                  onChange={(e) => setConnectorQuery(e.target.value)}
-                  placeholder={zh ? "搜索 180+ 连接器或 MCP 注册表..." : "Search 180+ connectors or MCP registry..."}
-                  aria-label={zh ? "搜索连接器" : "Search connectors"}
-                  className="min-w-0 flex-1 bg-transparent text-[12.5px] text-fg placeholder:text-subtle focus:outline-none"
-                />
-                <span className="shrink-0 rounded-md bg-black/[0.045] px-2 py-0.5 text-[11px] font-medium text-muted tabular-nums dark:bg-white/[0.06]">
-                  {addedConnectors.length} {zh ? "已添加" : "added"}
-                </span>
-              </div>
-
-              {/* Real McpLibrary.jsx PopularCard 3x3 grid */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
-                {CONNECTORS.filter((item) => {
-                  const q = connectorQuery.trim().toLowerCase();
-                  if (!q) return true;
-                  return item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
-                }).map((item) => {
-                  const added = addedConnectors.includes(item.id);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => toggleConnector(item.id)}
-                      className="flex items-center gap-2.5 rounded-[16px] bg-white px-3 py-2.5 text-left transition-colors hover:bg-black/[0.02] dark:bg-[#1c1c1e] dark:hover:bg-[#27272a]/85"
-                    >
-                      <span className="relative grid size-8 shrink-0 place-items-center rounded-xl bg-black/[0.04] dark:bg-[#27272a]">
-                        <ConnectorLogo id={item.id} size={16} />
-                        {added && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white dark:ring-[#1c1c1e]"
-                          >
-                            <Icon icon={Tick02Icon} size={9} strokeWidth={3} />
-                          </span>
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12.5px] font-semibold text-fg">{item.name}</span>
-                        <span
-                          className={`block truncate text-[11px] ${
-                            added ? "font-medium text-emerald-600 dark:text-emerald-400" : "text-subtle"
-                          }`}
-                        >
-                          {added ? (zh ? "已添加" : "Added") : zh ? item.categoryZh : item.category}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="px-7 pt-2 pb-7 sm:px-8 sm:pt-3 sm:pb-8">
+            <div className="grid grid-cols-5 gap-2.5">
+              {CONNECTORS.map((item) => (
+                <div
+                  key={item.id}
+                  title={item.name}
+                  aria-label={item.name}
+                  className="grid h-[62px] place-items-center rounded-2xl bg-fg/[0.03] ring-1 ring-inset ring-black/[0.05] transition-all duration-200 hover:-translate-y-0.5 hover:bg-fg/[0.06] dark:ring-white/[0.06]"
+                >
+                  <ConnectorLogo id={item.id} size={20} />
+                </div>
+              ))}
+              <a
+                href="/connectors"
+                aria-label={zh ? "查看全部 180+ 连接器与 MCP" : "View all 180+ connectors and MCP"}
+                className="flex h-[62px] flex-col items-center justify-center rounded-2xl bg-fg/[0.05] font-mono ring-1 ring-inset ring-black/[0.07] transition-all duration-200 hover:-translate-y-0.5 hover:bg-fg/[0.09] dark:ring-white/[0.09]"
+              >
+                <span className="text-[12px] font-semibold tracking-tight text-fg">MCP</span>
+                <span className="text-[10px] text-subtle">+180</span>
+              </a>
             </div>
           </div>
         </article>
 
         {/* ================================================================ */}
-        {/* Card 6 (5 cols) — Real JobsPanel.jsx (ScheduleRow + HistoryDots) */}
+        {/* Card 6 (5 cols) - Minimal 24-hour schedule ruler & rows          */}
         {/* ================================================================ */}
         <article
           data-bento-card
           className="matte-card flex flex-col justify-between overflow-hidden lg:col-span-5"
         >
-          <div className="p-7 pb-5 sm:p-8 sm:pb-6">
+          <div className="p-7 pb-4 sm:p-8 sm:pb-5">
             <h3 className="text-[18px] font-medium tracking-[-0.015em] text-fg">
               {zh ? "按时间表自动运行的定时任务" : "Schedules that run 24/7"}
             </h3>
             <p className="mt-1.5 max-w-[40ch] text-[14.5px] leading-[1.55] text-muted">
               {zh
-                ? "给任意机器人配置重复例行任务，查看最近 5 次运行记录与模型策略，随时一键启停。"
-                : "Give any bot a recurring schedule with per-run history dots, model policy, and one-tap pause."}
+                ? "给任意机器人配置重复例行任务，查看最近运行状态，随时一键启停。"
+                : "Give any bot a recurring schedule that runs quietly in the background around the clock."}
             </p>
           </div>
 
-          <div className="px-5 pb-6 sm:px-7 sm:pb-7">
-            <div className="space-y-2 rounded-[20px] bg-[#f4f5f7] p-3 dark:bg-[#131315]">
-              {jobs.map((job) => {
-                const enabled = Boolean(enabledJobs[job.id]);
-                return (
-                  <div
-                    key={job.id}
-                    className="flex items-center gap-3 rounded-[18px] bg-white px-3.5 py-3 dark:bg-[#1c1c1e]"
-                  >
-                    <MiniToggle
-                      checked={enabled}
-                      onChange={() => setEnabledJobs((p) => ({ ...p, [job.id]: !p[job.id] }))}
-                      label={job.name}
+          <div className="flex flex-1 flex-col justify-end px-7 pt-2 pb-7 sm:px-8 sm:pt-3 sm:pb-8">
+            {/* Full-width 24-hour hairline tick timeline aligned edge-to-edge with rows */}
+            <div className="mb-5 w-full" aria-hidden="true">
+              <div className="relative flex h-5 items-end justify-between border-b border-fg/[0.14]">
+                {HOUR_TICKS.map((h) => {
+                  const major = h % 6 === 0;
+                  return (
+                    <span
+                      key={h}
+                      className={`w-px ${major ? "h-2.5 bg-fg/35" : "h-1.5 bg-fg/[0.14]"}`}
                     />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <Icon
-                          icon={job.id === "certs" ? Clock01Icon : Calendar03Icon}
-                          size={13}
-                          strokeWidth={1.8}
-                          className="shrink-0 text-subtle"
-                        />
-                        <span
-                          className={`truncate text-[13px] font-medium ${
-                            enabled ? "text-fg" : "text-subtle"
-                          }`}
-                        >
-                          {job.name}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] text-subtle">{job.schedule}</p>
-                      <div className="mt-1.5 flex items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 rounded-md bg-black/[0.045] px-1.5 py-0.5 text-[10.5px] font-medium text-muted dark:bg-white/[0.06]">
-                          <StillFace shape={job.bot.shape} from={job.bot.from} to={job.bot.to} size={11} />
-                          <span>{job.bot.name}</span>
-                        </span>
-                        <span className="rounded-md bg-black/[0.045] px-1.5 py-0.5 text-[10.5px] font-medium text-muted dark:bg-white/[0.06]">
-                          {job.model}
-                        </span>
-                      </div>
-                    </div>
-                    {/* Real JobsPanel.jsx 5 HistoryDots */}
-                    <span className="hidden shrink-0 items-center gap-1 sm:flex" aria-hidden="true">
-                      {job.dots.map((d, i) => (
-                        <span
-                          key={i}
-                          className={`size-2 rounded-full ${
-                            !enabled
-                              ? "bg-black/15 dark:bg-white/15"
-                              : d === "warn"
-                                ? "bg-amber-500"
-                                : "bg-emerald-500"
-                          }`}
-                        />
-                      ))}
+                  );
+                })}
+                {/* Scheduled run markers at 02:30, 08:00, and 18:00 */}
+                <span
+                  style={{ left: `${(2.5 / 24) * 100}%` }}
+                  className="absolute bottom-0 size-1.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-fg/75"
+                />
+                <span
+                  style={{ left: `${(8 / 24) * 100}%` }}
+                  className="live-dot absolute bottom-0 size-2 -translate-x-1/2 translate-y-1/2 rounded-full bg-emerald-500"
+                />
+                <span
+                  style={{ left: `${(18 / 24) * 100}%` }}
+                  className="absolute bottom-0 size-1.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-fg/75"
+                />
+              </div>
+              <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-subtle/75 tabular-nums">
+                <span>00</span>
+                <span>06</span>
+                <span>12</span>
+                <span>18</span>
+                <span>24</span>
+              </div>
+            </div>
+
+            {/* 3 ultra-clean hairline schedule rows */}
+            <div className="divide-y divide-line">
+              {schedules.map((job) => (
+                <div key={job.name} className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-0">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="w-11 shrink-0 font-mono text-[11.5px] text-subtle tabular-nums">
+                      {job.time}
                     </span>
+                    <span className="truncate text-[13px] font-medium text-fg">{job.name}</span>
                   </div>
-                );
-              })}
+                  <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+                </div>
+              ))}
             </div>
           </div>
         </article>
