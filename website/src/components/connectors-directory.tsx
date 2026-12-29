@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowRight01Icon,
   Cancel01Icon,
   Search01Icon,
-  SparklesIcon,
 } from "@hugeicons/core-free-icons";
 import {
   CATEGORY_LABELS,
@@ -40,19 +39,10 @@ const CONNECTOR_CATEGORY_ZH: Record<string, string> = {
   other: "其他",
 };
 
-function OneClickBadge({ zh = false }: { zh?: boolean }) {
-  return (
-    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-medium text-accent">
-      <Icon icon={SparklesIcon} size={10} strokeWidth={2} />
-      <span>{zh ? "一键连接" : "1-click"}</span>
-    </span>
-  );
-}
-
 function LogoTile({
   connector,
   size = 18,
-  box = "h-9 w-9 rounded-xl",
+  box = "h-9 w-9 rounded-[10px]",
 }: {
   connector: WebsiteConnector;
   size?: number;
@@ -60,7 +50,7 @@ function LogoTile({
 }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center border border-line bg-panel ${box}`}
+      className={`inline-flex shrink-0 items-center justify-center bg-fg/[0.045] transition-colors duration-150 group-hover/c:bg-fg/[0.07] ${box}`}
     >
       <ConnectorMark
         icon={connector.icon}
@@ -78,12 +68,10 @@ function ConnectorCard({
   connector,
   onPick,
   spawnDelayMs,
-  zh = false,
 }: {
   connector: WebsiteConnector;
   onPick: (c: WebsiteConnector) => void;
   spawnDelayMs?: number;
-  zh?: boolean;
 }) {
   const style =
     spawnDelayMs !== undefined
@@ -95,17 +83,16 @@ function ConnectorCard({
       type="button"
       onClick={() => onPick(connector)}
       style={style}
-      className={`web-connector-card ${spawnDelayMs !== undefined ? "web-connector-spawn" : ""} group/c flex h-full flex-col rounded-xl border border-line bg-bg p-4 text-left transition-colors duration-150 hover:border-fg/25 hover:bg-panel/50`}
+      className={`web-connector-card ${spawnDelayMs !== undefined ? "web-connector-spawn" : ""} group/c flex h-full flex-col rounded-2xl p-3.5 text-left transition-colors duration-150 hover:bg-panel/85 dark:hover:bg-panel/70`}
     >
       <div className="flex items-center gap-3">
-        <LogoTile connector={connector} size={18} box="h-9 w-9 rounded-lg" />
-        <h3 className="min-w-0 truncate text-[14.5px] font-medium tracking-[-0.01em] text-fg">
+        <LogoTile connector={connector} size={18} box="h-9 w-9 rounded-[10px]" />
+        <h3 className="min-w-0 truncate text-[14.5px] font-medium tracking-[-0.015em] text-fg">
           {connector.name}
         </h3>
-        {connector.oneClick && <OneClickBadge zh={zh} />}
       </div>
 
-      <p className="mt-2.5 line-clamp-2 flex-1 text-[13px] leading-[1.5] text-muted">
+      <p className="mt-2.5 line-clamp-2 flex-1 text-[13px] leading-[1.55] text-muted">
         {connector.description}
       </p>
     </button>
@@ -121,8 +108,27 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
   const [category, setCategory] = useState<string>("all");
   const [visibleCount, setVisibleCount] = useState(INITIAL_BATCH);
   const [selected, setSelected] = useState<WebsiteConnector | null>(null);
+  const [catFade, setCatFade] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: true,
+  });
   const searchRef = useRef<HTMLInputElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const catScrollRef = useRef<HTMLDivElement>(null);
+
+  const updateCatFade = useCallback(() => {
+    const el = catScrollRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setCatFade((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }, []);
+
+  useEffect(() => {
+    updateCatFade();
+    window.addEventListener("resize", updateCatFade, { passive: true });
+    return () => window.removeEventListener("resize", updateCatFade);
+  }, [updateCatFade, extended.length]);
 
   useEffect(() => {
     let active = true;
@@ -229,30 +235,39 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
     };
   }, [hasMore, visibleCount, filtered.length]);
 
+  const catMaskClass =
+    catFade.left && catFade.right
+      ? "web-cat-fade-both"
+      : catFade.right
+        ? "web-cat-fade-right"
+        : catFade.left
+          ? "web-cat-fade-left"
+          : "";
+
   return (
     <section aria-labelledby="connectors-title" className="relative">
       <Container>
-        {/* Minimal header + search */}
-        <div className="border-b border-line px-5 pt-10 pb-8 sm:px-10 sm:pt-12 sm:pb-10 lg:px-12">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+        {/* Minimal header + borderless search */}
+        <div className="pt-10 pb-6 sm:pt-14 sm:pb-8">
+          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
             <div>
               <h1
                 id="connectors-title"
-                className="font-display text-[36px] leading-[1.06] font-medium tracking-[-0.035em] sm:text-[46px]"
+                className="font-display text-[34px] leading-[1.06] font-medium tracking-[-0.035em] text-fg sm:text-[42px]"
               >
-                <span className="block text-fg">
-                  {zh ? `${CONNECTOR_STATS.total.toLocaleString()} 个连接器。` : `${CONNECTOR_STATS.total.toLocaleString()} connectors.`}
-                </span>
-                <span className="block text-muted">
-                  {zh ? "一键连接你常用的全部应用。" : "Connect your apps in one click."}
-                </span>
+                {zh ? "连接器" : "Connectors"}
               </h1>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">
+                {zh
+                  ? `${CONNECTOR_STATS.total.toLocaleString()} 款应用，一键连接你的智能体。`
+                  : `${CONNECTOR_STATS.total.toLocaleString()} apps ready to connect in one click.`}
+              </p>
             </div>
 
-            <div className="relative w-full md:w-[340px]">
+            <div className="relative w-full md:w-[300px]">
               <Icon
                 icon={Search01Icon}
-                size={15}
+                size={14.5}
                 strokeWidth={1.8}
                 className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-subtle"
               />
@@ -267,21 +282,21 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
                     : `Search ${CONNECTOR_STATS.total.toLocaleString()} apps...`
                 }
                 aria-label={zh ? "搜索连接器" : "Search connectors"}
-                className="h-10 w-full rounded-full border border-line bg-panel pr-9 pl-9 text-[13.5px] text-fg placeholder:text-subtle outline-none transition-colors focus:border-fg/35 focus:bg-bg"
+                className="h-10 w-full rounded-full bg-control/75 pr-9 pl-9.5 text-[13.5px] text-fg placeholder:text-subtle outline-none transition-colors hover:bg-control focus:bg-panel focus:ring-1 focus:ring-fg/15"
               />
               {query ? (
                 <button
                   type="button"
                   aria-label={zh ? "清空搜索" : "Clear search"}
                   onClick={() => setQuery("")}
-                  className="absolute top-1/2 right-2.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-subtle transition-colors hover:bg-panel-2 hover:text-fg"
+                  className="absolute top-1/2 right-2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-subtle transition-colors hover:bg-fg/10 hover:text-fg"
                 >
                   <Icon icon={Cancel01Icon} size={13} strokeWidth={2} />
                 </button>
               ) : (
                 <kbd
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 right-3.5 hidden -translate-y-1/2 rounded border border-line px-1.5 py-0.5 text-[11px] text-subtle sm:inline-block"
+                  className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded bg-fg/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-subtle sm:inline-block"
                 >
                   /
                 </kbd>
@@ -289,27 +304,26 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
             </div>
           </div>
 
-          {/* Single scrollable row of category pills */}
+          {/* Borderless single-row category strip with soft edge fade */}
           <div
+            ref={catScrollRef}
+            onScroll={updateCatFade}
             role="radiogroup"
             aria-label={zh ? "按分类筛选连接器" : "Filter connectors by category"}
-            className="scrollbar-none mt-7 flex items-center gap-1.5 overflow-x-auto pb-0.5"
+            className={`scrollbar-none mt-7 flex items-center gap-1 overflow-x-auto pb-0.5 ${catMaskClass}`}
           >
             <button
               type="button"
               role="radio"
               aria-checked={category === "all"}
               onClick={() => setCategory("all")}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ${
+              className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[13px] font-medium transition-colors ${
                 category === "all"
-                  ? "border-fg bg-fg text-bg"
-                  : "border-line bg-bg text-muted hover:border-fg/25 hover:text-fg"
+                  ? "bg-fg text-bg"
+                  : "text-muted hover:bg-control/60 hover:text-fg"
               }`}
             >
-              <span>{zh ? "全部" : "All"}</span>
-              <span className="tabular-nums text-[11.5px] opacity-65">
-                {(categoryCounts.all ?? CONNECTOR_STATS.total).toLocaleString()}
-              </span>
+              {zh ? "全部" : "All"}
             </button>
 
             <button
@@ -317,17 +331,13 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
               role="radio"
               aria-checked={category === "oauth"}
               onClick={() => setCategory("oauth")}
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ${
+              className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[13px] font-medium transition-colors ${
                 category === "oauth"
-                  ? "border-accent bg-accent text-accent-fg"
-                  : "border-accent/25 bg-accent/10 text-accent hover:bg-accent/15"
+                  ? "bg-fg text-bg"
+                  : "text-muted hover:bg-control/60 hover:text-fg"
               }`}
             >
-              <Icon icon={SparklesIcon} size={12} strokeWidth={2} />
-              <span>{zh ? "一键连接" : "1-click"}</span>
-              <span className="tabular-nums text-[11.5px] opacity-80">
-                {(categoryCounts.oauth ?? CONNECTOR_STATS.oauth).toLocaleString()}
-              </span>
+              {zh ? "一键连接" : "1-click"}
             </button>
 
             {CONNECTOR_CATEGORIES.map((cat) => {
@@ -341,54 +351,46 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
                   role="radio"
                   aria-checked={active}
                   onClick={() => setCategory(cat.id)}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ${
+                  className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[13px] font-medium transition-colors ${
                     active
-                      ? "border-fg bg-fg text-bg"
-                      : "border-line bg-bg text-muted hover:border-fg/25 hover:text-fg"
+                      ? "bg-fg text-bg"
+                      : "text-muted hover:bg-control/60 hover:text-fg"
                   }`}
                 >
-                  <span>{categoryLabel(cat.id)}</span>
-                  <span className="tabular-nums text-[11.5px] opacity-65">
-                    {count.toLocaleString()}
-                  </span>
+                  {categoryLabel(cat.id)}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Full directory grid */}
-        <div id="all-connectors" className="px-5 py-8 sm:px-10 sm:py-10 lg:px-12">
+        {/* Minimal borderless directory grid */}
+        <div id="all-connectors" className="pt-2 pb-10 sm:pt-3 sm:pb-12">
           {visibleItems.length > 0 ? (
             <div className="relative">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="-mx-3 grid grid-cols-1 gap-x-2 gap-y-1 sm:-mx-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {visibleItems.map((connector, index) => (
                   <ConnectorCard
                     key={connector.id}
                     connector={connector}
                     onPick={setSelected}
-                    zh={zh}
                     spawnDelayMs={
                       index >= INITIAL_BATCH
-                        ? Math.min((index - INITIAL_BATCH) % PAGE_BATCH, 14) * 18
+                        ? Math.min((index - INITIAL_BATCH) % PAGE_BATCH, 14) * 16
                         : undefined
                     }
                   />
                 ))}
               </div>
 
-              {hasMore && (
-                <>
-                  <div ref={sentinelRef} aria-hidden="true" className="h-2 w-full" />
-                  <div className="web-connectors-veil" aria-hidden="true">
-                    <div className="web-connectors-veil-blur" />
-                    <div className="web-connectors-veil-scrim" />
-                  </div>
-                </>
-              )}
+              <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
+              <div
+                aria-hidden="true"
+                className={`web-connectors-veil ${hasMore ? "opacity-100" : "opacity-0"}`}
+              />
             </div>
           ) : (
-            <div className="rounded-xl border border-line bg-panel/40 px-6 py-14 text-center">
+            <div className="rounded-2xl bg-panel/50 px-6 py-16 text-center">
               <p className="text-[14.5px] font-medium text-fg">
                 {zh ? `没有找到匹配 "${query}" 的连接器` : `No connectors match "${query}"`}
               </p>
@@ -398,7 +400,7 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
                   setQuery("");
                   setCategory("all");
                 }}
-                className="mt-4 inline-flex h-9 items-center rounded-full border border-line bg-bg px-4 text-[13px] font-medium text-fg transition-colors hover:border-fg/30"
+                className="mt-4 inline-flex h-9 items-center rounded-full bg-control px-4 text-[13px] font-medium text-fg transition-colors hover:bg-control-hover"
               >
                 {zh ? "重置筛选" : "Reset filters"}
               </button>
@@ -413,28 +415,26 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
           role="dialog"
           aria-modal="true"
           aria-labelledby="connector-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
           onClick={() => setSelected(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-line bg-bg p-6"
+            className="w-full max-w-md rounded-2xl bg-panel p-6 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-fg/[0.08]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
               <div className="flex min-w-0 items-center gap-3">
-                <LogoTile connector={selected} size={24} box="h-11 w-11 rounded-xl" />
+                <LogoTile connector={selected} size={22} box="h-11 w-11 rounded-xl" />
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3
-                      id="connector-modal-title"
-                      className="font-display text-[20px] font-medium tracking-[-0.02em] text-fg"
-                    >
-                      {selected.name}
-                    </h3>
-                    {selected.oneClick && <OneClickBadge zh={zh} />}
-                  </div>
-                  <p className="text-[12.5px] text-subtle">
+                  <h3
+                    id="connector-modal-title"
+                    className="font-display text-[20px] font-medium tracking-[-0.02em] text-fg"
+                  >
+                    {selected.name}
+                  </h3>
+                  <p className="mt-0.5 text-[12.5px] text-subtle">
                     {categoryLabel(selected.category)}
+                    {selected.oneClick ? (zh ? " · 一键连接" : " · 1-click sign-in") : ""}
                   </p>
                 </div>
               </div>
@@ -442,7 +442,7 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
                 type="button"
                 aria-label={zh ? "关闭" : "Close"}
                 onClick={() => setSelected(null)}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-fg/30 hover:text-fg"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-control/60 text-muted transition-colors hover:bg-control hover:text-fg"
               >
                 <Icon icon={Cancel01Icon} size={14} strokeWidth={2} />
               </button>
@@ -460,7 +460,7 @@ export function ConnectorsDirectory({ locale = "en" }: { locale?: SiteLocale }) 
               </a>
               <a
                 href={localePath(locale, "/cloud")}
-                className="inline-flex h-9 items-center rounded-full border border-line bg-bg px-4 text-[13px] font-medium text-fg transition-colors hover:border-fg/30 hover:bg-panel"
+                className="inline-flex h-9 items-center rounded-full bg-control px-4 text-[13px] font-medium text-fg transition-colors hover:bg-control-hover"
               >
                 <span>{zh ? "云端版" : "Cloud"}</span>
               </a>
