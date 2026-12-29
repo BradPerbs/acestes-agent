@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Cancel01Icon } from 'hugeicons-react';
+import Tooltip from './Tooltip';
 import { setSheetAway, slideSheet } from '../../lib/panelMotion';
 
 /**
@@ -186,15 +187,16 @@ export default function Sheet({ title, subtitle, footer, onClose, dismiss, child
                         )}
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={close}
-                        aria-label="Close"
-                        title="Close (Esc)"
-                        className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-surface-control transition-colors"
-                    >
-                        <Cancel01Icon size={16} strokeWidth={2} />
-                    </button>
+                    <Tooltip label="Close" hint="Esc" placement="left">
+                        <button
+                            type="button"
+                            onClick={close}
+                            aria-label="Close"
+                            className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-surface-control transition-colors"
+                        >
+                            <Cancel01Icon size={16} strokeWidth={2} />
+                        </button>
+                    </Tooltip>
                 </div>
 
                 {/* The form is capped rather than run edge to edge: a field box

@@ -61,10 +61,12 @@ function DataTip({ tip, width, height }) {
     return (
         <div
             role="tooltip"
-            className="pointer-events-none absolute z-10 min-w-[112px] max-w-[230px] px-2.5 py-1.5 rounded-md
+            className="pointer-events-none absolute z-10 min-w-[112px] max-w-[230px] px-2.5 py-1.5 rounded-xl
                 bg-white dark:bg-surface-control
-                border border-black/[0.08] dark:border-white/[0.08]
-                shadow-[0_2px_8px_-2px_rgba(0,0,0,0.12)] text-[11px] leading-snug"
+                ring-1 ring-black/[0.07] dark:ring-white/[0.09]
+                shadow-[0_8px_24px_-4px_rgba(0,0,0,0.14),0_2px_6px_-1px_rgba(0,0,0,0.06)]
+                dark:shadow-[0_12px_28px_-4px_rgba(0,0,0,0.62),0_2px_8px_-1px_rgba(0,0,0,0.38)]
+                text-[11.5px] leading-snug text-gray-800 dark:text-gray-100"
             style={{
                 ...(above ? { bottom: Math.max(4, height - tip.y + 12) } : { top: Math.max(4, tip.y + 12) }),
                 ...(flip ? { right: Math.max(4, width - tip.x + 12) } : { left: tip.x + 12 }),

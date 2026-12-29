@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Toaster } from 'react-hot-toast';
 import App from './App';
 import LockScreen from './components/LockScreen';
+import { NativeTitleTooltipBridge } from './components/ui/Tooltip';
 import { dismissBootSplash } from './lib/boot-splash';
 import { TOASTER_OPTIONS } from './lib/toast';
 import './lib/mono-fonts';
@@ -41,11 +42,19 @@ export default function AppRoot() {
     // Nothing until the answer is in, so the lock screen never flashes for
     // someone who has not set a password.
     if (locked === null) return null;
-    if (locked) return <LockScreen onUnlocked={unlock} />;
+    if (locked) {
+        return (
+            <>
+                <LockScreen onUnlocked={unlock} />
+                <NativeTitleTooltipBridge />
+            </>
+        );
+    }
 
     return (
         <>
             <App />
+            <NativeTitleTooltipBridge />
             {/* Errors get the ceiling, everything else the short default. Call
                 sites that pass their own duration go through toastOptions,
                 which clamps to the same ceiling. */}

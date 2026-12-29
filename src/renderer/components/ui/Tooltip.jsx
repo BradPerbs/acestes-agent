@@ -1,40 +1,35 @@
-import { cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+    cloneElement,
+    isValidElement,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useEnterOn } from '../../hooks/useEnter';
 
 /**
- * Tooltips for the app's icon-only controls.
+ * Unified Acestes tooltips.
  *
- * The native `title` attribute is not good enough here: it waits about a second
- * before appearing, draws itself in the OS's font rather than the app's, and
- * never shows at all on a disabled control, which is precisely the control
- * whose label is worth reading, because it also has to say *why* it is off. A
- * header of bare glyphs is unlabelled for that whole second, so these open on
- * contact instead.
+ * Matches Acestes Cloud's borderless matte floating tooltip: instant on hover
+ * and keyboard focus-visible, no rotated arrow tail, subtle hairline ring and
+ * elevation shadow, clamped max width with wrapping labels and truncated hints,
+ * and automatic upgrade of native HTML `title` attributes via
+ * `NativeTitleTooltipBridge`.
  *
  * Two ways in, because not every trigger can take a wrapper element:
  *
- *   <Tooltip label="Snippets" hint="Ctrl+Shift+K"><button …/></Tooltip>
+ *   <Tooltip label="Snippets" hint="Ctrl+Shift+K"><button ... /></Tooltip>
  *
  *   const { triggerProps, tooltip } = useTooltip({ label: 'Split pane' });
- *   <button {...triggerProps} …/>{tooltip}
- *
- * The second is for triggers whose parent cares what its children are: a
- * `role="tablist"` grid, say, where an extra span would break both the columns
- * and the ARIA.
+ *   <button {...triggerProps} ... />{tooltip}
  */
 
-// Distance from the trigger, and how close the bubble may come to the window
-// edge before it is nudged back inside.
-const GAP = 8;
+const GAP = 6;
 const EDGE = 8;
 
-// The arrow stays off the bubble's rounded ends.
-const ARROW_INSET = 12;
-
-// Each side grows out of the trigger rather than drifting in from a fixed
-// direction. The origin is the bubble's own, so it is left in the style prop;
-// the offset is what it travels, so it is handed to `useEnterOn`.
 const ENTRANCE = {
     top: { origin: 'bottom center', x: 0, y: 4 },
     bottom: { origin: 'top center', x: 0, y: -4 },
@@ -42,36 +37,45 @@ const ENTRANCE = {
     right: { origin: 'left center', x: -4, y: 0 },
 };
 
-// The arrow is a rotated square; only the two edges facing away from the bubble
-// carry a border, so it reads as a continuation of the outline.
-const ARROW_EDGES = {
-    top: 'border-r border-b',
-    bottom: 'border-l border-t',
-    left: 'border-t border-r',
-    right: 'border-b border-l',
-};
-
 const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
 
-/**
- * Where the bubble goes, given the trigger's rectangle and the bubble's own
- * measured size. Flips to the opposite side when the preferred one has no room,
- * then clamps into the window, and reports where the arrow has to sit so that
- * it keeps pointing at the trigger after any nudge.
- */
+function normalizePlacement(value) {
+    if (value === 'top' || value === 'bottom' || value === 'left' || value === 'right') {
+        return value;
+    }
+    return 'bottom';
+}
+
 function place(placement, trigger, bubble) {
     const viewWidth = window.innerWidth;
     const viewHeight = window.innerHeight;
 
     let side = placement;
-    if (side === 'bottom' && trigger.bottom + GAP + bubble.height > viewHeight - EDGE
-        && trigger.top - GAP - bubble.height > EDGE) side = 'top';
-    else if (side === 'top' && trigger.top - GAP - bubble.height < EDGE
-        && trigger.bottom + GAP + bubble.height < viewHeight - EDGE) side = 'bottom';
-    else if (side === 'right' && trigger.right + GAP + bubble.width > viewWidth - EDGE
-        && trigger.left - GAP - bubble.width > EDGE) side = 'left';
-    else if (side === 'left' && trigger.left - GAP - bubble.width < EDGE
-        && trigger.right + GAP + bubble.width < viewWidth - EDGE) side = 'right';
+    if (
+        side === 'bottom'
+        && trigger.bottom + GAP + bubble.height > viewHeight - EDGE
+        && trigger.top - GAP - bubble.height > EDGE
+    ) {
+        side = 'top';
+    } else if (
+        side === 'top'
+        && trigger.top - GAP - bubble.height < EDGE
+        && trigger.bottom + GAP + bubble.height < viewHeight - EDGE
+    ) {
+        side = 'bottom';
+    } else if (
+        side === 'right'
+        && trigger.right + GAP + bubble.width > viewWidth - EDGE
+        && trigger.left - GAP - bubble.width > EDGE
+    ) {
+        side = 'left';
+    } else if (
+        side === 'left'
+        && trigger.left - GAP - bubble.width < EDGE
+        && trigger.right + GAP + bubble.width < viewWidth - EDGE
+    ) {
+        side = 'right';
+    }
 
     const vertical = side === 'top' || side === 'bottom';
 
@@ -85,28 +89,44 @@ function place(placement, trigger, bubble) {
     const placedLeft = clamp(left, EDGE, viewWidth - bubble.width - EDGE);
     const placedTop = clamp(top, EDGE, viewHeight - bubble.height - EDGE);
 
-    const arrow = vertical
-        ? clamp(trigger.left + trigger.width / 2 - placedLeft, ARROW_INSET, bubble.width - ARROW_INSET)
-        : clamp(trigger.top + trigger.height / 2 - placedTop, ARROW_INSET, bubble.height - ARROW_INSET);
-
-    return { side, top: placedTop, left: placedLeft, arrow };
+    return { side, top: placedTop, left: placedLeft };
 }
 
-/** The arrow hangs half outside the bubble, centred on `offset`. */
-function arrowStyle(side, offset) {
-    if (side === 'bottom') return { top: -4, left: offset - 4 };
-    if (side === 'top') return { bottom: -4, left: offset - 4 };
-    if (side === 'right') return { left: -4, top: offset - 4 };
-    return { right: -4, top: offset - 4 };
+function hasVisibleLabel(label) {
+    if (label === null || label === undefined || label === false) return false;
+    if (typeof label === 'string') return label.trim().length > 0;
+    return true;
 }
 
-function TooltipBubble({ label, hint, placement, trigger }) {
+// Keep at most one tooltip bubble visible across both explicit `<Tooltip>` /
+// `useTooltip` triggers and `NativeTitleTooltipBridge`.
+let activeTooltipOwner = null;
+let activeTooltipDismiss = null;
+
+function claimTooltip(owner, dismiss) {
+    if (activeTooltipOwner && activeTooltipOwner !== owner) {
+        const previousDismiss = activeTooltipDismiss;
+        activeTooltipOwner = null;
+        activeTooltipDismiss = null;
+        previousDismiss?.();
+    }
+    activeTooltipOwner = owner;
+    activeTooltipDismiss = dismiss;
+}
+
+function releaseTooltip(owner) {
+    if (activeTooltipOwner === owner) {
+        activeTooltipOwner = null;
+        activeTooltipDismiss = null;
+    }
+}
+
+export function TooltipBubble({ label, hint, placement, trigger }) {
     const bubbleRef = useRef(null);
     const [position, setPosition] = useState(null);
 
-    // Layout effect, not an effect: the bubble has to be measured and moved
-    // before the browser paints, or it flashes at the top-left of the window
-    // on the way to where it belongs.
+    // Layout effect, not an effect: measure and position before paint so the
+    // bubble never flashes at the top-left corner.
     useLayoutEffect(() => {
         const element = bubbleRef.current;
         if (!element) return;
@@ -114,101 +134,96 @@ function TooltipBubble({ label, hint, placement, trigger }) {
             width: element.offsetWidth,
             height: element.offsetHeight,
         }));
-    }, [placement, trigger]);
+    }, [placement, trigger, label, hint]);
 
     const side = position?.side || placement;
 
-    // Read on mount, so this is the side asked for rather than the side the
-    // measuring above may have flipped it to. The two only differ when the
-    // bubble did not fit, and by then it has already started coming out.
     useEnterOn(bubbleRef, 'tooltip', { x: ENTRANCE[side].x, y: ENTRANCE[side].y });
 
     return createPortal(
         <div
             ref={bubbleRef}
             role="tooltip"
-            // Never a hover target itself: a bubble that could take the pointer
-            // would flicker the moment it grew under it.
-            // The shadow is deliberately lighter than the menus': those are
-            // large surfaces that have to sit clearly above the page, whereas
-            // this is a chip the size of its own text, and the same drop under
-            // it reads as a smudge rather than a lift.
-            className="fixed z-[10000] pointer-events-none
-                flex items-center gap-2 px-2.5 py-1.5 rounded-lg
-                bg-white dark:bg-surface-raised
-                border border-gray-200 dark:border-surface-control
-                shadow-[0_2px_8px_rgba(0,0,0,0.07)] dark:shadow-[0_2px_10px_rgba(0,0,0,0.22)]
-                text-[11px] font-medium leading-none whitespace-nowrap
-                text-gray-700 dark:text-gray-200"
+            data-acestes-tooltip="true"
+            className="fixed z-[10050] pointer-events-none
+                inline-flex items-center gap-2 w-max max-w-[min(280px,calc(100vw-16px))]
+                px-2.5 py-1.5 rounded-xl
+                bg-white dark:bg-surface-control
+                ring-1 ring-black/[0.07] dark:ring-white/[0.09]
+                shadow-[0_8px_24px_-4px_rgba(0,0,0,0.14),0_2px_6px_-1px_rgba(0,0,0,0.06)]
+                dark:shadow-[0_12px_28px_-4px_rgba(0,0,0,0.62),0_2px_8px_-1px_rgba(0,0,0,0.38)]
+                text-[11.5px] font-medium leading-snug
+                text-gray-800 dark:text-gray-100"
             style={{
                 top: position?.top ?? -9999,
                 left: position?.left ?? -9999,
-                // Rendered once before it is measured, so hold it back for that
-                // frame rather than letting it show up in the wrong place.
                 visibility: position ? 'visible' : 'hidden',
                 transformOrigin: ENTRANCE[side].origin,
             }}
         >
-            <span
-                aria-hidden="true"
-                className={`absolute w-2 h-2 rotate-45
-                    bg-white dark:bg-surface-raised
-                    border-gray-200 dark:border-surface-control
-                    ${ARROW_EDGES[side]}`}
-                style={arrowStyle(side, position?.arrow ?? ARROW_INSET)}
-            />
-
-            <span className="relative">{label}</span>
-
-            {/* Same treatment the menu gives its shortcuts, so a chord looks
-                like the same kind of thing wherever it is shown. */}
-            {hint && (
-                <span className="relative text-[10px] tabular-nums text-gray-400 dark:text-neutral-500">
+            <span className="relative min-w-0 [overflow-wrap:anywhere]">{label}</span>
+            {hint ? (
+                <span className="relative shrink-0 max-w-[140px] truncate text-[10.5px] tabular-nums text-gray-400 dark:text-neutral-400">
                     {hint}
                 </span>
-            )}
+            ) : null}
         </div>,
         document.body
     );
 }
 
 /**
- * The tooltip behaviour on its own, for triggers that cannot be wrapped.
- *
- * Returns handlers to spread onto the trigger and the bubble to render. The
- * trigger's rectangle is read from the event, so nothing here needs a ref.
+ * Tooltip hook for triggers that cannot be wrapped in a `<span>` (e.g. tablist
+ * grids or direct close primitives).
  */
 export function useTooltip({ label, hint, placement = 'bottom', enabled = true } = {}) {
     const [trigger, setTrigger] = useState(null);
+    const triggerNodeRef = useRef(null);
+    const ownerRef = useRef({});
+    const normalizedPlacement = normalizePlacement(placement);
 
-    const show = useCallback((event) => {
-        const element = event.currentTarget;
-        if (element) setTrigger(element.getBoundingClientRect());
+    const hide = useCallback(() => {
+        releaseTooltip(ownerRef.current);
+        triggerNodeRef.current = null;
+        setTrigger(null);
     }, []);
 
-    const hide = useCallback(() => setTrigger(null), []);
+    const show = useCallback((event) => {
+        const native = event.nativeEvent;
+        if (native && 'pointerType' in native && native.pointerType === 'touch') return;
+        const element = event.currentTarget;
+        if (element && element.isConnected) {
+            claimTooltip(ownerRef.current, hide);
+            triggerNodeRef.current = element;
+            setTrigger(element.getBoundingClientRect());
+        }
+    }, [hide]);
 
-    // A label that goes away, or a trigger that is switched off, takes any
-    // bubble it had open with it.
-    const live = enabled && Boolean(label);
+    const live = enabled && hasVisibleLabel(label);
     useEffect(() => {
-        if (!live) setTrigger(null);
+        if (!live) {
+            releaseTooltip(ownerRef.current);
+            triggerNodeRef.current = null;
+            setTrigger(null);
+        }
     }, [live]);
 
-    // The rectangle was measured once, so anything that could have moved the
-    // trigger since dismisses rather than points at the wrong place.
-    useEffect(() => {
-        if (!trigger) return;
+    useEffect(() => () => releaseTooltip(ownerRef.current), []);
 
-        const dismiss = () => setTrigger(null);
+    useEffect(() => {
+        if (!trigger) return undefined;
+
+        const dismiss = () => {
+            releaseTooltip(ownerRef.current);
+            triggerNodeRef.current = null;
+            setTrigger(null);
+        };
         const handleKey = (event) => {
             if (event.key === 'Escape') dismiss();
         };
 
         window.addEventListener('blur', dismiss);
         window.addEventListener('resize', dismiss);
-        // Capture: most of what scrolls in this app is an inner panel, and a
-        // scroll inside one does not bubble.
         document.addEventListener('scroll', dismiss, true);
         document.addEventListener('keydown', handleKey, true);
 
@@ -221,23 +236,27 @@ export function useTooltip({ label, hint, placement = 'bottom', enabled = true }
     }, [trigger]);
 
     const triggerProps = {
-        onMouseEnter: live ? show : undefined,
+        'data-tooltip-trigger': live ? 'true' : undefined,
+        onPointerEnter: live ? show : undefined,
         onMouseLeave: hide,
         onFocus: (event) => {
-            // Keyboard focus only. Clicking a button focuses it too, and a
-            // label left hanging over the panel that click just opened is in
-            // the way of the thing it was explaining.
             if (live && event.currentTarget.matches?.(':focus-visible')) show(event);
         },
         onBlur: hide,
-        // The button has been pressed; its label has done its job.
         onMouseDown: hide,
     };
 
     return {
         triggerProps,
         tooltip: live && trigger
-            ? <TooltipBubble label={label} hint={hint} placement={placement} trigger={trigger} />
+            ? (
+                <TooltipBubble
+                    label={label}
+                    hint={hint}
+                    placement={normalizedPlacement}
+                    trigger={trigger}
+                />
+            )
             : null,
     };
 }
@@ -258,30 +277,195 @@ export default function Tooltip({
 
     if (!isValidElement(children)) return children ?? null;
 
-    const disabled = Boolean(children.props.disabled);
+    const childProps = children.props || {};
+    const disabled = Boolean(childProps.disabled);
     const patch = {};
 
-    // A disabled control does not dispatch pointer events at all, so the
-    // wrapper would never hear the hover. Taking the element out of hit
-    // testing hands them to the wrapper instead; it cannot be clicked either
-    // way, and the cursor moves up with them.
     if (disabled) {
-        patch.className = `${children.props.className || ''} pointer-events-none`;
+        patch.className = `${childProps.className || ''} pointer-events-none`;
     }
 
-    // The `title` this replaces was also naming the control for assistive
-    // tech. Anything already named keeps the name it has.
-    if (typeof label === 'string' && !children.props['aria-label'] && !children.props['aria-labelledby']) {
+    // Strip any leftover native title so the OS tooltip never doubles up.
+    if (childProps.title !== undefined) {
+        patch.title = undefined;
+    }
+
+    if (typeof label === 'string' && !childProps['aria-label'] && !childProps['aria-labelledby']) {
         patch['aria-label'] = hint ? `${label} (${hint})` : label;
     }
 
     return (
         <span
             {...triggerProps}
+            data-tooltip-wrapper="true"
             className={`inline-flex shrink-0 ${disabled ? 'cursor-not-allowed' : ''} ${className}`}
         >
             {Object.keys(patch).length ? cloneElement(children, patch) : children}
             {tooltip}
         </span>
+    );
+}
+
+const SKIP_NATIVE_TITLE_TAGS = new Set(['IFRAME', 'FRAME', 'OBJECT', 'EMBED', 'SVG', 'STYLE', 'SCRIPT']);
+
+function findTitleTarget(node) {
+    let el = node instanceof HTMLElement ? node : node instanceof Element ? node.parentElement : null;
+    while (el) {
+        if (
+            el.hasAttribute('data-no-custom-tooltip')
+            || el.hasAttribute('data-tooltip-wrapper')
+            || el.hasAttribute('data-tooltip-trigger')
+        ) {
+            return null;
+        }
+        if (!SKIP_NATIVE_TITLE_TAGS.has(el.tagName)) {
+            const stored = el.getAttribute('data-acestes-title');
+            const nativeTitle = el.getAttribute('title');
+            const text = (stored || nativeTitle || '').trim();
+            if (text) return el;
+        }
+        el = el.parentElement;
+    }
+    return null;
+}
+
+let activeBridgeCount = 0;
+
+/**
+ * Global bridge mounted at the window root.
+ * Upgrades any remaining native HTML `title` attributes across the desktop app
+ * to the exact same borderless matte TooltipBubble so no OS-native tooltips
+ * leak through.
+ */
+export function NativeTitleTooltipBridge() {
+    const [active, setActive] = useState(null);
+    const currentElRef = useRef(null);
+    const ownerRef = useRef({});
+
+    useEffect(() => {
+        if (activeBridgeCount > 0) return undefined;
+        activeBridgeCount += 1;
+
+        const restore = (el) => {
+            if (!el) return;
+            const saved = el.getAttribute('data-acestes-title');
+            if (saved !== null) {
+                if (el.getAttribute('title') === null) {
+                    el.setAttribute('title', saved);
+                }
+                el.removeAttribute('data-acestes-title');
+            }
+        };
+
+        const dismiss = () => {
+            releaseTooltip(ownerRef.current);
+            restore(currentElRef.current);
+            currentElRef.current = null;
+            setActive(null);
+        };
+
+        const activate = (el) => {
+            if (currentElRef.current && currentElRef.current !== el) {
+                restore(currentElRef.current);
+            }
+            const existingNative = el.getAttribute('title');
+            const text = (existingNative ?? el.getAttribute('data-acestes-title') ?? '').trim();
+            if (!text) {
+                dismiss();
+                return;
+            }
+            if (existingNative !== null) {
+                el.setAttribute('data-acestes-title', existingNative);
+                el.removeAttribute('title');
+            }
+            currentElRef.current = el;
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) {
+                dismiss();
+                return;
+            }
+            claimTooltip(ownerRef.current, dismiss);
+            const explicitPlacement = el.getAttribute('data-tooltip-placement');
+            const preferred =
+                explicitPlacement === 'top'
+                || explicitPlacement === 'bottom'
+                || explicitPlacement === 'left'
+                || explicitPlacement === 'right'
+                    ? explicitPlacement
+                    : rect.top > window.innerHeight * 0.72
+                        ? 'top'
+                        : 'bottom';
+            setActive({ label: text, placement: preferred, rect });
+        };
+
+        const onPointerOver = (event) => {
+            if (event.pointerType === 'touch') return;
+            const target = findTitleTarget(event.target);
+            if (!target) {
+                if (currentElRef.current) dismiss();
+                return;
+            }
+            if (target === currentElRef.current && target.isConnected) return;
+            activate(target);
+        };
+
+        const onPointerOut = (event) => {
+            const current = currentElRef.current;
+            if (!current) return;
+            const next = event.relatedTarget;
+            if (next instanceof Node && current.contains(next)) return;
+            const nextTarget = findTitleTarget(next);
+            if (nextTarget === current) return;
+            dismiss();
+        };
+
+        const onFocusIn = (event) => {
+            const target = findTitleTarget(event.target);
+            if (target && target.matches?.(':focus-visible')) {
+                activate(target);
+            }
+        };
+
+        const onFocusOut = () => {
+            if (currentElRef.current) dismiss();
+        };
+
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape' && currentElRef.current) dismiss();
+        };
+
+        document.addEventListener('pointerover', onPointerOver, true);
+        document.addEventListener('pointerout', onPointerOut, true);
+        document.addEventListener('pointerdown', dismiss, true);
+        document.addEventListener('focusin', onFocusIn, true);
+        document.addEventListener('focusout', onFocusOut, true);
+        document.addEventListener('scroll', dismiss, true);
+        document.addEventListener('keydown', onKeyDown, true);
+        window.addEventListener('resize', dismiss);
+        window.addEventListener('blur', dismiss);
+
+        return () => {
+            dismiss();
+            activeBridgeCount = Math.max(0, activeBridgeCount - 1);
+            document.removeEventListener('pointerover', onPointerOver, true);
+            document.removeEventListener('pointerout', onPointerOut, true);
+            document.removeEventListener('pointerdown', dismiss, true);
+            document.removeEventListener('focusin', onFocusIn, true);
+            document.removeEventListener('focusout', onFocusOut, true);
+            document.removeEventListener('scroll', dismiss, true);
+            document.removeEventListener('keydown', onKeyDown, true);
+            window.removeEventListener('resize', dismiss);
+            window.removeEventListener('blur', dismiss);
+        };
+    }, []);
+
+    if (!active) return null;
+
+    return (
+        <TooltipBubble
+            label={active.label}
+            placement={active.placement}
+            trigger={active.rect}
+        />
     );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Copy01Icon, Download01Icon, Cancel01Icon, Tick01Icon } from 'hugeicons-react';
+import Tooltip, { NativeTitleTooltipBridge } from './ui/Tooltip';
 
 /**
  * Standalone viewer window for a captured terminal region, the snipping-tool
@@ -73,34 +74,37 @@ export default function ScreenshotView({ id }) {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 app-no-drag">
-                    <button
-                        type="button"
-                        onClick={handleCopy}
-                        disabled={!shot}
-                        title="Copy to clipboard (Ctrl+C)"
-                        className="flex items-center gap-1.5 px-3 h-8 rounded-xl text-xs font-semibold bg-gray-200 dark:bg-surface-control text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-surface-hover disabled:opacity-40 transition-colors"
-                    >
-                        {copied ? <Tick01Icon size={14} strokeWidth={2.5} /> : <Copy01Icon size={14} strokeWidth={2} />}
-                        {copied ? 'Copied' : 'Copy'}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleSave}
-                        disabled={!shot}
-                        title="Save as PNG (Ctrl+S)"
-                        className="flex items-center gap-1.5 px-3 h-8 rounded-xl text-xs font-semibold bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90 disabled:opacity-40 transition-opacity"
-                    >
-                        <Download01Icon size={14} strokeWidth={2} />
-                        Save
-                    </button>
-                    <button
-                        type="button"
-                        onClick={close}
-                        title="Close (Esc)"
-                        className="w-8 h-8 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors"
-                    >
-                        <Cancel01Icon size={16} strokeWidth={2} />
-                    </button>
+                    <Tooltip label="Copy to clipboard" hint="Ctrl+C">
+                        <button
+                            type="button"
+                            onClick={handleCopy}
+                            disabled={!shot}
+                            className="flex items-center gap-1.5 px-3 h-8 rounded-xl text-xs font-semibold bg-gray-200 dark:bg-surface-control text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-surface-hover disabled:opacity-40 transition-colors"
+                        >
+                            {copied ? <Tick01Icon size={14} strokeWidth={2.5} /> : <Copy01Icon size={14} strokeWidth={2} />}
+                            {copied ? 'Copied' : 'Copy'}
+                        </button>
+                    </Tooltip>
+                    <Tooltip label="Save as PNG" hint="Ctrl+S">
+                        <button
+                            type="button"
+                            onClick={handleSave}
+                            disabled={!shot}
+                            className="flex items-center gap-1.5 px-3 h-8 rounded-xl text-xs font-semibold bg-gray-900 dark:bg-white text-white dark:text-black hover:opacity-90 disabled:opacity-40 transition-opacity"
+                        >
+                            <Download01Icon size={14} strokeWidth={2} />
+                            Save
+                        </button>
+                    </Tooltip>
+                    <Tooltip label="Close" hint="Esc">
+                        <button
+                            type="button"
+                            onClick={close}
+                            className="w-8 h-8 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors"
+                        >
+                            <Cancel01Icon size={16} strokeWidth={2} />
+                        </button>
+                    </Tooltip>
                 </div>
             </header>
 
@@ -133,6 +137,7 @@ export default function ScreenshotView({ id }) {
                     </button>
                 </footer>
             )}
+            <NativeTitleTooltipBridge />
         </div>
     );
 }

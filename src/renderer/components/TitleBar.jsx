@@ -437,11 +437,10 @@ function SessionTab({
                 backgroundColor: withAlpha(color.hex, active ? 0.22 : 0.12),
                 boxShadow: `inset 0 0 0 1px ${withAlpha(color.hex, active ? 0.5 : 0.28)}`,
             } : undefined}
+            data-tooltip-trigger={agentTipProps['data-tooltip-trigger']}
             onClick={closing ? undefined : () => onSelect(tab.id)}
-            onMouseEnter={isConversation ? (event) => {
-                setHovered(true);
-                agentTipProps.onMouseEnter?.(event);
-            } : undefined}
+            onMouseEnter={isConversation ? () => setHovered(true) : undefined}
+            onPointerEnter={isConversation ? agentTipProps.onPointerEnter : undefined}
             onMouseLeave={isConversation ? (event) => {
                 setHovered(false);
                 agentTipProps.onMouseLeave(event);

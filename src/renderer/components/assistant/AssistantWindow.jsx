@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import AgentMark from './AgentMark';
 import AssistantWorkspace from './AssistantWorkspace';
 import WindowControls from '../ui/WindowControls';
+import { NativeTitleTooltipBridge } from '../ui/Tooltip';
 import useFollowTheme from '../../hooks/useFollowTheme';
 import { APP_GUTTER, TITLE_BAR_HEIGHT } from '../../lib/layout';
 import { useT } from '../../i18n';
@@ -80,6 +81,7 @@ export default function AssistantWindow() {
                     onOpenSnippets={openSnippets}
                 />
             </div>
+            <NativeTitleTooltipBridge />
         </div>
     );
 }
