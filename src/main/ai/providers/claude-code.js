@@ -588,11 +588,12 @@ const ALWAYS_LOADED = new Set([
 ]);
 
 /** Whether one of our tools is loaded up front rather than found by ToolSearch. */
-function alwaysLoaded(definition, { computerUse = false } = {}) {
+function alwaysLoaded(definition, { computerUse = false, sandboxTools = false } = {}) {
     // With computer use on, those tools are the point of the conversation.
     // Switching it on or off restarts the session, so this is read once per
     // session.
     if (definition.group === 'computer') return computerUse;
+    if (definition.group === 'sandbox') return sandboxTools;
     return ALWAYS_LOADED.has(definition.name);
 }
 
@@ -600,10 +601,11 @@ function alwaysLoaded(definition, { computerUse = false } = {}) {
 function buildToolServer(sdk, toolContext, onEvent) {
     // Cloud sandboxes are worked with the same tools, so they load them up
     // front too.
-    const computerUse = Boolean(toolContext()?.settings?.computerUse || toolContext()?.settings?.spaceyard);
-    const extras = definition => (alwaysLoaded(definition, { computerUse }) ? { alwaysLoad: true } : undefined);
-    // Bundle toggles: only offered tools cost tokens.
     const settings = toolContext()?.settings;
+    const computerUse = Boolean(settings?.computerUse || settings?.spaceyard);
+    const sandboxTools = Boolean(settings?.microsandbox || settings?.judge0);
+    const extras = definition => (alwaysLoaded(definition, { computerUse, sandboxTools }) ? { alwaysLoad: true } : undefined);
+    // Bundle toggles: only offered tools cost tokens.
     const definitions = settings ? catalog.visibleTools(settings) : catalog.TOOLS;
     const tools = definitions.map(definition => sdk.tool(
         definition.name,

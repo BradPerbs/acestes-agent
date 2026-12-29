@@ -75,6 +75,8 @@ function bundleKey(settings) {
         + (settings.allowLocalTools === false ? '0' : '1')
         + (settings.computerUse ? '1' : '0')
         + (settings.spaceyard ? '1' : '0')
+        + (settings.microsandbox ? '1' : '0')
+        + (settings.judge0 ? '1' : '0')
         + (settings.memory === false ? '0' : '1');
 }
 

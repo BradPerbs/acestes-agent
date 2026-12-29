@@ -17,6 +17,8 @@ const delegationTools = require('./delegation-tools');
 const fleetTools = require('./fleet-tools');
 const computerTools = require('./computer-tools');
 const spaceyardTools = require('./spaceyard-tools');
+const microsandboxTools = require('./microsandbox-tools');
+const judge0Tools = require('./judge0-tools');
 const metricTools = require('./metric-tools');
 const previewTools = require('./preview-tools');
 const fs = require('fs');
@@ -1513,6 +1515,18 @@ const TOOLS = [
     ...spaceyardTools.build({ z, ok, fail }),
 
     /* -------------------------------------------------------------- *
+     * Microsandbox: hardware-isolated local or cloud microVMs.
+     * See microsandbox-tools.js and microsandbox.js.
+     * -------------------------------------------------------------- */
+    ...microsandboxTools.build({ z, ok, fail }),
+
+    /* -------------------------------------------------------------- *
+     * Judge0: bring-your-own-key multi-language code execution.
+     * See judge0-tools.js and judge0.js.
+     * -------------------------------------------------------------- */
+    ...judge0Tools.build({ z, ok, fail }),
+
+    /* -------------------------------------------------------------- *
      * Live charts: a command watched, a number pulled from each line
      * with the agent's own pattern. See metric-tools.js.
      * -------------------------------------------------------------- */
@@ -1663,12 +1677,14 @@ const BUNDLE_OF = {
     check_conversations: 'collaboration',
     search_conversations: 'collaboration',
     read_conversation: 'collaboration',
-    // Integrations: secrets and MCP servers.
+    // Integrations: secrets, MCP servers, and code execution sandboxes.
     save_secret: 'integrations',
     list_secrets: 'integrations',
     delete_secret: 'integrations',
     list_mcp_library: 'integrations',
     save_mcp_server: 'integrations',
+    ...Object.fromEntries(microsandboxTools.NAMES.map(name => [name, 'integrations'])),
+    ...Object.fromEntries(judge0Tools.NAMES.map(name => [name, 'integrations'])),
 };
 
 const bundleOf = (toolName) => BUNDLE_OF[toolName] || 'core';
@@ -1678,6 +1694,12 @@ const PROCEDURE_TOOLS = new Set(['procedures', 'learn_procedure']);
 
 /** The tools that start, stop and choose a cloud sandbox: offered only while sandboxes are switched on. */
 const SANDBOX_TOOLS = new Set(spaceyardTools.NAMES);
+
+/** Microsandbox tools: offered only while Microsandbox is switched on. */
+const MICROSANDBOX_TOOLS = new Set(microsandboxTools.NAMES);
+
+/** Judge0 tools: offered only while Judge0 is switched on. */
+const JUDGE0_TOOLS = new Set(judge0Tools.NAMES);
 
 /**
  * Whether one bundle's toggle is on. Missing or malformed reads as on, so
@@ -1792,6 +1814,8 @@ function visibleTools(settings) {
             if (SANDBOX_TOOLS.has(tool.name)) return Boolean(settings.spaceyard);
             if ('computerUse' in settings && !settings.computerUse && !settings.spaceyard) return false;
         }
+        if (MICROSANDBOX_TOOLS.has(tool.name)) return Boolean(settings?.microsandbox);
+        if (JUDGE0_TOOLS.has(tool.name)) return Boolean(settings?.judge0);
         return true;
     });
 }

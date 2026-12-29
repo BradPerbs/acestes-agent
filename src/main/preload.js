@@ -900,6 +900,26 @@ contextBridge.exposeInMainWorld('api', {
     },
 
     /**
+     * Microsandbox (local microVMs and Microsandbox Cloud): keychain key
+     * status, saving/removing encrypted keys, and Test Connection.
+     */
+    microsandbox: {
+        status: (agentId) => ipcRenderer.invoke('microsandbox-status', agentId),
+        setKey: (mode, value, agentId) => ipcRenderer.invoke('microsandbox-key', { mode, value, agentId }),
+        check: (options = {}) => ipcRenderer.invoke('microsandbox-check', options),
+    },
+
+    /**
+     * Judge0 (self-hosted and RapidAPI): bring-your-own-key encrypted
+     * credential storage and Test Connection.
+     */
+    judge0: {
+        status: (agentId) => ipcRenderer.invoke('judge0-status', agentId),
+        setKey: (kind, value, agentId) => ipcRenderer.invoke('judge0-key', { kind, value, agentId }),
+        check: (options = {}) => ipcRenderer.invoke('judge0-check', options),
+    },
+
+    /**
      * The agent's files: its own and the shared ones, as records. The bytes
      * stay in main; a file is added from the user's own dialog or drop, and
      * opened, revealed or copied out by main. Changes from either side are

@@ -382,6 +382,32 @@ function fixed(context) {
         );
     }
 
+    if (context.microsandbox) {
+        const modeNote = context.microsandboxMode === 'cloud'
+            ? 'Microsandbox Cloud (remote microVMs)'
+            : 'local Microsandbox microVMs';
+        blocks.push(
+            '',
+            '## Microsandbox',
+            '',
+            `You have Microsandbox enabled (${modeNote}) for isolated code and command execution. `
+            + 'Use microsandbox_start to create or reuse a named microVM session, microsandbox_exec to run shell '
+            + 'commands, microsandbox_run_code to execute Python, Node.js, or shell snippets, microsandbox_list to '
+            + 'inspect active microVMs, and microsandbox_stop to clean up when finished.',
+        );
+    }
+
+    if (context.judge0) {
+        blocks.push(
+            '',
+            '## Judge0',
+            '',
+            'You have Judge0 enabled for sandboxed multi-language code execution using the user\'s own endpoint or '
+            + 'RapidAPI key. Call judge0_list_languages to find numeric language IDs and judge0_run_code to compile '
+            + 'and run snippets with optional stdin, CPU time, and memory limits.',
+        );
+    }
+
     // Said in advance so a refusal is not the way this is discovered. The list
     // is enforced on every call whatever this block says, so a change made
     // mid-conversation still bites; what it would not do is update the wording

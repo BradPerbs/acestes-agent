@@ -11,6 +11,8 @@ import Slider from './ui/Slider';
 import SegmentedControl from '../ui/SegmentedControl';
 import Capability, { Detail } from './Capability';
 import SpaceyardCapability from './SpaceyardCapability';
+import MicrosandboxCapability from './MicrosandboxCapability';
+import Judge0Capability from './Judge0Capability';
 import useAssistantSettings from './useAssistantSettings';
 import { useT } from '../../i18n';
 
@@ -158,6 +160,12 @@ export default function AgenticSection({ agentId = '' }) {
                 {/* A desktop of the agent's own, in the cloud: worked with the
                     same tools, on any system. */}
                 <SpaceyardCapability className={DIVIDED} settings={settings} update={update} />
+
+                {/* Microsandbox: hardware-isolated local and cloud microVMs. */}
+                <MicrosandboxCapability className={DIVIDED} settings={settings} update={update} />
+
+                {/* Judge0: bring-your-own-key multi-language code execution. */}
+                <Judge0Capability className={DIVIDED} settings={settings} update={update} />
             </SettingCard>
 
             <SettingCard>

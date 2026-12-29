@@ -43,7 +43,7 @@
 - Real SSH/SFTP/serial terminals (built on [CloudTerm](https://github.com/BradPerbs/cloudterm)) plus local code editing with inline diffs and one-click undo
 - Native desktop computer use via UI Automation and vision
 - Multi-agent workspaces with Octopus mode for parallel prompts across specialized agents
-- Fleet & Devices over Tailscale or LAN (`run_on_device`), plus [Spaceyard](https://spaceyard.dev/) cloud sandboxes with live slide-out screens
+- Fleet & Devices over Tailscale or LAN (`run_on_device`), plus [Spaceyard](https://spaceyard.dev/) cloud desktops, [Microsandbox](https://microsandbox.dev) local/cloud microVMs, and [Judge0](https://www.judge0.com) multi-language code execution
 - Schedules (cron, webhooks, host-down triggers), Telegram/Discord/Slack/Matrix channels, and push-to-talk Buddy voice
 - Any runtime you already use (Claude Code, Codex, Cursor, Antigravity, local models, and more)
 
@@ -112,20 +112,48 @@ Reach your desktop agents from Telegram, Discord, Slack, or Matrix. Approve comm
 
 ---
 
-<p align="center">
+## Supported Sandboxes & Code Execution
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
   <a href="https://spaceyard.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/spaceyard-dark.svg">
-      <img src="docs/brand/spaceyard-light.svg" alt="Spaceyard" height="40">
+      <img src="docs/brand/spaceyard-light.svg" alt="Spaceyard" height="32">
     </picture>
   </a>
-</p>
-
-<p align="center">
-  Acestes has built-in support for <a href="https://spaceyard.dev/"><strong>Spaceyard AI Sandboxes</strong></a>.<br>
-  Start a Linux or Windows cloud desktop from chat and let the agent work there instead of on your own machine, with a live screen you can watch or take over.<br>
+  <br><br>
+  <strong><a href="https://spaceyard.dev/">Spaceyard</a></strong><br>
+  Linux and Windows cloud desktops with live slide-out screens, native file tools, and HTTPS port previews.<br>
   <a href="https://spaceyard.dev/">spaceyard.dev</a>
-</p>
+</td>
+<td width="33%" align="center" valign="top">
+  <a href="https://microsandbox.dev">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/microsandbox-dark.svg">
+      <img src="docs/brand/microsandbox-light.svg" alt="Microsandbox" height="30">
+    </picture>
+  </a>
+  <br><br>
+  <strong><a href="https://microsandbox.dev">Microsandbox</a></strong><br>
+  Hardware-isolated local microVMs and Microsandbox Cloud VMs through one unified provider for safe command and code execution.<br>
+  <a href="https://microsandbox.dev">microsandbox.dev</a>
+</td>
+<td width="33%" align="center" valign="top">
+  <a href="https://www.judge0.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/judge0-dark.svg">
+      <img src="docs/brand/judge0-light.svg" alt="Judge0" height="28">
+    </picture>
+  </a>
+  <br><br>
+  <strong><a href="https://www.judge0.com">Judge0</a></strong><br>
+  Bring-your-own-key sandboxed execution across 60+ programming languages via self-hosted Judge0 CE/Extra or RapidAPI.<br>
+  <a href="https://www.judge0.com">judge0.com</a>
+</td>
+</tr>
+</table>
 
 ---
 

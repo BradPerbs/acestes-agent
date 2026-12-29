@@ -32,6 +32,8 @@ const searchModule = require('./search');
 const titles = require('./titles');
 const computer = require('./computer');
 const spaceyard = require('./spaceyard');
+const microsandbox = require('./microsandbox');
+const judge0 = require('./judge0');
 const buddy = require('./buddy');
 const { readImages } = require('./images');
 const { readFiles, fileBlock } = require('./attachments');
@@ -618,6 +620,7 @@ function sweepHistory() {
         checkpoints.forget(conversation.id);
         computer.forget(conversation.id);
         spaceyard.forget(conversation.id);
+        microsandbox.forget(conversation.id);
         archive.remove(conversation.id);
         deleted += 1;
     }
@@ -1597,7 +1600,7 @@ function resolved(agentId) {
 // the memory section are in the system prompt, which is only written when a
 // query starts. spaceyard too: it adds the sandbox tools, and a section of
 // the prompt.
-const RESTART_ON = ['provider', 'maxTurns', 'allowLocalTools', 'computerUse', 'spaceyard', 'memory', 'toolBundles', 'bareProvider'];
+const RESTART_ON = ['provider', 'maxTurns', 'allowLocalTools', 'computerUse', 'spaceyard', 'microsandbox', 'judge0', 'memory', 'toolBundles', 'bareProvider'];
 
 /** Bundle toggles compared by value: a fresh object per sanitize. */
 function bundlesChanged(before, after) {
@@ -2177,7 +2180,7 @@ function ensureProvider(conversation) {
 const LENDING_RUNTIMES = ['claude-code', 'claude-desktop'];
 
 /** What a borrowed model is told about this computer's tools, so it offers the same ones. */
-const LENT_SETTINGS = ['toolBundles', 'computerUse', 'memory', 'allowLocalTools', 'maxTurns'];
+const LENT_SETTINGS = ['toolBundles', 'computerUse', 'spaceyard', 'microsandbox', 'judge0', 'memory', 'allowLocalTools', 'maxTurns'];
 
 function fleetModule() {
     try {
@@ -2454,6 +2457,9 @@ function startRuntime(conversation, current, lender) {
             computerTarget: current.spaceyard && conversation.computerTarget
                 ? spaceyard.describeTarget(conversation.computerTarget)
                 : '',
+            microsandbox: Boolean(current.microsandbox),
+            microsandboxMode: current.microsandboxMode || 'local',
+            judge0: Boolean(current.judge0),
             memory: core?.text || '',
             memoryOff: current.memory === false,
             // The maps of how apps go (procedures.js): whether this agent
@@ -2540,6 +2546,10 @@ function startRuntime(conversation, current, lender) {
                 : computerApiFor(conversation),
             // Starting, stopping and choosing those sandboxes. See spaceyard-tools.js.
             spaceyard: spaceyard.managerFor(spaceyardStateFor(conversation)),
+            // Microsandbox microVMs (local and cloud). See microsandbox-tools.js.
+            microsandbox: microsandbox.apiFor(microsandboxStateFor(conversation)),
+            // Judge0 bring-your-own-key code execution. See judge0-tools.js.
+            judge0: judge0.apiFor(judge0StateFor(conversation)),
             // What the user said while the turn ran, handed over with the
             // next tool result. See `steer`.
             takeSteer: () => takeSteers(conversation),
@@ -4190,6 +4200,24 @@ function spaceyardStateFor(conversation) {
             archive.save(conversation.id);
         },
         onSandbox: (payload) => noteSandbox(conversation, payload),
+    };
+}
+
+function microsandboxStateFor(conversation) {
+    return {
+        id: conversation.id,
+        settings: () => effectiveSettings(conversation),
+        resolveSecrets: text => secrets.forAgent(conversation.agentId).resolve(text),
+        scrub: text => secrets.scrub(text),
+    };
+}
+
+function judge0StateFor(conversation) {
+    return {
+        id: conversation.id,
+        settings: () => effectiveSettings(conversation),
+        resolveSecrets: text => secrets.forAgent(conversation.agentId).resolve(text),
+        scrub: text => secrets.scrub(text),
     };
 }
 
@@ -6423,6 +6451,7 @@ async function close(conversationId) {
     checkpoints.forget(conversationId);
     computer.forget(conversationId);
     spaceyard.forget(conversationId);
+    microsandbox.forget(conversationId);
     if (conversationSandboxes.delete(conversationId) || conversation.computerTarget) {
         if (ancestors.length > 0) notifySandboxes(ancestors);
     }

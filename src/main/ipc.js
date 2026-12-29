@@ -40,6 +40,8 @@ const assistant = require('./ai');
 const aiWindows = require('./ai/windows');
 const computer = require('./ai/computer');
 const spaceyard = lazy('./ai/spaceyard');
+const microsandbox = lazy('./ai/microsandbox');
+const judge0 = lazy('./ai/judge0');
 const buddy = require('./ai/buddy');
 const tray = require('./tray');
 const speech = lazy('./ai/speech');
@@ -1678,6 +1680,20 @@ function register(getWindow) {
                 to: next.spaceyard ? 'on' : 'off',
             });
         }
+        if (Boolean(before.microsandbox) !== Boolean(next.microsandbox)) {
+            changes.push({
+                field: 'microsandbox',
+                from: before.microsandbox ? 'on' : 'off',
+                to: next.microsandbox ? 'on' : 'off',
+            });
+        }
+        if (Boolean(before.judge0) !== Boolean(next.judge0)) {
+            changes.push({
+                field: 'judge0',
+                from: before.judge0 ? 'on' : 'off',
+                to: next.judge0 ? 'on' : 'off',
+            });
+        }
         // Not a widening, but the one setting here that deletes things, so
         // the record of who chose it sits beside what it deleted.
         if ((before.historyDays || 0) !== (next.historyDays || 0)) {
@@ -1694,6 +1710,8 @@ function register(getWindow) {
                     + `${next.allowLocalTools ? ', local tools allowed' : ''}`
                     + `${next.computerUse ? ', computer use on' : ''}`
                     + `${next.spaceyard ? ', cloud sandboxes on' : ''}`
+                    + `${next.microsandbox ? ', microsandbox on' : ''}`
+                    + `${next.judge0 ? ', judge0 on' : ''}`
                     + `${next.historyDays > 0 ? `, conversations kept ${next.historyDays} days` : ''}`,
                 changes,
             });
@@ -2179,6 +2197,78 @@ function register(getWindow) {
         if (result.ok) assistant.removeSandboxPort(uuid, port);
         else if (result.status === 409) assistant.sandboxGone(uuid);
         return result;
+    });
+
+    // Microsandbox: encrypted keys stored in keychain (`microsandbox` for cloud,
+    // `microsandbox-local` for optional local auth) and Test Connection check.
+    handle('microsandbox-status', (event, agentId) => {
+        const owner = secretOwner(agentId);
+        return {
+            hasCloudKey: aiSecrets.has(microsandbox.CLOUD_KEY_NAME, owner),
+            hasLocalKey: aiSecrets.has(microsandbox.LOCAL_KEY_NAME, owner),
+        };
+    });
+    handle('microsandbox-key', (event, { mode = 'cloud', value = '', agentId } = {}) => {
+        const owner = secretOwner(agentId);
+        const keyName = mode === 'local' ? microsandbox.LOCAL_KEY_NAME : microsandbox.CLOUD_KEY_NAME;
+        const stored = aiSecrets.set(keyName, String(value ?? '').trim(), '');
+        const status = {
+            hasCloudKey: aiSecrets.has(microsandbox.CLOUD_KEY_NAME, owner),
+            hasLocalKey: aiSecrets.has(microsandbox.LOCAL_KEY_NAME, owner),
+        };
+        return stored?.error ? { ...status, keyError: stored.error } : status;
+    });
+    handle('microsandbox-check', (event, { agentId, mode, localUrl, cloudUrl, namespace, timeout } = {}) => {
+        const owner = secretOwner(agentId);
+        const current = assistant.settings.get(agentId);
+        const targetMode = microsandbox.cleanMode(mode || current.microsandboxMode);
+        const keyName = targetMode === 'cloud' ? microsandbox.CLOUD_KEY_NAME : microsandbox.LOCAL_KEY_NAME;
+        return microsandbox.check({
+            mode: targetMode,
+            localUrl: localUrl ?? current.microsandboxLocalUrl,
+            cloudUrl: cloudUrl ?? current.microsandboxCloudUrl,
+            namespace: namespace ?? current.microsandboxNamespace,
+            timeout: timeout ?? current.microsandboxTimeout,
+            apiKey: aiSecrets.read(keyName, owner),
+        });
+    });
+
+    // Judge0: bring-your-own-key encrypted credentials (`judge0-token`,
+    // `judge0-user`, `judge0-rapidapi`) and Test Connection check.
+    handle('judge0-status', (event, agentId) => {
+        const owner = secretOwner(agentId);
+        return {
+            hasToken: aiSecrets.has(judge0.TOKEN_KEY_NAME, owner),
+            hasUser: aiSecrets.has(judge0.USER_KEY_NAME, owner),
+            hasRapidApiKey: aiSecrets.has(judge0.RAPIDAPI_KEY_NAME, owner),
+        };
+    });
+    handle('judge0-key', (event, { kind = 'rapidapi', value = '', agentId } = {}) => {
+        const owner = secretOwner(agentId);
+        const keyName = kind === 'token'
+            ? judge0.TOKEN_KEY_NAME
+            : (kind === 'user' ? judge0.USER_KEY_NAME : judge0.RAPIDAPI_KEY_NAME);
+        const stored = aiSecrets.set(keyName, String(value ?? '').trim(), '');
+        const status = {
+            hasToken: aiSecrets.has(judge0.TOKEN_KEY_NAME, owner),
+            hasUser: aiSecrets.has(judge0.USER_KEY_NAME, owner),
+            hasRapidApiKey: aiSecrets.has(judge0.RAPIDAPI_KEY_NAME, owner),
+        };
+        return stored?.error ? { ...status, keyError: stored.error } : status;
+    });
+    handle('judge0-check', (event, { agentId, mode, baseUrl, rapidApiHost, timeout } = {}) => {
+        const owner = secretOwner(agentId);
+        const current = assistant.settings.get(agentId);
+        const targetMode = judge0.cleanMode(mode || current.judge0Mode);
+        return judge0.check({
+            mode: targetMode,
+            baseUrl: baseUrl ?? current.judge0BaseUrl,
+            rapidApiHost: rapidApiHost ?? current.judge0RapidApiHost,
+            timeout: timeout ?? current.judge0Timeout,
+            authToken: aiSecrets.read(judge0.TOKEN_KEY_NAME, owner),
+            authUser: aiSecrets.read(judge0.USER_KEY_NAME, owner),
+            rapidApiKey: aiSecrets.read(judge0.RAPIDAPI_KEY_NAME, owner),
+        });
     });
 
     /* ---------------- Files ---------------- */

@@ -979,6 +979,23 @@ const CURATED = [
         ],
     },
     {
+        id: 'microsandbox',
+        name: 'Microsandbox',
+        category: 'developer',
+        icon: 'microsandbox',
+        tags: ['sandbox', 'microvm', 'code', 'python', 'node', 'execution', 'cloud', 'local'],
+        description: 'Run code and commands in hardware-isolated local or Microsandbox Cloud microVMs via the official MCP server.',
+        homepage: 'https://microsandbox.dev',
+        transport: 'stdio',
+        command: 'npx',
+        args: ['-y', 'microsandbox-mcp'],
+        fields: [
+            { key: 'MSB_BACKEND', label: 'Backend (local or remote)', kind: 'env', required: false, default: 'local', placeholder: 'local' },
+            { key: 'MSB_API_KEY', label: 'Cloud API key (remote mode)', kind: 'env', required: false, secret: true, placeholder: 'msb_...' },
+            { key: 'MSB_API_URL', label: 'Custom API URL (optional)', kind: 'env', required: false, placeholder: 'https://api.microsandbox.dev' },
+        ],
+    },
+    {
         id: 'postman',
         name: 'Postman',
         category: 'developer',

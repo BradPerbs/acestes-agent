@@ -5,6 +5,8 @@ const agents = require('../agents');
 const buddyTone = require('./buddy-tone');
 const openrouterTts = require('./openrouter-tts');
 const personaplex = require('./personaplex');
+const microsandbox = require('./microsandbox');
+const judge0 = require('./judge0');
 
 /**
  * How the assistant is configured.
@@ -276,6 +278,22 @@ const DEFAULTS = {
     spaceyard: false,
     spaceyardIdle: 15,
     spaceyardDestroy: 1440,
+    // Microsandbox: local microVMs or Microsandbox Cloud through one provider.
+    // API keys live encrypted in the keychain (`microsandbox`, `microsandbox-local`).
+    microsandbox: false,
+    microsandboxMode: 'local',
+    microsandboxLocalUrl: microsandbox.DEFAULT_LOCAL_URL,
+    microsandboxCloudUrl: microsandbox.DEFAULT_CLOUD_URL,
+    microsandboxNamespace: microsandbox.DEFAULT_NAMESPACE,
+    microsandboxImage: microsandbox.DEFAULT_IMAGE,
+    microsandboxTimeout: microsandbox.DEFAULT_TIMEOUT_SECS,
+    // Judge0: bring-your-own-key code execution (self-hosted or RapidAPI).
+    // Keys live encrypted in the keychain (`judge0-token`, `judge0-user`, `judge0-rapidapi`).
+    judge0: false,
+    judge0Mode: 'self-hosted',
+    judge0BaseUrl: judge0.DEFAULT_BASE_URL,
+    judge0RapidApiHost: judge0.DEFAULT_RAPIDAPI_HOST,
+    judge0Timeout: judge0.DEFAULT_TIMEOUT_SECS,
     // Tool bundles: groups of tools switched on or off together, not one by
     // one. All on by default, so upgrading changes nothing; switching a bundle
     // off leaves those definitions out of what the model is offered, saving
@@ -599,6 +617,24 @@ function sanitize(raw) {
                 ? raw.spaceyardDestroy
                 : clampNumber(raw.spaceyardDestroy, DEFAULTS.spaceyardDestroy, 1, 43200);
         }
+        if ('microsandbox' in raw) next.microsandbox = Boolean(raw.microsandbox);
+        if ('microsandboxMode' in raw) next.microsandboxMode = microsandbox.cleanMode(raw.microsandboxMode);
+        if ('microsandboxLocalUrl' in raw) next.microsandboxLocalUrl = microsandbox.cleanUrl(raw.microsandboxLocalUrl, microsandbox.DEFAULT_LOCAL_URL);
+        if ('microsandboxCloudUrl' in raw) next.microsandboxCloudUrl = microsandbox.cleanUrl(raw.microsandboxCloudUrl, microsandbox.DEFAULT_CLOUD_URL);
+        if ('microsandboxNamespace' in raw) next.microsandboxNamespace = microsandbox.cleanNamespace(raw.microsandboxNamespace);
+        if (typeof raw.microsandboxImage === 'string') {
+            next.microsandboxImage = raw.microsandboxImage.trim().slice(0, 200) || microsandbox.DEFAULT_IMAGE;
+        }
+        if ('microsandboxTimeout' in raw) {
+            next.microsandboxTimeout = clampNumber(raw.microsandboxTimeout, DEFAULTS.microsandboxTimeout, 5, 600);
+        }
+        if ('judge0' in raw) next.judge0 = Boolean(raw.judge0);
+        if ('judge0Mode' in raw) next.judge0Mode = judge0.cleanMode(raw.judge0Mode);
+        if ('judge0BaseUrl' in raw) next.judge0BaseUrl = judge0.cleanUrl(raw.judge0BaseUrl, judge0.DEFAULT_BASE_URL);
+        if ('judge0RapidApiHost' in raw) next.judge0RapidApiHost = judge0.cleanRapidApiHost(raw.judge0RapidApiHost);
+        if ('judge0Timeout' in raw) {
+            next.judge0Timeout = clampNumber(raw.judge0Timeout, DEFAULTS.judge0Timeout, 5, 300);
+        }
         if ('bareProvider' in raw) next.bareProvider = Boolean(raw.bareProvider);
         if (raw.toolBundles && typeof raw.toolBundles === 'object' && !Array.isArray(raw.toolBundles)) {
             // Known bundles only; unknown keys are dropped. Missing reads as
@@ -773,6 +809,9 @@ const PER_AGENT = [
     'blockedCommands', 'quickPrompts', 'instructions', 'memory', 'autoRemember', 'memoryTidy', 'procedures',
     'accounts', 'menuAccounts', 'computerUse', 'computerPace',
     'spaceyard', 'spaceyardIdle', 'spaceyardDestroy',
+    'microsandbox', 'microsandboxMode', 'microsandboxLocalUrl', 'microsandboxCloudUrl',
+    'microsandboxNamespace', 'microsandboxImage', 'microsandboxTimeout',
+    'judge0', 'judge0Mode', 'judge0BaseUrl', 'judge0RapidApiHost', 'judge0Timeout',
     'toolBundles', 'bareProvider',
 ];
 
