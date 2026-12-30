@@ -8,7 +8,8 @@ import {
   type EnrichedBlogPost,
 } from "@/lib/blog";
 import { localePath, type SiteLocale } from "@/lib/i18n";
-import { site, siteUrl } from "@/lib/site";
+import { builds, downloadUrl, site, siteUrl } from "@/lib/site";
+import { OSIcon } from "@/components/os-icons";
 import BlogCard from "./BlogCard.astro";
 import TableOfContents from "./TableOfContents.astro";
 
@@ -32,6 +33,23 @@ const hasUpdate =
 const updFormatted = entry.data.updatedDate ? formatBlogDate(entry.data.updatedDate, locale) : "";
 const fullArticleUrl = `${siteUrl}${href}`;
 const xShareUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(entry.data.title)}&url=${encodeURIComponent(fullArticleUrl)}&via=acestesAI`;
+const buildExt = (file: string) => file.slice(file.lastIndexOf("."));
+const detailLabel = (detail: string) => {
+  if (!zh) return detail;
+  const map: Record<string, string> = {
+    Installer: "安装版",
+    Portable: "便携版",
+    "Apple silicon": "Apple 芯片",
+    Intel: "Intel 芯片",
+    AppImage: "AppImage",
+  };
+  return map[detail] ?? detail;
+};
+const orderedBuilds = [
+  ...builds.filter((b) => b.os === "mac"),
+  ...builds.filter((b) => b.os === "windows"),
+  ...builds.filter((b) => b.os === "linux"),
+];
 const allHeadings: MarkdownHeading[] =
   entry.data.faq.length > 0
     ? [
@@ -345,11 +363,11 @@ const allHeadings: MarkdownHeading[] =
             variant="sidebar"
           />
 
-          <div class="matte-card overflow-hidden p-5">
+          <div class="matte-card p-5">
             {/* Minimal monochrome app window preview dissolving gently into the matte surface */}
             <div
               aria-hidden="true"
-              class="relative -mx-5 -mt-5 mb-5 overflow-hidden px-4 pt-4 pb-6"
+              class="relative -mx-5 -mt-5 mb-5 overflow-hidden rounded-t-[28px] px-4 pt-4 pb-6"
               style="-webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%); mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);"
             >
               <div class="overflow-hidden rounded-[14px] bg-bg-deep shadow-[inset_0_0_0_1px_var(--line)]">
@@ -414,7 +432,7 @@ const allHeadings: MarkdownHeading[] =
               }
             </p>
 
-            <div class="mt-5 flex flex-col items-center gap-2.5">
+            <div class="mt-5 flex flex-col gap-2">
               <a
                 href={site.cloud}
                 target="_blank"
@@ -424,13 +442,74 @@ const allHeadings: MarkdownHeading[] =
                 <span>{zh ? "打开 Acestes Cloud" : "Open Acestes Cloud"}</span>
                 <span aria-hidden="true" class="text-[12px]">↗</span>
               </a>
-              <a
-                href={localePath(locale, "/desktop")}
-                class="inline-flex items-center gap-1 py-1 text-[12.5px] font-medium text-muted transition-colors hover:text-fg"
-              >
-                <span>{zh ? "下载桌面端（免费）" : "Download Desktop (Free)"}</span>
-                <span aria-hidden="true">→</span>
-              </a>
+
+              {/* Sophisticated OS download selector */}
+              <div class="relative" data-dl-wrap>
+                <button
+                  type="button"
+                  data-dl-toggle
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-controls="sidebar-download-menu"
+                  class="inline-flex h-9 w-full items-center justify-between rounded-full bg-control px-3.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-control-hover hover:text-fg"
+                >
+                  <span class="inline-flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 opacity-75" aria-hidden="true">
+                      <OSIcon os="mac" size={12} />
+                      <OSIcon os="windows" size={12} />
+                      <OSIcon os="linux" size={12} />
+                    </span>
+                    <span>{zh ? "下载桌面端" : "Download Desktop"}</span>
+                  </span>
+                  <svg
+                    aria-hidden="true"
+                    data-dl-chevron
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="size-3.5 opacity-70 transition-transform duration-200"
+                  >
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+
+                <div
+                  id="sidebar-download-menu"
+                  data-dl-menu
+                  role="menu"
+                  aria-label={zh ? "选择操作系统下载" : "Choose platform to download"}
+                  hidden
+                  class="matte-menu absolute right-0 left-0 z-30 mt-2 p-1.5 text-[13px] leading-none text-fg"
+                >
+                  {orderedBuilds.map((b) => (
+                    <a
+                      role="menuitem"
+                      href={downloadUrl(b.file)}
+                      class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 transition-colors outline-none hover:bg-control focus-visible:bg-control"
+                    >
+                      <OSIcon os={b.os} size={14} className="shrink-0 text-muted" />
+                      <span class="truncate">
+                        {b.system} <span class="text-muted">{detailLabel(b.detail)}</span>
+                      </span>
+                      <span class="ml-auto font-mono text-[11px] text-subtle">{buildExt(b.file)}</span>
+                    </a>
+                  ))}
+                  <div class="my-1 border-t border-line" />
+                  <a
+                    role="menuitem"
+                    href={site.releases}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex items-center justify-between rounded-xl px-3 py-2 text-[12px] text-subtle transition-colors outline-none hover:bg-control hover:text-fg focus-visible:text-fg"
+                  >
+                    <span>{zh ? `全部版本 (v${site.version})` : `All releases (v${site.version})`}</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -533,6 +612,30 @@ const allHeadings: MarkdownHeading[] =
         if (labelEl) labelEl.textContent = defLabel;
       }, 1800);
     });
+  });
+
+  // 4b. Sidebar Desktop download OS selector
+  const dlWrap = document.querySelector<HTMLElement>("[data-dl-wrap]");
+  const dlToggle = dlWrap?.querySelector<HTMLButtonElement>("[data-dl-toggle]");
+  const dlMenu = dlWrap?.querySelector<HTMLElement>("[data-dl-menu]");
+  const dlChevron = dlWrap?.querySelector<SVGElement>("[data-dl-chevron]");
+  const setDlOpen = (open: boolean) => {
+    if (!dlToggle || !dlMenu) return;
+    dlMenu.hidden = !open;
+    dlToggle.setAttribute("aria-expanded", String(open));
+    dlChevron?.classList.toggle("rotate-180", open);
+  };
+  dlToggle?.addEventListener("click", () => setDlOpen(dlMenu?.hidden ?? false));
+  document.addEventListener("pointerdown", (e) => {
+    if (dlMenu && !dlMenu.hidden && dlWrap && !dlWrap.contains(e.target as Node)) {
+      setDlOpen(false);
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && dlMenu && !dlMenu.hidden) {
+      setDlOpen(false);
+      dlToggle?.focus();
+    }
   });
 
   // 5. Reading progress bar + sticky TOC active section tracking
