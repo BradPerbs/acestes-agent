@@ -11,6 +11,7 @@ import { localePath, type SiteLocale } from "@/lib/i18n";
 import { builds, downloadUrl, site, siteUrl } from "@/lib/site";
 import { OSIcon } from "@/components/os-icons";
 import BlogCard from "./BlogCard.astro";
+import CategoryIcon from "./CategoryIcon.astro";
 import TableOfContents from "./TableOfContents.astro";
 
 interface Props {
@@ -105,7 +106,7 @@ const allHeadings: MarkdownHeading[] =
           href={categoryHref}
           class="inline-flex items-center gap-1.5 rounded-full bg-control px-3 py-1 font-medium text-fg transition-colors hover:bg-control-hover"
         >
-          <span class="size-1.5 rounded-full" style={`background: ${cat.accent};`} aria-hidden="true" />
+          <CategoryIcon category={entry.data.category} class="size-3.5 shrink-0 opacity-75" />
           <span>{catLabel}</span>
         </a>
         <span aria-hidden="true" class="text-subtle">·</span>
@@ -227,12 +228,19 @@ const allHeadings: MarkdownHeading[] =
               </p>
               <ul class="mt-3.5 space-y-2.5 text-[14.5px] leading-[1.6] text-fg/90">
                 {entry.data.tldr.map((item) => (
-                  <li class="flex items-start gap-3">
-                    <span
+                  <li class="flex items-start gap-2.5">
+                    <svg
                       aria-hidden="true"
-                      class="mt-2 size-1.5 shrink-0 rounded-full"
-                      style={`background: ${cat.accent};`}
-                    />
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class="mt-1 size-3.5 shrink-0 text-subtle"
+                    >
+                      <path d="M5 12.5 9.5 17 19 7.5"></path>
+                    </svg>
                     <span>{item}</span>
                   </li>
                 ))}

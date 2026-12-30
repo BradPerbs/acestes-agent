@@ -4,6 +4,7 @@ import {
   formatBlogDate,
   type EnrichedBlogPost,
 } from "@/lib/blog";
+import CategoryIcon from "./CategoryIcon.astro";
 
 interface Props {
   post: EnrichedBlogPost;
@@ -72,7 +73,7 @@ const searchBlob = [
               href={categoryHref}
               class="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-control px-3 py-0.5 font-medium text-fg transition-colors hover:bg-control-hover"
             >
-              <span class="size-1.5 rounded-full" style={`background: ${cat.accent};`} aria-hidden="true" />
+              <CategoryIcon category={entry.data.category} class="size-3 shrink-0 opacity-75" />
               <span>{catLabel}</span>
             </a>
             <span aria-hidden="true" class="text-subtle">·</span>
@@ -140,7 +141,7 @@ const searchBlob = [
             href={categoryHref}
             class="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-control px-2.5 py-0.5 font-medium text-fg transition-colors hover:bg-control-hover"
           >
-            <span class="size-1.5 rounded-full" style={`background: ${cat.accent};`} aria-hidden="true" />
+            <CategoryIcon category={entry.data.category} class="size-3 shrink-0 opacity-75" />
             <span>{catLabel}</span>
           </a>
           <span aria-hidden="true" class="text-subtle">·</span>

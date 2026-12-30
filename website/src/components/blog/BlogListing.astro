@@ -10,6 +10,7 @@ import {
 } from "@/lib/blog";
 import { localePath, type SiteLocale } from "@/lib/i18n";
 import BlogCard from "./BlogCard.astro";
+import CategoryIcon from "./CategoryIcon.astro";
 
 interface CategoryWithCount extends BlogCategoryMeta {
   count: number;
@@ -143,16 +144,15 @@ const totalCount = categories.reduce((sum, c) => sum + c.count, 0);
                 <a
                   href={blogCategoryHref(locale, cat.id)}
                   aria-current={isActive ? "page" : undefined}
-                  class={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13.5px] font-medium transition-colors ${
+                  class={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-medium transition-colors ${
                     isActive
                       ? "bg-fg text-bg"
                       : "border border-line bg-bg text-muted hover:border-fg/25 hover:text-fg"
                   }`}
                 >
-                  <span
-                    class="size-1.5 rounded-full"
-                    style={`background: ${isActive ? "currentColor" : cat.accent};`}
-                    aria-hidden="true"
+                  <CategoryIcon
+                    category={cat.id}
+                    class={`size-3.5 shrink-0 ${isActive ? "opacity-90" : "opacity-70"}`}
                   />
                   <span>{cat[locale].name}</span>
                   <span class="font-mono text-[11.5px] opacity-70">{cat.count}</span>
