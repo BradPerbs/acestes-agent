@@ -335,9 +335,9 @@ const allHeadings: MarkdownHeading[] =
         }
       </div>
 
-      {/* Desktop Sticky Sidebar: Per-Article Index + Quick Try Acestes Card */}
+      {/* Desktop Sticky Sidebar: Open Article Index + Minimal Try Acestes Card */}
       <aside class="hidden lg:block">
-        <div class="sticky top-24 space-y-5">
+        <div class="sticky top-24 space-y-8">
           <TableOfContents
             headings={allHeadings}
             locale={locale}
@@ -345,67 +345,92 @@ const allHeadings: MarkdownHeading[] =
             variant="sidebar"
           />
 
-          <div class="group/cta relative overflow-hidden rounded-[22px] bg-[#14131a] text-[#f5f4f1] shadow-[inset_0_0_0_1px_rgba(167,139,250,0.16),inset_0_1px_0_rgba(196,181,253,0.22),0_20px_48px_-20px_rgba(0,0,0,0.6)]">
+          <div class="matte-card overflow-hidden p-5">
+            {/* Minimal monochrome app window preview dissolving gently into the matte surface */}
             <div
               aria-hidden="true"
-              class="pointer-events-none absolute -top-12 right-0 h-36 w-36 rounded-full bg-violet-500/20 blur-3xl"
-            />
-            <div class="relative overflow-hidden border-b border-white/10 bg-[#0d0d11]">
-              <img
-                src="/blog/try-acestes-preview.jpg"
-                alt={zh ? "Acestes Cloud 应用界面预览" : "Acestes Cloud live workspace preview"}
-                width="720"
-                height="373"
-                loading="lazy"
-                decoding="async"
-                class="aspect-[16/10] w-full object-cover object-top transition-transform duration-500 ease-out group-hover/cta:scale-[1.03]"
-              />
-              <div
-                aria-hidden="true"
-                class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#14131a] via-[#14131a]/65 to-transparent"
-              />
-              <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white/90 ring-1 ring-white/15 backdrop-blur-md">
-                <span class="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                <span>{zh ? "云端在线" : "Live in browser"}</span>
-              </span>
+              class="relative -mx-5 -mt-5 mb-5 overflow-hidden px-4 pt-4 pb-6"
+              style="-webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%); mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);"
+            >
+              <div class="overflow-hidden rounded-[14px] bg-bg-deep shadow-[inset_0_0_0_1px_var(--line)]">
+                {/* Quiet Mac window bar */}
+                <div class="flex items-center justify-between border-b border-line px-3 py-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="size-2 rounded-full bg-fg/15" />
+                    <span class="size-2 rounded-full bg-fg/15" />
+                    <span class="size-2 rounded-full bg-fg/15" />
+                  </div>
+                  <div class="flex items-center gap-1.5 text-[10.5px] font-medium text-subtle">
+                    <span
+                      class="inline-block mask-brand text-fg/70"
+                      style="mask-image: url(/brand/mark.png); -webkit-mask-image: url(/brand/mark.png); height: 10px; aspect-ratio: 352 / 406;"
+                    />
+                    <span>Acestes Cloud</span>
+                  </div>
+                  <span class="w-6" />
+                </div>
+
+                {/* Minimal split workspace preview */}
+                <div class="grid grid-cols-[82px_minmax(0,1fr)] text-[10.5px]">
+                  <div class="space-y-1 border-r border-line p-2 text-subtle">
+                    <div class="flex items-center gap-1.5 rounded-md bg-control px-1.5 py-1 text-fg">
+                      <span class="size-1.5 shrink-0 rounded-full bg-fg/70" />
+                      <span class="font-medium">Ops</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 px-1.5 py-0.5">
+                      <span class="size-1.5 shrink-0 rounded-full bg-fg/25" />
+                      <span>Coder</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 px-1.5 py-0.5">
+                      <span class="size-1.5 shrink-0 rounded-full bg-fg/25" />
+                      <span>Cloud</span>
+                    </div>
+                  </div>
+
+                  <div class="space-y-2 p-2.5">
+                    <div class="ml-auto max-w-[85%] rounded-lg bg-control px-2.5 py-1.5 leading-snug text-fg/85">
+                      {zh ? "检查 prod-web-1 状态" : "Check prod-web-1 health"}
+                    </div>
+                    <div class="space-y-1 font-mono text-[9.5px] leading-relaxed text-muted">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-subtle">$</span>
+                        <span class="truncate text-fg/75">systemctl status nginx</span>
+                      </div>
+                      <div class="text-subtle">active (running) · 0 errors</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div class="relative p-5">
-              <div class="flex items-center justify-between gap-2">
-                <p class="font-display text-[18px] font-medium tracking-[-0.02em] text-white">
-                  {zh ? "体验 Acestes" : "Try Acestes"}
-                </p>
-                <span class="rounded-full bg-violet-500/18 px-2 py-0.5 text-[11px] font-medium text-violet-200 ring-1 ring-violet-400/25">
-                  {zh ? "7 天免费试用" : "7-day trial"}
-                </span>
-              </div>
+            <h2 class="font-display text-[20px] leading-tight font-medium tracking-[-0.025em] text-fg">
+              {zh ? "体验 Acestes" : "Try Acestes"}
+            </h2>
+            <p class="mt-2 text-[13.5px] leading-relaxed text-muted">
+              {
+                zh
+                  ? "在云端电脑上全天候运行你的专属 AI 机器人，免配置即刻上手。"
+                  : "Run personal AI bots on a hosted cloud computer, or free on your own desktop."
+              }
+            </p>
 
-              <p class="mt-2 text-[13px] leading-relaxed text-zinc-400">
-                {
-                  zh
-                    ? "在浏览器里直接运行你的专属云电脑与全天候 AI 机器人，免配置立刻开工。"
-                    : "Run personal AI bots on a hosted cloud computer with zero setup, right from your browser."
-                }
-              </p>
-
-              <div class="mt-4 flex flex-col gap-2">
-                <a
-                  href={site.cloud}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-[13.5px] font-medium text-[#111113] transition-colors hover:bg-zinc-200"
-                >
-                  <span>{zh ? "打开 Acestes Cloud" : "Open Acestes Cloud"}</span>
-                  <span aria-hidden="true" class="text-[12px]">↗</span>
-                </a>
-                <a
-                  href={localePath(locale, "/desktop")}
-                  class="inline-flex h-8 items-center justify-center gap-1 rounded-full bg-white/[0.07] px-3.5 text-[12px] font-medium text-zinc-300 transition-colors hover:bg-white/[0.13] hover:text-white"
-                >
-                  <span>{zh ? "或免费下载桌面端" : "Or download Desktop (Free)"}</span>
-                  <span aria-hidden="true">→</span>
-                </a>
-              </div>
+            <div class="mt-5 flex flex-col items-center gap-2.5">
+              <a
+                href={site.cloud}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-fg px-4 text-[13.5px] font-medium tracking-[-0.01em] text-bg transition-colors hover:bg-fg/88"
+              >
+                <span>{zh ? "打开 Acestes Cloud" : "Open Acestes Cloud"}</span>
+                <span aria-hidden="true" class="text-[12px]">↗</span>
+              </a>
+              <a
+                href={localePath(locale, "/desktop")}
+                class="inline-flex items-center gap-1 py-1 text-[12.5px] font-medium text-muted transition-colors hover:text-fg"
+              >
+                <span>{zh ? "下载桌面端（免费）" : "Download Desktop (Free)"}</span>
+                <span aria-hidden="true">→</span>
+              </a>
             </div>
           </div>
         </div>

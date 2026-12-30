@@ -53,15 +53,15 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
     ) : (
       <nav
         aria-label={zh ? "文章目录" : "Table of contents"}
-        class="rounded-[22px] border border-line bg-panel/70 p-5 backdrop-blur-sm"
+        class="py-1"
       >
         <div class="flex items-center justify-between gap-2">
-          <p class="text-[12px] font-medium tracking-[0.04em] text-subtle uppercase">
+          <p class="text-[11.5px] font-medium tracking-[0.06em] text-subtle uppercase">
             {zh ? "文章目录" : "On this page"}
           </p>
           <span
             data-toc-progress
-            class="font-mono text-[11.5px] text-subtle tabular-nums"
+            class="font-mono text-[11px] text-subtle tabular-nums"
           >
             0%
           </span>
@@ -73,7 +73,7 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
               <a
                 href={`#${h.slug}`}
                 data-toc-link={h.slug}
-                class={`blog-toc-link -ml-px block border-l-2 border-transparent py-1.5 text-[13px] leading-[1.45] text-muted transition-colors hover:text-fg ${
+                class={`blog-toc-link -ml-px block border-l border-transparent py-1.5 text-[13px] leading-[1.45] text-muted transition-colors hover:text-fg ${
                   h.depth === 3 ? "pl-6 text-[12.5px]" : "pl-3.5"
                 }`}
               >
@@ -83,7 +83,7 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
           ))}
         </ol>
 
-        <div class="mt-4 flex items-center justify-between border-t border-line pt-3.5 text-[12px] text-subtle">
+        <div class="mt-4 flex items-center justify-between pt-3 text-[12px] text-subtle">
           <span>{zh ? `约 ${readingMinutes} 分钟` : `${readingMinutes} min read`}</span>
           <a href="#top" class="transition-colors hover:text-fg">
             {zh ? "返回顶部 ↑" : "Back to top ↑"}
