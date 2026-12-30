@@ -13,6 +13,9 @@ tags:
 author: "Acestes Team"
 authorRole: "Engineering"
 featured: true
+coverImage: "/blog/open-source-grok-bot-desktop-guide.jpg"
+ogImage: "/blog/open-source-grok-bot-desktop-guide.jpg"
+coverAlt: "Anodized black desktop monolith connected by luminous violet signal arcs to a frosted glass orbital sphere representing an open source Grok bot paired with Telegram"
 keywords:
   - "open source Grok bot"
   - "Grok Telegram bot"

@@ -340,6 +340,7 @@ export function buildBlogIndexJsonLd(locale: SiteLocale, posts: EnrichedBlogPost
         headline: post.entry.data.title,
         description: post.entry.data.description,
         url: `${siteUrl}${post.href}`,
+        image: new URL(post.entry.data.coverImage ?? post.entry.data.ogImage, siteUrl).toString(),
         datePublished: post.entry.data.pubDate.toISOString(),
         dateModified: (post.entry.data.updatedDate ?? post.entry.data.pubDate).toISOString(),
         author: {
@@ -483,7 +484,12 @@ export function buildArticleJsonLd(post: EnrichedBlogPost) {
       isPartOf: { "@id": `${siteUrl}${blogIndexHref(locale)}#blog` },
       headline: entry.data.title,
       description: entry.data.description,
-      image: [imageUrl],
+      image: {
+        "@type": "ImageObject",
+        url: imageUrl,
+        width: 1200,
+        height: 675,
+      },
       datePublished: entry.data.pubDate.toISOString(),
       dateModified: (entry.data.updatedDate ?? entry.data.pubDate).toISOString(),
       articleSection: category.name,

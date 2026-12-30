@@ -13,6 +13,9 @@ tags:
 author: "Acestes 团队"
 authorRole: "工程研发"
 featured: false
+coverImage: "/blog/desktop-vs-cloud-ai-agents-choosing-runtime.jpg"
+ogImage: "/blog/desktop-vs-cloud-ai-agents-choosing-runtime.jpg"
+coverAlt: "左侧哑光黑色桌面工作站与右侧悬浮玻璃云端晶体由光束连接，象征桌面端与云端电脑协同架构"
 keywords:
   - "桌面 AI 智能体对比云端"
   - "云电脑 AI 代理"

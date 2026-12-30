@@ -13,6 +13,9 @@ tags:
 author: "Acestes 团队"
 authorRole: "工程研发"
 featured: false
+coverImage: "/blog/mcp-connectors-ai-agent-integrations.jpg"
+ogImage: "/blog/mcp-connectors-ai-agent-integrations.jpg"
+coverAlt: "中心八边形黑色枢纽通过紫色光导连接八个磨砂玻璃模块，象征 MCP 连接器生态集成"
 keywords:
   - "MCP 连接器"
   - "Model Context Protocol 教程"

@@ -13,6 +13,9 @@ tags:
 author: "Acestes Team"
 authorRole: "Engineering"
 featured: false
+coverImage: "/blog/desktop-vs-cloud-ai-agents-choosing-runtime.jpg"
+ogImage: "/blog/desktop-vs-cloud-ai-agents-choosing-runtime.jpg"
+coverAlt: "Matte black desktop workstation monolith bridged by a rose-to-violet light beam to a floating translucent glass cloud crystal"
 keywords:
   - "desktop AI agent vs cloud AI agent"
   - "cloud computer AI agent"

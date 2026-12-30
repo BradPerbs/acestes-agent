@@ -13,6 +13,9 @@ tags:
 author: "Acestes 团队"
 authorRole: "产品工程"
 featured: false
+coverImage: "/blog/multi-agent-group-chats-and-tasks-board.jpg"
+ogImage: "/blog/multi-agent-group-chats-and-tasks-board.jpg"
+coverAlt: "四个不同几何形态的智能体徽标通过光束汇聚到三列任务看板中，象征多机器人群聊与看板协作"
 keywords:
   - "多 AI 智能体协作"
   - "AI 机器人群聊"

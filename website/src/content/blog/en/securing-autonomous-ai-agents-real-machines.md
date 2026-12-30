@@ -13,6 +13,9 @@ tags:
 author: "Acestes Team"
 authorRole: "Security Engineering"
 featured: false
+coverImage: "/blog/securing-autonomous-ai-agents-real-machines.jpg"
+ogImage: "/blog/securing-autonomous-ai-agents-real-machines.jpg"
+coverAlt: "Machined brushed titanium security vault housing a luminous emerald core inside glass rings representing encrypted keychains and command blocklists"
 keywords:
   - "AI agent security"
   - "secure autonomous AI agents"

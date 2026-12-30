@@ -8,6 +8,14 @@
 /brand/*
   Cache-Control: public, max-age=2592000
 
+/blog/*.jpg
+  Content-Type: image/jpeg
+  Cache-Control: public, max-age=2592000
+
+/blog/*.webp
+  Content-Type: image/webp
+  Cache-Control: public, max-age=2592000
+
 /cloud-win11-terminal.jpg
   Cache-Control: public, max-age=2592000
 

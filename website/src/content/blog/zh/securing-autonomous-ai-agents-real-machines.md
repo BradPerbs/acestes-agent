@@ -13,6 +13,9 @@ tags:
 author: "Acestes 团队"
 authorRole: "安全工程"
 featured: false
+coverImage: "/blog/securing-autonomous-ai-agents-real-machines.jpg"
+ogImage: "/blog/securing-autonomous-ai-agents-real-machines.jpg"
+coverAlt: "拉丝钛金属安全金库结构包裹翠绿色发光晶体核心，象征加密钥匙串与命令拦截安全体系"
 keywords:
   - "AI 智能体安全"
   - "安全运行 AI 机器人"

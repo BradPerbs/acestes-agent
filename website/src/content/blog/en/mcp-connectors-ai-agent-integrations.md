@@ -13,6 +13,9 @@ tags:
 author: "Acestes Team"
 authorRole: "Engineering"
 featured: false
+coverImage: "/blog/mcp-connectors-ai-agent-integrations.jpg"
+ogImage: "/blog/mcp-connectors-ai-agent-integrations.jpg"
+coverAlt: "Central matte-black octagonal connector hub radiating luminous violet conduits into eight frosted-glass integration modules"
 keywords:
   - "MCP connectors AI agent"
   - "Model Context Protocol guide"

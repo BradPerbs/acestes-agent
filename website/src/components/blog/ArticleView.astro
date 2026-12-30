@@ -178,6 +178,24 @@ const allHeadings: MarkdownHeading[] =
     {/* Body + Sticky Article Index Sidebar */}
     <div class="grid grid-cols-1 gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-14">
       <div class="min-w-0">
+        {/* Hero Cover Artwork */}
+        {
+          entry.data.coverImage && (
+            <div class="mb-8 overflow-hidden rounded-[24px] bg-bg-deep ring-1 ring-line">
+              <img
+                src={entry.data.coverImage}
+                alt={entry.data.coverAlt ?? entry.data.title}
+                width="1200"
+                height="675"
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+                class="aspect-[16/9] w-full object-cover"
+              />
+            </div>
+          )
+        }
+
         {/* Key Takeaways / TL;DR box */}
         {
           entry.data.tldr.length > 0 && (

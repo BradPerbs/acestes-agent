@@ -13,6 +13,9 @@ tags:
 author: "Acestes Team"
 authorRole: "Product Engineering"
 featured: false
+coverImage: "/blog/multi-agent-group-chats-and-tasks-board.jpg"
+ogImage: "/blog/multi-agent-group-chats-and-tasks-board.jpg"
+coverAlt: "Four distinct geometric 3D agent tokens linked by luminous light trails flowing into three matte task board columns"
 keywords:
   - "multi-agent AI workflows"
   - "AI agent group chat"

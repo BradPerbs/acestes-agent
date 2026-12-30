@@ -13,6 +13,9 @@ tags:
 author: "Acestes Team"
 authorRole: "Engineering"
 featured: false
+coverImage: "/blog/computer-use-ai-agents-architecture.jpg"
+ogImage: "/blog/computer-use-ai-agents-architecture.jpg"
+coverAlt: "Stacked translucent glass UI planes framed by targeting brackets with a cobalt-blue pointer node representing desktop computer use architecture"
 keywords:
   - "computer use AI agent architecture"
   - "desktop automation AI"

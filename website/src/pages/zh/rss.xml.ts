@@ -18,6 +18,7 @@ export const GET: APIRoute = async () => {
   const items = posts
     .map((post) => {
       const url = `${siteUrl}${post.href}`;
+      const imageUrl = new URL(post.entry.data.coverImage ?? post.entry.data.ogImage, siteUrl).toString();
       const category = BLOG_CATEGORY_MAP[post.entry.data.category].zh.name;
       const categoriesXml = [category, ...post.entry.data.tags]
         .map((c) => `      <category>${escapeXml(c)}</category>`)
@@ -29,6 +30,7 @@ export const GET: APIRoute = async () => {
       <guid isPermaLink="true">${escapeXml(url)}</guid>
       <pubDate>${post.entry.data.pubDate.toUTCString()}</pubDate>
       <description>${escapeXml(post.entry.data.description)}</description>
+      <enclosure url="${escapeXml(imageUrl)}" type="image/jpeg" length="0" />
 ${categoriesXml}
     </item>`;
     })

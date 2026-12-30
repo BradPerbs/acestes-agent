@@ -13,6 +13,9 @@ tags:
 author: "Acestes 团队"
 authorRole: "工程研发"
 featured: false
+coverImage: "/blog/computer-use-ai-agents-architecture.jpg"
+ogImage: "/blog/computer-use-ai-agents-architecture.jpg"
+coverAlt: "三层半透明烟熏玻璃界面与定位框以及蓝色精准光标节点，象征桌面操控智能体架构"
 keywords:
   - "桌面操控 AI 智能体架构"
   - "电脑操作智能体原理"

@@ -13,6 +13,9 @@ tags:
 author: "Acestes 团队"
 authorRole: "工程研发"
 featured: true
+coverImage: "/blog/open-source-grok-bot-desktop-guide.jpg"
+ogImage: "/blog/open-source-grok-bot-desktop-guide.jpg"
+coverAlt: "阳极氧化黑色桌面主机与发光紫色磨砂球体通过光弧连接，象征桌面端与 Telegram 联动的开源 Grok 机器人"
 keywords:
   - "开源 Grok 机器人"
   - "Grok Telegram 机器人"
