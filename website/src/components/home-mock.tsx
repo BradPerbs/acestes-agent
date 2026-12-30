@@ -34,6 +34,7 @@ import {
   OctopusIcon,
   PencilEdit02Icon,
   PlugSocketIcon,
+  PlusSignIcon,
   Search01Icon,
   SecurityCheckIcon,
   ServerStack03Icon,
@@ -70,12 +71,11 @@ import { StillFace } from "./still-face";
  * close, and the next ones come.
  */
 
-// Black theme ramp (lib/app-colors.js)
-const RAISED = "#0a0a0a";
-const CONTROL = "#141414";
-
-/** The window's ground (.app-ground in input.css): faint top sheen over flat black. */
-const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
+// Default dark matte theme ramp (DEFAULT_APP_COLORS in lib/app-colors.js)
+const BASE = "#131315";
+const RAISED = "#1c1c1e";
+const CONTROL = "#27272a";
+const HOVER = "#323236";
 
 const LIST_FADE =
   "linear-gradient(to bottom, #000 calc(100% - 72px), rgb(0 0 0 / 0.9) calc(100% - 54px), rgb(0 0 0 / 0.6) calc(100% - 36px), rgb(0 0 0 / 0.25) calc(100% - 18px), transparent)";
@@ -659,7 +659,7 @@ export function HomeMock() {
           t = press(item, t + 0.2);
           loop.to(menu, { autoAlpha: 0, duration: 0.12 }, t);
           loop.set(menu, { display: "none" }, t + 0.12);
-          loop.to(item, { backgroundColor: "rgb(20 20 20 / 0)", duration: 0.05 }, t + 0.12);
+          loop.to(item, { backgroundColor: "rgb(39 39 42 / 0)", duration: 0.05 }, t + 0.12);
           loop.to(chip, { backgroundColor: "rgb(255 255 255 / 0)", color: "#e5e5e5", duration: 0.15 }, t);
           to(id, t);
           return t + 0.3;
@@ -794,7 +794,7 @@ export function HomeMock() {
     <div className="relative w-full">
       <div ref={stage} className="relative w-full" style={{ aspectRatio: `${SW} / ${SH}` }}>
         <div
-          className="absolute top-0 overflow-hidden rounded-[12px] bg-black shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"
+          className="absolute top-0 overflow-hidden rounded-[12px] bg-[#131315] shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"
           style={{ left: `${(SIDE / SW) * 100}%`, width: `${(W / SW) * 100}%`, aspectRatio: `${W} / ${H}` }}
         >
           <p className="sr-only">
@@ -807,8 +807,8 @@ export function HomeMock() {
           <div
             ref={root}
             aria-hidden="true"
-            className="absolute top-0 left-0 flex origin-top-left flex-col gap-1.5 overflow-hidden bg-black p-1.5 font-[family-name:var(--font-app)] text-[14px] text-gray-100 antialiased select-none"
-            style={{ width: W, height: H, transform: `scale(${scale})`, backgroundImage: GROUND }}
+            className="absolute top-0 left-0 flex origin-top-left flex-col gap-1.5 overflow-hidden bg-[#131315] p-1.5 font-[family-name:var(--font-app)] text-[14px] text-gray-100 antialiased select-none"
+            style={{ width: W, height: H, transform: `scale(${scale})`, background: BASE }}
           >
             {/* ---------------- Title bar ---------------- */}
             <div className="flex h-12 shrink-0 items-center justify-between">
@@ -892,7 +892,7 @@ export function HomeMock() {
                 <div className="flex w-[46px] shrink-0 flex-col items-center border-r border-white/[0.08] pr-1.5">
                   <span
                     className="grid size-9 shrink-0 place-items-center rounded-xl"
-                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                    style={{ background: "rgb(39 39 42 / 0.8)" }}
                   >
                     <StillFace shape={ACE.shape} from={ACE.from} to={ACE.to} size={22} />
                   </span>
@@ -936,7 +936,7 @@ export function HomeMock() {
                     </span>
                     <span
                       className="grid size-8 place-items-center rounded-full text-gray-300"
-                      style={{ background: "rgb(20 20 20 / 0.8)" }}
+                      style={{ background: "rgb(39 39 42 / 0.8)" }}
                     >
                       <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
                     </span>
@@ -1003,16 +1003,16 @@ export function HomeMock() {
                   </div>
                 </div>
 
-                {/* The card anchored at the bottom: its top edge, then the compact composer */}
+                {/* The card anchored at the bottom: nested borderless matte composer */}
                 <div className="relative z-10 mx-auto w-full max-w-[48rem] shrink-0 px-3 pt-1.5 pb-3">
                   <div ref={card}>
-                    <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
-                      <div className="flex items-center px-2.5 pt-0.5 pb-1 leading-5">
+                    <div className="w-full rounded-[28px] p-1.5" style={{ background: "rgb(39 39 42 / 0.55)" }}>
+                      <div className="flex items-center px-3 pt-1 pb-1.5 leading-5">
                         {AGENTS.map((a) => (
                           <span
                             key={a.id}
                             {...only(a)}
-                            className={`shrink-0 rounded-md px-1.5 text-[11px] font-medium ${
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium ${
                               MODES[a.mode].loud ? "bg-amber-500/10 text-amber-400" : "bg-violet-500/10 text-violet-300"
                             }`}
                           >
@@ -1031,7 +1031,7 @@ export function HomeMock() {
                             <span
                               key={a.id}
                               data-sent={a.id}
-                              className="mr-1.5 truncate text-[11px] text-neutral-500"
+                              className="mr-1.5 truncate text-[11px] text-neutral-400"
                               style={{ display: "none" }}
                             >
                               Sent to {a.name}
@@ -1042,7 +1042,7 @@ export function HomeMock() {
                             className="flex items-center gap-0.5 overflow-visible"
                             style={{ display: "none" }}
                           >
-                            <span className="grid size-5 shrink-0 place-items-center rounded-md text-neutral-500">
+                            <span className="grid size-5 shrink-0 place-items-center rounded-md text-neutral-400">
                               <Icon icon={ArrowLeft01Icon} size={12} strokeWidth={2} />
                             </span>
                             <span className="relative">
@@ -1060,7 +1060,7 @@ export function HomeMock() {
                                   icon={ArrowDown01Icon}
                                   size={11}
                                   strokeWidth={2}
-                                  className="shrink-0 text-neutral-500"
+                                  className="shrink-0 text-neutral-400"
                                 />
                               </span>
                               {/* AgentPicker's list, opening upward above the chip */}
@@ -1069,7 +1069,7 @@ export function HomeMock() {
                                 className="absolute right-0 bottom-full z-30 mb-1.5 block min-w-[220px] rounded-xl border p-1 shadow-xl shadow-black/40"
                                 style={{ background: RAISED, borderColor: CONTROL, display: "none" }}
                               >
-                                <span className="block px-2.5 pt-1 pb-1.5 text-[10px] font-medium text-neutral-500">
+                                <span className="block px-2.5 pt-1 pb-1.5 text-[10px] font-medium text-neutral-400">
                                   Send to
                                 </span>
                                 {AGENTS.map((a) => (
@@ -1094,7 +1094,7 @@ export function HomeMock() {
                             </span>
                             <span
                               data-next
-                              className="relative grid size-5 shrink-0 place-items-center rounded-md text-neutral-500"
+                              className="relative grid size-5 shrink-0 place-items-center rounded-md text-neutral-400"
                             >
                               <Icon icon={ArrowRight01Icon} size={12} strokeWidth={2} />
                               <Tip name="next" label="Next agent" hint="Alt+→" />
@@ -1102,7 +1102,7 @@ export function HomeMock() {
                           </div>
                           <span
                             data-toggle
-                            className="relative ml-1 grid size-5 shrink-0 place-items-center rounded-md text-neutral-500"
+                            className="relative ml-1 grid size-5 shrink-0 place-items-center rounded-md text-neutral-400"
                           >
                             <Icon icon={OctopusIcon} size={13} strokeWidth={1.75} />
                             <Tip
@@ -1116,9 +1116,9 @@ export function HomeMock() {
                       </div>
 
                       {/* The composer */}
-                      <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
-                        <div className="relative min-h-[2.75rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-white">
-                          <span className="pointer-events-none absolute top-2.5 right-3.5 left-3.5 text-gray-600">
+                      <div className="relative rounded-[22px]" style={{ background: CONTROL }}>
+                        <div className="relative min-h-[3rem] px-4 pt-3.5 pb-1.5 text-[15px] leading-relaxed text-white">
+                          <span className="pointer-events-none absolute top-3.5 right-4 left-4 text-neutral-500">
                             <span data-ph-off>
                               <span className="app-caret mr-px inline-block h-[1.05em] w-px translate-y-[2px] bg-white" />
                               How can I help you today?
@@ -1139,44 +1139,32 @@ export function HomeMock() {
                             style={{ display: "none" }}
                           />
                         </div>
-                        <div className="flex items-center gap-1 px-2 pb-1.5">
+                        <div className="flex items-center gap-2 px-3 pt-1 pb-2.5">
+                          <span
+                            className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                            style={{ background: "rgb(50 50 54 / 0.75)" }}
+                          >
+                            <Icon icon={PlusSignIcon} size={18} strokeWidth={1.9} />
+                          </span>
                           {AGENTS.map((a) => {
                             const m = MODES[a.mode];
                             return (
                               <span
                                 key={a.id}
                                 {...only(a)}
-                                className={`flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 ${m.loud ? "text-amber-400" : "text-gray-600"}`}
+                                className={`flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#323236]/75 pr-2 pl-2.5 ${m.loud ? "text-amber-400" : "text-gray-300"}`}
                               >
-                                <Icon icon={m.icon} size={14} strokeWidth={1.5} />
-                                <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+                                <Icon icon={m.icon} size={15} strokeWidth={1.85} />
+                                <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="opacity-65" />
                               </span>
                             );
                           })}
-                          <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                            /
-                          </span>
-                          <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">
-                            @
-                          </span>
-                          <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                            <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
-                          </span>
-                          {AGENTS.filter((a) => a.images).map((a) => (
-                            <span
-                              key={a.id}
-                              {...only(a)}
-                              className="grid size-7 place-items-center rounded-full text-gray-400"
-                            >
-                              <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
-                            </span>
-                          ))}
-                          <div className="ml-auto flex items-center gap-1">
+                          <div className="ml-auto flex items-center gap-2">
                             {AGENTS.map((a) => (
                               <span
                                 key={a.id}
                                 {...only(a)}
-                                className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400"
+                                className="flex h-9 items-center gap-1.5 rounded-full bg-[#323236]/75 pr-2.5 pl-3 text-[12.5px] text-gray-200"
                               >
                                 <BrandIcon name={a.brand} size={13} />
                                 <span className="font-medium">{a.model}</span>
@@ -1185,15 +1173,24 @@ export function HomeMock() {
                                 <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
                               </span>
                             ))}
-                            <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                              <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
+                            <span
+                              className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                              style={{ background: "rgb(50 50 54 / 0.75)" }}
+                            >
+                              <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
                             </span>
-                            <span data-send-slot className="relative grid size-7 shrink-0 place-items-center">
+                            <span data-send-slot className="relative grid size-9 shrink-0 place-items-center">
+                              <span
+                                className="grid size-9 place-items-center rounded-full text-neutral-500"
+                                style={{ background: "rgb(50 50 54 / 0.7)" }}
+                              >
+                                <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
+                              </span>
                               <span
                                 data-send
-                                className="invisible grid size-7 place-items-center rounded-full bg-white text-black"
+                                className="invisible absolute inset-0 grid size-9 place-items-center rounded-full bg-white text-black"
                               >
-                                <Icon icon={ArrowUp01Icon} size={15} strokeWidth={2.5} />
+                                <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.5} />
                               </span>
                             </span>
                           </div>

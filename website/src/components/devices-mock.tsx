@@ -33,6 +33,7 @@ import {
   PaintBoardIcon,
   PencilEdit02Icon,
   PlugSocketIcon,
+  PlusSignIcon,
   RefreshIcon,
   Search01Icon,
   ServerStack01Icon,
@@ -73,16 +74,16 @@ import { StillFace } from "./still-face";
 const W = 1200;
 const H = 760;
 
-// Black theme ramp (lib/app-colors.js)
-const RAISED = "#0a0a0a";
-const CONTROL = "#141414";
-/** --app-active: the rule between device rows (neutral-700 in the app). */
-const ACTIVE_STEP = "#2a2a2a";
+// Default dark matte theme ramp (DEFAULT_APP_COLORS in lib/app-colors.js)
+const BASE = "#131315";
+const RAISED = "#1c1c1e";
+const CONTROL = "#27272a";
+const HOVER = "#323236";
+/** --app-active: the rule between device rows. */
+const ACTIVE_STEP = "#3f3f44";
 
 /** Ace, the selected agent: agentInk(violet).lineDark. */
 const INK = "#a375f2";
-
-const GROUND = "linear-gradient(to bottom, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0) 420px)";
 
 const LIST_FADE =
   "linear-gradient(to bottom, #000 calc(100% - 72px), rgb(0 0 0 / 0.9) calc(100% - 54px), rgb(0 0 0 / 0.6) calc(100% - 36px), rgb(0 0 0 / 0.25) calc(100% - 18px), transparent)";
@@ -331,26 +332,26 @@ function ChatOverlay({ device, gated = false }: { device?: string; gated?: boole
   );
 }
 
-/** The composer: outer card with mode tag strip and compact inner box. */
+/** The composer: nested borderless matte card matching Acestes 3.5.x. */
 function Composer({ name, typing = false }: { name: string; typing?: boolean }) {
   return (
     <div className="shrink-0 px-3 pt-1.5 pb-3">
-      <div className="w-full rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-1">
-        <div className="flex items-center gap-2 px-2.5 pt-0.5 pb-1 leading-5">
-          <span className="shrink-0 rounded-md bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-300">
+      <div className="w-full rounded-[28px] p-1.5" style={{ background: "rgb(39 39 42 / 0.55)" }}>
+        <div className="flex items-center gap-2 px-3 pt-1 pb-1.5 leading-5">
+          <span className="shrink-0 rounded-full bg-violet-500/10 px-2 py-0.5 text-[11px] leading-4 font-medium text-violet-300">
             Workspace only
           </span>
           <span className="ml-auto flex h-5 shrink-0 items-center gap-1.5 px-1.5 text-[11px] leading-none font-medium tabular-nums">
-            <span className="text-neutral-500">5h</span>
+            <span className="text-neutral-400">5h</span>
             <span className="relative h-[3px] w-7 overflow-hidden rounded-full bg-white/[0.09]">
               <span className="absolute inset-y-0 left-0 w-[34%] rounded-full bg-neutral-300/80" />
             </span>
             <span className="min-w-[1.9em] text-gray-400">34%</span>
           </span>
         </div>
-        <div className="relative rounded-2xl border bg-white/[0.035]" style={{ borderColor: CONTROL }}>
-          <div className="relative min-h-[2.75rem] px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed text-white">
-            <span className="pointer-events-none absolute top-2.5 right-3.5 left-3.5 text-gray-600">
+        <div className="relative rounded-[22px]" style={{ background: CONTROL }}>
+          <div className="relative min-h-[3rem] px-4 pt-3.5 pb-1.5 text-[15px] leading-relaxed text-white">
+            <span className="pointer-events-none absolute top-3.5 right-4 left-4 text-neutral-500">
               <span data-idle={name}>Ask about your servers</span>
               <span data-busy={name} style={{ display: "none" }}>
                 Queue a follow-up…
@@ -367,48 +368,64 @@ function Composer({ name, typing = false }: { name: string; typing?: boolean }) 
               </>
             )}
           </div>
-          <div className="flex items-center gap-1 px-2 pb-1.5">
-            <span className="flex h-7 items-center gap-0.5 rounded-xl pr-1 pl-1.5 text-gray-600">
-              <Icon icon={Shield01Icon} size={14} strokeWidth={1.5} />
-              <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
+          <div className="flex items-center gap-2 px-3 pt-1 pb-2.5">
+            <span
+              className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+              style={{ background: "rgb(50 50 54 / 0.75)" }}
+            >
+              <Icon icon={PlusSignIcon} size={18} strokeWidth={1.9} />
             </span>
-            <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">/</span>
-            <span className="grid size-7 place-items-center rounded-full text-sm font-semibold text-gray-400">@</span>
-            <span className="grid size-7 place-items-center rounded-full text-gray-400">
-              <Icon icon={Attachment01Icon} size={15} strokeWidth={2} />
+            <span
+              className="flex h-9 shrink-0 items-center gap-1 rounded-full pr-2 pl-2.5 text-gray-300"
+              style={{ background: "rgb(50 50 54 / 0.75)" }}
+            >
+              <Icon icon={Shield01Icon} size={15} strokeWidth={1.85} />
+              <Icon icon={ArrowDown01Icon} size={12} strokeWidth={2} className="opacity-65" />
             </span>
-            <span className="grid size-7 place-items-center rounded-full text-gray-400">
-              <Icon icon={ImageAdd01Icon} size={15} strokeWidth={2} />
-            </span>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex items-center gap-2">
               <span className="grid size-7 shrink-0 place-items-center text-gray-400">
                 <svg width="16" height="16" viewBox="0 0 16 16">
                   <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2" />
                 </svg>
               </span>
-              <span className="flex h-7 items-center gap-1 rounded-xl pr-1.5 pl-2 text-[11px] text-gray-400">
+              <span
+                className="flex h-9 items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[12.5px] text-gray-200"
+                style={{ background: "rgb(50 50 54 / 0.75)" }}
+              >
                 <BrandIcon name="claude" size={13} />
                 <span className="font-medium">Sonnet 5.6</span>
                 <span className="opacity-60">work</span>
                 <span className="opacity-60">Extra high</span>
                 <Icon icon={ArrowDown01Icon} size={11} strokeWidth={2} className="opacity-60" />
               </span>
-              <span className="grid size-7 place-items-center rounded-full text-gray-400">
-                <Icon icon={Mic01Icon} size={15} strokeWidth={2} />
+              <span
+                className="grid size-9 shrink-0 place-items-center rounded-full text-gray-300"
+                style={{ background: "rgb(50 50 54 / 0.75)" }}
+              >
+                <Icon icon={Mic01Icon} size={16} strokeWidth={1.9} />
               </span>
               {typing && (
-                <span data-send-slot className="relative grid size-7 shrink-0 place-items-center">
-                  <span data-send className="invisible grid size-7 place-items-center rounded-full bg-white text-black">
-                    <Icon icon={ArrowUp01Icon} size={15} strokeWidth={2.5} />
+                <span data-send-slot className="relative grid size-9 shrink-0 place-items-center">
+                  <span
+                    className="grid size-9 place-items-center rounded-full text-neutral-500"
+                    style={{ background: "rgb(50 50 54 / 0.7)" }}
+                  >
+                    <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.4} />
+                  </span>
+                  <span
+                    data-send
+                    className="invisible absolute inset-0 grid size-9 place-items-center rounded-full bg-white text-black"
+                  >
+                    <Icon icon={ArrowUp01Icon} size={17} strokeWidth={2.5} />
                   </span>
                 </span>
               )}
               <span
                 data-busy={name}
-                className="grid size-7 place-items-center rounded-full text-gray-300"
-                style={{ display: "none", background: CONTROL }}
+                className="grid size-9 place-items-center rounded-full text-gray-200"
+                style={{ display: "none", background: HOVER }}
               >
-                <Icon icon={StopCircleIcon} size={15} strokeWidth={2} />
+                <Icon icon={StopCircleIcon} size={17} strokeWidth={2} />
               </span>
             </div>
           </div>
@@ -477,10 +494,10 @@ function DeviceRow({ d, first }: { d: Device; first: boolean }) {
   );
 }
 
-/** SettingCard.jsx in the Black theme: neutral-800/50 on neutral-800. */
+/** SettingCard.jsx in the borderless matte theme. */
 function Card({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-xl border p-6" style={{ background: "rgb(20 20 20 / 0.5)", borderColor: CONTROL }}>
+    <div className="rounded-2xl p-6" style={{ background: "rgb(39 39 42 / 0.55)" }}>
       {children}
     </div>
   );
@@ -535,8 +552,8 @@ function SettingsView() {
                   className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
                 />
                 <span
-                  className="flex h-9 w-full items-center rounded-xl border bg-black pr-8 pl-9 text-sm text-gray-600"
-                  style={{ borderColor: CONTROL }}
+                  className="flex h-9 w-full items-center rounded-full pr-8 pl-9 text-sm text-neutral-500"
+                  style={{ background: CONTROL }}
                 >
                   Search settings
                 </span>
@@ -553,7 +570,10 @@ function SettingsView() {
                     Connected
                   </span>
                 </div>
-                <span className="inline-flex h-9 shrink-0 items-center rounded-xl border border-white/[0.16] px-4 text-sm font-semibold text-gray-200">
+                <span
+                  className="inline-flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-semibold text-gray-200"
+                  style={{ background: HOVER }}
+                >
                   Disconnect
                 </span>
               </div>
@@ -581,7 +601,7 @@ function SettingsView() {
                 Make a one-time code here and paste it into Acestes on the other computer.
               </p>
               <div className="mt-6 flex flex-col gap-4">
-                <span className="inline-flex h-9 w-fit items-center rounded-xl bg-white px-4 text-sm font-semibold text-black">
+                <span className="inline-flex h-9 w-fit items-center rounded-full bg-white px-4 text-sm font-semibold text-black">
                   Make a code
                 </span>
               </div>
@@ -641,10 +661,10 @@ export function DevicesMock() {
           const on = f === name;
           set(one(`[data-face="${f}"]`), { backgroundColor: on ? CONTROL : RAISED, color: on ? "#ffffff" : "#9ca3af" });
           const row = q(`[data-face="row-${f}"]`)[0];
-          if (row) set(row, { backgroundColor: on ? "rgb(20 20 20 / 0.85)" : "rgb(20 20 20 / 0)", color: on ? "#ffffff" : "#9ca3af" });
+          if (row) set(row, { backgroundColor: on ? "rgb(39 39 42 / 0.85)" : "rgb(39 39 42 / 0)", color: on ? "#ffffff" : "#9ca3af" });
         }
         const home = name === "home";
-        set(settingsNav, { backgroundColor: home ? "rgb(20 20 20 / 0.85)" : "rgb(20 20 20 / 0)", color: home ? "#ffffff" : "#9ca3af" });
+        set(settingsNav, { backgroundColor: home ? "rgb(39 39 42 / 0.85)" : "rgb(39 39 42 / 0)", color: home ? "#ffffff" : "#9ca3af" });
         set(settingsIcon, { color: home ? INK : "#737373" });
         set(views.settings, { display: home ? "" : "none" });
         set(views.chat, { display: name === "chat" ? "flex" : "none" });
@@ -863,7 +883,7 @@ export function DevicesMock() {
       </button>
       <div
         ref={frame}
-        className="relative w-full overflow-hidden rounded-[12px] bg-black shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"
+        className="relative w-full overflow-hidden rounded-[12px] bg-[#131315] shadow-[0_40px_120px_-30px_rgb(0_0_0/0.7)] ring-1 ring-white/[0.12]"
         style={{ aspectRatio: `${W} / ${H}` }}
       >
         <p className="sr-only">
@@ -875,8 +895,8 @@ export function DevicesMock() {
         <div
           ref={root}
           aria-hidden="true"
-          className="absolute top-0 left-0 flex origin-top-left flex-col gap-1.5 overflow-hidden bg-black p-1.5 font-[family-name:var(--font-app)] text-[14px] text-gray-100 antialiased select-none"
-          style={{ width: W, height: H, transform: `scale(${scale})`, backgroundImage: GROUND }}
+          className="absolute top-0 left-0 flex origin-top-left flex-col gap-1.5 overflow-hidden bg-[#131315] p-1.5 font-[family-name:var(--font-app)] text-[14px] text-gray-100 antialiased select-none"
+          style={{ width: W, height: H, transform: `scale(${scale})`, background: BASE }}
         >
           {/* ---------------- Title bar ---------------- */}
           <div className="flex h-12 shrink-0 items-center justify-between">
@@ -964,7 +984,7 @@ export function DevicesMock() {
               <div className="flex w-[46px] shrink-0 flex-col items-center border-r border-white/[0.08] pr-1.5">
                 <span
                   className="grid size-9 shrink-0 place-items-center rounded-xl"
-                  style={{ background: "rgb(20 20 20 / 0.8)" }}
+                  style={{ background: "rgb(39 39 42 / 0.8)" }}
                 >
                   <StillFace from="#7C3AED" to="#C084FC" size={22} />
                 </span>
@@ -991,7 +1011,7 @@ export function DevicesMock() {
                   <span
                     data-nav-settings
                     className="grid size-8 place-items-center rounded-lg text-white"
-                    style={{ background: "rgb(20 20 20 / 0.85)" }}
+                    style={{ background: "rgb(39 39 42 / 0.85)" }}
                   >
                     <span data-nav-settings-icon className="flex shrink-0" style={{ color: INK }}>
                       <Icon icon={Settings01Icon} size={17} strokeWidth={1.75} />
@@ -1014,7 +1034,7 @@ export function DevicesMock() {
                   </span>
                   <span
                     className="grid size-8 place-items-center rounded-full text-gray-300"
-                    style={{ background: "rgb(20 20 20 / 0.8)" }}
+                    style={{ background: "rgb(39 39 42 / 0.8)" }}
                   >
                     <Icon icon={CircleArrowUp02Icon} size={17} strokeWidth={1.75} />
                   </span>

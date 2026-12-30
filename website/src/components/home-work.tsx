@@ -31,7 +31,7 @@ export type PanelId = "ssh-web" | "ssh-nginx" | "rdp-desk" | "rdp-dc" | "fleet-a
 export type Who = { id: string; name: string; shape: ShapeId; from: string; to: string };
 
 const VIOLET = "#7c3aed";
-const PANEL = "#0b0b0c";
+const PANEL = "#1c1c1e";
 
 /** Where each kind of work opens: shells top right, screens bottom left, fleet checks bottom right. */
 const SLOT = {

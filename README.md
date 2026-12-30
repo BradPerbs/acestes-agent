@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Every server. Every screen. One agent on guard.</strong><br>
-  An agentic desktop workspace for code, servers, computer use, and IT operations.
+  An agentic desktop workspace for code, servers, multi-bot teamwork, computer use, and IT operations.
 </p>
 
 <p align="center">
@@ -22,32 +22,67 @@
   <a href="https://github.com/BradPerbs/acestes-agent/releases"><img src="https://img.shields.io/github/downloads/BradPerbs/acestes-agent/total?style=for-the-badge&labelColor=0a0a0a&color=27272a" alt="Total downloads"></a>
   <a href="#download"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Desktop-27272a?style=for-the-badge&labelColor=0a0a0a" alt="Windows, macOS, and Linux"></a>
   <a href="https://tryacestes.com"><img src="https://img.shields.io/badge/Website-tryacestes.com-7C3AED?style=for-the-badge&labelColor=0a0a0a" alt="tryacestes.com"></a>
+  <a href="https://cloud.tryacestes.com"><img src="https://img.shields.io/badge/Cloud-cloud.tryacestes.com-27272a?style=for-the-badge&labelColor=0a0a0a" alt="Acestes Cloud"></a>
 </p>
 
 <p align="center">
   <a href="https://tryacestes.com">Website</a> ·
+  <a href="https://cloud.tryacestes.com">Acestes Cloud</a> ·
   <a href="https://github.com/BradPerbs/acestes-agent/releases/latest"><strong>Download Latest Release</strong></a> ·
   <a href="#supported-runtimes">Runtimes</a> ·
   <a href="#build-from-source">Build from Source</a>
 </p>
 
 <p align="center">
-  <img src="docs/preview.png" alt="Acestes Agent fixing a failing test suite: diff view, tool calls, edited file card, live speed and cache stats, and multi-account plan meters" width="960">
+  <img src="docs/preview.png" alt="Acestes Agent 3.5 borderless matte workspace fixing a failing test suite with inline diff, tool calls, edited file card, live speed and cache stats, and 5-hour plan meter" width="960">
 </p>
+
+---
+
+## Desktop & Cloud
+
+- **Acestes Desktop (Free, fair-code):** Runs locally on Windows, macOS, and Linux using the AI subscriptions, API keys, or local models you already have, with full access to your local files, terminals, desktop apps, and multi-PC fleet.
+- **Acestes Cloud ([cloud.tryacestes.com](https://cloud.tryacestes.com)):** Run the same workspace hosted in your browser with persistent Spaceyard cloud desktops, bundled frontier models, and 24/7 messaging bots. Sign in from Desktop to sync models, custom API connections, and plan usage.
 
 ---
 
 ## Features
 
-- Persistent memory, searchable conversation history, and procedural graphs for apps and websites
-- Real SSH/SFTP/serial terminals (built on [CloudTerm](https://github.com/BradPerbs/cloudterm)) plus local code editing with inline diffs and one-click undo
-- Native desktop computer use via UI Automation and vision
-- Multi-agent workspaces with Octopus mode for parallel prompts across specialized agents
-- Fleet & Devices over Tailscale or LAN (`run_on_device`), plus [Spaceyard](https://spaceyard.dev/) cloud desktops, [Microsandbox](https://microsandbox.dev) local/cloud microVMs, and [Judge0](https://www.judge0.com) multi-language code execution
-- Schedules (cron, webhooks, host-down triggers), Telegram/Discord/Slack/Matrix channels, and push-to-talk Buddy voice
-- Any runtime you already use (Claude Code, Codex, Cursor, Antigravity, local models, and more)
+- **Multi-bot group chats:** Put specialized agents in one room, tag them with `@agent` or `@everyone`, reply to specific messages, let agents hand work off to each other, and keep unrelated bots quiet automatically.
+- **Shared Tasks board & plans:** Track background work across `Queued`, `Running`, `Needs you`, and `Done`. Chain dependent steps (`create_plan`) so downstream tasks start automatically once prerequisites finish, schedule delayed one-shot runs, and approve blocked tasks in one click.
+- **Octopus mode & parallel workspaces:** Send prompts to specialized agents from Home into background tabs without leaving your screen, branch conversations, delegate briefs, or run read-only and write `fan_out` jobs across your host fleet.
+- **Code editing, live app previews & Project panel:** Inline diffs with one-click undo/checkpoints, embedded live app previews (`localhost`, `*.local`, and Spaceyard ports) directly in chat or docked side-by-side, plus a Project panel for live Git changes and per-project to-dos.
+- **Real terminals & full infrastructure inventory:** Built on [CloudTerm](https://github.com/BradPerbs/cloudterm) with SSH, SFTP, Telnet, and serial sessions, jump hosts, port-forwarding tunnels, proxies, PuTTY/MobaXterm imports, encrypted vaults, Windows Hello lock, reusable playbooks/specs, and an agent file store (`{{file:name}}`).
+- **Persistent memory & procedural graphs:** Local vector memory (MiniLM via ONNX), searchable conversation history, and self-improving procedural maps that remember how desktop apps and websites work.
+- **Native computer use & browser automation:** Drives real desktop apps via Windows UI Automation, macOS Accessibility, and numbered visual overlays, paired with Playwright browser automation and desktop captcha solving.
+- **Buddy voice & live screen annotations:** Hold `Ctrl+Alt` (Windows) or `Ctrl+S` from anywhere to talk to your agent, backed by a live desktop notch, cursor mark, local speech (Whisper, Parakeet, PersonaPlex full-duplex), spoken recaps, and on-screen pointers, highlights, circles, and arrows.
+- **188+ curated connectors & official MCP registry:** One-click connectors for Gmail, Slack, Notion, Linear, GitHub, Stripe, Supabase, Cloudflare, Grafana, Postgres, Docker, and more, plus live search of the official MCP Registry with scrubbed environments.
+- **Inline charts & live streaming metrics:** Render 10 chart types (`bar`, `line`, `area`, `meter`, `stats`, `donut`, `treemap`, `heatmap`, `uptime`, `timeline`) in chat and stream real-time metrics (`watch_metric`) for ping, load, queues, or log rates.
+- **Fleet & Devices (`run_on_device`):** Link your other PCs and Windows servers over Tailscale or LAN, hand tasks off (borrowing models when a remote machine has none), and watch remote agents work in mirrored tabs.
+- **Schedules, channels, hooks & crash failover:** Cron, interval, webhook, and host-down jobs, mobile control and approvals over Telegram, Discord, Slack, and Matrix, pre/post-tool lifecycle hooks, and an optional background watchdog that recovers from crashes or hangs and resumes interrupted turns safely.
+- **Any runtime you already use:** Claude Code, Claude Desktop, Codex, Cursor, Antigravity, Muse Code, Grok, Kimi, Mistral Vibe, Qwen Code, OpenCode, Pi, ACP agents, local models, OpenRouter, or Acestes Cloud.
 
 <table>
+<tr>
+<td width="50%" valign="top">
+
+### Multi-bot group chats
+
+Put specialized agents in one room. Mention `@agent` or `@everyone`, reply to any message, and let bots hand investigations, fixes, and verification off to each other.
+
+<img src="./docs/screenshots/group-chats.png" alt="Acestes multi-bot group chat showing Release squad agents collaborating with @mentions, replies, and handoffs" width="100%">
+
+</td>
+<td width="50%" valign="top">
+
+### Shared Tasks board & plans
+
+Queue background work, chain dependent steps together, schedule delayed or recurring runs, and step in with one-click approvals only when a task needs you.
+
+<img src="./docs/screenshots/tasks-board.png" alt="Acestes Tasks board with Queued, Running, Needs you, and Done columns plus one-click approval footer" width="100%">
+
+</td>
+</tr>
 <tr>
 <td width="50%" valign="top">
 
@@ -60,11 +95,11 @@ Send prompts to specialized agents from Home or any new tab. Each runs in its ow
 </td>
 <td width="50%" valign="top">
 
-### Code, diffs & live terminals
+### 188+ connectors & MCP registry
 
-Edits show inline diffs with one-click undo, commands run in real terminals, and live speed, cache hit rate, and multi-account plan meters sit right in the window.
+Connect Gmail, Slack, Notion, Linear, GitHub, Cloudflare, Grafana, Supabase, and more in seconds, or search the official MCP Registry live with secret injection built in.
 
-<img src="./docs/screenshots/workspace.png" alt="Acestes conversation showing inline code diff, Edited 1 file card, live speed and cache stats, and multi-account plan meters" width="100%">
+<img src="./docs/screenshots/connectors.png" alt="Acestes Connectors directory showcasing one-click MCP integrations across productivity, developer, data, and ops apps" width="100%">
 
 </td>
 </tr>
@@ -80,9 +115,9 @@ Reads real desktop apps through UI Automation and numbered overlays, clicking an
 </td>
 <td width="50%" valign="top">
 
-### Voice & desktop notch
+### Buddy voice & desktop notch
 
-Hold a shortcut to speak from anywhere on your screen. A live desktop notch tracks progress, asks before making changes, and speaks back recaps.
+Hold a shortcut to speak from anywhere on your screen. A live desktop notch tracks progress, asks before making changes, draws screen callouts, and speaks back recaps.
 
 <img src="./docs/screenshots/voice.png" alt="Acestes desktop notch asking for confirmation while managing Windows Services" width="100%">
 
@@ -95,16 +130,16 @@ Hold a shortcut to speak from anywhere on your screen. A live desktop notch trac
 
 Link your other PCs and Windows servers over Tailscale or LAN. Hand tasks off with `run_on_device` and watch the remote agent work in a mirrored tab.
 
-<img src="./docs/screenshots/devices.png" alt="Acestes Settings Devices page showing connected Tailscale fleet machines" width="100%">
+<img src="./docs/screenshots/devices.png" alt="Acestes Settings Devices page showing connected Tailscale fleet machines on version 3.5.7" width="100%">
 
 </td>
 <td width="50%" valign="top">
 
 ### Chat from anywhere
 
-Reach your desktop agents from Telegram, Discord, Slack, or Matrix. Approve commands, switch models or effort, and check status right from your phone.
+Reach your desktop agents from Telegram, Discord, Slack, or Matrix (plus Teams, WhatsApp, Google Chat, and Webhooks on Cloud). Approve commands and check status from your phone.
 
-<img src="./docs/screenshots/channels.png" alt="Acestes Telegram bot showing command approval and /status controls on mobile" width="100%">
+<img src="./docs/screenshots/channels.png" alt="Acestes Channels panel showing Telegram, Slack, Discord, Matrix, and one-tap approval flow" width="100%">
 
 </td>
 </tr>
@@ -113,6 +148,8 @@ Reach your desktop agents from Telegram, Discord, Slack, or Matrix. Approve comm
 ---
 
 ## Supported Sandboxes & Code Execution
+
+In addition to an opt-in **hardened local Docker container sandbox** (read-only root filesystem, dropped Linux capabilities, optional network isolation, and granted workspace mounts), Acestes includes native integrations for three sandbox providers:
 
 <table>
 <tr>
@@ -159,21 +196,22 @@ Reach your desktop agents from Telegram, Discord, Slack, or Matrix. Approve comm
 
 ## Built-in Guardrails
 
-- **You set the autonomy:** Choose **Ask every time**, **Workspace only**, or **Yolo Mode** per agent. Dangerous commands (like `rm -rf`) can be blocked outright.
-- **Open approvals:** Every gated command or file edit waits on a card showing the exact command or diff before running.
-- **One-way secrets:** API keys, passwords, and SSH keys live encrypted in your OS keychain and pass as `{{secret:name}}` references at execution time. Secrets never enter a transcript or log.
-- **Isolated agents:** Each agent has its own memory, inventory, granted folders, and MCP servers. One agent cannot reach into another's workspace.
+- **You set the autonomy:** Choose **Ask every time**, **Workspace only**, or **Yolo Mode** per agent (and per background task or scheduled job). Dangerous commands (like `rm -rf`) can be blocked outright.
+- **Open approvals:** Every gated command, file edit, or server action waits on a card showing the exact command, target host, or inline diff before running.
+- **One-way secrets:** API keys, passwords, and SSH keys live encrypted in your OS keychain and pass as `{{secret:name}}` references at execution time. Secrets are masked out of transcripts, titles, and logs.
+- **Isolated agents & lifecycle hooks:** Each agent keeps its own memory, inventory, granted folders, and MCP servers with scrubbed environments. Attach custom before/after-tool and run start/end hooks across every runtime.
 
 ---
 
 ## Supported Runtimes
 
-Acestes drives the coding agents already installed and signed in on your machine, keeping their native tools behind one interface and one approval flow. Multiple accounts per runtime are supported, with live 5-hour and weekly usage meters in the status bar.
+Acestes drives the coding agents already installed and signed in on your machine, keeping their native tools behind one interface and one approval flow. Multiple accounts per runtime are supported, with live 5-hour and weekly usage meters in the composer and Usage page.
 
 | Runtime | Provider / Source |
 | --- | --- |
-| **Claude Code** & **Claude Desktop** | Anthropic (your own accounts) |
-| **Codex** | OpenAI (your own accounts) |
+| **Acestes Cloud** | Managed frontier models & synced BYOK custom API connections |
+| **Claude Code** & **Claude Desktop** | Anthropic (your own accounts, multi-account) |
+| **Codex** | OpenAI (your own accounts, multi-account) |
 | **Cursor** | Cursor (your own account) |
 | **Antigravity** | Google AI plan (multi-account) |
 | **Muse Code** | Meta |
@@ -183,14 +221,15 @@ Acestes drives the coding agents already installed and signed in on your machine
 | **Qwen Code** | Alibaba |
 | **OpenCode** | Open source (any configured provider) |
 | **Pi** | Minimal agent (any configured provider) |
+| **ACP agents** | Any Agent Client Protocol compatible CLI agent |
 | **Local models** | LM Studio, Ollama, vLLM, or any OpenAI-compatible server |
-| **OpenRouter / Custom API** | Any OpenAI-shaped API with your key |
+| **OpenAI / OpenRouter / Custom API** | Direct API key or any OpenAI-shaped endpoint |
 
 ---
 
 ## Download
 
-Grab the latest build from the [GitHub Releases page](https://github.com/BradPerbs/acestes-agent/releases/latest) or [tryacestes.com](https://tryacestes.com). You only need at least one runtime above installed and signed in; Acestes detects it automatically.
+Grab the latest build from the [GitHub Releases page](https://github.com/BradPerbs/acestes-agent/releases/latest) or [tryacestes.com](https://tryacestes.com). You only need at least one runtime above installed and signed in (or an Acestes Cloud / API account); Acestes detects installed runtimes automatically.
 
 | Platform | File |
 | --- | --- |
@@ -235,7 +274,7 @@ npm run build:mac    # macOS (DMG + ZIP)
 npm run build:linux  # Linux (AppImage)
 ```
 
-Pushing a `v*` tag builds and publishes all platforms via GitHub Actions. See [ROADMAP.md](ROADMAP.md) for upcoming work.
+Pushing a `v*` tag builds and publishes all platforms via GitHub Actions. See [ROADMAP.md](ROADMAP.md) for architecture notes and upcoming work.
 
 ---
 
