@@ -7,6 +7,7 @@ import { TasksBoard } from "@/components/sections/tasks-board";
 import { ScreenAndVoice } from "@/components/ScreenAndVoice";
 import { Roles } from "@/components/sections/roles";
 import { Pricing } from "@/components/sections/pricing";
+import LatestArticles from "@/components/sections/LatestArticles.astro";
 import { Cta } from "@/components/sections/cta";
 import { Faq } from "@/components/sections/faq";
 import { FAQ_ZH, HOME_ALTERNATES, SEO_META } from "@/lib/i18n";
@@ -69,6 +70,7 @@ const jsonLd = [
   <div class="cv-auto"><ScreenAndVoice locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
   <div class="cv-auto"><Roles locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
   <div class="cv-auto"><Pricing locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
+  <div class="cv-auto"><LatestArticles locale="zh" /></div>
   <div class="cv-auto"><Cta locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
   <div class="cv-auto"><Faq locale="zh" client:visible={{ rootMargin: "150px" }} /></div>
 </BaseLayout>

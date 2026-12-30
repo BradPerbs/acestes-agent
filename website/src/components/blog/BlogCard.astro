@@ -8,9 +8,11 @@ import {
 interface Props {
   post: EnrichedBlogPost;
   featured?: boolean;
+  headingTag?: "h2" | "h3";
 }
 
-const { post, featured = false } = Astro.props;
+const { post, featured = false, headingTag = "h2" } = Astro.props;
+const Heading = headingTag;
 const { entry, locale, href, categoryHref, reading } = post;
 const zh = locale === "zh";
 const cat = BLOG_CATEGORY_MAP[entry.data.category];
@@ -60,11 +62,11 @@ const searchBlob = [
             <span>{readText}</span>
           </div>
 
-          <h2 class="mt-5 font-display text-[30px] leading-[1.08] font-medium tracking-[-0.03em] text-fg sm:text-[40px]">
+          <Heading class="mt-5 font-display text-[30px] leading-[1.08] font-medium tracking-[-0.03em] text-fg sm:text-[40px]">
             <a href={href} class="after:absolute after:inset-0 focus-visible:outline-none">
               {entry.data.title}
             </a>
-          </h2>
+          </Heading>
 
           <p class="mt-4 max-w-[62ch] text-[16px] leading-[1.65] text-muted sm:text-[17px]">
             {entry.data.description}
@@ -130,11 +132,11 @@ const searchBlob = [
         <time datetime={entry.data.pubDate.toISOString()}>{dateText}</time>
       </div>
 
-      <h2 class="mt-4 font-display text-[21px] leading-[1.2] font-medium tracking-[-0.02em] text-fg sm:text-[22px]">
+      <Heading class="mt-4 font-display text-[21px] leading-[1.2] font-medium tracking-[-0.02em] text-fg sm:text-[22px]">
         <a href={href} class="after:absolute after:inset-0 focus-visible:outline-none">
           {entry.data.title}
         </a>
-      </h2>
+      </Heading>
 
       <p class="mt-2.5 flex-1 text-[14.5px] leading-[1.6] text-muted">
         {entry.data.description}

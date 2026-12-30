@@ -1,0 +1,54 @@
+---
+import BlogCard from "@/components/blog/BlogCard.astro";
+import { blogIndexHref, getBlogPosts } from "@/lib/blog";
+import type { SiteLocale } from "@/lib/i18n";
+
+interface Props {
+  locale?: SiteLocale;
+  limit?: number;
+}
+
+const { locale = "en", limit = 3 } = Astro.props;
+const zh = locale === "zh";
+const posts = (await getBlogPosts(locale)).slice(0, limit);
+const blogHref = blogIndexHref(locale);
+---
+
+{
+  posts.length > 0 && (
+    <section aria-labelledby="latest-articles-title" class="relative py-12 sm:py-20">
+      <div class="relative mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+        <div class="flex flex-col items-center pb-10 text-center sm:pb-14">
+          <h2
+            id="latest-articles-title"
+            class="max-w-[860px] font-display text-[36px] leading-[1.04] font-medium tracking-[-0.035em] text-balance text-fg sm:text-[52px]"
+          >
+            {zh ? "最新技术文章" : "Latest from the blog"}
+          </h2>
+          <p class="mt-4 max-w-[620px] text-[16.5px] leading-relaxed text-pretty text-muted sm:text-[18.5px]">
+            {
+              zh
+                ? "关于开源 Grok 机器人、桌面操控原理、安全自治与多机器人工作流的实战指南。"
+                : "Practical guides, engineering deep dives, and security playbooks for running personal AI bots."
+            }
+          </p>
+          <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href={blogHref}
+              class="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-control px-5 text-[14.5px] font-medium tracking-[-0.01em] whitespace-nowrap text-fg transition-colors hover:bg-control-hover"
+            >
+              <span>{zh ? "浏览全部文章" : "Read all articles"}</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {posts.map((post) => (
+            <BlogCard post={post} headingTag="h3" />
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}

@@ -176,8 +176,8 @@ const allHeadings: MarkdownHeading[] =
     </header>
 
     {/* Body + Sticky Article Index Sidebar */}
-    <div class="grid grid-cols-1 gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-16">
-      <div class="min-w-0 max-w-[740px]">
+    <div class="grid grid-cols-1 gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-14">
+      <div class="min-w-0">
         {/* Key Takeaways / TL;DR box */}
         {
           entry.data.tldr.length > 0 && (
@@ -381,7 +381,7 @@ const allHeadings: MarkdownHeading[] =
 
           <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
             {related.map((item) => (
-              <BlogCard post={item} />
+              <BlogCard post={item} headingTag="h3" />
             ))}
           </div>
         </section>
