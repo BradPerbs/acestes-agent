@@ -211,21 +211,21 @@ O Acestes controla os agentes de código já instalados e autenticados na sua m�
 
 | Runtime | Provedor / Origem |
 | --- | --- |
-| **Acestes Cloud** | Modelos de ponta gerenciados e conexões BYOK sincronizadas |
-| **Claude Code** e **Claude Desktop** | Anthropic (suas próprias contas, multiconta) |
-| **Codex** | OpenAI (suas próprias contas, multiconta) |
-| **Cursor** | Cursor (sua própria conta) |
-| **Antigravity** | Plano Google AI (multiconta) |
-| **Muse Code** | Meta |
-| **Grok** | xAI |
-| **Kimi** | Moonshot |
-| **Mistral Vibe** | Mistral |
-| **Qwen Code** | Alibaba |
-| **OpenCode** | Código aberto (qualquer provedor configurado) |
-| **Pi** | Agente minimalista (qualquer provedor configurado) |
-| **Agentes ACP** | Qualquer agente CLI compatível com Agent Client Protocol |
-| **Modelos locais** | LM Studio, Ollama, vLLM ou qualquer servidor compatível com OpenAI |
-| **OpenAI / OpenRouter / API personalizada** | Chave direta ou qualquer endpoint compatível com OpenAI |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/acestes-dark.png"><img src="docs/logos/acestes.png" alt="Acestes Cloud" width="18" height="18"></picture>&nbsp;&nbsp;**Acestes Cloud** | Modelos de ponta gerenciados e conexões BYOK sincronizadas |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/claude-dark.svg"><img src="docs/logos/claude.svg" alt="Claude" width="18" height="18"></picture>&nbsp;&nbsp;**Claude Code** e **Claude Desktop** | Anthropic (suas próprias contas, multiconta) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/openai-dark.svg"><img src="docs/logos/openai.svg" alt="OpenAI Codex" width="18" height="18"></picture>&nbsp;&nbsp;**Codex** | OpenAI (suas próprias contas, multiconta) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/cursor-dark.svg"><img src="docs/logos/cursor.svg" alt="Cursor" width="18" height="18"></picture>&nbsp;&nbsp;**Cursor** | Cursor (sua própria conta) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/antigravity-dark.svg"><img src="docs/logos/antigravity.svg" alt="Antigravity" width="18" height="18"></picture>&nbsp;&nbsp;**Antigravity** | Plano Google AI (multiconta) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/meta-dark.svg"><img src="docs/logos/meta.svg" alt="Meta Muse Code" width="18" height="18"></picture>&nbsp;&nbsp;**Muse Code** | Meta |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/grok-dark.svg"><img src="docs/logos/grok.svg" alt="Grok" width="18" height="18"></picture>&nbsp;&nbsp;**Grok** | xAI |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/kimi-dark.svg"><img src="docs/logos/kimi.svg" alt="Kimi" width="18" height="18"></picture>&nbsp;&nbsp;**Kimi** | Moonshot |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/mistral-dark.svg"><img src="docs/logos/mistral.svg" alt="Mistral Vibe" width="18" height="18"></picture>&nbsp;&nbsp;**Mistral Vibe** | Mistral |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/qwen-dark.svg"><img src="docs/logos/qwen.svg" alt="Qwen Code" width="18" height="18"></picture>&nbsp;&nbsp;**Qwen Code** | Alibaba |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/opencode-dark.svg"><img src="docs/logos/opencode.svg" alt="OpenCode" width="18" height="18"></picture>&nbsp;&nbsp;**OpenCode** | Código aberto (qualquer provedor configurado) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/pi-dark.svg"><img src="docs/logos/pi.svg" alt="Pi" width="18" height="18"></picture>&nbsp;&nbsp;**Pi** | Agente minimalista (qualquer provedor configurado) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/acp-dark.svg"><img src="docs/logos/acp.svg" alt="Agent Client Protocol" width="18" height="18"></picture>&nbsp;&nbsp;**Agentes ACP** | Qualquer agente CLI compatível com Agent Client Protocol |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/ollama-dark.svg"><img src="docs/logos/ollama.svg" alt="Ollama e modelos locais" width="18" height="18"></picture>&nbsp;&nbsp;**Modelos locais** | LM Studio, Ollama, vLLM ou qualquer servidor compatível com OpenAI |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/openrouter-dark.svg"><img src="docs/logos/openrouter.svg" alt="OpenRouter e API personalizada" width="18" height="18"></picture>&nbsp;&nbsp;**OpenAI / OpenRouter / API personalizada** | Chave direta ou qualquer endpoint compatível com OpenAI |
 
 ---
 

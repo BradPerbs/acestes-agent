@@ -211,21 +211,21 @@ Acestes 直接驱动你电脑上已经安装并登录的编码智能体，将它
 
 | 运行时 | 提供商 / 来源 |
 | --- | --- |
-| **Acestes Cloud** | 托管前沿模型与同步的 BYOK 自定义 API 连接 |
-| **Claude Code** 与 **Claude Desktop** | Anthropic（自有账号，支持多账号） |
-| **Codex** | OpenAI（自有账号，支持多账号） |
-| **Cursor** | Cursor（自有账号） |
-| **Antigravity** | Google AI 订阅（支持多账号） |
-| **Muse Code** | Meta |
-| **Grok** | xAI |
-| **Kimi** | Moonshot |
-| **Mistral Vibe** | Mistral |
-| **Qwen Code** | Alibaba |
-| **OpenCode** | 开源（任意已配置的模型提供商） |
-| **Pi** | 轻量智能体（任意已配置的模型提供商） |
-| **ACP 智能体** | 任意兼容 Agent Client Protocol 的命令行智能体 |
-| **本地模型** | LM Studio、Ollama、vLLM 或任意 OpenAI 兼容服务 |
-| **OpenAI / OpenRouter / 自定义 API** | 直连 API 密钥或任意 OpenAI 风格接口 |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/acestes-dark.png"><img src="docs/logos/acestes.png" alt="Acestes Cloud" width="18" height="18"></picture>&nbsp;&nbsp;**Acestes Cloud** | 托管前沿模型与同步的 BYOK 自定义 API 连接 |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/claude-dark.svg"><img src="docs/logos/claude.svg" alt="Claude" width="18" height="18"></picture>&nbsp;&nbsp;**Claude Code** 与 **Claude Desktop** | Anthropic（自有账号，支持多账号） |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/openai-dark.svg"><img src="docs/logos/openai.svg" alt="OpenAI Codex" width="18" height="18"></picture>&nbsp;&nbsp;**Codex** | OpenAI（自有账号，支持多账号） |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/cursor-dark.svg"><img src="docs/logos/cursor.svg" alt="Cursor" width="18" height="18"></picture>&nbsp;&nbsp;**Cursor** | Cursor（自有账号） |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/antigravity-dark.svg"><img src="docs/logos/antigravity.svg" alt="Antigravity" width="18" height="18"></picture>&nbsp;&nbsp;**Antigravity** | Google AI 订阅（支持多账号） |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/meta-dark.svg"><img src="docs/logos/meta.svg" alt="Meta Muse Code" width="18" height="18"></picture>&nbsp;&nbsp;**Muse Code** | Meta |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/grok-dark.svg"><img src="docs/logos/grok.svg" alt="Grok" width="18" height="18"></picture>&nbsp;&nbsp;**Grok** | xAI |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/kimi-dark.svg"><img src="docs/logos/kimi.svg" alt="Kimi" width="18" height="18"></picture>&nbsp;&nbsp;**Kimi** | Moonshot |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/mistral-dark.svg"><img src="docs/logos/mistral.svg" alt="Mistral Vibe" width="18" height="18"></picture>&nbsp;&nbsp;**Mistral Vibe** | Mistral |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/qwen-dark.svg"><img src="docs/logos/qwen.svg" alt="Qwen Code" width="18" height="18"></picture>&nbsp;&nbsp;**Qwen Code** | Alibaba |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/opencode-dark.svg"><img src="docs/logos/opencode.svg" alt="OpenCode" width="18" height="18"></picture>&nbsp;&nbsp;**OpenCode** | 开源（任意已配置的模型提供商） |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/pi-dark.svg"><img src="docs/logos/pi.svg" alt="Pi" width="18" height="18"></picture>&nbsp;&nbsp;**Pi** | 轻量智能体（任意已配置的模型提供商） |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/acp-dark.svg"><img src="docs/logos/acp.svg" alt="Agent Client Protocol" width="18" height="18"></picture>&nbsp;&nbsp;**ACP 智能体** | 任意兼容 Agent Client Protocol 的命令行智能体 |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/ollama-dark.svg"><img src="docs/logos/ollama.svg" alt="Ollama 与本地模型" width="18" height="18"></picture>&nbsp;&nbsp;**本地模型** | LM Studio、Ollama、vLLM 或任意 OpenAI 兼容服务 |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/openrouter-dark.svg"><img src="docs/logos/openrouter.svg" alt="OpenRouter 与自定义 API" width="18" height="18"></picture>&nbsp;&nbsp;**OpenAI / OpenRouter / 自定义 API** | 直连 API 密钥或任意 OpenAI 风格接口 |
 
 ---
 

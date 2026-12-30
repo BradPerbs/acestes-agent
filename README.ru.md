@@ -211,21 +211,21 @@ Acestes управляет кодинговыми агентами, уже ус�
 
 | Рантайм | Провайдер / источник |
 | --- | --- |
-| **Acestes Cloud** | Управляемые передовые модели и синхронизированные BYOK API |
-| **Claude Code** и **Claude Desktop** | Anthropic (собственные аккаунты, мультиаккаунт) |
-| **Codex** | OpenAI (собственные аккаунты, мультиаккаунт) |
-| **Cursor** | Cursor (собственный аккаунт) |
-| **Antigravity** | План Google AI (мультиаккаунт) |
-| **Muse Code** | Meta |
-| **Grok** | xAI |
-| **Kimi** | Moonshot |
-| **Mistral Vibe** | Mistral |
-| **Qwen Code** | Alibaba |
-| **OpenCode** | Open source (любой настроенный провайдер) |
-| **Pi** | Минималистичный агент (любой настроенный провайдер) |
-| **ACP-агенты** | Любой CLI-агент с поддержкой Agent Client Protocol |
-| **Локальные модели** | LM Studio, Ollama, vLLM или любой OpenAI-совместимый сервер |
-| **OpenAI / OpenRouter / Custom API** | Прямой API-ключ или любой OpenAI-совместимый эндпоинт |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/acestes-dark.png"><img src="docs/logos/acestes.png" alt="Acestes Cloud" width="18" height="18"></picture>&nbsp;&nbsp;**Acestes Cloud** | Управляемые передовые модели и синхронизированные BYOK API |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/claude-dark.svg"><img src="docs/logos/claude.svg" alt="Claude" width="18" height="18"></picture>&nbsp;&nbsp;**Claude Code** и **Claude Desktop** | Anthropic (собственные аккаунты, мультиаккаунт) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/openai-dark.svg"><img src="docs/logos/openai.svg" alt="OpenAI Codex" width="18" height="18"></picture>&nbsp;&nbsp;**Codex** | OpenAI (собственные аккаунты, мультиаккаунт) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/cursor-dark.svg"><img src="docs/logos/cursor.svg" alt="Cursor" width="18" height="18"></picture>&nbsp;&nbsp;**Cursor** | Cursor (собственный аккаунт) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/antigravity-dark.svg"><img src="docs/logos/antigravity.svg" alt="Antigravity" width="18" height="18"></picture>&nbsp;&nbsp;**Antigravity** | План Google AI (мультиаккаунт) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/meta-dark.svg"><img src="docs/logos/meta.svg" alt="Meta Muse Code" width="18" height="18"></picture>&nbsp;&nbsp;**Muse Code** | Meta |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/grok-dark.svg"><img src="docs/logos/grok.svg" alt="Grok" width="18" height="18"></picture>&nbsp;&nbsp;**Grok** | xAI |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/kimi-dark.svg"><img src="docs/logos/kimi.svg" alt="Kimi" width="18" height="18"></picture>&nbsp;&nbsp;**Kimi** | Moonshot |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/mistral-dark.svg"><img src="docs/logos/mistral.svg" alt="Mistral Vibe" width="18" height="18"></picture>&nbsp;&nbsp;**Mistral Vibe** | Mistral |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/qwen-dark.svg"><img src="docs/logos/qwen.svg" alt="Qwen Code" width="18" height="18"></picture>&nbsp;&nbsp;**Qwen Code** | Alibaba |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/opencode-dark.svg"><img src="docs/logos/opencode.svg" alt="OpenCode" width="18" height="18"></picture>&nbsp;&nbsp;**OpenCode** | Open source (любой настроенный провайдер) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/pi-dark.svg"><img src="docs/logos/pi.svg" alt="Pi" width="18" height="18"></picture>&nbsp;&nbsp;**Pi** | Минималистичный агент (любой настроенный провайдер) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/acp-dark.svg"><img src="docs/logos/acp.svg" alt="Agent Client Protocol" width="18" height="18"></picture>&nbsp;&nbsp;**ACP-агенты** | Любой CLI-агент с поддержкой Agent Client Protocol |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/ollama-dark.svg"><img src="docs/logos/ollama.svg" alt="Ollama и локальные модели" width="18" height="18"></picture>&nbsp;&nbsp;**Локальные модели** | LM Studio, Ollama, vLLM или любой OpenAI-совместимый сервер |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/openrouter-dark.svg"><img src="docs/logos/openrouter.svg" alt="OpenRouter и Custom API" width="18" height="18"></picture>&nbsp;&nbsp;**OpenAI / OpenRouter / Custom API** | Прямой API-ключ или любой OpenAI-совместимый эндпоинт |
 
 ---
 
