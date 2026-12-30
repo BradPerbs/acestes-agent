@@ -1,0 +1,501 @@
+---
+import type { MarkdownHeading } from "astro";
+import {
+  BLOG_CATEGORY_MAP,
+  blogIndexHref,
+  blogTagHref,
+  formatBlogDate,
+  type EnrichedBlogPost,
+} from "@/lib/blog";
+import { localePath, type SiteLocale } from "@/lib/i18n";
+import { siteUrl } from "@/lib/site";
+import BlogCard from "./BlogCard.astro";
+import TableOfContents from "./TableOfContents.astro";
+
+interface Props {
+  post: EnrichedBlogPost;
+  headings: MarkdownHeading[];
+  related: EnrichedBlogPost[];
+  adjacent: { newer: EnrichedBlogPost | null; older: EnrichedBlogPost | null };
+  locale: SiteLocale;
+}
+
+const { post, headings, related, adjacent, locale } = Astro.props;
+const { entry, href, categoryHref, reading } = post;
+const zh = locale === "zh";
+const cat = BLOG_CATEGORY_MAP[entry.data.category];
+const catLabel = cat[locale].name;
+const pubFormatted = formatBlogDate(entry.data.pubDate, locale);
+const hasUpdate =
+  entry.data.updatedDate &&
+  entry.data.updatedDate.toISOString().slice(0, 10) !== entry.data.pubDate.toISOString().slice(0, 10);
+const updFormatted = entry.data.updatedDate ? formatBlogDate(entry.data.updatedDate, locale) : "";
+const fullArticleUrl = `${siteUrl}${href}`;
+const xShareUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(entry.data.title)}&url=${encodeURIComponent(fullArticleUrl)}&via=acestesAI`;
+const allHeadings: MarkdownHeading[] =
+  entry.data.faq.length > 0
+    ? [
+        ...headings,
+        {
+          depth: 2,
+          slug: "faq",
+          text: zh ? "常见问题" : "Frequently asked questions",
+        },
+      ]
+    : headings;
+---
+
+{/* Subtle reading progress bar anchored below the sticky header */}
+<div
+  aria-hidden="true"
+  class="pointer-events-none fixed inset-x-0 top-16 z-40 h-[2px] bg-transparent md:top-[70px]"
+>
+  <div
+    data-read-progress-bar
+    class="h-full w-0 bg-fg/75 transition-[width] duration-75 ease-out"
+  />
+</div>
+
+<article id="top" class="relative">
+  <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+    {/* Article Header */}
+    <header class="border-b border-line pt-8 pb-10 sm:pt-12 sm:pb-14">
+      <nav aria-label={zh ? "面包屑导航" : "Breadcrumb"} class="text-[13.5px] text-muted">
+        <ol class="flex flex-wrap items-center gap-2">
+          <li>
+            <a href={localePath(locale, "/")} class="transition-colors hover:text-fg">
+              {zh ? "首页" : "Home"}
+            </a>
+          </li>
+          <li aria-hidden="true" class="text-subtle">/</li>
+          <li>
+            <a href={blogIndexHref(locale)} class="transition-colors hover:text-fg">
+              {zh ? "博客" : "Blog"}
+            </a>
+          </li>
+          <li aria-hidden="true" class="text-subtle">/</li>
+          <li>
+            <a href={categoryHref} class="transition-colors hover:text-fg">
+              {catLabel}
+            </a>
+          </li>
+        </ol>
+      </nav>
+
+      <div class="mt-6 flex flex-wrap items-center gap-2.5 text-[13.5px] text-muted">
+        <a
+          href={categoryHref}
+          class="inline-flex items-center gap-1.5 rounded-full bg-control px-3 py-1 font-medium text-fg transition-colors hover:bg-control-hover"
+        >
+          <span class="size-1.5 rounded-full" style={`background: ${cat.accent};`} aria-hidden="true" />
+          <span>{catLabel}</span>
+        </a>
+        <span aria-hidden="true" class="text-subtle">·</span>
+        <time datetime={entry.data.pubDate.toISOString()}>{pubFormatted}</time>
+        {
+          hasUpdate && entry.data.updatedDate && (
+            <>
+              <span aria-hidden="true" class="text-subtle">·</span>
+              <span>
+                {zh ? "更新于 " : "Updated "}
+                <time datetime={entry.data.updatedDate.toISOString()}>{updFormatted}</time>
+              </span>
+            </>
+          )
+        }
+        <span aria-hidden="true" class="text-subtle">·</span>
+        <span>{zh ? `${reading.minutes} 分钟阅读` : `${reading.minutes} min read`}</span>
+      </div>
+
+      <h1 class="mt-5 max-w-[920px] font-display text-[36px] leading-[1.06] font-medium tracking-[-0.035em] text-balance text-fg sm:text-[50px]">
+        {entry.data.title}
+      </h1>
+
+      <p
+        data-article-standfirst
+        class="mt-5 max-w-[68ch] text-[17.5px] leading-[1.6] text-pretty text-muted sm:text-[19px]"
+      >
+        {entry.data.description}
+      </p>
+
+      {/* Author + Share bar */}
+      <div class="mt-8 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="grid size-10 place-items-center rounded-full bg-control">
+            <span
+              aria-hidden="true"
+              class="inline-block mask-brand text-fg"
+              style="mask-image: url(/brand/mark.png); -webkit-mask-image: url(/brand/mark.png); height: 18px; aspect-ratio: 352 / 406;"
+            />
+          </div>
+          <div>
+            <p class="text-[14.5px] font-medium text-fg">{entry.data.author}</p>
+            <p class="text-[12.5px] text-subtle">
+              {entry.data.authorRole}
+              {" · "}
+              {zh ? `约 ${reading.words.toLocaleString()} 字` : `${reading.words.toLocaleString()} words`}
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-copy-article-url={fullArticleUrl}
+            data-label-default={zh ? "复制链接" : "Copy link"}
+            data-label-copied={zh ? "已复制" : "Copied"}
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-control px-3.5 text-[13px] font-medium text-fg transition-colors hover:bg-control-hover"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="size-3.5 text-muted"
+            >
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+            <span data-copy-label>{zh ? "复制链接" : "Copy link"}</span>
+          </button>
+
+          <a
+            href={xShareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-control px-3.5 text-[13px] font-medium text-fg transition-colors hover:bg-control-hover"
+          >
+            <span>{zh ? "分享到 X" : "Share on X"}</span>
+            <span aria-hidden="true" class="text-[11px] text-subtle">↗</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    {/* Body + Sticky Article Index Sidebar */}
+    <div class="grid grid-cols-1 gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-16">
+      <div class="min-w-0 max-w-[740px]">
+        {/* Key Takeaways / TL;DR box */}
+        {
+          entry.data.tldr.length > 0 && (
+            <section
+              data-article-tldr
+              aria-label={zh ? "核心要点" : "Key takeaways"}
+              class="matte-card mb-8 p-6 sm:p-7"
+            >
+              <p class="text-[12px] font-medium tracking-[0.04em] text-subtle uppercase">
+                {zh ? "核心要点" : "Key takeaways"}
+              </p>
+              <ul class="mt-3.5 space-y-2.5 text-[14.5px] leading-[1.6] text-fg/90">
+                {entry.data.tldr.map((item) => (
+                  <li class="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      class="mt-2 size-1.5 shrink-0 rounded-full"
+                      style={`background: ${cat.accent};`}
+                    />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        }
+
+        {/* Mobile Article Index */}
+        <div class="mb-8">
+          <TableOfContents
+            headings={allHeadings}
+            locale={locale}
+            readingMinutes={reading.minutes}
+            variant="mobile"
+          />
+        </div>
+
+        {/* Main Markdown Content */}
+        <div data-blog-prose class="blog-prose">
+          <slot />
+        </div>
+
+        {/* Structured FAQ block (paired 1:1 with FAQPage JSON-LD) */}
+        {
+          entry.data.faq.length > 0 && (
+            <section
+              id="faq"
+              aria-labelledby="article-faq-heading"
+              class="mt-14 border-t border-line pt-10 scroll-mt-24"
+            >
+              <h2
+                id="article-faq-heading"
+                class="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.025em] text-fg sm:text-[30px]"
+              >
+                {zh ? "常见问题" : "Frequently asked questions"}
+              </h2>
+              <div class="mt-5 space-y-3">
+                {entry.data.faq.map((item, idx) => (
+                  <details
+                    open={idx === 0}
+                    class="group rounded-2xl border border-line bg-panel/70 transition-colors hover:border-fg/20"
+                  >
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[15.5px] font-medium text-fg [&::-webkit-details-marker]:hidden">
+                      <span>{item.q}</span>
+                      <span
+                        aria-hidden="true"
+                        class="shrink-0 text-subtle transition-transform duration-200 group-open:rotate-45"
+                      >
+                        +
+                      </span>
+                    </summary>
+                    <div class="px-5 pb-4 text-[15px] leading-[1.65] text-muted">
+                      {item.a}
+                    </div>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )
+        }
+
+        {/* Tags */}
+        {
+          entry.data.tags.length > 0 && (
+            <div class="mt-12 flex flex-wrap items-center gap-2 border-t border-line pt-8">
+              <span class="mr-1 text-[13px] text-subtle">{zh ? "标签：" : "Topics:"}</span>
+              {entry.data.tags.map((tag) => (
+                <a
+                  href={blogTagHref(locale, tag)}
+                  class="rounded-full bg-control px-3 py-1 text-[13px] text-muted transition-colors hover:bg-control-hover hover:text-fg"
+                >
+                  #{tag}
+                </a>
+              ))}
+            </div>
+          )
+        }
+
+        {/* Previous / Next Article Navigation */}
+        {
+          (adjacent.newer || adjacent.older) && (
+            <nav
+              aria-label={zh ? "上下篇导航" : "Article navigation"}
+              class="mt-10 grid grid-cols-1 gap-4 border-t border-line pt-8 sm:grid-cols-2"
+            >
+              {adjacent.newer ? (
+                <a
+                  href={adjacent.newer.href}
+                  class="group rounded-2xl border border-line bg-panel/60 p-5 transition-colors hover:border-fg/25 hover:bg-panel"
+                >
+                  <p class="text-[12px] font-medium text-subtle">
+                    ← {zh ? "较新文章" : "Newer article"}
+                  </p>
+                  <p class="mt-1.5 text-[15px] font-medium leading-snug text-fg">
+                    {adjacent.newer.entry.data.title}
+                  </p>
+                </a>
+              ) : (
+                <div class="hidden sm:block" />
+              )}
+
+              {adjacent.older && (
+                <a
+                  href={adjacent.older.href}
+                  class="group rounded-2xl border border-line bg-panel/60 p-5 text-left transition-colors hover:border-fg/25 hover:bg-panel sm:text-right"
+                >
+                  <p class="text-[12px] font-medium text-subtle">
+                    {zh ? "较早文章" : "Older article"} →
+                  </p>
+                  <p class="mt-1.5 text-[15px] font-medium leading-snug text-fg">
+                    {adjacent.older.entry.data.title}
+                  </p>
+                </a>
+              )}
+            </nav>
+          )
+        }
+      </div>
+
+      {/* Desktop Sticky Sidebar: Per-Article Index + Quick Try Acestes Card */}
+      <aside class="hidden lg:block">
+        <div class="sticky top-24 space-y-5">
+          <TableOfContents
+            headings={allHeadings}
+            locale={locale}
+            readingMinutes={reading.minutes}
+            variant="sidebar"
+          />
+
+          <div class="rounded-[22px] border border-line bg-panel/70 p-5">
+            <p class="text-[14.5px] font-medium text-fg">
+              {zh ? "用 Acestes 亲自试试" : "Try this with Acestes"}
+            </p>
+            <p class="mt-1.5 text-[13px] leading-relaxed text-muted">
+              {
+                zh
+                  ? "桌面端永久免费下载，或直接开启 Acestes Cloud 7 天免费试用。"
+                  : "Free forever on Windows, macOS, and Linux, or start a 7-day Cloud trial."
+              }
+            </p>
+            <div class="mt-4 flex flex-col gap-2">
+              <a
+                href={localePath(locale, "/desktop")}
+                class="inline-flex h-9 items-center justify-center rounded-full bg-fg px-4 text-[13px] font-medium text-bg transition-colors hover:bg-fg/88"
+              >
+                {zh ? "免费下载桌面端" : "Download Desktop"}
+              </a>
+              <a
+                href={localePath(locale, "/cloud")}
+                class="inline-flex h-9 items-center justify-center rounded-full bg-control px-4 text-[13px] font-medium text-fg transition-colors hover:bg-control-hover"
+              >
+                {zh ? "体验 Acestes Cloud" : "Try Acestes Cloud"}
+              </a>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    {/* Related Articles */}
+    {
+      related.length > 0 && (
+        <section
+          aria-labelledby="related-articles-heading"
+          class="border-t border-line py-12 sm:py-16"
+        >
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <h2
+              id="related-articles-heading"
+              class="font-display text-[26px] leading-[1.1] font-medium tracking-[-0.025em] text-fg sm:text-[32px]"
+            >
+              {zh ? "继续阅读" : "Keep reading"}
+            </h2>
+            <a
+              href={blogIndexHref(locale)}
+              class="text-[14.5px] font-medium text-muted underline decoration-line underline-offset-4 transition-colors hover:text-fg hover:decoration-fg"
+            >
+              {zh ? "查看全部文章" : "All articles"}
+            </a>
+          </div>
+
+          <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {related.map((item) => (
+              <BlogCard post={item} />
+            ))}
+          </div>
+        </section>
+      )
+    }
+  </div>
+</article>
+
+<script>
+  const prose = document.querySelector<HTMLElement>("[data-blog-prose]");
+
+  // 1. Add clickable section anchors to h2/h3 headings
+  if (prose) {
+    prose.querySelectorAll<HTMLHeadingElement>("h2[id], h3[id]").forEach((heading) => {
+      if (heading.querySelector(".blog-heading-anchor")) return;
+      const a = document.createElement("a");
+      a.className = "blog-heading-anchor";
+      a.href = `#${heading.id}`;
+      a.setAttribute("aria-label", `Link to ${heading.textContent?.trim() ?? "section"}`);
+      a.textContent = "#";
+      heading.appendChild(a);
+    });
+
+    // 2. Wrap Markdown tables for smooth horizontal scroll on mobile
+    prose.querySelectorAll<HTMLTableElement>("table").forEach((table) => {
+      if (table.parentElement?.classList.contains("blog-table-wrap")) return;
+      const wrap = document.createElement("div");
+      wrap.className = "blog-table-wrap";
+      table.parentNode?.insertBefore(wrap, table);
+      wrap.appendChild(table);
+    });
+
+    // 3. Add copy button to every code block
+    const isZh = document.documentElement.lang.startsWith("zh");
+    prose.querySelectorAll<HTMLPreElement>("pre").forEach((pre) => {
+      if (pre.parentElement?.classList.contains("blog-code-wrap")) return;
+      const wrap = document.createElement("div");
+      wrap.className = "blog-code-wrap";
+      pre.parentNode?.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "blog-code-copy";
+      btn.textContent = isZh ? "复制" : "Copy";
+      btn.addEventListener("click", () => {
+        const text = pre.innerText;
+        navigator.clipboard?.writeText(text).then(() => {
+          btn.textContent = isZh ? "已复制" : "Copied";
+          window.setTimeout(() => {
+            btn.textContent = isZh ? "复制" : "Copy";
+          }, 1600);
+        });
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  // 4. Copy article URL button
+  const copyUrlBtn = document.querySelector<HTMLButtonElement>("[data-copy-article-url]");
+  copyUrlBtn?.addEventListener("click", () => {
+    const url = copyUrlBtn.getAttribute("data-copy-article-url") || window.location.href;
+    const labelEl = copyUrlBtn.querySelector<HTMLElement>("[data-copy-label]");
+    const defLabel = copyUrlBtn.getAttribute("data-label-default") || "Copy link";
+    const copiedLabel = copyUrlBtn.getAttribute("data-label-copied") || "Copied";
+    navigator.clipboard?.writeText(url).then(() => {
+      if (labelEl) labelEl.textContent = copiedLabel;
+      window.setTimeout(() => {
+        if (labelEl) labelEl.textContent = defLabel;
+      }, 1800);
+    });
+  });
+
+  // 5. Reading progress bar + sticky TOC active section tracking
+  const progressBar = document.querySelector<HTMLElement>("[data-read-progress-bar]");
+  const tocProgress = document.querySelector<HTMLElement>("[data-toc-progress]");
+  const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-toc-link]"));
+  const trackedHeadings = tocLinks
+    .map((link) => {
+      const id = link.getAttribute("data-toc-link");
+      return id ? document.getElementById(id) : null;
+    })
+    .filter((el): el is HTMLElement => Boolean(el));
+
+  const updateReadingChrome = () => {
+    if (prose) {
+      const rect = prose.getBoundingClientRect();
+      const total = Math.max(1, prose.offsetHeight - window.innerHeight * 0.6);
+      const passed = Math.min(total, Math.max(0, -rect.top + 140));
+      const pct = Math.round((passed / total) * 100);
+      if (progressBar) progressBar.style.width = `${pct}%`;
+      if (tocProgress) tocProgress.textContent = `${pct}%`;
+    }
+
+    if (trackedHeadings.length > 0) {
+      let activeId = trackedHeadings[0].id;
+      const offset = 132;
+      for (const h of trackedHeadings) {
+        if (h.getBoundingClientRect().top <= offset) {
+          activeId = h.id;
+        } else {
+          break;
+        }
+      }
+      for (const link of tocLinks) {
+        link.setAttribute(
+          "data-active",
+          link.getAttribute("data-toc-link") === activeId ? "true" : "false",
+        );
+      }
+    }
+  };
+
+  updateReadingChrome();
+  window.addEventListener("scroll", updateReadingChrome, { passive: true });
+  window.addEventListener("resize", updateReadingChrome, { passive: true });
+</script>

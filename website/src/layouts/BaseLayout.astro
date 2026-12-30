@@ -15,14 +15,26 @@ import SiteHeader from "@/components/SiteHeader.astro";
 import SiteFooter from "@/components/SiteFooter.astro";
 import StudioLamp from "@/components/StudioLamp.astro";
 
+interface ArticleMeta {
+  publishedTime: string;
+  modifiedTime?: string;
+  section?: string;
+  tags?: string[];
+  authors?: string[];
+}
+
 interface Props {
   locale?: SiteLocale;
   title?: string;
   description?: string;
   canonicalPath?: string;
   alternates?: readonly HreflangAlternate[];
+  disableAutoAlternates?: boolean;
   ogImage?: string;
   ogAlt?: string;
+  ogType?: "website" | "article";
+  articleMeta?: ArticleMeta;
+  robots?: string;
   jsonLd?: Record<string, unknown>[];
   keywords?: string[];
   activePath?: string;
@@ -34,8 +46,12 @@ const {
   description: descriptionProp,
   canonicalPath = "/",
   alternates = [],
+  disableAutoAlternates = false,
   ogImage = "/og-image.png",
   ogAlt: ogAltProp,
+  ogType = "website",
+  articleMeta,
+  robots = "index, follow, max-image-preview:large, max-snippet:-1",
   jsonLd = [],
   keywords: keywordsProp,
   activePath = "/",
@@ -51,10 +67,13 @@ const ogLocale = ogLocaleFor(locale);
 const resolvedAlternatesInput =
   alternates.length > 0
     ? alternates
-    : canonicalPath !== "/404"
+    : !disableAutoAlternates && canonicalPath !== "/404"
       ? alternatesForPath(canonicalPath)
       : [];
-const zhRedirectPath = locale === "en" && canonicalPath !== "/404" ? localePath("zh", canonicalPath) : "";
+const zhRedirectPath =
+  !disableAutoAlternates && locale === "en" && canonicalPath !== "/404"
+    ? localePath("zh", canonicalPath)
+    : "";
 const ogAlternateLocales = resolvedAlternatesInput.length > 0 ? ogAlternateLocalesFor(locale) : [];
 
 const toAbsUrl = (p: string) =>
@@ -138,7 +157,7 @@ const structuredData = JSON.stringify({
     <meta name="theme-color" content="#131315" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f3f4f6" media="(prefers-color-scheme: light)" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="robots" content={robots} />
     <link rel="canonical" href={canonicalUrl} />
     {
       resolvedAlternates.map((alt) => (
@@ -152,10 +171,16 @@ const structuredData = JSON.stringify({
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
     <link rel="ard" href="/.well-known/ard.json" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={locale === "zh" ? "Acestes 博客 RSS" : "Acestes Blog RSS"}
+      href={locale === "zh" ? "/zh/rss.xml" : "/rss.xml"}
+    />
     <link rel="alternate" type="application/atom+xml" title="Acestes Agent Releases" href={site.feed} />
 
     <!-- OpenGraph -->
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:locale" content={ogLocale} />
     {ogAlternateLocales.map((altLocale) => <meta property="og:locale:alternate" content={altLocale} />)}
@@ -166,6 +191,23 @@ const structuredData = JSON.stringify({
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={ogAlt} />
+    {
+      ogType === "article" && articleMeta && (
+        <>
+          <meta property="article:published_time" content={articleMeta.publishedTime} />
+          {articleMeta.modifiedTime && (
+            <meta property="article:modified_time" content={articleMeta.modifiedTime} />
+          )}
+          {articleMeta.section && <meta property="article:section" content={articleMeta.section} />}
+          {articleMeta.authors?.map((author) => (
+            <meta property="article:author" content={author} />
+          ))}
+          {articleMeta.tags?.map((tag) => (
+            <meta property="article:tag" content={tag} />
+          ))}
+        </>
+      )
+    }
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />

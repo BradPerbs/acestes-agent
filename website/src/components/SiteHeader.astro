@@ -23,7 +23,8 @@ interface Props {
 
 const { activePath = "/", canonicalPath = activePath, locale = "en" } = Astro.props;
 const copy = CHROME_COPY[locale];
-const basePath = canonicalPath === "/404" ? "/" : stripLocalePrefix(canonicalPath);
+const rawBasePath = canonicalPath === "/404" ? "/" : stripLocalePrefix(canonicalPath);
+const basePath = rawBasePath.startsWith("/blog/tag/") ? "/blog" : rawBasePath;
 const enSwitchHref = localePath("en", basePath);
 const zhSwitchHref = localePath("zh", basePath);
 const normalizedActive = stripLocalePrefix(activePath);
@@ -35,7 +36,7 @@ const links = [
   { href: localePath(locale, "/templates"), match: "/templates", label: copy.nav.templates },
   { href: localePath(locale, "/security"), match: "/security", label: copy.nav.security },
   { href: localePath(locale, "/pricing"), match: "/pricing", label: copy.nav.pricing },
-  { href: homeHref(locale, "#faq"), match: "#faq", label: copy.nav.faq },
+  { href: localePath(locale, "/blog"), match: "/blog", label: copy.nav.blog },
 ];
 
 const starsCount = site.stars ?? 0;
@@ -70,7 +71,9 @@ const formattedStars =
       <ul class="flex items-center gap-0.5">
         {
           links.map((l) => {
-            const isActive = normalizedActive === l.match;
+            const isActive =
+              normalizedActive === l.match ||
+              (l.match !== "/" && normalizedActive.startsWith(`${l.match}/`));
             return (
               <li>
                 <a

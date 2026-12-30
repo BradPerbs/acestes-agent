@@ -155,6 +155,7 @@ export const CHROME_COPY: Record<
       templates: string;
       security: string;
       pricing: string;
+      blog: string;
       faq: string;
     };
     starsTitle: (formatted: string) => string;
@@ -178,6 +179,8 @@ export const CHROME_COPY: Record<
       templates: string;
       security: string;
       pricing: string;
+      blog: string;
+      rss: string;
       alternatives: string;
       faq: string;
       vsDots: string;
@@ -206,6 +209,7 @@ export const CHROME_COPY: Record<
       templates: "Templates",
       security: "Security",
       pricing: "Pricing",
+      blog: "Blog",
       faq: "FAQ",
     },
     starsTitle: (n) => `${n} stars on GitHub`,
@@ -229,6 +233,8 @@ export const CHROME_COPY: Record<
       templates: "Templates",
       security: "Security",
       pricing: "Pricing",
+      blog: "Blog",
+      rss: "RSS Feed",
       alternatives: "Alternatives",
       faq: "FAQ",
       vsDots: "vs OpenAI Dots",
@@ -257,6 +263,7 @@ export const CHROME_COPY: Record<
       templates: "模板",
       security: "安全",
       pricing: "定价",
+      blog: "博客",
       faq: "常见问题",
     },
     starsTitle: (n) => `GitHub 上已有 ${n} 颗星`,
@@ -280,6 +287,8 @@ export const CHROME_COPY: Record<
       templates: "模板",
       security: "安全",
       pricing: "定价",
+      blog: "博客",
+      rss: "RSS 订阅",
       alternatives: "产品对比",
       faq: "常见问题",
       vsDots: "对比 OpenAI Dots",

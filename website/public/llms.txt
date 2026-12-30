@@ -14,6 +14,8 @@ Acestes gives you full control over how your bots run: choose when they ask befo
 - [Templates](https://tryacestes.com/templates): Ready-to-run automation templates and routines you can install in one click.
 - [Pricing](https://tryacestes.com/pricing): Free forever Desktop edition and Acestes Cloud plans.
 - [Security](https://tryacestes.com/security): Keychain secret storage, configurable approval modes, command blocklists, and local-first architecture.
+- [Blog](https://tryacestes.com/blog): Technical guides, architecture deep dives, security practices, workflow playbooks, and comparisons for personal AI agents.
+- [Blog RSS Feed](https://tryacestes.com/rss.xml): RSS 2.0 feed of Acestes engineering and product articles.
 - [Alternatives](https://tryacestes.com/alternatives): Comparisons between Acestes and other AI coding and automation tools.
 
 ## Apps and Source

@@ -1,0 +1,311 @@
+---
+import {
+  blogCategoryHref,
+  blogIndexHref,
+  blogTagHref,
+  type BlogCategoryId,
+  type BlogCategoryMeta,
+  type BlogTagSummary,
+  type EnrichedBlogPost,
+} from "@/lib/blog";
+import { localePath, type SiteLocale } from "@/lib/i18n";
+import BlogCard from "./BlogCard.astro";
+
+interface CategoryWithCount extends BlogCategoryMeta {
+  count: number;
+}
+
+interface Props {
+  locale: SiteLocale;
+  heading: string;
+  subheading: string;
+  posts: EnrichedBlogPost[];
+  categories: CategoryWithCount[];
+  tags: BlogTagSummary[];
+  activeCategory?: BlogCategoryId | "all";
+  activeTag?: string;
+  breadcrumbCurrent?: string;
+  showFeatured?: boolean;
+}
+
+const {
+  locale,
+  heading,
+  subheading,
+  posts,
+  categories,
+  tags,
+  activeCategory = "all",
+  activeTag,
+  breadcrumbCurrent,
+  showFeatured = false,
+} = Astro.props;
+
+const zh = locale === "zh";
+const featuredPost = showFeatured
+  ? (posts.find((p) => p.entry.data.featured) ?? posts[0] ?? null)
+  : null;
+const gridPosts = featuredPost ? posts.filter((p) => p.slug !== featuredPost.slug) : posts;
+const rssHref = zh ? "/zh/rss.xml" : "/rss.xml";
+const totalCount = categories.reduce((sum, c) => sum + c.count, 0);
+---
+
+<section aria-labelledby="blog-heading" class="relative">
+  <div class="mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
+    {/* Breadcrumb + Hero header */}
+    <div class="border-b border-line pt-10 pb-12 sm:pt-14 sm:pb-14">
+      <nav aria-label={zh ? "面包屑导航" : "Breadcrumb"} class="text-[13.5px] text-muted">
+        <ol class="flex flex-wrap items-center gap-2">
+          <li>
+            <a href={localePath(locale, "/")} class="transition-colors hover:text-fg">
+              {zh ? "首页" : "Home"}
+            </a>
+          </li>
+          <li aria-hidden="true" class="text-subtle">/</li>
+          {
+            breadcrumbCurrent ? (
+              <>
+                <li>
+                  <a href={blogIndexHref(locale)} class="transition-colors hover:text-fg">
+                    {zh ? "博客" : "Blog"}
+                  </a>
+                </li>
+                <li aria-hidden="true" class="text-subtle">/</li>
+                <li class="text-fg">{breadcrumbCurrent}</li>
+              </>
+            ) : (
+              <li class="text-fg">{zh ? "博客" : "Blog"}</li>
+            )
+          }
+        </ol>
+      </nav>
+
+      <div class="mt-6 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div class="max-w-[780px]">
+          <h1
+            id="blog-heading"
+            class="font-display text-[38px] leading-[1.04] font-medium tracking-[-0.035em] text-fg sm:text-[54px]"
+          >
+            {heading}
+          </h1>
+          <p class="mt-4 max-w-[64ch] text-[16.5px] leading-[1.6] text-muted sm:text-[18px]">
+            {subheading}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a
+            href={rssHref}
+            class="inline-flex h-10 items-center gap-2 rounded-full bg-control px-4 text-[13.5px] font-medium text-fg transition-colors hover:bg-control-hover"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="size-3.5 text-muted"
+            >
+              <path d="M4 11a9 9 0 0 1 9 9"></path>
+              <path d="M4 4a16 16 0 0 1 16 16"></path>
+              <circle cx="5" cy="19" r="1"></circle>
+            </svg>
+            <span>{zh ? "RSS 订阅" : "RSS feed"}</span>
+          </a>
+        </div>
+      </div>
+
+      {/* Static crawlable Category navigation + instant search */}
+      <div class="mt-9 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+        <nav
+          aria-label={zh ? "文章分类" : "Blog categories"}
+          class="flex flex-wrap items-center gap-2"
+        >
+          <a
+            href={blogIndexHref(locale)}
+            aria-current={activeCategory === "all" && !activeTag ? "page" : undefined}
+            class={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-medium transition-colors ${
+              activeCategory === "all" && !activeTag
+                ? "bg-fg text-bg"
+                : "border border-line bg-bg text-muted hover:border-fg/25 hover:text-fg"
+            }`}
+          >
+            <span>{zh ? "全部文章" : "All"}</span>
+            <span class="font-mono text-[11.5px] opacity-70">{totalCount}</span>
+          </a>
+
+          {
+            categories.map((cat) => {
+              const isActive = activeCategory === cat.id;
+              return (
+                <a
+                  href={blogCategoryHref(locale, cat.id)}
+                  aria-current={isActive ? "page" : undefined}
+                  class={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13.5px] font-medium transition-colors ${
+                    isActive
+                      ? "bg-fg text-bg"
+                      : "border border-line bg-bg text-muted hover:border-fg/25 hover:text-fg"
+                  }`}
+                >
+                  <span
+                    class="size-1.5 rounded-full"
+                    style={`background: ${isActive ? "currentColor" : cat.accent};`}
+                    aria-hidden="true"
+                  />
+                  <span>{cat[locale].name}</span>
+                  <span class="font-mono text-[11.5px] opacity-70">{cat.count}</span>
+                </a>
+              );
+            })
+          }
+        </nav>
+
+        <label class="relative block w-full lg:w-[290px]">
+          <span class="sr-only">{zh ? "搜索文章" : "Search articles"}</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle"
+          >
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input
+            type="search"
+            data-blog-search
+            placeholder={zh ? "搜索文章、关键词或标签..." : "Search articles, topics..."}
+            class="h-10 w-full rounded-full border border-line bg-panel pr-4 pl-10 text-[14px] text-fg placeholder:text-subtle transition-colors focus:border-fg/35 focus:outline-none"
+          />
+        </label>
+      </div>
+    </div>
+
+    {/* Articles area */}
+    <div class="py-12 sm:py-16">
+      {
+        featuredPost && (
+          <div data-blog-featured class="mb-8 sm:mb-10">
+            <BlogCard post={featuredPost} featured />
+          </div>
+        )
+      }
+
+      {
+        gridPosts.length > 0 && (
+          <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {gridPosts.map((post) => (
+              <BlogCard post={post} />
+            ))}
+          </div>
+        )
+      }
+
+      <div
+        data-blog-empty
+        hidden
+        class="matte-card px-6 py-14 text-center"
+      >
+        <p class="text-[15.5px] text-muted">
+          {zh ? "没有找到匹配的文章。" : "No articles match your search."}
+        </p>
+        <button
+          type="button"
+          data-blog-reset
+          class="mt-4 inline-flex h-9 items-center rounded-full bg-fg px-4 text-[13.5px] font-medium text-bg transition-opacity hover:opacity-90"
+        >
+          {zh ? "清除搜索" : "Clear search"}
+        </button>
+      </div>
+    </div>
+
+    {/* Topic / Tag Index for clean internal linking & discovery */}
+    {
+      tags.length > 0 && (
+        <div class="border-t border-line py-10 sm:py-12">
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="font-display text-[20px] font-medium tracking-[-0.02em] text-fg">
+                {zh ? "按主题浏览" : "Browse by topic"}
+              </h2>
+              <p class="mt-1 text-[14px] text-muted">
+                {zh
+                  ? "深入探索特定工具、运行环境与安全主题。"
+                  : "Explore articles grouped by runtime, security model, and integration."}
+              </p>
+            </div>
+            {activeTag && (
+              <a
+                href={blogIndexHref(locale)}
+                class="text-[13.5px] font-medium text-muted underline decoration-line underline-offset-4 transition-colors hover:text-fg hover:decoration-fg"
+              >
+                {zh ? "查看全部文章" : "View all articles"}
+              </a>
+            )}
+          </div>
+
+          <ul class="mt-5 flex flex-wrap gap-2">
+            {tags.map((tag) => {
+              const isCurrentTag = activeTag === tag.slug;
+              return (
+                <li>
+                  <a
+                    href={blogTagHref(locale, tag.label)}
+                    aria-current={isCurrentTag ? "page" : undefined}
+                    class={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition-colors ${
+                      isCurrentTag
+                        ? "bg-fg font-medium text-bg"
+                        : "bg-control text-muted hover:bg-control-hover hover:text-fg"
+                    }`}
+                  >
+                    <span>#{tag.label}</span>
+                    <span class="font-mono text-[11px] opacity-65">{tag.count}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )
+    }
+  </div>
+</section>
+
+<script>
+  const searchInput = document.querySelector<HTMLInputElement>("[data-blog-search]");
+  const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-blog-card]"));
+  const emptyState = document.querySelector<HTMLElement>("[data-blog-empty]");
+  const resetBtn = document.querySelector<HTMLButtonElement>("[data-blog-reset]");
+
+  const applyFilter = () => {
+    if (!searchInput) return;
+    const q = searchInput.value.trim().toLowerCase();
+    let visible = 0;
+
+    for (const card of cards) {
+      const hay = card.getAttribute("data-search") || "";
+      const match = !q || hay.includes(q);
+      const wrap = card.closest<HTMLElement>("[data-blog-featured]") ?? card;
+      wrap.hidden = !match;
+      if (match) visible += 1;
+    }
+
+    if (emptyState) {
+      emptyState.hidden = visible > 0;
+    }
+  };
+
+  searchInput?.addEventListener("input", applyFilter);
+  resetBtn?.addEventListener("click", () => {
+    if (!searchInput) return;
+    searchInput.value = "";
+    applyFilter();
+    searchInput.focus();
+  });
+</script>

@@ -1,0 +1,72 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import BlogListing from "@/components/blog/BlogListing.astro";
+import { Cta } from "@/components/sections/cta";
+import {
+  buildTagJsonLd,
+  getBlogPosts,
+  getCategoriesWithCounts,
+  getTagsWithCounts,
+  slugifyTag,
+  type BlogTagSummary,
+  type EnrichedBlogPost,
+} from "@/lib/blog";
+
+export async function getStaticPaths() {
+  const allPosts = await getBlogPosts("en");
+  const tags = getTagsWithCounts(allPosts);
+
+  return tags.map((tag) => ({
+    params: { tag: tag.slug },
+    props: {
+      tag,
+      allPosts,
+      posts: allPosts.filter((p) => p.entry.data.tags.some((t) => slugifyTag(t) === tag.slug)),
+    },
+  }));
+}
+
+interface Props {
+  tag: BlogTagSummary;
+  allPosts: EnrichedBlogPost[];
+  posts: EnrichedBlogPost[];
+}
+
+const { tag, allPosts, posts } = Astro.props;
+const categories = getCategoriesWithCounts(allPosts);
+const tags = getTagsWithCounts(allPosts);
+const canonicalPath = `/blog/tag/${tag.slug}`;
+const title = `${tag.label} Articles | Acestes Blog`;
+const description = `Articles, technical guides, and playbooks tagged ${tag.label} on the Acestes Blog.`;
+const robots =
+  posts.length < 2
+    ? "noindex, follow"
+    : "index, follow, max-image-preview:large, max-snippet:-1";
+const jsonLd = buildTagJsonLd("en", tag.label, tag.slug, posts);
+---
+
+<BaseLayout
+  locale="en"
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  activePath="/blog"
+  disableAutoAlternates
+  robots={robots}
+  jsonLd={jsonLd}
+>
+  <BlogListing
+    locale="en"
+    heading={`#${tag.label}`}
+    subheading={`All Acestes articles covering ${tag.label}.`}
+    posts={posts}
+    categories={categories}
+    tags={tags}
+    activeTag={tag.slug}
+    breadcrumbCurrent={`#${tag.label}`}
+  />
+  <Gap />
+  <Cta client:visible />
+  <Gap />
+</BaseLayout>

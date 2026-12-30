@@ -1,0 +1,73 @@
+---
+import { render } from "astro:content";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import ArticleView from "@/components/blog/ArticleView.astro";
+import { Cta } from "@/components/sections/cta";
+import {
+  BLOG_CATEGORY_MAP,
+  buildArticleJsonLd,
+  getAdjacentPosts,
+  getBlogPosts,
+  getRelatedPosts,
+  type EnrichedBlogPost,
+} from "@/lib/blog";
+
+export async function getStaticPaths() {
+  const posts = await getBlogPosts("zh");
+  return posts.map((post) => ({
+    params: { slug: post.slug },
+    props: { post, allPosts: posts },
+  }));
+}
+
+interface Props {
+  post: EnrichedBlogPost;
+  allPosts: EnrichedBlogPost[];
+}
+
+const { post, allPosts } = Astro.props;
+const { entry } = post;
+const { Content, headings } = await render(entry);
+const related = getRelatedPosts(post, allPosts, 3);
+const adjacent = getAdjacentPosts(post, allPosts);
+const categoryName = BLOG_CATEGORY_MAP[entry.data.category].zh.name;
+
+const title = entry.data.seoTitle ?? `${entry.data.title} | Acestes 博客`;
+const description = entry.data.description;
+const keywords = Array.from(new Set([...entry.data.keywords, ...entry.data.tags, "Acestes Agent"]));
+const jsonLd = buildArticleJsonLd(post);
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath={post.href}
+  activePath="/zh/blog"
+  ogType="article"
+  ogImage={entry.data.coverImage ?? entry.data.ogImage}
+  ogAlt={entry.data.coverAlt ?? entry.data.title}
+  articleMeta={{
+    publishedTime: entry.data.pubDate.toISOString(),
+    modifiedTime: (entry.data.updatedDate ?? entry.data.pubDate).toISOString(),
+    section: categoryName,
+    tags: entry.data.tags,
+    authors: [entry.data.author],
+  }}
+  keywords={keywords}
+  jsonLd={jsonLd}
+>
+  <ArticleView
+    post={post}
+    headings={headings}
+    related={related}
+    adjacent={adjacent}
+    locale="zh"
+  >
+    <Content />
+  </ArticleView>
+  <Gap />
+  <Cta locale="zh" client:visible />
+  <Gap />
+</BaseLayout>

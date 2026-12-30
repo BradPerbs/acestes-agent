@@ -12,7 +12,8 @@ interface Props {
 const { canonicalPath = "/", locale = "en" } = Astro.props;
 const copy = CHROME_COPY[locale];
 const zh = locale === "zh";
-const basePath = canonicalPath === "/404" ? "/" : stripLocalePrefix(canonicalPath);
+const rawBasePath = canonicalPath === "/404" ? "/" : stripLocalePrefix(canonicalPath);
+const basePath = rawBasePath.startsWith("/blog/tag/") ? "/blog" : rawBasePath;
 const enSwitchHref = localePath("en", basePath);
 const zhSwitchHref = localePath("zh", basePath);
 
@@ -30,6 +31,7 @@ const columns: { title: string; links: { label: string; href: string; external?:
   {
     title: zh ? "资源" : "Resources",
     links: [
+      { label: copy.footerLinks.blog, href: localePath(locale, "/blog") },
       { label: copy.footerLinks.connectors, href: localePath(locale, "/connectors") },
       { label: copy.footerLinks.templates, href: localePath(locale, "/templates") },
       { label: copy.footerLinks.security, href: localePath(locale, "/security") },
@@ -154,6 +156,13 @@ const year = new Date().getFullYear();
           class="transition-colors hover:text-fg"
         >
           {zh ? "站点地图" : "Sitemap"}
+        </a>
+        {" · "}
+        <a
+          href={zh ? "/zh/rss.xml" : "/rss.xml"}
+          class="transition-colors hover:text-fg"
+        >
+          {copy.footerLinks.rss}
         </a>
       </p>
 

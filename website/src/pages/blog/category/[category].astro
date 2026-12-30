@@ -1,0 +1,64 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import BlogListing from "@/components/blog/BlogListing.astro";
+import { Cta } from "@/components/sections/cta";
+import {
+  BLOG_CATEGORIES,
+  blogCategoryHref,
+  buildCategoryJsonLd,
+  getBlogPosts,
+  getCategoriesWithCounts,
+  getTagsWithCounts,
+  type BlogCategoryMeta,
+  type EnrichedBlogPost,
+} from "@/lib/blog";
+
+export async function getStaticPaths() {
+  const allPosts = await getBlogPosts("en");
+  return BLOG_CATEGORIES.map((category) => ({
+    params: { category: category.id },
+    props: {
+      category,
+      allPosts,
+      posts: allPosts.filter((p) => p.entry.data.category === category.id),
+    },
+  }));
+}
+
+interface Props {
+  category: BlogCategoryMeta;
+  allPosts: EnrichedBlogPost[];
+  posts: EnrichedBlogPost[];
+}
+
+const { category, allPosts, posts } = Astro.props;
+const catCopy = category.en;
+const categories = getCategoriesWithCounts(allPosts);
+const tags = getTagsWithCounts(allPosts);
+const canonicalPath = blogCategoryHref("en", category.id);
+const jsonLd = buildCategoryJsonLd("en", category, posts);
+---
+
+<BaseLayout
+  locale="en"
+  title={catCopy.seoTitle}
+  description={catCopy.seoDescription}
+  canonicalPath={canonicalPath}
+  activePath="/blog"
+  jsonLd={jsonLd}
+>
+  <BlogListing
+    locale="en"
+    heading={`${catCopy.name}.`}
+    subheading={catCopy.description}
+    posts={posts}
+    categories={categories}
+    tags={tags}
+    activeCategory={category.id}
+    breadcrumbCurrent={catCopy.name}
+  />
+  <Gap />
+  <Cta client:visible />
+  <Gap />
+</BaseLayout>

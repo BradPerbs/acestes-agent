@@ -1,0 +1,58 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import BlogListing from "@/components/blog/BlogListing.astro";
+import { Cta } from "@/components/sections/cta";
+import {
+  buildBlogIndexJsonLd,
+  getBlogPosts,
+  getCategoriesWithCounts,
+  getTagsWithCounts,
+} from "@/lib/blog";
+
+const locale = "en" as const;
+const posts = await getBlogPosts(locale);
+const categories = getCategoriesWithCounts(posts);
+const tags = getTagsWithCounts(posts);
+
+const title = "Blog: AI Agent Guides, Architecture & Security | Acestes";
+const description =
+  "Technical guides, engineering deep dives, security practices, and multi-agent playbooks for running personal AI bots on desktop and cloud.";
+
+const keywords = [
+  "Acestes blog",
+  "AI agent guides",
+  "open source Grok bot tutorial",
+  "computer use architecture",
+  "AI agent security",
+  "MCP connectors guide",
+  "multi-agent workflows",
+  "desktop AI agent vs cloud",
+];
+
+const jsonLd = buildBlogIndexJsonLd(locale, posts);
+---
+
+<BaseLayout
+  locale={locale}
+  title={title}
+  description={description}
+  canonicalPath="/blog"
+  activePath="/blog"
+  keywords={keywords}
+  jsonLd={jsonLd}
+>
+  <BlogListing
+    locale={locale}
+    heading="Blog."
+    subheading="Practical guides, engineering notes, and security playbooks for running personal AI bots on real machines and cloud computers."
+    posts={posts}
+    categories={categories}
+    tags={tags}
+    activeCategory="all"
+    showFeatured
+  />
+  <Gap />
+  <Cta client:visible />
+  <Gap />
+</BaseLayout>

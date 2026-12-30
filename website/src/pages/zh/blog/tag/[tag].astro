@@ -1,0 +1,72 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import BlogListing from "@/components/blog/BlogListing.astro";
+import { Cta } from "@/components/sections/cta";
+import {
+  buildTagJsonLd,
+  getBlogPosts,
+  getCategoriesWithCounts,
+  getTagsWithCounts,
+  slugifyTag,
+  type BlogTagSummary,
+  type EnrichedBlogPost,
+} from "@/lib/blog";
+
+export async function getStaticPaths() {
+  const allPosts = await getBlogPosts("zh");
+  const tags = getTagsWithCounts(allPosts);
+
+  return tags.map((tag) => ({
+    params: { tag: tag.slug },
+    props: {
+      tag,
+      allPosts,
+      posts: allPosts.filter((p) => p.entry.data.tags.some((t) => slugifyTag(t) === tag.slug)),
+    },
+  }));
+}
+
+interface Props {
+  tag: BlogTagSummary;
+  allPosts: EnrichedBlogPost[];
+  posts: EnrichedBlogPost[];
+}
+
+const { tag, allPosts, posts } = Astro.props;
+const categories = getCategoriesWithCounts(allPosts);
+const tags = getTagsWithCounts(allPosts);
+const canonicalPath = `/zh/blog/tag/${tag.slug}`;
+const title = `标签：${tag.label} | Acestes 博客`;
+const description = `Acestes 博客中所有关于“${tag.label}”的技术指南、架构解析与工作流文章。`;
+const robots =
+  posts.length < 2
+    ? "noindex, follow"
+    : "index, follow, max-image-preview:large, max-snippet:-1";
+const jsonLd = buildTagJsonLd("zh", tag.label, tag.slug, posts);
+---
+
+<BaseLayout
+  locale="zh"
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  activePath="/zh/blog"
+  disableAutoAlternates
+  robots={robots}
+  jsonLd={jsonLd}
+>
+  <BlogListing
+    locale="zh"
+    heading={`#${tag.label}`}
+    subheading={`全部关于 ${tag.label} 的 Acestes 文章。`}
+    posts={posts}
+    categories={categories}
+    tags={tags}
+    activeTag={tag.slug}
+    breadcrumbCurrent={`#${tag.label}`}
+  />
+  <Gap />
+  <Cta locale="zh" client:visible />
+  <Gap />
+</BaseLayout>

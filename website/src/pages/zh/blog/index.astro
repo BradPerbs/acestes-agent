@@ -1,0 +1,58 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Gap from "@/components/Gap.astro";
+import BlogListing from "@/components/blog/BlogListing.astro";
+import { Cta } from "@/components/sections/cta";
+import {
+  buildBlogIndexJsonLd,
+  getBlogPosts,
+  getCategoriesWithCounts,
+  getTagsWithCounts,
+} from "@/lib/blog";
+
+const locale = "zh" as const;
+const posts = await getBlogPosts(locale);
+const categories = getCategoriesWithCounts(posts);
+const tags = getTagsWithCounts(posts);
+
+const title = "博客：AI 智能体实战指南、工程架构与安全 | Acestes";
+const description =
+  "来自 Acestes 团队的深度技术文章，涵盖开源 Grok 机器人配置、桌面操控原理、安全自治与多机器人工作流。";
+
+const keywords = [
+  "Acestes 博客",
+  "AI 智能体教程",
+  "开源 Grok 机器人指南",
+  "桌面操控架构",
+  "AI 智能体安全",
+  "MCP 连接器指南",
+  "多机器人协作",
+  "桌面端对比云端电脑",
+];
+
+const jsonLd = buildBlogIndexJsonLd(locale, posts);
+---
+
+<BaseLayout
+  locale={locale}
+  title={title}
+  description={description}
+  canonicalPath="/zh/blog"
+  activePath="/zh/blog"
+  keywords={keywords}
+  jsonLd={jsonLd}
+>
+  <BlogListing
+    locale={locale}
+    heading="博客。"
+    subheading="面向真实电脑与云端环境的实用指南、底层架构笔记与安全实践。"
+    posts={posts}
+    categories={categories}
+    tags={tags}
+    activeCategory="all"
+    showFeatured
+  />
+  <Gap />
+  <Cta locale="zh" client:visible />
+  <Gap />
+</BaseLayout>

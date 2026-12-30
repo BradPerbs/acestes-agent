@@ -97,9 +97,22 @@ export default defineConfig({
   // Keep Cloudflare Pages output directory as `out/` so existing deploys work unchanged.
   outDir: "./out",
   trailingSlash: "never",
+  markdown: {
+    shikiConfig: {
+      theme: "github-dark-default",
+      wrap: false,
+    },
+  },
   integrations: [
     react(),
     sitemap({
+      filter(page) {
+        return (
+          !page.endsWith("/404") &&
+          !page.endsWith("/rss.xml") &&
+          !page.includes("/blog/tag/")
+        );
+      },
       serialize(item) {
         const u = new URL(item.url);
         let pathname = u.pathname;

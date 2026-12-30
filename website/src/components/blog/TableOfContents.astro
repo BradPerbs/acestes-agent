@@ -1,0 +1,94 @@
+---
+import type { MarkdownHeading } from "astro";
+import type { SiteLocale } from "@/lib/i18n";
+
+interface Props {
+  headings: MarkdownHeading[];
+  locale: SiteLocale;
+  readingMinutes: number;
+  variant?: "sidebar" | "mobile";
+}
+
+const { headings, locale, readingMinutes, variant = "sidebar" } = Astro.props;
+const zh = locale === "zh";
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+
+{
+  tocHeadings.length > 0 &&
+    (variant === "mobile" ? (
+      <details class="matte-card group lg:hidden">
+        <summary class="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[14px] font-medium text-fg [&::-webkit-details-marker]:hidden">
+          <span class="flex items-center gap-2">
+            <span>{zh ? "文章目录" : "On this page"}</span>
+            <span class="rounded-full bg-control px-2 py-0.5 font-mono text-[11.5px] text-muted">
+              {tocHeadings.length}
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            class="text-[12px] text-subtle transition-transform duration-200 group-open:rotate-180"
+          >
+            ▾
+          </span>
+        </summary>
+        <nav
+          aria-label={zh ? "文章目录" : "Table of contents"}
+          class="border-t border-line px-5 pt-3 pb-4"
+        >
+          <ol class="space-y-1.5">
+            {tocHeadings.map((h) => (
+              <li class={h.depth === 3 ? "pl-4" : ""}>
+                <a
+                  href={`#${h.slug}`}
+                  class="block py-1 text-[13.5px] leading-snug text-muted transition-colors hover:text-fg"
+                >
+                  {h.text}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </details>
+    ) : (
+      <nav
+        aria-label={zh ? "文章目录" : "Table of contents"}
+        class="rounded-[22px] border border-line bg-panel/70 p-5 backdrop-blur-sm"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[12px] font-medium tracking-[0.04em] text-subtle uppercase">
+            {zh ? "文章目录" : "On this page"}
+          </p>
+          <span
+            data-toc-progress
+            class="font-mono text-[11.5px] text-subtle tabular-nums"
+          >
+            0%
+          </span>
+        </div>
+
+        <ol class="mt-3.5 space-y-0.5 border-l border-line">
+          {tocHeadings.map((h) => (
+            <li>
+              <a
+                href={`#${h.slug}`}
+                data-toc-link={h.slug}
+                class={`blog-toc-link -ml-px block border-l-2 border-transparent py-1.5 text-[13px] leading-[1.45] text-muted transition-colors hover:text-fg ${
+                  h.depth === 3 ? "pl-6 text-[12.5px]" : "pl-3.5"
+                }`}
+              >
+                {h.text}
+              </a>
+            </li>
+          ))}
+        </ol>
+
+        <div class="mt-4 flex items-center justify-between border-t border-line pt-3.5 text-[12px] text-subtle">
+          <span>{zh ? `约 ${readingMinutes} 分钟` : `${readingMinutes} min read`}</span>
+          <a href="#top" class="transition-colors hover:text-fg">
+            {zh ? "返回顶部 ↑" : "Back to top ↑"}
+          </a>
+        </div>
+      </nav>
+    ))
+}
