@@ -10,7 +10,7 @@ export const BLOG_CATEGORY_IDS = [
 ] as const;
 
 const blog = defineCollection({
-  loader: glob({ pattern: "**/*.md", base: "./src/content/blog" }),
+  loader: glob({ pattern: "{en,zh}/*.md", base: "./src/content/blog" }),
   schema: z.object({
     title: z.string(),
     seoTitle: z.string().optional(),
