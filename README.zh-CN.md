@@ -149,11 +149,11 @@
 
 ## 支持的沙盒与代码执行
 
-除了内置可选的**本地加固 Docker 容器沙盒**（只读根文件系统、移除 Linux 特权、可选断网隔离与授权目录挂载）外，Acestes 还原生集成了以下三类沙盒执行引擎：
+除了内置可选的**本地加固 Docker 容器沙盒**（只读根文件系统、移除 Linux 特权、可选断网隔离与授权目录挂载）外，Acestes 还原生集成了以下四类沙盒执行引擎：
 
 <table>
 <tr>
-<td width="33%" align="center" valign="top">
+<td width="50%" align="center" valign="top">
   <a href="https://spaceyard.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/spaceyard-dark.svg">
@@ -165,7 +165,7 @@
   Linux 与 Windows 云端桌面，支持侧滑实时画面、原生文件工具与 HTTPS 端口预览。<br>
   <a href="https://spaceyard.dev/">spaceyard.dev</a>
 </td>
-<td width="33%" align="center" valign="top">
+<td width="50%" align="center" valign="top">
   <a href="https://microsandbox.dev">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/microsandbox-dark.svg">
@@ -177,7 +177,9 @@
   通过统一引擎接入硬件隔离的本地 microVM 与 Microsandbox Cloud 虚拟机，安全执行命令与代码。<br>
   <a href="https://microsandbox.dev">microsandbox.dev</a>
 </td>
-<td width="33%" align="center" valign="top">
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
   <a href="https://www.judge0.com">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/judge0-dark.svg">
@@ -188,6 +190,18 @@
   <strong><a href="https://www.judge0.com">Judge0</a></strong><br>
   自带密钥，通过自托管 Judge0 CE/Extra 或 RapidAPI 在 60+ 种编程语言中沙盒运行代码。<br>
   <a href="https://www.judge0.com">judge0.com</a>
+</td>
+<td width="50%" align="center" valign="top">
+  <a href="https://wasmer.io/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wasmer-dark.svg">
+      <img src="docs/brand/wasmer-light.svg" alt="Wasmer" height="28">
+    </picture>
+  </a>
+  <br><br>
+  <strong><a href="https://wasmer.io/">Wasmer</a></strong><br>
+  免配置的便携式 WebAssembly/WASIX 沙盒，支持通过内置 SDK 或本地 CLI 组合运行 Python、EdgeJS、PHP 与 Bash。<br>
+  <a href="https://wasmer.io/">wasmer.io</a>
 </td>
 </tr>
 </table>

@@ -13,6 +13,7 @@ import Capability, { Detail } from './Capability';
 import SpaceyardCapability from './SpaceyardCapability';
 import MicrosandboxCapability from './MicrosandboxCapability';
 import Judge0Capability from './Judge0Capability';
+import WasmerCapability from './WasmerCapability';
 import useAssistantSettings from './useAssistantSettings';
 import { useT } from '../../i18n';
 
@@ -166,6 +167,9 @@ export default function AgenticSection({ agentId = '' }) {
 
                 {/* Judge0: bring-your-own-key multi-language code execution. */}
                 <Judge0Capability className={DIVIDED} settings={settings} update={update} />
+
+                {/* Wasmer: portable WebAssembly/WASIX sandboxes (embedded SDK or local CLI). */}
+                <WasmerCapability className={DIVIDED} settings={settings} update={update} />
             </SettingCard>
 
             <SettingCard>

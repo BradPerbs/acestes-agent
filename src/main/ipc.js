@@ -42,6 +42,7 @@ const computer = require('./ai/computer');
 const spaceyard = lazy('./ai/spaceyard');
 const microsandbox = lazy('./ai/microsandbox');
 const judge0 = lazy('./ai/judge0');
+const wasmer = lazy('./ai/wasmer');
 const buddy = require('./ai/buddy');
 const tray = require('./tray');
 const speech = lazy('./ai/speech');
@@ -1694,6 +1695,13 @@ function register(getWindow) {
                 to: next.judge0 ? 'on' : 'off',
             });
         }
+        if (Boolean(before.wasmer) !== Boolean(next.wasmer)) {
+            changes.push({
+                field: 'wasmer',
+                from: before.wasmer ? 'on' : 'off',
+                to: next.wasmer ? 'on' : 'off',
+            });
+        }
         // Not a widening, but the one setting here that deletes things, so
         // the record of who chose it sits beside what it deleted.
         if ((before.historyDays || 0) !== (next.historyDays || 0)) {
@@ -1712,6 +1720,7 @@ function register(getWindow) {
                     + `${next.spaceyard ? ', cloud sandboxes on' : ''}`
                     + `${next.microsandbox ? ', microsandbox on' : ''}`
                     + `${next.judge0 ? ', judge0 on' : ''}`
+                    + `${next.wasmer ? ', wasmer on' : ''}`
                     + `${next.historyDays > 0 ? `, conversations kept ${next.historyDays} days` : ''}`,
                 changes,
             });
@@ -2268,6 +2277,34 @@ function register(getWindow) {
             authToken: aiSecrets.read(judge0.TOKEN_KEY_NAME, owner),
             authUser: aiSecrets.read(judge0.USER_KEY_NAME, owner),
             rapidApiKey: aiSecrets.read(judge0.RAPIDAPI_KEY_NAME, owner),
+        });
+    });
+
+    // Wasmer: embedded WebAssembly/WASIX SDK or local CLI, optional personal
+    // access token stored encrypted in keychain (`wasmer-token`), and Test Connection.
+    handle('wasmer-status', (event, agentId) => {
+        const owner = secretOwner(agentId);
+        return {
+            hasToken: aiSecrets.has(wasmer.TOKEN_KEY_NAME, owner),
+        };
+    });
+    handle('wasmer-key', (event, { value = '', agentId } = {}) => {
+        const owner = secretOwner(agentId);
+        const stored = aiSecrets.set(wasmer.TOKEN_KEY_NAME, String(value ?? '').trim(), '');
+        const status = {
+            hasToken: aiSecrets.has(wasmer.TOKEN_KEY_NAME, owner),
+        };
+        return stored?.error ? { ...status, keyError: stored.error } : status;
+    });
+    handle('wasmer-check', (event, { agentId, mode, registryUrl, timeout } = {}) => {
+        const owner = secretOwner(agentId);
+        const current = assistant.settings.get(agentId);
+        const targetMode = wasmer.cleanMode(mode || current.wasmerMode);
+        return wasmer.check({
+            mode: targetMode,
+            registryUrl: registryUrl ?? current.wasmerRegistryUrl,
+            timeout: timeout ?? current.wasmerTimeout,
+            apiKey: aiSecrets.read(wasmer.TOKEN_KEY_NAME, owner),
         });
     });
 

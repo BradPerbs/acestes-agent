@@ -19,6 +19,7 @@ const computerTools = require('./computer-tools');
 const spaceyardTools = require('./spaceyard-tools');
 const microsandboxTools = require('./microsandbox-tools');
 const judge0Tools = require('./judge0-tools');
+const wasmerTools = require('./wasmer-tools');
 const metricTools = require('./metric-tools');
 const previewTools = require('./preview-tools');
 const fs = require('fs');
@@ -1527,6 +1528,12 @@ const TOOLS = [
     ...judge0Tools.build({ z, ok, fail }),
 
     /* -------------------------------------------------------------- *
+     * Wasmer: portable WebAssembly/WASIX sandboxes (SDK or CLI).
+     * See wasmer-tools.js and wasmer.js.
+     * -------------------------------------------------------------- */
+    ...wasmerTools.build({ z, ok, fail }),
+
+    /* -------------------------------------------------------------- *
      * Live charts: a command watched, a number pulled from each line
      * with the agent's own pattern. See metric-tools.js.
      * -------------------------------------------------------------- */
@@ -1685,6 +1692,7 @@ const BUNDLE_OF = {
     save_mcp_server: 'integrations',
     ...Object.fromEntries(microsandboxTools.NAMES.map(name => [name, 'integrations'])),
     ...Object.fromEntries(judge0Tools.NAMES.map(name => [name, 'integrations'])),
+    ...Object.fromEntries(wasmerTools.NAMES.map(name => [name, 'integrations'])),
 };
 
 const bundleOf = (toolName) => BUNDLE_OF[toolName] || 'core';
@@ -1700,6 +1708,9 @@ const MICROSANDBOX_TOOLS = new Set(microsandboxTools.NAMES);
 
 /** Judge0 tools: offered only while Judge0 is switched on. */
 const JUDGE0_TOOLS = new Set(judge0Tools.NAMES);
+
+/** Wasmer tools: offered only while Wasmer is switched on. */
+const WASMER_TOOLS = new Set(wasmerTools.NAMES);
 
 /**
  * Whether one bundle's toggle is on. Missing or malformed reads as on, so
@@ -1816,6 +1827,7 @@ function visibleTools(settings) {
         }
         if (MICROSANDBOX_TOOLS.has(tool.name)) return Boolean(settings?.microsandbox);
         if (JUDGE0_TOOLS.has(tool.name)) return Boolean(settings?.judge0);
+        if (WASMER_TOOLS.has(tool.name)) return Boolean(settings?.wasmer);
         return true;
     });
 }

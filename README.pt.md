@@ -149,11 +149,11 @@ Fale com seus agentes do desktop pelo Telegram, Discord, Slack ou Matrix (além 
 
 ## Sandboxes e Execução de Código Suportados
 
-Além de um **sandbox local reforçado em contêiner Docker** opcional (sistema de arquivos raiz somente leitura, capabilities removidas, isolamento de rede opcional e pastas autorizadas montadas), o Acestes traz integrações nativas para três provedores de sandbox:
+Além de um **sandbox local reforçado em contêiner Docker** opcional (sistema de arquivos raiz somente leitura, capabilities removidas, isolamento de rede opcional e pastas autorizadas montadas), o Acestes traz integrações nativas para quatro provedores de sandbox:
 
 <table>
 <tr>
-<td width="33%" align="center" valign="top">
+<td width="50%" align="center" valign="top">
   <a href="https://spaceyard.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/spaceyard-dark.svg">
@@ -165,7 +165,7 @@ Além de um **sandbox local reforçado em contêiner Docker** opcional (sistema 
   Desktops Linux e Windows na nuvem com tela deslizante ao vivo, ferramentas nativas de arquivo e prévias HTTPS de portas.<br>
   <a href="https://spaceyard.dev/">spaceyard.dev</a>
 </td>
-<td width="33%" align="center" valign="top">
+<td width="50%" align="center" valign="top">
   <a href="https://microsandbox.dev">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/microsandbox-dark.svg">
@@ -177,7 +177,9 @@ Além de um **sandbox local reforçado em contêiner Docker** opcional (sistema 
   MicroVMs locais isoladas por hardware e VMs do Microsandbox Cloud em um único provedor para executar comandos e código com segurança.<br>
   <a href="https://microsandbox.dev">microsandbox.dev</a>
 </td>
-<td width="33%" align="center" valign="top">
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
   <a href="https://www.judge0.com">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/judge0-dark.svg">
@@ -188,6 +190,18 @@ Além de um **sandbox local reforçado em contêiner Docker** opcional (sistema 
   <strong><a href="https://www.judge0.com">Judge0</a></strong><br>
   Execução isolada com sua própria chave em mais de 60 linguagens via Judge0 CE/Extra auto-hospedado ou RapidAPI.<br>
   <a href="https://www.judge0.com">judge0.com</a>
+</td>
+<td width="50%" align="center" valign="top">
+  <a href="https://wasmer.io/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wasmer-dark.svg">
+      <img src="docs/brand/wasmer-light.svg" alt="Wasmer" height="28">
+    </picture>
+  </a>
+  <br><br>
+  <strong><a href="https://wasmer.io/">Wasmer</a></strong><br>
+  Sandboxes WebAssembly/WASIX portáteis sem configuração com pacotes combináveis (Python, EdgeJS, PHP, Bash) via SDK embarcado ou CLI local.<br>
+  <a href="https://wasmer.io/">wasmer.io</a>
 </td>
 </tr>
 </table>

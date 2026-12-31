@@ -34,6 +34,7 @@ const computer = require('./computer');
 const spaceyard = require('./spaceyard');
 const microsandbox = require('./microsandbox');
 const judge0 = require('./judge0');
+const wasmer = require('./wasmer');
 const buddy = require('./buddy');
 const { readImages } = require('./images');
 const { readFiles, fileBlock } = require('./attachments');
@@ -621,6 +622,7 @@ function sweepHistory() {
         computer.forget(conversation.id);
         spaceyard.forget(conversation.id);
         microsandbox.forget(conversation.id);
+        void wasmer.forget(conversation.id);
         archive.remove(conversation.id);
         deleted += 1;
     }
@@ -1600,7 +1602,7 @@ function resolved(agentId) {
 // the memory section are in the system prompt, which is only written when a
 // query starts. spaceyard too: it adds the sandbox tools, and a section of
 // the prompt.
-const RESTART_ON = ['provider', 'maxTurns', 'allowLocalTools', 'computerUse', 'spaceyard', 'microsandbox', 'judge0', 'memory', 'toolBundles', 'bareProvider'];
+const RESTART_ON = ['provider', 'maxTurns', 'allowLocalTools', 'computerUse', 'spaceyard', 'microsandbox', 'judge0', 'wasmer', 'memory', 'toolBundles', 'bareProvider'];
 
 /** Bundle toggles compared by value: a fresh object per sanitize. */
 function bundlesChanged(before, after) {
@@ -2180,7 +2182,7 @@ function ensureProvider(conversation) {
 const LENDING_RUNTIMES = ['claude-code', 'claude-desktop'];
 
 /** What a borrowed model is told about this computer's tools, so it offers the same ones. */
-const LENT_SETTINGS = ['toolBundles', 'computerUse', 'spaceyard', 'microsandbox', 'judge0', 'memory', 'allowLocalTools', 'maxTurns'];
+const LENT_SETTINGS = ['toolBundles', 'computerUse', 'spaceyard', 'microsandbox', 'judge0', 'wasmer', 'memory', 'allowLocalTools', 'maxTurns'];
 
 function fleetModule() {
     try {
@@ -2460,6 +2462,8 @@ function startRuntime(conversation, current, lender) {
             microsandbox: Boolean(current.microsandbox),
             microsandboxMode: current.microsandboxMode || 'local',
             judge0: Boolean(current.judge0),
+            wasmer: Boolean(current.wasmer),
+            wasmerMode: current.wasmerMode || 'sdk',
             memory: core?.text || '',
             memoryOff: current.memory === false,
             // The maps of how apps go (procedures.js): whether this agent
@@ -2550,6 +2554,8 @@ function startRuntime(conversation, current, lender) {
             microsandbox: microsandbox.apiFor(microsandboxStateFor(conversation)),
             // Judge0 bring-your-own-key code execution. See judge0-tools.js.
             judge0: judge0.apiFor(judge0StateFor(conversation)),
+            // Wasmer WebAssembly/WASIX sandboxes (embedded SDK or CLI). See wasmer-tools.js.
+            wasmer: wasmer.apiFor(wasmerStateFor(conversation)),
             // What the user said while the turn ran, handed over with the
             // next tool result. See `steer`.
             takeSteer: () => takeSteers(conversation),
@@ -4213,6 +4219,15 @@ function microsandboxStateFor(conversation) {
 }
 
 function judge0StateFor(conversation) {
+    return {
+        id: conversation.id,
+        settings: () => effectiveSettings(conversation),
+        resolveSecrets: text => secrets.forAgent(conversation.agentId).resolve(text),
+        scrub: text => secrets.scrub(text),
+    };
+}
+
+function wasmerStateFor(conversation) {
     return {
         id: conversation.id,
         settings: () => effectiveSettings(conversation),
@@ -6452,6 +6467,7 @@ async function close(conversationId) {
     computer.forget(conversationId);
     spaceyard.forget(conversationId);
     microsandbox.forget(conversationId);
+    void wasmer.forget(conversationId);
     if (conversationSandboxes.delete(conversationId) || conversation.computerTarget) {
         if (ancestors.length > 0) notifySandboxes(ancestors);
     }
@@ -7054,6 +7070,7 @@ async function shutdown() {
     closingAll = true;
     try {
         await shutdownAll();
+        await wasmer.shutdown();
     } finally {
         closingAll = false;
     }

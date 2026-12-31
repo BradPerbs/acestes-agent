@@ -77,6 +77,7 @@ function bundleKey(settings) {
         + (settings.spaceyard ? '1' : '0')
         + (settings.microsandbox ? '1' : '0')
         + (settings.judge0 ? '1' : '0')
+        + (settings.wasmer ? '1' : '0')
         + (settings.memory === false ? '0' : '1');
 }
 

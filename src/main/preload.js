@@ -920,6 +920,16 @@ contextBridge.exposeInMainWorld('api', {
     },
 
     /**
+     * Wasmer (embedded WebAssembly/WASIX SDK and local CLI): optional
+     * encrypted token storage and Test Connection.
+     */
+    wasmer: {
+        status: (agentId) => ipcRenderer.invoke('wasmer-status', agentId),
+        setKey: (value, agentId) => ipcRenderer.invoke('wasmer-key', { value, agentId }),
+        check: (options = {}) => ipcRenderer.invoke('wasmer-check', options),
+    },
+
+    /**
      * The agent's files: its own and the shared ones, as records. The bytes
      * stay in main; a file is added from the user's own dialog or drop, and
      * opened, revealed or copied out by main. Changes from either side are

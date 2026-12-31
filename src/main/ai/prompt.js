@@ -408,6 +408,22 @@ function fixed(context) {
         );
     }
 
+    if (context.wasmer) {
+        const modeNote = context.wasmerMode === 'cli'
+            ? 'local Wasmer CLI'
+            : 'embedded Wasmer WebAssembly/WASIX SDK';
+        blocks.push(
+            '',
+            '## Wasmer',
+            '',
+            `You have Wasmer enabled (${modeNote}) for portable WebAssembly/WASIX sandboxes with composable packages `
+            + 'from the Wasmer Registry (e.g. python/python, wasmer/bash, wasmer/edgejs, php/php-32). Use wasmer_start '
+            + 'to create or reuse a named sandbox, wasmer_exec to run commands or bash scripts, wasmer_run_code to run '
+            + 'Python, JavaScript, PHP, or Bash snippets, wasmer_fs to manage files inside /workspace, wasmer_list to '
+            + 'inspect active sandboxes, and wasmer_stop to clean up when finished.',
+        );
+    }
+
     // Said in advance so a refusal is not the way this is discovered. The list
     // is enforced on every call whatever this block says, so a change made
     // mid-conversation still bites; what it would not do is update the wording

@@ -996,6 +996,20 @@ const CURATED = [
         ],
     },
     {
+        id: 'wasmer',
+        name: 'Wasmer',
+        category: 'developer',
+        icon: 'wasmer',
+        tags: ['sandbox', 'wasm', 'wasix', 'webassembly', 'edge', 'deploy', 'python', 'packages'],
+        description: 'Inspect Wasmer Registry packages and deploy or manage apps on Wasmer Edge via the official MCP server.',
+        homepage: 'https://wasmer.io',
+        transport: 'http',
+        url: 'https://mcp.wasmer.io/mcp',
+        fields: [
+            { key: 'Authorization', label: 'Personal access token (optional)', kind: 'header', required: false, secret: true, prefix: 'Bearer ', placeholder: 'wap_...' },
+        ],
+    },
+    {
         id: 'postman',
         name: 'Postman',
         category: 'developer',

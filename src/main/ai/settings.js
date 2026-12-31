@@ -7,6 +7,7 @@ const openrouterTts = require('./openrouter-tts');
 const personaplex = require('./personaplex');
 const microsandbox = require('./microsandbox');
 const judge0 = require('./judge0');
+const wasmer = require('./wasmer');
 
 /**
  * How the assistant is configured.
@@ -294,6 +295,14 @@ const DEFAULTS = {
     judge0BaseUrl: judge0.DEFAULT_BASE_URL,
     judge0RapidApiHost: judge0.DEFAULT_RAPIDAPI_HOST,
     judge0Timeout: judge0.DEFAULT_TIMEOUT_SECS,
+    // Wasmer: portable WebAssembly/WASIX sandboxes (embedded SDK or local CLI).
+    // Optional personal access token lives encrypted in the keychain (`wasmer-token`).
+    wasmer: false,
+    wasmerMode: wasmer.DEFAULT_MODE,
+    wasmerPackages: wasmer.DEFAULT_PACKAGES,
+    wasmerNetwork: wasmer.DEFAULT_NETWORK,
+    wasmerRegistryUrl: wasmer.DEFAULT_REGISTRY_URL,
+    wasmerTimeout: wasmer.DEFAULT_TIMEOUT_SECS,
     // Tool bundles: groups of tools switched on or off together, not one by
     // one. All on by default, so upgrading changes nothing; switching a bundle
     // off leaves those definitions out of what the model is offered, saving
@@ -635,6 +644,14 @@ function sanitize(raw) {
         if ('judge0Timeout' in raw) {
             next.judge0Timeout = clampNumber(raw.judge0Timeout, DEFAULTS.judge0Timeout, 5, 300);
         }
+        if ('wasmer' in raw) next.wasmer = Boolean(raw.wasmer);
+        if ('wasmerMode' in raw) next.wasmerMode = wasmer.cleanMode(raw.wasmerMode);
+        if ('wasmerPackages' in raw) next.wasmerPackages = wasmer.cleanPackagesString(raw.wasmerPackages);
+        if ('wasmerNetwork' in raw) next.wasmerNetwork = wasmer.cleanNetwork(raw.wasmerNetwork);
+        if ('wasmerRegistryUrl' in raw) next.wasmerRegistryUrl = wasmer.cleanUrl(raw.wasmerRegistryUrl, wasmer.DEFAULT_REGISTRY_URL);
+        if ('wasmerTimeout' in raw) {
+            next.wasmerTimeout = clampNumber(raw.wasmerTimeout, DEFAULTS.wasmerTimeout, 5, 600);
+        }
         if ('bareProvider' in raw) next.bareProvider = Boolean(raw.bareProvider);
         if (raw.toolBundles && typeof raw.toolBundles === 'object' && !Array.isArray(raw.toolBundles)) {
             // Known bundles only; unknown keys are dropped. Missing reads as
@@ -812,6 +829,7 @@ const PER_AGENT = [
     'microsandbox', 'microsandboxMode', 'microsandboxLocalUrl', 'microsandboxCloudUrl',
     'microsandboxNamespace', 'microsandboxImage', 'microsandboxTimeout',
     'judge0', 'judge0Mode', 'judge0BaseUrl', 'judge0RapidApiHost', 'judge0Timeout',
+    'wasmer', 'wasmerMode', 'wasmerPackages', 'wasmerNetwork', 'wasmerRegistryUrl', 'wasmerTimeout',
     'toolBundles', 'bareProvider',
 ];
 

@@ -603,7 +603,7 @@ function buildToolServer(sdk, toolContext, onEvent) {
     // front too.
     const settings = toolContext()?.settings;
     const computerUse = Boolean(settings?.computerUse || settings?.spaceyard);
-    const sandboxTools = Boolean(settings?.microsandbox || settings?.judge0);
+    const sandboxTools = Boolean(settings?.microsandbox || settings?.judge0 || settings?.wasmer);
     const extras = definition => (alwaysLoaded(definition, { computerUse, sandboxTools }) ? { alwaysLoad: true } : undefined);
     // Bundle toggles: only offered tools cost tokens.
     const definitions = settings ? catalog.visibleTools(settings) : catalog.TOOLS;

@@ -149,11 +149,11 @@
 
 ## Поддерживаемые песочницы и выполнение кода
 
-Помимо встроенной **усиленной локальной Docker-песочницы** (корневая ФС только для чтения, сброшенные Linux capabilities, опциональная сетевая изоляция и монтирование разрешенных папок), Acestes включает нативные интеграции с тремя провайдерами:
+Помимо встроенной **усиленной локальной Docker-песочницы** (корневая ФС только для чтения, сброшенные Linux capabilities, опциональная сетевая изоляция и монтирование разрешенных папок), Acestes включает нативные интеграции с четырьмя провайдерами:
 
 <table>
 <tr>
-<td width="33%" align="center" valign="top">
+<td width="50%" align="center" valign="top">
   <a href="https://spaceyard.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/spaceyard-dark.svg">
@@ -165,7 +165,7 @@
   Облачные рабочие столы Linux и Windows с выдвижным живым экраном, нативными инструментами файлов и HTTPS-превью портов.<br>
   <a href="https://spaceyard.dev/">spaceyard.dev</a>
 </td>
-<td width="33%" align="center" valign="top">
+<td width="50%" align="center" valign="top">
   <a href="https://microsandbox.dev">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/microsandbox-dark.svg">
@@ -177,7 +177,9 @@
   Аппаратно изолированные локальные microVM и облачные ВМ Microsandbox Cloud через единый провайдер.<br>
   <a href="https://microsandbox.dev">microsandbox.dev</a>
 </td>
-<td width="33%" align="center" valign="top">
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
   <a href="https://www.judge0.com">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/judge0-dark.svg">
@@ -188,6 +190,18 @@
   <strong><a href="https://www.judge0.com">Judge0</a></strong><br>
   Изолированный запуск кода на 60+ языках со своим ключом через self-hosted Judge0 CE/Extra или RapidAPI.<br>
   <a href="https://www.judge0.com">judge0.com</a>
+</td>
+<td width="50%" align="center" valign="top">
+  <a href="https://wasmer.io/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wasmer-dark.svg">
+      <img src="docs/brand/wasmer-light.svg" alt="Wasmer" height="28">
+    </picture>
+  </a>
+  <br><br>
+  <strong><a href="https://wasmer.io/">Wasmer</a></strong><br>
+  Портативные WebAssembly/WASIX-песочницы без настройки с компонуемыми пакетами (Python, EdgeJS, PHP, Bash) через встроенный SDK или локальный CLI.<br>
+  <a href="https://wasmer.io/">wasmer.io</a>
 </td>
 </tr>
 </table>

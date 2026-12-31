@@ -149,11 +149,11 @@ Reach your desktop agents from Telegram, Discord, Slack, or Matrix (plus Teams, 
 
 ## Supported Sandboxes & Code Execution
 
-In addition to an opt-in **hardened local Docker container sandbox** (read-only root filesystem, dropped Linux capabilities, optional network isolation, and granted workspace mounts), Acestes includes native integrations for three sandbox providers:
+In addition to an opt-in **hardened local Docker container sandbox** (read-only root filesystem, dropped Linux capabilities, optional network isolation, and granted workspace mounts), Acestes includes native integrations for four sandbox providers:
 
 <table>
 <tr>
-<td width="33%" align="center" valign="top">
+<td width="50%" align="center" valign="top">
   <a href="https://spaceyard.dev/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/spaceyard-dark.svg">
@@ -165,7 +165,7 @@ In addition to an opt-in **hardened local Docker container sandbox** (read-only 
   Linux and Windows cloud desktops with live slide-out screens, native file tools, and HTTPS port previews.<br>
   <a href="https://spaceyard.dev/">spaceyard.dev</a>
 </td>
-<td width="33%" align="center" valign="top">
+<td width="50%" align="center" valign="top">
   <a href="https://microsandbox.dev">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/microsandbox-dark.svg">
@@ -177,7 +177,9 @@ In addition to an opt-in **hardened local Docker container sandbox** (read-only 
   Hardware-isolated local microVMs and Microsandbox Cloud VMs through one unified provider for safe command and code execution.<br>
   <a href="https://microsandbox.dev">microsandbox.dev</a>
 </td>
-<td width="33%" align="center" valign="top">
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
   <a href="https://www.judge0.com">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/brand/judge0-dark.svg">
@@ -188,6 +190,18 @@ In addition to an opt-in **hardened local Docker container sandbox** (read-only 
   <strong><a href="https://www.judge0.com">Judge0</a></strong><br>
   Bring-your-own-key sandboxed execution across 60+ programming languages via self-hosted Judge0 CE/Extra or RapidAPI.<br>
   <a href="https://www.judge0.com">judge0.com</a>
+</td>
+<td width="50%" align="center" valign="top">
+  <a href="https://wasmer.io/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wasmer-dark.svg">
+      <img src="docs/brand/wasmer-light.svg" alt="Wasmer" height="28">
+    </picture>
+  </a>
+  <br><br>
+  <strong><a href="https://wasmer.io/">Wasmer</a></strong><br>
+  Zero-setup portable WebAssembly/WASIX sandboxes with composable packages (Python, EdgeJS, PHP, Bash) via embedded SDK or local CLI.<br>
+  <a href="https://wasmer.io/">wasmer.io</a>
 </td>
 </tr>
 </table>
