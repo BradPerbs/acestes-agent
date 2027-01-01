@@ -164,6 +164,14 @@ const year = new Date().getFullYear();
         >
           {copy.footerLinks.rss}
         </a>
+        {" · "}
+        <button
+          type="button"
+          data-cookie-trigger
+          class="cursor-pointer transition-colors hover:text-fg"
+        >
+          {copy.cookies.footerLink}
+        </button>
       </p>
 
       <div class="flex flex-wrap items-center justify-center gap-4">

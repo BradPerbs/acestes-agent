@@ -196,6 +196,13 @@ export const CHROME_COPY: Record<
     license: string;
     reportIssue: string;
     followX: string;
+    cookies: {
+      aria: string;
+      message: string;
+      accept: string;
+      decline: string;
+      footerLink: string;
+    };
   }
 > = {
   en: {
@@ -251,6 +258,13 @@ export const CHROME_COPY: Record<
     license: "License",
     reportIssue: "Report an issue",
     followX: "Follow Acestes on X",
+    cookies: {
+      aria: "Cookie consent",
+      message: "We use cookies for basic analytics to improve Acestes.",
+      accept: "Accept",
+      decline: "Decline",
+      footerLink: "Cookies",
+    },
   },
   zh: {
     homeAria: "Acestes Agent 首页",
@@ -305,6 +319,13 @@ export const CHROME_COPY: Record<
     license: "许可协议",
     reportIssue: "反馈问题",
     followX: "在 X 上关注 Acestes",
+    cookies: {
+      aria: "Cookie 同意提示",
+      message: "我们使用 Cookie 进行基础统计分析，以持续改进 Acestes。",
+      accept: "接受",
+      decline: "拒绝",
+      footerLink: "Cookie",
+    },
   },
 };
 

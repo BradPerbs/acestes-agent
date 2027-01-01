@@ -14,6 +14,7 @@ import {
 import SiteHeader from "@/components/SiteHeader.astro";
 import SiteFooter from "@/components/SiteFooter.astro";
 import StudioLamp from "@/components/StudioLamp.astro";
+import CookieBanner from "@/components/CookieBanner.astro";
 
 interface ArticleMeta {
   publishedTime: string;
@@ -125,15 +126,26 @@ const structuredData = JSON.stringify({
 <!doctype html>
 <html lang={htmlLang} class="dark antialiased">
   <head>
-    <!-- Google tag (gtag.js) deferred past initial load to keep TBT at zero -->
+    <!-- Google tag (gtag.js) with Consent Mode, deferred past initial load to keep TBT at zero -->
     <script is:inline>
       window.dataLayer = window.dataLayer || [];
       function gtag() {
         dataLayer.push(arguments);
       }
-      gtag("js", new Date());
-      gtag("config", "G-9EZ8J95P12");
       (function () {
+        var consent = null;
+        try {
+          consent = localStorage.getItem("site.cookies");
+        } catch (e) {}
+        var granted = consent === "accepted";
+        gtag("consent", "default", {
+          analytics_storage: granted ? "granted" : "denied",
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+        });
+        gtag("js", new Date());
+        gtag("config", "G-9EZ8J95P12");
         var loaded = false;
         function loadGtag() {
           if (loaded) return;
@@ -143,9 +155,21 @@ const structuredData = JSON.stringify({
           s.src = "https://www.googletagmanager.com/gtag/js?id=G-9EZ8J95P12";
           document.head.appendChild(s);
         }
-        ["pointerdown", "pointermove", "keydown", "scroll", "touchstart"].forEach(function (ev) {
-          window.addEventListener(ev, loadGtag, { once: true, passive: true });
-        });
+        window.__acestesSetCookieConsent = function (choice) {
+          var allow = choice === "accepted";
+          gtag("consent", "update", {
+            analytics_storage: allow ? "granted" : "denied",
+            ad_storage: "denied",
+            ad_user_data: "denied",
+            ad_personalization: "denied",
+          });
+          if (allow) loadGtag();
+        };
+        if (granted) {
+          ["pointerdown", "pointermove", "keydown", "scroll", "touchstart"].forEach(function (ev) {
+            window.addEventListener(ev, loadGtag, { once: true, passive: true });
+          });
+        }
       })();
     </script>
     <meta charset="utf-8" />
@@ -277,6 +301,7 @@ const structuredData = JSON.stringify({
       </main>
       <div class="cv-auto relative z-10"><SiteFooter canonicalPath={canonicalPath} locale={locale} /></div>
     </div>
+    <CookieBanner locale={locale} />
     <script src="../scripts/motion.ts"></script>
   </body>
 </html>

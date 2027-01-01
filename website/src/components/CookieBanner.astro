@@ -1,0 +1,124 @@
+---
+import { CookieIcon } from "@hugeicons/core-free-icons";
+import { CHROME_COPY, type SiteLocale } from "@/lib/i18n";
+import { Icon } from "./icon";
+
+interface Props {
+  locale?: SiteLocale;
+}
+
+const { locale = "en" } = Astro.props;
+const copy = CHROME_COPY[locale].cookies;
+---
+
+<aside
+  data-cookie-banner
+  data-visible="false"
+  role="region"
+  aria-label={copy.aria}
+  hidden
+  class="fixed right-4 bottom-4 left-4 z-40 sm:right-auto sm:bottom-5 sm:left-5 sm:w-[304px] translate-y-2 opacity-0 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] data-[visible=true]:translate-y-0 data-[visible=true]:opacity-100 motion-reduce:transition-none"
+>
+  <div
+    class="rounded-2xl bg-panel/92 p-3.5 backdrop-blur-xl shadow-[inset_0_0_0_1px_var(--line),0_14px_36px_-12px_rgba(17,24,39,0.16)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08),inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-14px_rgba(0,0,0,0.72)]"
+  >
+    <div class="flex items-start gap-2.5">
+      <span
+        aria-hidden="true"
+        class="mt-0.5 inline-flex shrink-0 text-muted"
+      >
+        <Icon icon={CookieIcon} size={15} strokeWidth={1.85} />
+      </span>
+      <p class="text-[12.5px] leading-[1.45] text-muted">
+        {copy.message}
+      </p>
+    </div>
+
+    <div class="mt-3 flex items-center justify-end gap-1.5">
+      <button
+        type="button"
+        data-cookie-action="declined"
+        class="inline-flex h-7 cursor-pointer items-center justify-center rounded-full bg-control px-3 text-[12px] font-medium text-muted transition-colors hover:bg-control-hover hover:text-fg"
+      >
+        {copy.decline}
+      </button>
+      <button
+        type="button"
+        data-cookie-action="accepted"
+        class="inline-flex h-7 cursor-pointer items-center justify-center rounded-full bg-fg px-3.5 text-[12px] font-medium text-bg transition-colors hover:bg-fg/88"
+      >
+        {copy.accept}
+      </button>
+    </div>
+  </div>
+</aside>
+
+<script>
+  const STORAGE_KEY = "site.cookies";
+  const banner = document.querySelector<HTMLElement>("[data-cookie-banner]");
+
+  const readConsent = (): string | null => {
+    try {
+      return localStorage.getItem(STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  };
+
+  const showBanner = () => {
+    if (!banner) return;
+    banner.hidden = false;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        banner.setAttribute("data-visible", "true");
+      });
+    });
+  };
+
+  const hideBanner = () => {
+    if (!banner) return;
+    banner.setAttribute("data-visible", "false");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      banner.hidden = true;
+      return;
+    }
+    window.setTimeout(() => {
+      if (banner.getAttribute("data-visible") === "false") {
+        banner.hidden = true;
+      }
+    }, 300);
+  };
+
+  if (banner) {
+    const existing = readConsent();
+    if (existing !== "accepted" && existing !== "declined") {
+      window.setTimeout(showBanner, 450);
+    }
+
+    banner.querySelectorAll<HTMLButtonElement>("[data-cookie-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const choice = btn.getAttribute("data-cookie-action");
+        if (choice !== "accepted" && choice !== "declined") return;
+        try {
+          localStorage.setItem(STORAGE_KEY, choice);
+        } catch {}
+        const setter = (
+          window as Window & { __acestesSetCookieConsent?: (value: "accepted" | "declined") => void }
+        ).__acestesSetCookieConsent;
+        if (typeof setter === "function") {
+          setter(choice);
+        }
+        hideBanner();
+      });
+    });
+
+    window.addEventListener("acestes:cookie-settings", showBanner);
+  }
+
+  document.querySelectorAll<HTMLButtonElement>("[data-cookie-trigger]").forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+      window.dispatchEvent(new CustomEvent("acestes:cookie-settings"));
+    });
+  });
+</script>
