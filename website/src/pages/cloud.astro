@@ -65,6 +65,7 @@ const jsonLd = [
     url: site.cloud,
     applicationCategory: "DeveloperApplication",
     operatingSystem: "Any browser",
+    screenshot: `${siteUrl}/og-cloud.png`,
     description,
     offers: {
       "@type": "Offer",
@@ -76,7 +77,15 @@ const jsonLd = [
 ];
 ---
 
-<BaseLayout title={title} description={description} canonicalPath="/cloud" activePath="/cloud" jsonLd={jsonLd}>
+<BaseLayout
+  title={title}
+  description={description}
+  canonicalPath="/cloud"
+  activePath="/cloud"
+  ogImage="/og-cloud.png"
+  ogAlt="Acestes Cloud: your personal AI bots in any browser with hosted cloud computers, live HTTPS previews, and frontier models included."
+  jsonLd={jsonLd}
+>
   <!-- Hero with embedded interactive Cloud Panel screen -->
   <section class="relative overflow-x-clip pt-10 pb-12 sm:pt-16 sm:pb-16">
     <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">

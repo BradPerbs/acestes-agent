@@ -86,10 +86,11 @@ export const SEO_META: Record<
   }
 > = {
   en: {
-    title: "Open Source Grok Bot & AI Agent for Your Desktop | Acestes",
+    title: "Acestes | Open Source AI Agents & Grok Bot for Desktop and Cloud",
     description:
-      "Acestes is a free, open source Grok bot and AI agent. Run Grok, Claude, Codex or Gemini on your servers and desktop apps.",
-    ogAlt: "Acestes Agent: your personal AI bots, always working for you.",
+      "Run Grok, Claude, Codex, Gemini or local models across your desktop apps, servers, and cloud computers. Free open source Desktop app and 24/7 Acestes Cloud.",
+    ogAlt:
+      "Acestes: your personal AI bots on Desktop and Cloud. Run Grok, Claude, Codex, and Gemini across apps, servers, and cloud computers.",
     keywords: [
       "open source Grok bot",
       "Grok bot",
@@ -102,6 +103,10 @@ export const SEO_META: Record<
       "browser AI agent",
       "computer use agent",
       "cloud computer AI agent",
+      "multi-agent group chats",
+      "AI tasks board",
+      "MCP connectors",
+      "Telegram AI bot",
       "IT operations automation",
       "cybersecurity AI agent",
       "SSH AI client",
@@ -109,15 +114,15 @@ export const SEO_META: Record<
       "Codex desktop app",
     ],
     softwareKeywords:
-      "open source Grok bot, Grok bot, Grok AI agent, open source AI agent, Claude Code GUI, Codex desktop app",
-    softwareOfferDesc: "Acestes Desktop is free forever under a fair-code license.",
+      "open source Grok bot, open source AI agent, desktop AI agent, cloud AI agent, computer use agent, multi-agent group chats, MCP connectors, Claude Code GUI, Codex desktop app",
+    softwareOfferDesc: "Acestes Desktop is free forever under a fair-code license. Acestes Cloud Pro includes a 7-day free trial.",
     skipToContent: "Skip to content",
   },
   zh: {
-    title: "开源桌面与云端 AI 智能体机器人 | Acestes Agent",
+    title: "Acestes | 开源桌面与云端 AI 智能体与 Grok 机器人",
     description:
-      "Acestes 是一款免费开源的 AI 智能体与 Grok 机器人，支持 Grok、Claude、Codex、Gemini 和本地模型，自动操作服务器、桌面应用和云电脑。",
-    ogAlt: "Acestes Agent：你的专属 AI 机器人，全天候为你工作。",
+      "使用 Grok、Claude、Codex、Gemini 或本地模型运行你的专属 AI 机器人，自动操作桌面应用、服务器与云电脑。桌面端永久免费，云端版享 7 天免费试用。",
+    ogAlt: "Acestes：你的专属 AI 机器人，桌面端与云端全天候为你工作。支持 Grok、Claude、Codex 与 Gemini。",
     keywords: [
       "开源 AI 智能体",
       "AI 机器人",
@@ -133,11 +138,13 @@ export const SEO_META: Record<
       "Claude Code 桌面端",
       "Codex 桌面应用",
       "多机器人群聊",
+      "共享任务看板",
+      "MCP 连接器",
       "Telegram AI 机器人",
     ],
     softwareKeywords:
-      "开源 AI 智能体, Grok 机器人, 桌面 AI 代理, 云电脑 AI 代理, Claude Code 桌面端, Codex 桌面应用",
-    softwareOfferDesc: "Acestes 桌面端采用 Fair-code 协议，永久免费使用。",
+      "开源 AI 智能体, Grok 机器人, 桌面 AI 代理, 云电脑 AI 代理, 多机器人群聊, MCP 连接器, Claude Code 桌面端, Codex 桌面应用",
+    softwareOfferDesc: "Acestes 桌面端采用 Fair-code 协议，永久免费使用；Acestes Cloud Pro 提供 7 天免费试用。",
     skipToContent: "跳至正文",
   },
 };

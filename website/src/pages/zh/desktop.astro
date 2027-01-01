@@ -28,6 +28,7 @@ const jsonLd = [
     applicationCategory: "DeveloperApplication",
     softwareVersion: site.version,
     downloadUrl: site.latest,
+    screenshot: `${siteUrl}/og-desktop.png`,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   },
 ];
@@ -39,6 +40,8 @@ const jsonLd = [
   description={description}
   canonicalPath="/zh/desktop"
   activePath="/zh/desktop"
+  ogImage="/og-desktop.png"
+  ogAlt="Acestes 桌面端：支持 Windows、macOS 与 Linux 的免费开源 AI 智能体应用。"
   jsonLd={jsonLd}
 >
   <section class="relative overflow-x-clip pt-12 pb-10 sm:pt-20 sm:pb-16">

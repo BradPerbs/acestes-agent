@@ -1,0 +1,22 @@
+{
+  "name": "Acestes",
+  "short_name": "Acestes",
+  "description": "Your personal AI bots on Desktop and Cloud. Run Grok, Claude, Codex, Gemini, and local models across desktop apps, servers, and cloud computers.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#131315",
+  "theme_color": "#131315",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "750x750",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "750x750",
+      "type": "image/png"
+    }
+  ]
+}

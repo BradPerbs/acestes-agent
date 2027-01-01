@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "sync-faces": "node scripts/sync-faces.mjs",
+    "generate-og": "node scripts/generate-og.mjs",
     "predev": "node scripts/sync-faces.mjs",
     "dev": "astro dev",
     "prebuild": "node scripts/sync-faces.mjs",

@@ -4,9 +4,9 @@ export const site = {
   name: "Acestes Agent",
   shortName: "Acestes",
   tagline: "Your personal AI bots. Always working for you.",
-  title: "Open Source Grok Bot & AI Agent for Your Desktop | Acestes",
+  title: "Acestes | Open Source AI Agents & Grok Bot for Desktop and Cloud",
   description:
-    "Acestes is a free, open source Grok bot and AI agent. Run Grok, Claude, Codex or Gemini on your servers and desktop apps.",
+    "Run Grok, Claude, Codex, Gemini or local models across your desktop apps, servers, and cloud computers. Free open source Desktop app and 24/7 Acestes Cloud.",
   version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.4.0",
   released: typeof __APP_RELEASED__ !== "undefined" ? __APP_RELEASED__ : "2026-12-04",
   stars: typeof __GITHUB_STARS__ !== "undefined" ? __GITHUB_STARS__ : null,

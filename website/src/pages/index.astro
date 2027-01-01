@@ -31,7 +31,15 @@ const jsonLd = [
     softwareVersion: site.version,
     url: siteUrl,
     downloadUrl: site.latest,
+    screenshot: `${siteUrl}/og-image.png`,
     license: site.license,
+    featureList: [
+      "Multi-model support for Grok, Claude, Codex, Gemini, and local models",
+      "Multi-bot group chats with @mentions and automatic handoffs",
+      "Shared Tasks board with chained plans and scheduled routines",
+      "Native desktop computer use, SSH terminals, and 188+ MCP connectors",
+      "Hosted Acestes Cloud computers with live HTTPS previews and 24/7 messaging channels",
+    ],
     offers: {
       "@type": "Offer",
       price: "0",

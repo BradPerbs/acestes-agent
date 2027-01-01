@@ -66,6 +66,7 @@ const jsonLd = [
     url: site.cloud,
     applicationCategory: "DeveloperApplication",
     operatingSystem: "Any browser",
+    screenshot: `${siteUrl}/og-cloud.png`,
     description,
     offers: {
       "@type": "Offer",
@@ -83,6 +84,8 @@ const jsonLd = [
   description={description}
   canonicalPath="/zh/cloud"
   activePath="/zh/cloud"
+  ogImage="/og-cloud.png"
+  ogAlt="Acestes Cloud 云端版：任意浏览器即开即用，自带托管云电脑、HTTPS 实时预览与内置前沿模型。"
   jsonLd={jsonLd}
 >
   <!-- Hero with embedded interactive Cloud Panel screen -->

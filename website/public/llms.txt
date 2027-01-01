@@ -1,8 +1,8 @@
 # Acestes
 
-> Acestes is an open source personal AI bot platform for Desktop (Windows, macOS, Linux) and Cloud (web and mobile). Run Grok, Claude, Codex, Gemini, and your own models to work across your apps, browsers, servers, and scheduled routines.
+> Acestes is an open source personal AI bot platform for Desktop (Windows, macOS, Linux) and Cloud (web and mobile). Run Grok, Claude, Codex, Gemini, and your own models across your desktop apps, browsers, servers, multi-bot group chats, shared Tasks board, and scheduled routines.
 
-Acestes gives you full control over how your bots run: choose when they ask before acting or let them run freely on your schedule. Acestes Desktop is free forever under a fair-code license, and Acestes Cloud adds hosted computers, live previews, and mobile access from any browser.
+Acestes gives you full control over how your bots run: choose when they ask before acting or let them run freely on your schedule. Acestes Desktop is free forever under a fair-code license, and Acestes Cloud Pro starts with a 7-day free trial with hosted Linux and Windows cloud computers, live HTTPS previews, bundled frontier models, and 24/7 messaging channels.
 
 ## Main Pages
 

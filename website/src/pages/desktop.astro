@@ -24,12 +24,21 @@ const jsonLd = [
     applicationCategory: "DeveloperApplication",
     softwareVersion: site.version,
     downloadUrl: site.latest,
+    screenshot: `${siteUrl}/og-desktop.png`,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   },
 ];
 ---
 
-<BaseLayout title={title} description={description} canonicalPath="/desktop" activePath="/desktop" jsonLd={jsonLd}>
+<BaseLayout
+  title={title}
+  description={description}
+  canonicalPath="/desktop"
+  activePath="/desktop"
+  ogImage="/og-desktop.png"
+  ogAlt="Acestes Desktop: free open source AI agent app for Windows, macOS, and Linux with full local control on your own models."
+  jsonLd={jsonLd}
+>
   <section class="relative overflow-x-clip pt-12 pb-10 sm:pt-20 sm:pb-16">
     <div class="relative z-10 mx-auto w-[calc(100%-2rem)] max-w-[1280px] sm:w-[calc(100%-3rem)]">
       <div data-reveal-group class="max-w-[760px]">

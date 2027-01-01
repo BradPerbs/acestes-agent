@@ -30,7 +30,15 @@ const jsonLd = [
     softwareVersion: site.version,
     url: `${siteUrl}/zh`,
     downloadUrl: site.latest,
+    screenshot: `${siteUrl}/og-zh.png`,
     license: site.license,
+    featureList: [
+      "支持 Grok、Claude、Codex、Gemini 及本地模型",
+      "多机器人群聊、@提及与自动任务交接",
+      "共享任务看板、多步骤联动计划与定时例行任务",
+      "原生桌面屏幕操控、SSH 终端与 188+ MCP 连接器",
+      "Acestes Cloud 托管云电脑、HTTPS 实时预览与 7x24 消息渠道",
+    ],
     offers: {
       "@type": "Offer",
       price: "0",
