@@ -1,0 +1,244 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Acestes Public Catalog API",
+    "description": "Read-only public API for discovering Acestes Desktop and Acestes Cloud: latest release builds, pricing plans, 2,558+ curated MCP connectors, ready-to-use bot templates, competitor comparisons, engineering blog guides, and FAQs.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Acestes",
+      "url": "https://tryacestes.com",
+      "email": "bradperbs@gmail.com"
+    },
+    "license": {
+      "name": "Fair-Code",
+      "url": "https://github.com/BradPerbs/acestes-agent/blob/main/LICENSE"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://tryacestes.com/api/v1",
+      "description": "Production public catalog API"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getApiIndex",
+        "summary": "API index and discovery links",
+        "description": "Returns API version, discovery manifest URLs (OpenAPI, ai-plugin.json, mcp.json, llms.txt), available endpoints, and live catalog counts.",
+        "responses": {
+          "200": {
+            "description": "API index document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "version": { "type": "string" },
+                    "base_url": { "type": "string" },
+                    "openapi_spec": { "type": "string" },
+                    "openapi_json": { "type": "string" },
+                    "ai_plugin_manifest": { "type": "string" },
+                    "mcp_manifest": { "type": "string" },
+                    "mcp_endpoint": { "type": "string" },
+                    "llms_txt": { "type": "string" },
+                    "endpoints": {
+                      "type": "object",
+                      "additionalProperties": { "type": "string" }
+                    },
+                    "catalog_stats": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/product": {
+      "get": {
+        "operationId": "getProductOverview",
+        "summary": "Product overview, latest release, and OS installers",
+        "description": "Returns Acestes Desktop and Acestes Cloud overview, latest version, release date, GitHub stars, download URLs for Windows/macOS/Linux, messaging channels, and official URLs.",
+        "responses": {
+          "200": {
+            "description": "Product and release details",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plans": {
+      "get": {
+        "operationId": "getPricingPlans",
+        "summary": "Pricing plans and included frontier AI models",
+        "description": "Returns Acestes Desktop (Free forever) and Acestes Cloud (Pro and Max) pricing, yearly discounts, 7-day trial details, AI allowances, and included models.",
+        "responses": {
+          "200": {
+            "description": "Pricing plans document",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connectors": {
+      "get": {
+        "operationId": "listConnectors",
+        "summary": "Search 2,558+ curated MCP connectors",
+        "description": "Query Acestes curated MCP connectors by keyword, category, OAuth support, or one-click availability.",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Search keyword across name, id, domain, and description." },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["productivity", "communication", "developer", "web", "data", "ops", "sales", "marketing", "finance", "design", "files", "ai", "other"]
+            },
+            "description": "Filter by connector category."
+          },
+          { "name": "oauth", "in": "query", "schema": { "type": "boolean" }, "description": "When true, return only OAuth-enabled connectors." },
+          { "name": "one_click", "in": "query", "schema": { "type": "boolean" }, "description": "When true, return only one-click install connectors." },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 25, "minimum": 1, "maximum": 100 }, "description": "Maximum number of connectors returned." },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "default": 0, "minimum": 0 }, "description": "Pagination offset." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated connector search results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total_catalog": { "type": "integer" },
+                    "matched": { "type": "integer" },
+                    "limit": { "type": "integer" },
+                    "offset": { "type": "integer" },
+                    "categories": { "type": "array", "items": { "type": "object" } },
+                    "items": { "type": "array", "items": { "type": "object" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/templates": {
+      "get": {
+        "operationId": "listBotTemplates",
+        "summary": "List or search ready-to-use bot templates",
+        "description": "Returns Acestes bot templates with capabilities, setup steps, and ready-to-paste starter rules.",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Keyword search across template title, tagline, summary, and tasks." },
+          { "name": "category", "in": "query", "schema": { "type": "string" }, "description": "Filter by template category." },
+          { "name": "slug", "in": "query", "schema": { "type": "string" }, "description": "Return a single template matching this slug." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bot templates list",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alternatives": {
+      "get": {
+        "operationId": "listAlternatives",
+        "summary": "Compare Acestes with competing AI agent platforms",
+        "description": "Returns structured side-by-side comparisons between Acestes and competing desktop or cloud AI agents.",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Keyword search across competitor name, maker, and summary." },
+          { "name": "slug", "in": "query", "schema": { "type": "string" }, "description": "Return detailed comparison rows and FAQs for one competitor slug." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alternative comparisons list",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blog": {
+      "get": {
+        "operationId": "listBlogGuides",
+        "summary": "Search Acestes engineering and setup blog guides",
+        "description": "Returns published Acestes technical guides, architecture notes, security practices, workflow playbooks, and comparisons.",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Keyword search across title, description, and tags." },
+          { "name": "category", "in": "query", "schema": { "type": "string" }, "description": "Filter by blog category (guides, engineering, security, workflows, comparisons)." },
+          { "name": "tag", "in": "query", "schema": { "type": "string" }, "description": "Filter by exact tag." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blog articles list",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/faq": {
+      "get": {
+        "operationId": "listFaq",
+        "summary": "Search Acestes frequently asked questions",
+        "description": "Returns FAQs covering Acestes Desktop, Acestes Cloud, multi-bot group chats, Tasks board, and security.",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Keyword search across questions and answers." },
+          { "name": "category", "in": "query", "schema": { "type": "string", "enum": ["general", "desktop", "cloud", "security"] }, "description": "Filter by FAQ topic." }
+        ],
+        "responses": {
+          "200": {
+            "description": "FAQ items list",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "searchCatalog",
+        "summary": "Unified search across the Acestes catalog",
+        "description": "Searches across connectors, bot templates, alternatives, blog guides, and FAQs in one request.",
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Search query." },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 10, "minimum": 1, "maximum": 50 }, "description": "Maximum results per section." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Grouped search results",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

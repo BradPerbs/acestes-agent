@@ -10,13 +10,22 @@ Acestes gives you full control over how your bots run: choose when they ask befo
 - [Acestes Desktop](https://tryacestes.com/desktop): Native desktop app for Windows, macOS, and Linux with local tools, SSH/RDP sessions, and multi-model support.
 - [Acestes Cloud](https://tryacestes.com/cloud): Hosted cloud workspaces with a live Windows or Linux computer, instant HTTPS preview URLs, scheduled routines, and mobile Safari support.
 - [Channels](https://tryacestes.com/channels): Pair bots with Telegram, Slack, Microsoft Teams, Discord, WhatsApp, Google Chat, Matrix, and signed HTTP webhooks.
-- [Connectors](https://tryacestes.com/connectors): Directory of curated MCP integrations including GitHub, Notion, Linear, Slack, Gmail, Stripe, Supabase, Grafana, Kubernetes, and databases.
+- [Connectors](https://tryacestes.com/connectors): Directory of 2,558+ curated MCP integrations including GitHub, Notion, Linear, Slack, Gmail, Stripe, Supabase, Grafana, Kubernetes, and databases.
 - [Templates](https://tryacestes.com/templates): Ready-to-run automation templates and routines you can install in one click.
 - [Pricing](https://tryacestes.com/pricing): Free forever Desktop edition and Acestes Cloud plans.
 - [Security](https://tryacestes.com/security): Keychain secret storage, configurable approval modes, command blocklists, and local-first architecture.
 - [Blog](https://tryacestes.com/blog): Technical guides, architecture deep dives, security practices, workflow playbooks, and comparisons for personal AI agents.
 - [Blog RSS Feed](https://tryacestes.com/rss.xml): RSS 2.0 feed of Acestes engineering and product articles.
 - [Alternatives](https://tryacestes.com/alternatives): Comparisons between Acestes and other AI coding and automation tools.
+
+## API and Agent Discovery
+
+- [Public Catalog API Index](https://tryacestes.com/api/v1): Read-only JSON API for Acestes releases, downloads, pricing plans, 2,558+ MCP connectors, bot templates, comparisons, blog guides, and FAQs.
+- [OpenAPI Spec (YAML)](https://tryacestes.com/openapi.yaml): OpenAPI 3.0.3 machine-readable contract for the public catalog API.
+- [OpenAPI Spec (JSON)](https://tryacestes.com/openapi.json): JSON version of the OpenAPI 3.0.3 specification.
+- [AI Plugin Manifest](https://tryacestes.com/.well-known/ai-plugin.json): Plugin discovery manifest referencing the OpenAPI contract.
+- [MCP Discovery Manifest](https://tryacestes.com/.well-known/mcp.json): Machine-readable manifest listing the MCP endpoint and available tools.
+- [MCP Server (Streamable HTTP)](https://tryacestes.com/mcp): Live read-only JSON-RPC 2.0 Model Context Protocol endpoint (`tools/list`, `tools/call`).
 
 ## Apps and Source
 

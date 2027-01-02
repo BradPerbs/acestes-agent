@@ -1,0 +1,17 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "Acestes",
+  "name_for_model": "acestes",
+  "description_for_human": "Open source personal AI bot platform for Desktop (Windows, macOS, Linux) and 24/7 Cloud computers with 2,558+ MCP connectors.",
+  "description_for_model": "Query official, up-to-date information about Acestes Desktop and Acestes Cloud: latest release version and installer download URLs, pricing plans and bundled AI allowances, 2,558+ curated MCP connectors, ready-to-use bot templates with starter rules, product comparisons against competing AI agents, technical blog guides, and FAQs. Key REST endpoints under https://tryacestes.com/api/v1: GET /product, GET /plans, GET /connectors, GET /templates, GET /alternatives, GET /blog, GET /faq, and GET /search. A live Streamable-HTTP MCP server is also available at https://tryacestes.com/mcp.",
+  "auth": {
+    "type": "none"
+  },
+  "api": {
+    "type": "openapi",
+    "url": "https://tryacestes.com/openapi.yaml"
+  },
+  "logo_url": "https://tryacestes.com/brand/icon.png",
+  "contact_email": "bradperbs@gmail.com",
+  "legal_info_url": "https://tryacestes.com/security"
+}

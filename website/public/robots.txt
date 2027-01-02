@@ -1,5 +1,63 @@
+# Acestes (tryacestes.com) - robots.txt
+# All search engines and AI agent crawlers are welcome.
+
 User-agent: *
+Allow: /
+
+# AI agent and search crawlers
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Meta-ExternalAgent
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+User-agent: YouBot
+Allow: /
+
+User-agent: DuckAssistBot
+Allow: /
+
+User-agent: FirecrawlAgent
 Allow: /
 
 Sitemap: https://tryacestes.com/sitemap.xml
 Sitemap: https://tryacestes.com/sitemap-index.xml
+
+# AI agent discovery
+# llms.txt: https://tryacestes.com/llms.txt
+# OpenAPI spec (JSON): https://tryacestes.com/openapi.json
+# OpenAPI spec (YAML): https://tryacestes.com/openapi.yaml
+# AI plugin manifest: https://tryacestes.com/.well-known/ai-plugin.json
+# MCP manifest: https://tryacestes.com/.well-known/mcp.json
+# MCP endpoint (streamable-http JSON-RPC): https://tryacestes.com/mcp
+# Public catalog API: https://tryacestes.com/api/v1

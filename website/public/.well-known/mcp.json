@@ -1,0 +1,79 @@
+{
+  "name": "acestes",
+  "version": "1.0.0",
+  "description": "Official read-only discovery MCP server for Acestes Desktop and Acestes Cloud. Search 2,558+ curated MCP connectors, bot templates, pricing plans, desktop installers, alternative comparisons, blog guides, and FAQs.",
+  "mcp_server": {
+    "endpoint": "https://tryacestes.com/mcp",
+    "transport": "streamable-http",
+    "setup": "claude mcp add --transport http acestes https://tryacestes.com/mcp"
+  },
+  "tools": [
+    {
+      "name": "get_acestes_overview",
+      "description": "Get Acestes Desktop and Acestes Cloud overview, latest release version, GitHub stars, OS installer download URLs, supported messaging channels, and official links.",
+      "endpoint": "https://tryacestes.com/api/v1/product",
+      "method": "GET"
+    },
+    {
+      "name": "get_pricing_plans",
+      "description": "Get current pricing for Acestes Desktop (Free forever) and Acestes Cloud (Pro and Max), including monthly/yearly prices, 7-day Pro trial, AI allowances, and included frontier models.",
+      "endpoint": "https://tryacestes.com/api/v1/plans",
+      "method": "GET"
+    },
+    {
+      "name": "search_connectors",
+      "description": "Search the 2,558+ curated MCP connectors directory by keyword, category, OAuth support, or one-click availability.",
+      "endpoint": "https://tryacestes.com/api/v1/connectors",
+      "method": "GET",
+      "parameters": {
+        "q": { "type": "string", "description": "Keyword search across connector name, description, and domain." },
+        "category": { "type": "string", "description": "Filter by category (productivity, communication, developer, web, data, ops, sales, marketing, finance, design, files, ai, other)." },
+        "oauth": { "type": "boolean", "description": "Filter to OAuth-enabled connectors." },
+        "one_click": { "type": "boolean", "description": "Filter to one-click install connectors." },
+        "limit": { "type": "integer", "description": "Maximum results to return (default 20, max 100)." }
+      }
+    },
+    {
+      "name": "list_bot_templates",
+      "description": "List or search ready-to-use Acestes bot templates (IT Helpdesk, Server Caretaker, etc.) including capabilities, setup steps, and starter rules.",
+      "endpoint": "https://tryacestes.com/api/v1/templates",
+      "method": "GET",
+      "parameters": {
+        "q": { "type": "string", "description": "Keyword search across template title, summary, and tasks." },
+        "category": { "type": "string", "description": "Filter by template category (IT & Desktop, Servers, Operations, Engineering, Reports)." },
+        "slug": { "type": "string", "description": "Fetch a single template by slug." }
+      }
+    },
+    {
+      "name": "compare_alternatives",
+      "description": "Compare Acestes with competing AI agent platforms (Devin, Manus, OpenClaw, Grok Bot, Claude Cowork, Lindy, etc.).",
+      "endpoint": "https://tryacestes.com/api/v1/alternatives",
+      "method": "GET",
+      "parameters": {
+        "q": { "type": "string", "description": "Search competitor name or summary." },
+        "slug": { "type": "string", "description": "Fetch a detailed comparison by competitor slug." }
+      }
+    },
+    {
+      "name": "search_blog_guides",
+      "description": "Search Acestes engineering, security, workflow, setup, and comparison articles.",
+      "endpoint": "https://tryacestes.com/api/v1/blog",
+      "method": "GET",
+      "parameters": {
+        "q": { "type": "string", "description": "Keyword search across article title, description, and tags." },
+        "category": { "type": "string", "description": "Filter by category (guides, engineering, security, workflows, comparisons)." },
+        "tag": { "type": "string", "description": "Filter by exact tag." }
+      }
+    },
+    {
+      "name": "search_faq",
+      "description": "Search Acestes frequently asked questions across general, desktop, cloud, and security topics.",
+      "endpoint": "https://tryacestes.com/api/v1/faq",
+      "method": "GET",
+      "parameters": {
+        "q": { "type": "string", "description": "Keyword search across questions and answers." },
+        "category": { "type": "string", "description": "Filter by topic (general, desktop, cloud, security)." }
+      }
+    }
+  ]
+}

@@ -110,7 +110,8 @@ export default defineConfig({
         return (
           !page.endsWith("/404") &&
           !page.endsWith("/rss.xml") &&
-          !page.includes("/blog/tag/")
+          !page.includes("/blog/tag/") &&
+          !page.includes("/api/")
         );
       },
       serialize(item) {
